@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "training_yard", "label": "Training yard",
+      "notes": "0.52 (systems/training.gd; playtest: \"buildings that help train combat\"): A small fenced yard, a straw-stuffed pell on a post, and a rack of wooden weapons. Drill here is melee practice: as fast as a craft, no blood, but hard work. Lessons in melee taken here count for more, and the village fights better hand to hand when a band comes. Its plan must be learned or studied.",
+      "footprint": [2, 2],
+      "build": { "inputs": [ { "item": "poles", "qty": 12 }, { "item": "thatch", "qty": 8 }, { "item": "stone", "qty": 4 } ], "labour_hours": 16, "skill": "construction",
+        "plan": true, "min_level": 3, "study_level": 16, "study_hours": 3 }, "wear": { "years": 15 },
+      "station_tags": ["training_yard"],
+      "effects": { "lessons": 1.5, "muster": 0.125 }, "serves": ["melee"] },
+    { "id": "archery_butts", "label": "Archery butts",
+      "notes": "0.52 (systems/training.gd): Two banks of turf faced with straw targets. Shooting here with a bow or a sling is ranged practice: as fast as a craft, and safe. Lessons in ranged taken here count for more, and the village's archers fight better when a band comes. Its plan must be learned or studied.",
+      "footprint": [2, 1],
+      "build": { "inputs": [ { "item": "thatch", "qty": 14 }, { "item": "poles", "qty": 3 } ], "labour_hours": 8, "skill": "construction",
+        "plan": true, "min_level": 2, "study_level": 15, "study_hours": 2 }, "wear": { "years": 10 },
+      "station_tags": ["archery_butts"],
+      "effects": { "lessons": 1.5, "muster": 0.125 }, "serves": ["ranged"] }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "pen", "label": "Pen",
+      "notes": "Hurdles round a square of ground, three tiles a side. Kept animals stay inside it, and wolves won't go in.",
+      "footprint": [3, 3],
+      "build": { "inputs": [ { "item": "poles", "qty": 6 }, { "item": "thatch", "qty": 4 } ], "labour_hours": 6, "skill": "construction" }, "wear": { "years": 12 },
+      "properties": { "security": 4 }, "pen_room": 6,
+      "station_tags": ["pen"] },
+    { "id": "nest", "makeshift": true, "label": "Nest", "nest": true,
+      "notes": "0.38 playtest (\"chickens can hatch from eggs (maybe you need to do something other than put them in storage)\"): A nest box of straw set beside the pen. Eggs put in it are sat on by a fed hen nearby in spring or summer: while she sits they don't spoil, and after six days they hatch. Nothing but eggs goes in.",
+      "footprint": [1, 1],
+      "build": { "inputs": [ { "item": "thatch", "qty": 3 } ], "labour_hours": 0.5, "skill": "construction" },
+      "storage": { "slots": 1, "spoilage_mult": 1.0 } }
+  ]
+}

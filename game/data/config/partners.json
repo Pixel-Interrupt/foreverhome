@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "partners": {
+    "notes": "0.56: partners from far away (sim/systems/settling.gd; playtest: 'I partnered up with Brida the trader and she didn't stick around... make it more difficult for people who come from distant villages as they don't know the area... decide how to handle me having a partner that might never come back'). Strangeness of a new home is the days of road from their own past known_days, d / (d + half_days): a far place's days; a map village's tiles over walk_hours_a_day at the clock's walking pace (480 tiles a day: Brackenford to the homestead 0, a far place five days off ~0.7). Asking someone to come and live with you (move_in) takes regard 50 + regard_far x strangeness; yes is a roll on honour x (1 - chance_far x strangeness) + weigh x (draw here - hold there): here, the home's provision for one more and partner_pull or friend_pull; there, their home's provision and ties, or for a far place far_bed_fire + its store's food days + far_ties. Settling in lasts settle_days x strangeness: homesickness u (strangeness, falling to nothing) drains homesick_belonging x u of belonging a day and homesick_mood of mood; a day's chance of going home is leave_rate x u x (1 - content)^3 (content: 0.4 belonging, 0.3 regard for whoever asked, 0.3 home's provision). Partners apart: past cool_days without meeting each thinks cool_per_day less of the other a day, past lapse_days it fades (no blame). Villagers apart see each other visit_chance a day and ask each other to come and live together ask_per_day. A far place where someone's partner lives sends traders (1 + abroad_trader_mult) x as often, and the partner is the one who comes. 0.85: more than one partner, very rare and by nature (the designer: 'very rare, by personality; the player is free; no jealousy'): someone who holds every trait of more_traits may take more partners, up to more_most, while nobody else of their village already lives with more than one. The player has no bar. Those they already have think no less of them.",
+    "known_days": 0.5,
+    "half_days": 2.0,
+    "walk_hours_a_day": 8.0,
+    "regard_far": 30.0,
+    "chance_far": 0.6,
+    "weigh": 0.5,
+    "partner_pull": 0.3,
+    "friend_pull": 0.15,
+    "far_ties": 0.3,
+    "far_bed_fire": 0.4,
+    "settle_days": 40.0,
+    "homesick_belonging": 20.0,
+    "homesick_mood": 12.0,
+    "leave_rate": 0.15,
+    "cool_days": 28,
+    "lapse_days": 56,
+    "cool_per_day": 0.5,
+    "visit_chance": 0.2,
+    "ask_per_day": 0.25,
+    "abroad_trader_mult": 1.0,
+    "wait_hours": 60,
+    "stay_after_hours": 12,
+    "more_traits": ["curious", "caring"],
+    "more_most": 2
+  }
+}

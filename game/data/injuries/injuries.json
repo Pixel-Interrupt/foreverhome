@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "injuries": [
+    { "id": "broken_arm", "label": "Broken arm", "effects": { "capacity": 0.7, "attribute": { "dexterity": -2 } },
+      "treat_within_hours": 12, "heals_after_days": 0,
+      "notes": "Set within half a day and it mends; left, it knits badly and stays. Slower at everything, clumsier." },
+    { "id": "limp", "label": "Limp", "effects": { "walk": 0.7 }, "treat_within_hours": 24, "heals_after_days": 0,
+      "notes": "A torn leg. Treated within a day it heals; otherwise a limp for life." },
+    { "id": "lost_eye", "label": "Lost eye", "effects": { "ranged": 0.5 }, "treat_within_hours": 0, "heals_after_days": 0,
+      "notes": "No treatment brings it back (treat_within_hours 0). Halves the reach of ranged weapons." },
+    { "id": "deep_cut", "label": "Deep cut", "effects": { "capacity": 0.85 }, "treat_within_hours": 6, "heals_after_days": 20,
+      "notes": "Stitched within six hours it's nothing; untreated it weeps for twenty days and then closes on its own." },
+    { "id": "scar", "label": "Scar", "effects": {}, "treat_within_hours": 0, "heals_after_days": 0,
+      "notes": "Only a mark, but it goes in the story." }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "needs": [
+    {
+      "id": "purpose", "label": "Purpose", "tier": 5, "on_hud": false,
+      "notes": "0.31+ (design 4.3 tier 5, self-actualisation: personal life goals; systems/purpose.gd). Comes from working toward a goal of your own; a goal reached lifts it high for a long while, then a new goal is taken up.",
+      "change": { "driver": "from_goal", "base": 40, "per_progress": 40, "achieved": 60, "achieved_days": 30, "approach_per_hour": 0.3 },
+      "stages": [
+        { "id": "aimless", "label": "Aimless", "at_or_below": 25, "effects": { "mood": -4 } }
+      ],
+      "well": { "id": "fulfilled", "label": "Fulfilled", "at_or_above": 75, "mood": 6 },
+      "ai_weight": 0.0, "break_weight": 0.3
+    }
+  ]
+}

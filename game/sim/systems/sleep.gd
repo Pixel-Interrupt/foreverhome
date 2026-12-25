@@ -1,0 +1,92 @@
+extends RefCounted
+## Sleep: lying down (or collapsing), and waking when rested, after max_sleep_hours, or
+## when another need turns deadly (unless they collapsed and haven't slept off the worst).
+
+const Clock := preload("res://sim/core/clock.gd")
+const Lazy := preload("res://sim/core/lazy.gd")
+const Needs := preload("res://sim/systems/needs.gd")
+
+## After collapsing, sleep lasts at least until rest is back to this.
+const COLLAPSE_RECOVERY := 30.0
+
+## 0.74 (the phone's log: "PERF frame 4930 ms ... ai Yara sleep ... act 4809": the player in a break,
+## their AI lay them down, and the `sleep` command ran the whole night inside that minute, in one
+## frame): while a bubble minute acts (Sim.Minute's part 2) `owing` is set, and the player's AI
+## sleep leaves the night owed (`owed`: the time it runs to, Commands.night_limit) instead of running
+## it; the minute then runs it a slice a part (part 4: Commands.rest_some) before the rest of the
+## acting part (AI.tick_tail, part 5), so the world goes through the very same steps in the very
+## same order. `in_parts` false (tools only) runs it in one go, as before.
+static var owing := false
+static var owed := -1
+static var in_parts := true
+
+
+## A need whose stage forces sleep (rest at its last stage) puts the person to sleep where
+## they stand.
+static func collapse_if_spent(world, defs, e) -> void:
+	if e.action != null and e.action.type == "sleep":
+		return
+	for id in defs.ids("needs"):
+		if Needs.stage_of(defs, e, id).get("effects", {}).get("forced_sleep", false):
+			start(world, e, true)
+			return
+
+
+static func start(world, e, forced: bool) -> void:
+	e.action = {"type": "sleep", "since": world.time, "forced": forced}
+	world.record("collapsed" if forced else "fell_asleep", [e.id], {})
+	if e.bed == null and e.pos != null and world._defs != null and world.structure_at(e.pos) != null:
+		Lazy.l("res://sim/systems/hospitality.gd").slept(world, world._defs, e, e.pos)   # 0.45: a guest's night under a roof left open
+
+
+## 0.80 (designer: "drop on the spot"): someone who collapsed and hasn't yet slept rest back to
+## COLLAPSE_RECOVERY is out cold: nothing wakes them (the fight around them, a blow, a shout, a
+## hand on the shoulder), as thirst and cold don't (maybe_wake's `spent`). In a fight they lie
+## where they fell and take no turns (Combat.tick), still there to be struck and covered.
+static func out_cold(defs, e) -> bool:
+	if e == null or e.action == null or e.action.type != "sleep" or not e.action.get("forced", false):
+		return false
+	for id in defs.ids("needs"):
+		if defs.get_def("needs", id).change.driver == "awake" and float(e.needs.get(id, 100.0)) < COLLAPSE_RECOVERY:
+			return true
+	return false
+
+
+## Sleep ends when rested, after max_sleep_hours, or when another need turns deadly
+## (you wake shivering, or parched).
+static func maybe_wake(world, defs, e) -> void:
+	var reason := ""
+	# Someone who collapsed can't be woken by thirst or cold until they've slept off the worst.
+	var spent := false
+	for id in defs.ids("needs"):
+		var d: Dictionary = defs.get_def("needs", id)
+		if d.change.driver == "awake" and e.action.get("forced", false) and e.needs[id] < COLLAPSE_RECOVERY:
+			spent = true
+	var slept: int = world.time - int(e.action.since)
+	var nap: bool = e.action.has("until")   # 0.31+: a nap ends at its time, or when rested, whichever first
+	if nap and world.time >= int(e.action.until):
+		reason = "nap"
+	for id in defs.ids("needs"):
+		var d: Dictionary = defs.get_def("needs", id)
+		if d.change.driver == "awake":
+			if e.needs[id] >= 100.0 and (nap or slept >= int(float(defs.config.person.get("min_sleep_hours", 0.0)) * Clock.HOUR)):
+				reason = "rested"
+		elif not spent and Needs.stage(d, e.needs[id]).get("effects", {}).has("kills_after_hours"):
+			reason = id
+			break
+	if reason == "" and world.time - int(e.action.since) >= defs.config.person.max_sleep_hours * Clock.HOUR:
+		reason = "slept_long"
+	if reason != "":
+		var data := {"reason": reason, "slept": world.time - int(e.action.since)}
+		if defs.has("needs", reason):
+			data["stage"] = Needs.stage_of(defs, e, reason).get("id", "")
+		world.record("woke", [e.id], data)
+		if e.id == world.pc and not nap and reason in ["rested", "slept_long"]:
+			Lazy.l("res://sim/systems/omens.gd").dream(world, defs, e, int(data.slept))   # 0.76: now and then, a dream of the aim's road
+			Lazy.l("res://sim/systems/strikeout.gd").woke(world, defs, e)   # 0.83: where they slept, and whether it could be a village
+		e.action = null
+		if not nap and e.id != world.pc:
+			Lazy.l("res://sim/systems/clothes.gd").wake(world, defs, e)   # 0.79: dressed for the season as they wake (not an AI goal now)
+		Lazy.l("res://sim/systems/tiers.gd").player_woke(world, defs, e)
+
+

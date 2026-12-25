@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "processes": [
+    {
+      "id": "copy_staff_writing",
+      "label": "Copy a staff-maker's writing",
+      "kind": "craft",
+      "skill": "calligraphy",
+      "labour_minutes": 240,
+      "notes": "0.94: one who knows staffcraft writes out how a staff is seasoned, shod, and bound, for another to read. Calligraphy 5, two sheets of paper and a pot of ink.",
+      "requires": { "lore": "staffcraft", "skill_level": 5 },
+      "inputs": [ { "item": "paper", "qty": 2 }, { "item": "ink", "qty": 1 } ],
+      "outputs": [ { "item": "staff_writing", "qty": 1 } ]
+    },
+    {
+      "id": "copy_idol_writing",
+      "label": "Copy an idol-carver's writing",
+      "kind": "craft",
+      "skill": "calligraphy",
+      "labour_minutes": 240,
+      "notes": "0.94: one who knows idolcraft writes out how an idol is carved and set, for another to read. Calligraphy 5, two sheets of paper and a pot of ink.",
+      "requires": { "lore": "idolcraft", "skill_level": 5 },
+      "inputs": [ { "item": "paper", "qty": 2 }, { "item": "ink", "qty": 1 } ],
+      "outputs": [ { "item": "idol_writing", "qty": 1 } ]
+    },
+    {
+      "id": "copy_poisoners_notes",
+      "label": "Write out a poisoner's notes",
+      "kind": "craft",
+      "skill": "calligraphy",
+      "labour_minutes": 240,
+      "notes": "0.94: one who knows the poisoner's craft sets it down, mushrooms drawn and all. Calligraphy 5, two sheets of paper and a pot of ink.",
+      "requires": { "lore": "poison", "skill_level": 5 },
+      "inputs": [ { "item": "paper", "qty": 2 }, { "item": "ink", "qty": 1 } ],
+      "outputs": [ { "item": "poisoners_notes", "qty": 1 } ]
+    },
+    {
+      "id": "twist_flax_rope",
+      "recipe": "default",
+      "label": "Twist flax rope",
+      "kind": "craft",
+      "skill": "crafting",
+      "labour_minutes": 45,
+      "notes": "0.94: flax stalks twisted and laid into rope, for those with a flax field and no hemp.",
+      "inputs": [ { "item": "flax", "qty": 3 } ],
+      "outputs": [ { "item": "rope", "qty": 1 } ]
+    }
+  ]
+}

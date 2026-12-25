@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "needs": [
+    {
+      "id": "food", "label": "Food", "tier": 1,
+      "notes": "Hungry about a day after a full meal, weak after four, starving after eight, and dead within about sixteen.",
+      "change": { "driver": "constant", "empty_after_hours": 192 },
+      "satisfied_by": "nutrition",
+      "stages": [
+        { "id": "hungry", "label": "Hungry", "at_or_below": 70, "effects": { "mood": -6 } },
+        { "id": "weak", "label": "Weak from hunger", "at_or_below": 50, "effects": { "mood": -12, "capacity": 0.7 } },
+        { "id": "starving", "label": "Starving", "at_or_below": 0, "effects": { "mood": -20, "capacity": 0.5, "kills_after_hours": 192 } }
+      ],
+      "ai_weight": 1.0, "break_weight": 1.0, "died_of": "starvation"
+    },
+    {
+      "id": "water", "label": "Water", "tier": 1,
+      "notes": "Thirsty about a day after a good drink, weak after a day and a half, and dead within about three and a half days.",
+      "change": { "driver": "constant", "empty_after_hours": 60 },
+      "satisfied_by": "hydration",
+      "stages": [
+        { "id": "thirsty", "label": "Thirsty", "at_or_below": 60, "effects": { "mood": -6 } },
+        { "id": "weak", "label": "Weak from thirst", "at_or_below": 40, "effects": { "mood": -14, "capacity": 0.6 } },
+        { "id": "dehydrating", "label": "Dehydrating", "at_or_below": 0, "effects": { "mood": -25, "capacity": 0.4, "kills_after_hours": 24 } }
+      ],
+      "ai_weight": 1.2, "break_weight": 1.2, "died_of": "thirst"
+    },
+    {
+      "id": "rest", "label": "Rest", "tier": 1,
+      "notes": "Tired after about eighteen hours awake, exhausted after a day and a half, and you collapse into sleep after two and a half. A night's sleep refills it, quicker in a good bed. Work slows as you tire. Never kills on its own.",
+      "change": { "driver": "awake", "empty_after_hours": 60, "sleep_restores_per_hour": 7, "boosted_by": "comfort", "boost_per_point": 0.05,
+        "night": { "from": 22, "until": 6, "mult": 1.4 }, "day_mult": 0.8 },
+      "stages": [
+        { "id": "tired", "label": "Tired", "at_or_below": 70, "effects": { "mood": -4, "work_pace": 0.8 } },
+        { "id": "exhausted", "label": "Exhausted", "at_or_below": 40, "effects": { "mood": -10, "capacity": 0.7, "work_pace": 0.7 } },
+        { "id": "collapse", "label": "Collapsing", "at_or_below": 0, "effects": { "forced_sleep": true } }
+      ],
+      "ai_weight": 0.8, "break_weight": 0.8
+    },
+    {
+      "id": "warmth", "label": "Warmth", "tier": 1,
+      "notes": "Severe cold kills within about a day out in it. Clothes, walls, and fires each keep the cold off; even the best clothes leave you losing warmth outdoors all winter, won back by a fire or under a roof.",
+      "change": { "driver": "exposure", "comfortable_c": 16, "loss_per_degree_hour": 0.4, "recover_per_hour": 20, "degrees_per_insulation": 1.0 },
+      "satisfied_by": "insulation",
+      "stages": [
+        { "id": "chilled", "label": "Chilled", "at_or_below": 80, "effects": { "mood": -5 } },
+        { "id": "hypothermic", "label": "Hypothermic", "at_or_below": 40, "effects": { "mood": -15, "capacity": 0.6 } },
+        { "id": "freezing", "label": "Freezing", "at_or_below": 0, "effects": { "mood": -25, "capacity": 0.3, "kills_after_hours": 8 } }
+      ],
+      "ai_weight": 1.2, "break_weight": 1.2, "died_of": "the cold"
+    }
+  ]
+}

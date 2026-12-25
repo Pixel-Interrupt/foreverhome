@@ -1,0 +1,3773 @@
+{
+ "schema": 1,
+ "map": {
+  "id": "grown_region",
+  "label": "The slice region",
+  "notes": "The slice region (data/maps/slice_region: Vertical Slice 1's hand-made region, grown east and south in Slice 7) grown again in 0.56 to 768 x 640 round its 384 x 320, which is here tile for tile with everything on it where it was: every world saved before 0.56 moved here (world format 15). The new land was made by tools/make_map056.gd (sim/systems/mapgen.gd, the rules a new world's map is made by), once. Positions are [x, y] tiles from the top-left.",
+  "size": [
+   768,
+   640
+  ],
+  "spawn": [
+   50,
+   130
+  ],
+  "structures": [
+   {
+    "type": "hut",
+    "pos": [
+     46,
+     124
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     51,
+     127
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     197,
+     116
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     206,
+     113
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     213,
+     119
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     199,
+     126
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     209,
+     127
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     205,
+     122
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     77,
+     71
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     193,
+     123
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     197,
+     123
+    ]
+   },
+   {
+    "type": "pen",
+    "pos": [
+     201,
+     115
+    ]
+   },
+   {
+    "type": "forge",
+    "pos": [
+     215,
+     124
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     311,
+     118
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     322,
+     119
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     318,
+     124
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     313,
+     128
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     316,
+     128
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     323,
+     126
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     201,
+     119
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     78,
+     69
+    ]
+   },
+   {
+    "type": "ruin",
+    "pos": [
+     8,
+     33
+    ]
+   },
+   {
+    "type": "ruin",
+    "pos": [
+     364,
+     32
+    ]
+   },
+   {
+    "type": "ruin",
+    "pos": [
+     147,
+     293
+    ]
+   },
+   {
+    "type": "ruin",
+    "pos": [
+     363,
+     310
+    ]
+   },
+   {
+    "type": "ruin",
+    "pos": [
+     170,
+     229
+    ]
+   },
+   {
+    "type": "abandoned_farmstead",
+    "pos": [
+     105,
+     200
+    ]
+   },
+   {
+    "type": "hunters_lodge",
+    "pos": [
+     18,
+     215
+    ]
+   },
+   {
+    "type": "old_mill",
+    "pos": [
+     188,
+     58
+    ]
+   },
+   {
+    "type": "fallen_watchtower",
+    "pos": [
+     118,
+     28
+    ]
+   },
+   {
+    "type": "healers_hut",
+    "pos": [
+     273,
+     48
+    ]
+   },
+   {
+    "type": "masons_ruin",
+    "pos": [
+     233,
+     298
+    ]
+   },
+   {
+    "type": "cave",
+    "pos": [
+     288,
+     272
+    ]
+   },
+   {
+    "type": "well",
+    "pos": [
+     205,
+     125
+    ]
+   },
+   {
+    "type": "pen",
+    "pos": [
+     326,
+     128
+    ]
+   },
+   {
+    "type": "loom",
+    "pos": [
+     314,
+     122
+    ]
+   },
+   {
+    "type": "abandoned_farmstead",
+    "pos": [
+     547,
+     197
+    ]
+   },
+   {
+    "type": "cave",
+    "pos": [
+     221,
+     531
+    ]
+   },
+   {
+    "type": "cave",
+    "pos": [
+     656,
+     179
+    ]
+   },
+   {
+    "type": "fallen_watchtower",
+    "pos": [
+     729,
+     376
+    ]
+   },
+   {
+    "type": "healers_hut",
+    "pos": [
+     752,
+     254
+    ]
+   },
+   {
+    "type": "hunters_lodge",
+    "pos": [
+     386,
+     429
+    ]
+   },
+   {
+    "type": "masons_ruin",
+    "pos": [
+     154,
+     506
+    ]
+   },
+   {
+    "type": "old_mill",
+    "pos": [
+     206,
+     378
+    ]
+   },
+   {
+    "type": "ruin",
+    "pos": [
+     144,
+     618
+    ]
+   },
+   {
+    "type": "ruin",
+    "pos": [
+     568,
+     175
+    ]
+   },
+   {
+    "type": "ruin",
+    "pos": [
+     590,
+     323
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     288,
+     392
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     287,
+     396
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     287,
+     386
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     278,
+     395
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     283,
+     386
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     291,
+     384
+    ]
+   },
+   {
+    "type": "pen",
+    "pos": [
+     291,
+     397
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     672,
+     528
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     663,
+     528
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     679,
+     526
+    ]
+   },
+   {
+    "type": "loom",
+    "pos": [
+     664,
+     523
+    ]
+   },
+   {
+    "type": "pen",
+    "pos": [
+     676,
+     521
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     679,
+     523
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     682,
+     523
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     661,
+     532
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     632,
+     248
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     624,
+     244
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     638,
+     244
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     631,
+     252
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     642,
+     247
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     645,
+     247
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     641,
+     249
+    ]
+   },
+   {
+    "type": "pen",
+    "pos": [
+     635,
+     252
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     624,
+     253
+    ]
+   },
+   {
+    "type": "well",
+    "pos": [
+     631,
+     250
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     88,
+     432
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     94,
+     434
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     80,
+     434
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     87,
+     426
+    ]
+   },
+   {
+    "type": "forge",
+    "pos": [
+     88,
+     438
+    ]
+   },
+   {
+    "type": "quarry",
+    "pos": [
+     77,
+     433
+    ]
+   },
+   {
+    "type": "well",
+    "pos": [
+     88,
+     435
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     78,
+     427
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     96,
+     432
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     608,
+     408
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     612,
+     411
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     602,
+     403
+    ]
+   },
+   {
+    "type": "archery_butts",
+    "pos": [
+     601,
+     414
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     602,
+     401
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     617,
+     409
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     544,
+     88
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     541,
+     82
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     551,
+     88
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     538,
+     91
+    ]
+   },
+   {
+    "type": "market_stall",
+    "pos": [
+     549,
+     82
+    ]
+   },
+   {
+    "type": "storehouse",
+    "pos": [
+     555,
+     87
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     544,
+     94
+    ]
+   },
+   {
+    "type": "pen",
+    "pos": [
+     534,
+     89
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     537,
+     82
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     536,
+     576
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     541,
+     578
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     529,
+     572
+    ]
+   },
+   {
+    "type": "shrine",
+    "pos": [
+     532,
+     582
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     529,
+     570
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     526,
+     571
+    ]
+   },
+   {
+    "type": "campfire",
+    "pos": [
+     392,
+     552
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     385,
+     554
+    ]
+   },
+   {
+    "type": "hut",
+    "pos": [
+     397,
+     548
+    ]
+   },
+   {
+    "type": "pen",
+    "pos": [
+     383,
+     547
+    ]
+   },
+   {
+    "type": "field",
+    "pos": [
+     398,
+     546
+    ]
+   },
+   {
+    "type": "drying_rack",
+    "pos": [
+     389,
+     559
+    ]
+   }
+  ],
+  "places": [
+   {
+    "id": "homestead",
+    "label": "The homestead",
+    "unnamed": true,
+    "area": [
+     40,
+     118,
+     21,
+     21
+    ]
+   },
+   {
+    "id": "brackenford",
+    "label": "Brackenford",
+    "area": [
+     190,
+     111,
+     31,
+     23
+    ]
+   },
+   {
+    "id": "hermitage",
+    "label": "The hermitage",
+    "area": [
+     72,
+     66,
+     13,
+     13
+    ]
+   },
+   {
+    "id": "eastmere",
+    "label": "Eastmere",
+    "area": [
+     304,
+     113,
+     29,
+     23
+    ]
+   },
+   {
+    "id": "coldthorpe",
+    "label": "Coldthorpe",
+    "area": [
+     273,
+     381,
+     31,
+     23
+    ]
+   },
+   {
+    "id": "heronmere",
+    "label": "Heronmere",
+    "area": [
+     657,
+     517,
+     31,
+     23
+    ]
+   },
+   {
+    "id": "hazeldale",
+    "label": "Hazeldale",
+    "area": [
+     617,
+     237,
+     31,
+     23
+    ]
+   },
+   {
+    "id": "willowham",
+    "label": "Willowham",
+    "area": [
+     73,
+     421,
+     31,
+     23
+    ]
+   },
+   {
+    "id": "fernstead",
+    "label": "Fernstead",
+    "area": [
+     593,
+     397,
+     31,
+     23
+    ]
+   },
+   {
+    "id": "rushton",
+    "label": "Rushton",
+    "area": [
+     529,
+     77,
+     31,
+     23
+    ]
+   },
+   {
+    "id": "stonethorpe",
+    "label": "Stonethorpe",
+    "area": [
+     521,
+     565,
+     31,
+     23
+    ]
+   },
+   {
+    "id": "westwick",
+    "label": "Westwick",
+    "area": [
+     377,
+     541,
+     31,
+     23
+    ]
+   }
+  ],
+  "people": [
+   {
+    "id": "hale",
+    "name": "Hale",
+    "pos": [
+     48,
+     129
+    ],
+    "age_years": 52,
+    "bed": [
+     47,
+     125
+    ],
+    "colour": "#7a5c3a",
+    "skills": {
+     "construction": 8,
+     "medicine": 6,
+     "foraging": 4,
+     "crafting": 5
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "club",
+      "qty": 1
+     }
+    ],
+    "attributes": {
+     "dexterity": 11,
+     "willpower": 12
+    },
+    "traits": [
+     "caring",
+     "steady"
+    ]
+   },
+   {
+    "id": "tamsin",
+    "name": "Tamsin",
+    "pos": [
+     53,
+     130
+    ],
+    "age_years": 24,
+    "bed": [
+     48,
+     125
+    ],
+    "colour": "#8a4f6b",
+    "skills": {
+     "foraging": 7,
+     "cooking": 6
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "berries",
+      "qty": 4
+     }
+    ],
+    "attributes": {
+     "dexterity": 11
+    },
+    "traits": [
+     "caring",
+     "timid"
+    ]
+   },
+   {
+    "id": "orrin",
+    "name": "Orrin",
+    "pos": [
+     204,
+     125
+    ],
+    "age_years": 45,
+    "bed": [
+     198,
+     117
+    ],
+    "colour": "#4f6b8a",
+    "skills": {
+     "cooking": 5,
+     "construction": 4,
+     "social": 3,
+     "smithing": 4
+    },
+    "plans": [
+     "armoury",
+     "forge",
+     "quarry",
+     "stone_house",
+     "training_yard",
+     "well"
+    ],
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "pickaxe",
+      "qty": 1
+     }
+    ],
+    "offers_work": {
+     "process": "chop_firewood",
+     "rounds": 2,
+     "wage": [
+      {
+       "item": "dried_berries",
+       "qty": 8
+      }
+     ]
+    },
+    "attributes": {
+     "strength": 13,
+     "willpower": 11
+    },
+    "traits": [
+     "bold",
+     "ambitious"
+    ]
+   },
+   {
+    "id": "bree",
+    "name": "Bree",
+    "pos": [
+     201,
+     121
+    ],
+    "age_years": 30,
+    "bed": [
+     207,
+     114
+    ],
+    "colour": "#6b8a4f",
+    "skills": {
+     "foraging": 5,
+     "social": 6
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "attributes": {
+     "dexterity": 12
+    },
+    "traits": [
+     "curious",
+     "caring"
+    ]
+   },
+   {
+    "id": "maud",
+    "name": "Maud",
+    "pos": [
+     80,
+     74
+    ],
+    "age_years": 61,
+    "bed": [
+     78,
+     72
+    ],
+    "colour": "#5a4a7a",
+    "lore": [
+     "poison"
+    ],
+    "skills": {
+     "magic": 6,
+     "medicine": 6,
+     "foraging": 5,
+     "oaksinging": 4
+    },
+    "spells": [
+     "firebolt",
+     "hearthglow",
+     "mend",
+     "keep",
+     "dark_art",
+     "glimmer",
+     "knit",
+     "ward",
+     "quicken",
+     "calm",
+     "unweave",
+     "dispel",
+     "bulwark",
+     "steadfast",
+     "dread",
+     "warmth_weave",
+     "warding",
+     "witchfyre"
+    ],
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "dried_berries",
+      "qty": 6
+     }
+    ],
+    "attributes": {
+     "strength": 8,
+     "willpower": 13
+    },
+    "traits": [
+     "curious",
+     "steady"
+    ]
+   },
+   {
+    "id": "wynn",
+    "name": "Wynn",
+    "pos": [
+     316,
+     123
+    ],
+    "age_years": 49,
+    "bed": [
+     312,
+     119
+    ],
+    "colour": "#3f7a78",
+    "skills": {
+     "crafting": 8,
+     "foraging": 5,
+     "social": 4
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "attributes": {
+     "dexterity": 12
+    },
+    "traits": [
+     "bold",
+     "curious"
+    ],
+    "plans": [
+     "loom"
+    ]
+   },
+   {
+    "id": "aldith",
+    "name": "Aldith",
+    "pos": [
+     320,
+     125
+    ],
+    "age_years": 43,
+    "bed": [
+     323,
+     120
+    ],
+    "colour": "#a0763a",
+    "skills": {
+     "farming": 6,
+     "cooking": 5,
+     "foraging": 4
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "reed_cape",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "attributes": {
+     "strength": 11
+    },
+    "traits": [
+     "caring",
+     "steady"
+    ],
+    "plans": [
+     "loom"
+    ]
+   },
+   {
+    "id": "corbin",
+    "name": "Corbin",
+    "pos": [
+     319,
+     121
+    ],
+    "age_years": 20,
+    "bed": [
+     324,
+     120
+    ],
+    "colour": "#7a8f3a",
+    "skills": {
+     "foraging": 5,
+     "crafting": 3,
+     "ranged": 3
+    },
+    "plans": [
+     "archery_butts"
+    ],
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "reed_cape",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "sling",
+      "qty": 1
+     }
+    ],
+    "attributes": {
+     "strength": 12,
+     "dexterity": 11
+    },
+    "traits": [
+     "bold",
+     "steady"
+    ]
+   },
+   {
+    "id": "coldthorpe_0",
+    "name": "Enid",
+    "pos": [
+     287,
+     393
+    ],
+    "age_years": 43,
+    "bed": [
+     288,
+     397
+    ],
+    "colour": "#576fa0",
+    "skills": {
+     "foraging": 6,
+     "cooking": 5,
+     "crafting": 3
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "steady",
+     "lazy"
+    ],
+    "plans": [
+     "smokehouse",
+     "timber_bridge"
+    ]
+   },
+   {
+    "id": "coldthorpe_1",
+    "name": "Primrose",
+    "pos": [
+     288,
+     394
+    ],
+    "age_years": 32,
+    "bed": [
+     289,
+     397
+    ],
+    "colour": "#914e99",
+    "skills": {
+     "foraging": 4,
+     "cooking": 3,
+     "crafting": 2
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "steady",
+     "curious"
+    ]
+   },
+   {
+    "id": "heronmere_0",
+    "name": "Noll",
+    "pos": [
+     671,
+     529
+    ],
+    "age_years": 49,
+    "bed": [
+     664,
+     529
+    ],
+    "colour": "#987f5b",
+    "skills": {
+     "crafting": 7,
+     "social": 4,
+     "foraging": 4
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "reed_cape",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "curious",
+     "bold"
+    ],
+    "plans": [
+     "loom"
+    ]
+   },
+   {
+    "id": "heronmere_1",
+    "name": "Matilda",
+    "pos": [
+     672,
+     530
+    ],
+    "age_years": 39,
+    "bed": [
+     665,
+     529
+    ],
+    "colour": "#63444a",
+    "skills": {
+     "crafting": 5,
+     "social": 3,
+     "foraging": 2
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "curious",
+     "timid"
+    ]
+   },
+   {
+    "id": "heronmere_2",
+    "name": "Orme",
+    "pos": [
+     673,
+     529
+    ],
+    "age_years": 22,
+    "bed": [
+     680,
+     527
+    ],
+    "colour": "#747859",
+    "skills": {
+     "crafting": 5,
+     "social": 3,
+     "foraging": 3
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "curious",
+     "steady"
+    ]
+   },
+   {
+    "id": "hazeldale_0",
+    "name": "Helewise",
+    "pos": [
+     631,
+     249
+    ],
+    "age_years": 54,
+    "bed": [
+     625,
+     245
+    ],
+    "colour": "#89a553",
+    "skills": {
+     "farming": 6,
+     "animal_handling": 4,
+     "cooking": 4,
+     "foraging": 4
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "hoe",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "steady",
+     "timid"
+    ],
+    "plans": [
+     "granary",
+     "well"
+    ]
+   },
+   {
+    "id": "hazeldale_1",
+    "name": "Rohese",
+    "pos": [
+     632,
+     250
+    ],
+    "age_years": 22,
+    "bed": [
+     626,
+     245
+    ],
+    "colour": "#4c564b",
+    "skills": {
+     "farming": 3,
+     "animal_handling": 2,
+     "cooking": 2,
+     "foraging": 5
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "curious",
+     "timid"
+    ]
+   },
+   {
+    "id": "hazeldale_2",
+    "name": "Loveday",
+    "pos": [
+     633,
+     249
+    ],
+    "age_years": 42,
+    "bed": [
+     639,
+     245
+    ],
+    "colour": "#9fa686",
+    "skills": {
+     "farming": 3,
+     "animal_handling": 2,
+     "cooking": 2,
+     "foraging": 3
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "curious",
+     "caring"
+    ]
+   },
+   {
+    "id": "willowham_0",
+    "name": "Durin",
+    "pos": [
+     87,
+     433
+    ],
+    "age_years": 55,
+    "bed": [
+     95,
+     435
+    ],
+    "colour": "#47a765",
+    "skills": {
+     "smithing": 6,
+     "construction": 6,
+     "crafting": 3,
+     "foraging": 3
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "pickaxe",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "steady",
+     "timid"
+    ],
+    "people": "dwarf",
+    "attributes": {
+     "strength": 13
+    },
+    "plans": [
+     "armoury",
+     "forge",
+     "quarry",
+     "stone_house",
+     "well"
+    ]
+   },
+   {
+    "id": "willowham_1",
+    "name": "Unn",
+    "pos": [
+     88,
+     434
+    ],
+    "age_years": 42,
+    "bed": [
+     96,
+     435
+    ],
+    "colour": "#79a041",
+    "skills": {
+     "smithing": 5,
+     "construction": 4,
+     "crafting": 2,
+     "foraging": 5
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "timid",
+     "curious"
+    ],
+    "people": "dwarf"
+   },
+   {
+    "id": "fernstead_0",
+    "name": "Galathil",
+    "pos": [
+     607,
+     409
+    ],
+    "age_years": 47,
+    "bed": [
+     613,
+     412
+    ],
+    "colour": "#9a4e88",
+    "skills": {
+     "hunting": 6,
+     "ranged": 4,
+     "foraging": 5
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "bow",
+      "qty": 1
+     },
+     {
+      "item": "knife",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "bold",
+     "curious"
+    ],
+    "people": "elf",
+    "attributes": {
+     "dexterity": 13
+    },
+    "plans": [
+     "archery_butts",
+     "smokehouse"
+    ]
+   },
+   {
+    "id": "fernstead_1",
+    "name": "Naeris",
+    "pos": [
+     608,
+     410
+    ],
+    "age_years": 30,
+    "bed": [
+     614,
+     412
+    ],
+    "colour": "#68908f",
+    "skills": {
+     "hunting": 3,
+     "ranged": 2,
+     "foraging": 3
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "bold",
+     "steady"
+    ],
+    "people": "elf",
+    "attributes": {
+     "dexterity": 13
+    }
+   },
+   {
+    "id": "fernstead_2",
+    "name": "Maelis",
+    "pos": [
+     609,
+     409
+    ],
+    "age_years": 26,
+    "bed": [
+     603,
+     404
+    ],
+    "colour": "#44874f",
+    "skills": {
+     "hunting": 4,
+     "ranged": 2,
+     "foraging": 4
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "caring",
+     "curious"
+    ],
+    "people": "elf"
+   },
+   {
+    "id": "rushton_0",
+    "name": "Jenet",
+    "pos": [
+     543,
+     89
+    ],
+    "age_years": 38,
+    "bed": [
+     542,
+     83
+    ],
+    "colour": "#9b8044",
+    "skills": {
+     "social": 7,
+     "crafting": 4,
+     "cooking": 3,
+     "foraging": 5
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "ambitious",
+     "steady"
+    ],
+    "plans": [
+     "storehouse",
+     "workshop"
+    ]
+   },
+   {
+    "id": "rushton_1",
+    "name": "Wenna",
+    "pos": [
+     544,
+     90
+    ],
+    "age_years": 33,
+    "bed": [
+     543,
+     83
+    ],
+    "colour": "#969055",
+    "skills": {
+     "social": 4,
+     "crafting": 3,
+     "cooking": 1,
+     "foraging": 3
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "ambitious",
+     "timid"
+    ]
+   },
+   {
+    "id": "rushton_2",
+    "name": "Sylvi",
+    "pos": [
+     545,
+     89
+    ],
+    "age_years": 25,
+    "bed": [
+     552,
+     89
+    ],
+    "colour": "#847888",
+    "skills": {
+     "social": 5,
+     "crafting": 2,
+     "cooking": 2,
+     "foraging": 5
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 1
+     }
+    ],
+    "traits": [
+     "timid",
+     "steady"
+    ],
+    "people": "elf"
+   },
+   {
+    "id": "stonethorpe_0",
+    "name": "Erevan",
+    "pos": [
+     535,
+     577
+    ],
+    "age_years": 40,
+    "bed": [
+     542,
+     579
+    ],
+    "colour": "#57689c",
+    "skills": {
+     "magic": 5,
+     "medicine": 4,
+     "foraging": 4
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "curious",
+     "ambitious"
+    ],
+    "people": "elf",
+    "attributes": {
+     "willpower": 13
+    },
+    "spells": [
+     "hearthglow",
+     "mend",
+     "glimmer",
+     "firebolt",
+     "witchfyre"
+    ]
+   },
+   {
+    "id": "stonethorpe_1",
+    "name": "Lathil",
+    "pos": [
+     536,
+     578
+    ],
+    "age_years": 35,
+    "bed": [
+     543,
+     579
+    ],
+    "colour": "#447950",
+    "skills": {
+     "magic": 3,
+     "medicine": 2,
+     "foraging": 2
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "caring",
+     "ambitious"
+    ],
+    "people": "elf",
+    "spells": [
+     "hearthglow"
+    ]
+   },
+   {
+    "id": "stonethorpe_2",
+    "name": "Quelith",
+    "pos": [
+     537,
+     577
+    ],
+    "age_years": 28,
+    "bed": [
+     530,
+     573
+    ],
+    "colour": "#557c87",
+    "skills": {
+     "magic": 3,
+     "medicine": 3,
+     "foraging": 2
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "steady",
+     "caring"
+    ],
+    "people": "elf",
+    "attributes": {
+     "willpower": 13
+    }
+   },
+   {
+    "id": "westwick_0",
+    "name": "Throk",
+    "pos": [
+     391,
+     553
+    ],
+    "age_years": 39,
+    "bed": [
+     386,
+     555
+    ],
+    "colour": "#567e54",
+    "skills": {
+     "animal_handling": 7,
+     "farming": 4,
+     "crafting": 3,
+     "foraging": 5
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "caring",
+     "steady"
+    ],
+    "people": "orc",
+    "plans": [
+     "granary"
+    ]
+   },
+   {
+    "id": "westwick_1",
+    "name": "Shagra",
+    "pos": [
+     392,
+     554
+    ],
+    "age_years": 33,
+    "bed": [
+     387,
+     555
+    ],
+    "colour": "#3e4658",
+    "skills": {
+     "animal_handling": 4,
+     "farming": 3,
+     "crafting": 2,
+     "foraging": 4
+    },
+    "kit": [
+     {
+      "item": "peasant_clothes",
+      "qty": 1
+     },
+     {
+      "item": "water",
+      "qty": 2
+     }
+    ],
+    "traits": [
+     "caring",
+     "bold"
+    ],
+    "people": "orc"
+   }
+  ],
+  "bonds": [
+   {
+    "type": "home",
+    "a": "hale",
+    "b": "homestead"
+   },
+   {
+    "type": "home",
+    "a": "tamsin",
+    "b": "homestead"
+   },
+   {
+    "type": "home",
+    "a": "orrin",
+    "b": "brackenford"
+   },
+   {
+    "type": "home",
+    "a": "bree",
+    "b": "brackenford"
+   },
+   {
+    "type": "friend",
+    "a": "hale",
+    "b": "tamsin"
+   },
+   {
+    "type": "friend",
+    "a": "pc",
+    "b": "hale"
+   },
+   {
+    "type": "friend",
+    "a": "orrin",
+    "b": "bree"
+   },
+   {
+    "type": "employer",
+    "a": "orrin",
+    "b": "bree"
+   },
+   {
+    "type": "home",
+    "a": "maud",
+    "b": "hermitage"
+   },
+   {
+    "type": "home",
+    "a": "wynn",
+    "b": "eastmere"
+   },
+   {
+    "type": "home",
+    "a": "aldith",
+    "b": "eastmere"
+   },
+   {
+    "type": "home",
+    "a": "corbin",
+    "b": "eastmere"
+   },
+   {
+    "type": "friend",
+    "a": "wynn",
+    "b": "aldith"
+   },
+   {
+    "type": "parent",
+    "a": "aldith",
+    "b": "corbin"
+   },
+   {
+    "type": "home",
+    "a": "coldthorpe_0",
+    "b": "coldthorpe"
+   },
+   {
+    "type": "home",
+    "a": "coldthorpe_1",
+    "b": "coldthorpe"
+   },
+   {
+    "type": "partner",
+    "a": "coldthorpe_0",
+    "b": "coldthorpe_1"
+   },
+   {
+    "type": "home",
+    "a": "heronmere_0",
+    "b": "heronmere"
+   },
+   {
+    "type": "home",
+    "a": "heronmere_1",
+    "b": "heronmere"
+   },
+   {
+    "type": "home",
+    "a": "heronmere_2",
+    "b": "heronmere"
+   },
+   {
+    "type": "partner",
+    "a": "heronmere_0",
+    "b": "heronmere_1"
+   },
+   {
+    "type": "parent",
+    "a": "heronmere_0",
+    "b": "heronmere_2"
+   },
+   {
+    "type": "home",
+    "a": "hazeldale_0",
+    "b": "hazeldale"
+   },
+   {
+    "type": "home",
+    "a": "hazeldale_1",
+    "b": "hazeldale"
+   },
+   {
+    "type": "home",
+    "a": "hazeldale_2",
+    "b": "hazeldale"
+   },
+   {
+    "type": "friend",
+    "a": "hazeldale_0",
+    "b": "hazeldale_1"
+   },
+   {
+    "type": "friend",
+    "a": "hazeldale_1",
+    "b": "hazeldale_2"
+   },
+   {
+    "type": "home",
+    "a": "willowham_0",
+    "b": "willowham"
+   },
+   {
+    "type": "home",
+    "a": "willowham_1",
+    "b": "willowham"
+   },
+   {
+    "type": "friend",
+    "a": "willowham_0",
+    "b": "willowham_1"
+   },
+   {
+    "type": "home",
+    "a": "fernstead_0",
+    "b": "fernstead"
+   },
+   {
+    "type": "home",
+    "a": "fernstead_1",
+    "b": "fernstead"
+   },
+   {
+    "type": "home",
+    "a": "fernstead_2",
+    "b": "fernstead"
+   },
+   {
+    "type": "friend",
+    "a": "fernstead_0",
+    "b": "fernstead_1"
+   },
+   {
+    "type": "parent",
+    "a": "fernstead_0",
+    "b": "fernstead_2"
+   },
+   {
+    "type": "friend",
+    "a": "fernstead_1",
+    "b": "fernstead_2"
+   },
+   {
+    "type": "home",
+    "a": "rushton_0",
+    "b": "rushton"
+   },
+   {
+    "type": "home",
+    "a": "rushton_1",
+    "b": "rushton"
+   },
+   {
+    "type": "home",
+    "a": "rushton_2",
+    "b": "rushton"
+   },
+   {
+    "type": "friend",
+    "a": "rushton_0",
+    "b": "rushton_1"
+   },
+   {
+    "type": "friend",
+    "a": "rushton_0",
+    "b": "rushton_2"
+   },
+   {
+    "type": "home",
+    "a": "stonethorpe_0",
+    "b": "stonethorpe"
+   },
+   {
+    "type": "home",
+    "a": "stonethorpe_1",
+    "b": "stonethorpe"
+   },
+   {
+    "type": "home",
+    "a": "stonethorpe_2",
+    "b": "stonethorpe"
+   },
+   {
+    "type": "partner",
+    "a": "stonethorpe_0",
+    "b": "stonethorpe_1"
+   },
+   {
+    "type": "friend",
+    "a": "stonethorpe_0",
+    "b": "stonethorpe_2"
+   },
+   {
+    "type": "friend",
+    "a": "stonethorpe_1",
+    "b": "stonethorpe_2"
+   },
+   {
+    "type": "home",
+    "a": "westwick_0",
+    "b": "westwick"
+   },
+   {
+    "type": "home",
+    "a": "westwick_1",
+    "b": "westwick"
+   },
+   {
+    "type": "friend",
+    "a": "westwick_0",
+    "b": "westwick_1"
+   }
+  ],
+  "opinions": [
+   {
+    "from": "hale",
+    "to": "pc",
+    "value": 55
+   },
+   {
+    "from": "pc",
+    "to": "hale",
+    "value": 55
+   },
+   {
+    "from": "tamsin",
+    "to": "pc",
+    "value": 30
+   },
+   {
+    "from": "pc",
+    "to": "tamsin",
+    "value": 30
+   },
+   {
+    "from": "hale",
+    "to": "tamsin",
+    "value": 60
+   },
+   {
+    "from": "tamsin",
+    "to": "hale",
+    "value": 60
+   },
+   {
+    "from": "orrin",
+    "to": "bree",
+    "value": 55
+   },
+   {
+    "from": "bree",
+    "to": "orrin",
+    "value": 55
+   },
+   {
+    "from": "orrin",
+    "to": "pc",
+    "value": 0
+   },
+   {
+    "from": "bree",
+    "to": "pc",
+    "value": 10
+   },
+   {
+    "from": "wynn",
+    "to": "aldith",
+    "value": 55
+   },
+   {
+    "from": "aldith",
+    "to": "wynn",
+    "value": 55
+   },
+   {
+    "from": "aldith",
+    "to": "corbin",
+    "value": 65
+   },
+   {
+    "from": "corbin",
+    "to": "aldith",
+    "value": 60
+   },
+   {
+    "from": "wynn",
+    "to": "corbin",
+    "value": 35
+   },
+   {
+    "from": "corbin",
+    "to": "wynn",
+    "value": 40
+   },
+   {
+    "from": "wynn",
+    "to": "pc",
+    "value": 5
+   },
+   {
+    "from": "aldith",
+    "to": "pc",
+    "value": 0
+   },
+   {
+    "from": "corbin",
+    "to": "pc",
+    "value": 10
+   },
+   {
+    "from": "coldthorpe_0",
+    "to": "coldthorpe_1",
+    "value": 65
+   },
+   {
+    "from": "coldthorpe_1",
+    "to": "coldthorpe_0",
+    "value": 71
+   },
+   {
+    "from": "coldthorpe_0",
+    "to": "pc",
+    "value": 7
+   },
+   {
+    "from": "coldthorpe_1",
+    "to": "pc",
+    "value": 10
+   },
+   {
+    "from": "heronmere_0",
+    "to": "heronmere_1",
+    "value": 66
+   },
+   {
+    "from": "heronmere_1",
+    "to": "heronmere_0",
+    "value": 65
+   },
+   {
+    "from": "heronmere_0",
+    "to": "heronmere_2",
+    "value": 64
+   },
+   {
+    "from": "heronmere_2",
+    "to": "heronmere_0",
+    "value": 59
+   },
+   {
+    "from": "heronmere_1",
+    "to": "heronmere_2",
+    "value": 22
+   },
+   {
+    "from": "heronmere_2",
+    "to": "heronmere_1",
+    "value": 20
+   },
+   {
+    "from": "heronmere_0",
+    "to": "pc",
+    "value": 2
+   },
+   {
+    "from": "heronmere_1",
+    "to": "pc",
+    "value": 2
+   },
+   {
+    "from": "heronmere_2",
+    "to": "pc",
+    "value": 3
+   },
+   {
+    "from": "hazeldale_0",
+    "to": "hazeldale_1",
+    "value": 57
+   },
+   {
+    "from": "hazeldale_1",
+    "to": "hazeldale_0",
+    "value": 56
+   },
+   {
+    "from": "hazeldale_0",
+    "to": "hazeldale_2",
+    "value": 37
+   },
+   {
+    "from": "hazeldale_2",
+    "to": "hazeldale_0",
+    "value": 21
+   },
+   {
+    "from": "hazeldale_1",
+    "to": "hazeldale_2",
+    "value": 47
+   },
+   {
+    "from": "hazeldale_2",
+    "to": "hazeldale_1",
+    "value": 58
+   },
+   {
+    "from": "hazeldale_0",
+    "to": "pc",
+    "value": 5
+   },
+   {
+    "from": "hazeldale_1",
+    "to": "pc",
+    "value": 0
+   },
+   {
+    "from": "hazeldale_2",
+    "to": "pc",
+    "value": 9
+   },
+   {
+    "from": "willowham_0",
+    "to": "willowham_1",
+    "value": 57
+   },
+   {
+    "from": "willowham_1",
+    "to": "willowham_0",
+    "value": 56
+   },
+   {
+    "from": "willowham_0",
+    "to": "pc",
+    "value": 8
+   },
+   {
+    "from": "willowham_1",
+    "to": "pc",
+    "value": 5
+   },
+   {
+    "from": "fernstead_0",
+    "to": "fernstead_1",
+    "value": 61
+   },
+   {
+    "from": "fernstead_1",
+    "to": "fernstead_0",
+    "value": 65
+   },
+   {
+    "from": "fernstead_0",
+    "to": "fernstead_2",
+    "value": 63
+   },
+   {
+    "from": "fernstead_2",
+    "to": "fernstead_0",
+    "value": 58
+   },
+   {
+    "from": "fernstead_1",
+    "to": "fernstead_2",
+    "value": 56
+   },
+   {
+    "from": "fernstead_2",
+    "to": "fernstead_1",
+    "value": 52
+   },
+   {
+    "from": "fernstead_0",
+    "to": "pc",
+    "value": 2
+   },
+   {
+    "from": "fernstead_1",
+    "to": "pc",
+    "value": 3
+   },
+   {
+    "from": "fernstead_2",
+    "to": "pc",
+    "value": 1
+   },
+   {
+    "from": "rushton_0",
+    "to": "rushton_1",
+    "value": 52
+   },
+   {
+    "from": "rushton_1",
+    "to": "rushton_0",
+    "value": 61
+   },
+   {
+    "from": "rushton_0",
+    "to": "rushton_2",
+    "value": 41
+   },
+   {
+    "from": "rushton_2",
+    "to": "rushton_0",
+    "value": 47
+   },
+   {
+    "from": "rushton_1",
+    "to": "rushton_2",
+    "value": 36
+   },
+   {
+    "from": "rushton_2",
+    "to": "rushton_1",
+    "value": 34
+   },
+   {
+    "from": "rushton_0",
+    "to": "pc",
+    "value": 5
+   },
+   {
+    "from": "rushton_1",
+    "to": "pc",
+    "value": 1
+   },
+   {
+    "from": "rushton_2",
+    "to": "pc",
+    "value": 2
+   },
+   {
+    "from": "stonethorpe_0",
+    "to": "stonethorpe_1",
+    "value": 66
+   },
+   {
+    "from": "stonethorpe_1",
+    "to": "stonethorpe_0",
+    "value": 70
+   },
+   {
+    "from": "stonethorpe_0",
+    "to": "stonethorpe_2",
+    "value": 60
+   },
+   {
+    "from": "stonethorpe_2",
+    "to": "stonethorpe_0",
+    "value": 56
+   },
+   {
+    "from": "stonethorpe_1",
+    "to": "stonethorpe_2",
+    "value": 53
+   },
+   {
+    "from": "stonethorpe_2",
+    "to": "stonethorpe_1",
+    "value": 44
+   },
+   {
+    "from": "stonethorpe_0",
+    "to": "pc",
+    "value": 4
+   },
+   {
+    "from": "stonethorpe_1",
+    "to": "pc",
+    "value": 4
+   },
+   {
+    "from": "stonethorpe_2",
+    "to": "pc",
+    "value": 8
+   },
+   {
+    "from": "westwick_0",
+    "to": "westwick_1",
+    "value": 60
+   },
+   {
+    "from": "westwick_1",
+    "to": "westwick_0",
+    "value": 58
+   },
+   {
+    "from": "westwick_0",
+    "to": "pc",
+    "value": 0
+   },
+   {
+    "from": "westwick_1",
+    "to": "pc",
+    "value": 9
+   }
+  ],
+  "stores": [
+   {
+    "at": [
+     46,
+     124
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 24
+     },
+     {
+      "item": "roots",
+      "qty": 10
+     },
+     {
+      "item": "firewood",
+      "qty": 10
+     },
+     {
+      "item": "water",
+      "qty": 8
+     },
+     {
+      "item": "barley_seed",
+      "qty": 8
+     },
+     {
+      "item": "turnip_seed",
+      "qty": 4
+     }
+    ]
+   },
+   {
+    "at": [
+     197,
+     116
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 40
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 20
+     },
+     {
+      "item": "firewood",
+      "qty": 20
+     },
+     {
+      "item": "water",
+      "qty": 10
+     },
+     {
+      "item": "barley_seed",
+      "qty": 8
+     },
+     {
+      "item": "turnip_seed",
+      "qty": 4
+     },
+     {
+      "item": "coin",
+      "qty": 20
+     },
+     {
+      "item": "iron",
+      "qty": 2
+     }
+    ]
+   },
+   {
+    "at": [
+     206,
+     113
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 24
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     77,
+     71
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 30
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 10
+     },
+     {
+      "item": "firewood",
+      "qty": 24
+     },
+     {
+      "item": "water",
+      "qty": 6
+     }
+    ]
+   },
+   {
+    "at": [
+     311,
+     118
+    ],
+    "items": [
+     {
+      "item": "thatch",
+      "qty": 40
+     },
+     {
+      "item": "reed_cape",
+      "qty": 4
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 2
+     },
+     {
+      "item": "dried_berries",
+      "qty": 30
+     },
+     {
+      "item": "water",
+      "qty": 10
+     },
+     {
+      "item": "firewood",
+      "qty": 6
+     },
+     {
+      "item": "coin",
+      "qty": 8
+     },
+     {
+      "item": "flax_seed",
+      "qty": 8
+     },
+     {
+      "item": "drop_spindle",
+      "qty": 2
+     },
+     {
+      "item": "wool",
+      "qty": 6
+     }
+    ]
+   },
+   {
+    "at": [
+     322,
+     119
+    ],
+    "items": [
+     {
+      "item": "dried_mushrooms",
+      "qty": 24
+     },
+     {
+      "item": "roots",
+      "qty": 14
+     },
+     {
+      "item": "barley",
+      "qty": 10
+     },
+     {
+      "item": "water",
+      "qty": 8
+     },
+     {
+      "item": "thatch",
+      "qty": 16
+     },
+     {
+      "item": "hay",
+      "qty": 24
+     },
+     {
+      "item": "firewood",
+      "qty": 4
+     },
+     {
+      "item": "barley_seed",
+      "qty": 8
+     },
+     {
+      "item": "turnip_seed",
+      "qty": 4
+     }
+    ]
+   },
+   {
+    "at": [
+     287,
+     396
+    ],
+    "items": [
+     {
+      "item": "dried_fish",
+      "qty": 16
+     },
+     {
+      "item": "thatch",
+      "qty": 10
+     },
+     {
+      "item": "barley_seed",
+      "qty": 6
+     },
+     {
+      "item": "turnip_seed",
+      "qty": 4
+     },
+     {
+      "item": "dried_berries",
+      "qty": 15
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 14
+     },
+     {
+      "item": "roots",
+      "qty": 1
+     },
+     {
+      "item": "firewood",
+      "qty": 15
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     287,
+     386
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 15
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 12
+     },
+     {
+      "item": "roots",
+      "qty": 3
+     },
+     {
+      "item": "firewood",
+      "qty": 20
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     663,
+     528
+    ],
+    "items": [
+     {
+      "item": "thatch",
+      "qty": 30
+     },
+     {
+      "item": "reed_cape",
+      "qty": 3
+     },
+     {
+      "item": "wool",
+      "qty": 6
+     },
+     {
+      "item": "flax_seed",
+      "qty": 8
+     },
+     {
+      "item": "drop_spindle",
+      "qty": 2
+     },
+     {
+      "item": "coin",
+      "qty": 8
+     },
+     {
+      "item": "hay",
+      "qty": 16
+     },
+     {
+      "item": "dried_berries",
+      "qty": 13
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 18
+     },
+     {
+      "item": "roots",
+      "qty": 14
+     },
+     {
+      "item": "firewood",
+      "qty": 20
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     679,
+     526
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 13
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 14
+     },
+     {
+      "item": "roots",
+      "qty": 18
+     },
+     {
+      "item": "firewood",
+      "qty": 12
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     624,
+     244
+    ],
+    "items": [
+     {
+      "item": "barley",
+      "qty": 12
+     },
+     {
+      "item": "barley_seed",
+      "qty": 10
+     },
+     {
+      "item": "turnip_seed",
+      "qty": 6
+     },
+     {
+      "item": "hay",
+      "qty": 20
+     },
+     {
+      "item": "dried_berries",
+      "qty": 12
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 13
+     },
+     {
+      "item": "roots",
+      "qty": 20
+     },
+     {
+      "item": "firewood",
+      "qty": 15
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     638,
+     244
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 11
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 10
+     },
+     {
+      "item": "roots",
+      "qty": 1
+     },
+     {
+      "item": "firewood",
+      "qty": 9
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     631,
+     252
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 6
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 7
+     },
+     {
+      "item": "roots",
+      "qty": 9
+     },
+     {
+      "item": "firewood",
+      "qty": 17
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     94,
+     434
+    ],
+    "items": [
+     {
+      "item": "iron",
+      "qty": 4
+     },
+     {
+      "item": "iron_ore",
+      "qty": 6
+     },
+     {
+      "item": "charcoal",
+      "qty": 6
+     },
+     {
+      "item": "stone",
+      "qty": 10
+     },
+     {
+      "item": "coin",
+      "qty": 14
+     },
+     {
+      "item": "barley_seed",
+      "qty": 6
+     },
+     {
+      "item": "dried_berries",
+      "qty": 12
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 13
+     },
+     {
+      "item": "roots",
+      "qty": 5
+     },
+     {
+      "item": "firewood",
+      "qty": 20
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     80,
+     434
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 5
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 4
+     },
+     {
+      "item": "roots",
+      "qty": 6
+     },
+     {
+      "item": "firewood",
+      "qty": 19
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     87,
+     426
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 7
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 7
+     },
+     {
+      "item": "roots",
+      "qty": 1
+     },
+     {
+      "item": "firewood",
+      "qty": 16
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     612,
+     411
+    ],
+    "items": [
+     {
+      "item": "dried_meat",
+      "qty": 14
+     },
+     {
+      "item": "hide",
+      "qty": 2
+     },
+     {
+      "item": "rabbit_pelt",
+      "qty": 3
+     },
+     {
+      "item": "poles",
+      "qty": 6
+     },
+     {
+      "item": "dried_berries",
+      "qty": 20
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 18
+     },
+     {
+      "item": "roots",
+      "qty": 7
+     },
+     {
+      "item": "firewood",
+      "qty": 18
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     602,
+     403
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 18
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 22
+     },
+     {
+      "item": "roots",
+      "qty": 5
+     },
+     {
+      "item": "firewood",
+      "qty": 11
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     541,
+     82
+    ],
+    "items": [
+     {
+      "item": "coin",
+      "qty": 30
+     },
+     {
+      "item": "wool_cloak",
+      "qty": 2
+     },
+     {
+      "item": "torch",
+      "qty": 4
+     },
+     {
+      "item": "barley_seed",
+      "qty": 8
+     },
+     {
+      "item": "barley",
+      "qty": 10
+     },
+     {
+      "item": "dried_berries",
+      "qty": 20
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 12
+     },
+     {
+      "item": "roots",
+      "qty": 13
+     },
+     {
+      "item": "firewood",
+      "qty": 18
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     551,
+     88
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 7
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 8
+     },
+     {
+      "item": "roots",
+      "qty": 7
+     },
+     {
+      "item": "firewood",
+      "qty": 12
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     538,
+     91
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 6
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 10
+     },
+     {
+      "item": "roots",
+      "qty": 6
+     },
+     {
+      "item": "firewood",
+      "qty": 18
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     541,
+     578
+    ],
+    "items": [
+     {
+      "item": "dried_mushrooms",
+      "qty": 36
+     },
+     {
+      "item": "berry_cordial",
+      "qty": 3
+     },
+     {
+      "item": "dried_berries",
+      "qty": 12
+     },
+     {
+      "item": "roots",
+      "qty": 13
+     },
+     {
+      "item": "firewood",
+      "qty": 20
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     529,
+     572
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 16
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 18
+     },
+     {
+      "item": "roots",
+      "qty": 11
+     },
+     {
+      "item": "firewood",
+      "qty": 8
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     385,
+     554
+    ],
+    "items": [
+     {
+      "item": "hay",
+      "qty": 30
+     },
+     {
+      "item": "wool",
+      "qty": 4
+     },
+     {
+      "item": "milk",
+      "qty": 4
+     },
+     {
+      "item": "barley_seed",
+      "qty": 6
+     },
+     {
+      "item": "dried_berries",
+      "qty": 14
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 9
+     },
+     {
+      "item": "roots",
+      "qty": 7
+     },
+     {
+      "item": "firewood",
+      "qty": 20
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   },
+   {
+    "at": [
+     397,
+     548
+    ],
+    "items": [
+     {
+      "item": "dried_berries",
+      "qty": 8
+     },
+     {
+      "item": "dried_mushrooms",
+      "qty": 13
+     },
+     {
+      "item": "roots",
+      "qty": 9
+     },
+     {
+      "item": "firewood",
+      "qty": 19
+     },
+     {
+      "item": "water",
+      "qty": 8
+     }
+    ]
+   }
+  ],
+  "livestock": [
+   {
+    "place": "brackenford",
+    "animal": "goat",
+    "qty": 2
+   },
+   {
+    "place": "brackenford",
+    "animal": "hen",
+    "qty": 4
+   },
+   {
+    "place": "eastmere",
+    "animal": "sheep",
+    "qty": 3
+   },
+   {
+    "place": "coldthorpe",
+    "animal": "hen",
+    "qty": 3
+   },
+   {
+    "place": "coldthorpe",
+    "animal": "pig",
+    "qty": 2
+   },
+   {
+    "place": "heronmere",
+    "animal": "sheep",
+    "qty": 3
+   },
+   {
+    "place": "hazeldale",
+    "animal": "goat",
+    "qty": 2
+   },
+   {
+    "place": "hazeldale",
+    "animal": "hen",
+    "qty": 4
+   },
+   {
+    "place": "hazeldale",
+    "animal": "pig",
+    "qty": 3
+   },
+   {
+    "place": "rushton",
+    "animal": "hen",
+    "qty": 3
+   },
+   {
+    "place": "westwick",
+    "animal": "sheep",
+    "qty": 3
+   },
+   {
+    "place": "westwick",
+    "animal": "goat",
+    "qty": 2
+   },
+   {
+    "place": "westwick",
+    "animal": "cow",
+    "qty": 2
+   }
+  ],
+  "gates": [
+   {
+    "id": "east",
+    "pos": [
+     767,
+     510
+    ]
+   },
+   {
+    "id": "south",
+    "pos": [
+     562,
+     639
+    ]
+   }
+  ],
+  "passers_by": {
+   "place": "brackenford",
+   "names": [
+    "Ysolde, a tinker",
+    "Corwen, a drover",
+    "Ilse, a pilgrim",
+    "Edric, a peddler"
+   ],
+   "colour": "#9a8a5a",
+   "skills": {
+    "social": 4,
+    "foraging": 3
+   },
+   "kit": [
+    {
+     "item": "peasant_clothes",
+     "qty": 1
+    },
+    {
+     "item": "water",
+     "qty": 2
+    },
+    {
+     "item": "dried_berries",
+     "qty": 6
+    }
+   ],
+   "seasons": [
+    "spring",
+    "summer"
+   ]
+  },
+  "grown": {
+   "version": 1,
+   "seed": 56,
+   "from": [
+    384,
+    320
+   ],
+   "gates": [
+    {
+     "id": "east",
+     "pos": [
+      383,
+      123
+     ]
+    },
+    {
+     "id": "south",
+     "pos": [
+      44,
+      319
+     ]
+    }
+   ],
+   "avoid": [
+    "Aldith",
+    "An old guardian",
+    "Bree",
+    "Cecily",
+    "Corbin",
+    "Edric",
+    "Garza",
+    "Godwin",
+    "Hale",
+    "Kenna",
+    "Maud",
+    "Merrit",
+    "Orrin",
+    "Pell",
+    "Petronel",
+    "Ranulf",
+    "Simkin",
+    "Tamsin",
+    "Thurstan",
+    "Ulfar",
+    "Wynn",
+    "Yara"
+   ]
+  }
+ }
+}

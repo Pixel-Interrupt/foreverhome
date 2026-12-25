@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "peoples": [
+    {
+      "id": "human", "label": "Human", "plural": "humans", "one": "a human", "adjective": "human",
+      "notes": "The most common people, with no gifts or failings of their own.",
+      "default": true,
+      "weight": 6
+    },
+    {
+      "id": "elf", "label": "Elf", "plural": "elves", "one": "an elf", "adjective": "elven",
+      "notes": "Faster through forest, an eye for foraging and the bow, and a gift for magic. Light eaters, slight, and long-lived.",
+      "weight": 1,
+      "names": ["Aerin", "Caelith", "Elthir", "Faelan", "Ilyra", "Lirien", "Mirel", "Naeris", "Sylvi", "Thalan", "Vaelis", "Yllan", "Aelith", "Alarion", "Amriel", "Arannis", "Caerwyn", "Celeth", "Eiravel", "Elarion", "Elissan", "Erevan", "Faewen", "Galathil", "Iliran", "Ithrael", "Kaelis", "Laerith", "Lathil", "Liraen", "Maelis", "Merethil", "Myrrin", "Naelith", "Nimiel", "Quelith", "Raelis", "Rhovan", "Saelith", "Selwen", "Seranthe", "Sylmar", "Taeral", "Thandril", "Ulathil", "Valerin", "Yrsil", "Ysarel", "Aelar", "Ciliren", "Daeris", "Eluvan", "Fennoth", "Ithilwen", "Larael", "Rillith", "Thaelis", "Bruidge", "Eithne", "Cathal", "Gormlaith", "Aed", "Muirenn", "Ailill", "Brigid", "Conaing", "Deirdre", "Cuiline", "Grainne", "Maeldúin", "Emer", "Fergus", "Finola", "Niall", "Sive", "Donnchad", "Una", "Oisín", "Etain", "Ruadh", "Caireann", "Conall", "Sorcha", "Cormac", "Alva", "Diarmait", "Bebinn", "Domnall", "Blathnat", "Eogan", "Liadan", "Fiachra", "Mugain", "Flann", "Mairenn", "Lorcan", "Niamh", "Murchad", "Dervorgilla", "Muiredach", "Ethlenn", "Ronan", "Fainche", "Senan", "Gelges", "Tadg", "Cacht", "Colum", "Lassar", "Cian", "Morag", "Fintan", "Beathag", "Lugaid", "Ishbel", "Dubthach", "Fenella", "Cellach", "Gruoch", "Ultan", "Bethoc", "Ciaran", "Muirgel", "Cairbre", "Eilidh", "Eochaid", "Catriona", "Angus", "Mor", "Dougal", "Rathnait", "Lachlan", "Ite", "Somerled", "Moninne", "Torcall", "Cranat", "Ferchar", "Ruaidri", "Nechtan", "Talorc", "Feidlimid", "Brocc", "Cuan", "Conn"],
+      "need_rates": { "food": 0.85 },
+      "aptitudes": { "foraging": 1.25, "ranged": 1.25, "magic": 1.2, "hunting": 1.1 },
+      "skills": { "foraging": 1, "ranged": 1 },
+      "attributes": { "dexterity": 2, "strength": -1 },
+      "hp": -1,
+      "lifespan": 1.5,
+      "walk": { "terrain": { "forest": 1.25 } },
+      "skin": "#f2dcc6", "hair": ["#e8dca0", "#d8d0c0", "#b89060", "#f0ead8"]
+    },
+    {
+      "id": "dwarf", "label": "Dwarf", "plural": "dwarves", "one": "a dwarf", "adjective": "dwarven",
+      "notes": "Slower walking, tough, and hard to break; strong, at home at the forge and the building site, cold-hardy, and long-lived.",
+      "weight": 1,
+      "names": ["Bruna", "Dagny", "Durin", "Gudrun", "Hilde", "Hroth", "Ketta", "Orsk", "Thora", "Torvi", "Ulfar", "Varga", "Arnulf", "Asta", "Bera", "Borin", "Brokk", "Dagrun", "Dvalin", "Eitri", "Eydis", "Falk", "Frida", "Geirr", "Grima", "Gunnhild", "Halla", "Hjalmar", "Hrefna", "Ingrid", "Jorunn", "Kari", "Ketil", "Lofn", "Magni", "Njal", "Oddny", "Orvar", "Ragna", "Ranveig", "Runa", "Sigrun", "Snorri", "Solveig", "Stein", "Svala", "Thrain", "Thyra", "Tofa", "Ulla", "Unn", "Vigdis", "Yngvar", "Bersi", "Freydis", "Grettir", "Hallbera", "Orm", "Sigvald", "Thorgrim", "Bruidge", "Eithne", "Cathal", "Gormlaith", "Aed", "Muirenn", "Ailill", "Brigid", "Conaing", "Deirdre", "Cuiline", "Grainne", "Maeldúin", "Emer", "Fergus", "Finola", "Niall", "Sive", "Donnchad", "Una", "Oisín", "Etain", "Ruadh", "Caireann", "Conall", "Sorcha", "Cormac", "Alva", "Diarmait", "Bebinn", "Domnall", "Blathnat", "Eogan", "Liadan", "Fiachra", "Mugain", "Flann", "Mairenn", "Lorcan", "Niamh", "Murchad", "Dervorgilla", "Muiredach", "Ethlenn", "Ronan", "Fainche", "Senan", "Gelges", "Tadg", "Cacht", "Colum", "Lassar", "Cian", "Morag", "Fintan", "Beathag", "Lugaid", "Ishbel", "Dubthach", "Fenella", "Cellach", "Gruoch", "Ultan", "Bethoc", "Ciaran", "Muirgel", "Cairbre", "Eilidh", "Eochaid", "Catriona", "Angus", "Mor", "Dougal", "Rathnait", "Lachlan", "Ite", "Somerled", "Moninne", "Torcall", "Cranat", "Ferchar", "Ruaidri", "Nechtan", "Talorc", "Feidlimid", "Brocc", "Cuan", "Conn"],
+      "need_rates": { "warmth": 0.8 },
+      "aptitudes": { "smithing": 1.25, "construction": 1.2, "crafting": 1.1 },
+      "skills": { "construction": 1, "crafting": 1 },
+      "attributes": { "strength": 1, "willpower": 2 },
+      "hp": 2,
+      "break_mult": 0.75,
+      "lifespan": 1.25,
+      "walk": { "pace": 0.9 },
+      "skin": "#d9a582", "hair": ["#8a4a24", "#5a3a22", "#b0702c", "#9a9a9a"], "beard": true, "short": 2
+    },
+    {
+      "id": "orc", "label": "Orc", "plural": "orcs", "one": "an orc", "adjective": "orcish",
+      "notes": "Strong in a fight hand to hand and on the hunt; beasts take to them, and animal handling comes easily. Big eaters, and quicker to a bad spell.",
+      "weight": 1,
+      "names": ["Agra", "Brug", "Durza", "Ghor", "Gorm", "Krull", "Mog", "Ruka", "Shagra", "Torg", "Uzga", "Yarra", "Azka", "Bagra", "Borgu", "Dagga", "Drogg", "Garza", "Ghash", "Grisha", "Grom", "Hurga", "Karg", "Kazra", "Lugg", "Mazga", "Morga", "Nargul", "Oggra", "Orza", "Rakka", "Rog", "Shura", "Skarr", "Thrak", "Ugra", "Urzog", "Vrok", "Yazga", "Zug", "Zurga", "Brakka", "Hrask", "Grukka", "Murz", "Ulgra", "Bolg", "Gashna", "Krazz", "Muzga", "Rugga", "Throk", "Ushka", "Bruidge", "Eithne", "Cathal", "Gormlaith", "Aed", "Muirenn", "Ailill", "Brigid", "Conaing", "Deirdre", "Cuiline", "Grainne", "Maeldúin", "Emer", "Fergus", "Finola", "Niall", "Sive", "Donnchad", "Una", "Oisín", "Etain", "Ruadh", "Caireann", "Conall", "Sorcha", "Cormac", "Alva", "Diarmait", "Bebinn", "Domnall", "Blathnat", "Eogan", "Liadan", "Fiachra", "Mugain", "Flann", "Mairenn", "Lorcan", "Niamh", "Murchad", "Dervorgilla", "Muiredach", "Ethlenn", "Ronan", "Fainche", "Senan", "Gelges", "Tadg", "Cacht", "Colum", "Lassar", "Cian", "Morag", "Fintan", "Beathag", "Lugaid", "Ishbel", "Dubthach", "Fenella", "Cellach", "Gruoch", "Ultan", "Bethoc", "Ciaran", "Muirgel", "Cairbre", "Eilidh", "Eochaid", "Catriona", "Angus", "Mor", "Dougal", "Rathnait", "Lachlan", "Ite", "Somerled", "Moninne", "Torcall", "Cranat", "Ferchar", "Ruaidri", "Nechtan", "Talorc", "Feidlimid", "Brocc", "Cuan", "Conn"],
+      "need_rates": { "food": 1.15 },
+      "aptitudes": { "melee": 1.25, "hunting": 1.2, "animal_handling": 1.2 },
+      "skills": { "melee": 2, "hunting": 1 },
+      "attributes": { "strength": 2, "willpower": -1 },
+      "hp": 1,
+      "break_mult": 1.2,
+      "tames": 1.5,
+      "skin": "#8a9a6a", "hair": ["#2a2a22", "#3a3028", "#4a4a40"]
+    }
+  ]
+}

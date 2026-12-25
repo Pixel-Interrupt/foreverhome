@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "items": [
+    { "id": "tent", "label": "Tent", "tags": ["camp"], "weight": 5, "stack": 1,
+      "notes": "0.62 (playtest: \"Takes me six hours to put up a lean to and that's pretty much a day gone when I'm trying to be mobile. Linen and poles, and you can carry it around as an item and sleep in it. no fire, have to make a campfire separately.\"): A linen fly over two short poles, rolled up and carried. Pitched where you stand, it is a bed out of the rain; strike it to pack it up again.",
+      "icon": "FH_tent" }
+  ]
+}

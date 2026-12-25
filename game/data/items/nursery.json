@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "sapling",
+      "label": "Sapling",
+      "notes": "0.54: A young tree dug up with its roots. Planted on grass or meadow in spring it grows into woods in about two years; left unplanted it wilts in about a week.",
+      "tags": ["planting"],
+      "weight": 3,
+      "stack": 5,
+      "spoilage": { "fresh_for_hours": 168 },
+      "icon": "FH_sapling"
+    },
+    {
+      "id": "berry_cutting",
+      "label": "Berry cutting",
+      "notes": "0.54: A cane cut from a berry thicket. Planted on grass or meadow in spring it roots into a thicket in about a year; left unplanted it wilts in about a week.",
+      "tags": ["planting"],
+      "weight": 0.2,
+      "stack": 20,
+      "spoilage": { "fresh_for_hours": 168 },
+      "icon": "FH_berry_cutting"
+    },
+    {
+      "id": "fescue_seed",
+      "label": "Fescue seed", "mass": true,
+      "notes": "0.68 (playtest: \"Ability to propagate grass for hay growing... Don't let it spread outside the boundaries of a pen\"): The seed of meadow fescue, the old hay grass, shaken from the heads on a meadow in summer or autumn. Sown inside a pen in spring or autumn it is hay ground in about a season, and it spreads through the pen.",
+      "tags": ["seed"],
+      "weight": 0.1,
+      "stack": 50,
+      "icon": "FH_fescue_seed"
+    }
+  ]
+}

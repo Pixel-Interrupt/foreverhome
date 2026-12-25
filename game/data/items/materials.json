@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "firewood",
+      "label": "Firewood", "mass": true,
+      "tags": [
+        "fuel"
+      ],
+      "weight": 2,
+      "stack": 20,
+      "properties": {
+        "fuel": 1
+      },
+      "icon": "FH_firewood"
+    },
+    {
+      "id": "poles",
+      "label": "Poles", "one": "Pole",
+      "tags": [
+        "material",
+        "timber"
+      ],
+      "weight": 3,
+      "stack": 10,
+      "icon": "FH_poles"
+    },
+    {
+      "id": "thatch",
+      "label": "Thatch", "mass": true,
+      "tags": [
+        "material"
+      ],
+      "weight": 1,
+      "stack": 20,
+      "icon": "FH_thatch"
+    },
+    {
+      "id": "salt",
+      "label": "Salt", "mass": true,
+      "tags": [
+        "material"
+      ],
+      "weight": 0.5,
+      "stack": 20,
+      "notes": "0.77 (systems/salt.gd): A grey crust boiled out of the hard spring water hereabouts. It cures meat and fish to keep a year and more. Sown on a razed village's ground, it salts the earth: nothing grows there and nobody settles it for thirty years.",
+      "icon": "FH_salt"
+    }
+  ]
+}

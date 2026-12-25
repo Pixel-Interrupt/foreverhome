@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "thornwall", "label": "Thornwall",
+      "notes": "A standing tree sung into a living barrier, its limbs knotted together and bristling with thorns. Nobody walks through it, and it gives cover in a fight, as a palisade does.",
+      "footprint": [1, 1],
+      "properties": { "security": 6 }, "cover": 0.25, "climb_rounds": 3,
+      "effects": { "defence": 0.08, "deter": 0.05 } },
+    { "id": "thorn_gate", "label": "Thorn gate",
+      "notes": "Two trunks leaning together over a door of woven boughs. Everyone walks through it but raiders, hostile beasts, and the restless dead, who find it barred.",
+      "footprint": [1, 1],
+      "properties": { "security": 6 }, "gate": true }
+  ]
+}

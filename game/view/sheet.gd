@@ -1,0 +1,2249 @@
+extends Control
+## A sheet over the bottom of the screen: a title, then headings, notes and action
+## buttons (each with an optional line of explanation under it). The controller fills it
+## (the Do list, the pack and storage, the build list); tapping outside closes it.
+
+signal closed
+
+const Palette := preload("res://view/palette.gd")
+const UI := preload("res://view/ui_theme.gd")
+const FoldStyle := preload("res://view/fold_style.gd")   # 0.82: every fold and heading in the game
+const Sound := preload("res://view/sound.gd")
+const Keyboard := preload("res://view/keyboard.gd")   # 0.64: a line typed in sits above the phone's keyboard
+const Pictures := preload("res://view/pictures.gd")   # 0.91: a picture for a row given none (verb_icon)
+
+var _title: Label
+var _rows: VBoxContainer
+var _detail: PanelContainer
+var _detail_title: Label
+var _detail_icon: TextureRect   # 0.43
+var _detail_body: Label
+var _detail_scroll: ScrollContainer   # 0.84: the card's words, scrolled inside it when taller than the room
+var _detail_dragged := false          # (a drag that scrolled the card is not a tap to put it away)
+var _panel: PanelContainer
+var _pinned: VBoxContainer   # 0.62: above the list, not scrolled with it
+var _pinning := false
+
+
+var _insets := Vector2.ZERO
+var _kb_lift := 0.0     # 0.64: how far the panel stands lifted over the keyboard now
+var _kb_cut := 0.0      # ...and how much the list was cut to keep its top on the screen
+
+
+func build(insets: Vector2) -> void:
+	_insets = insets
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UI.make()
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.35)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed:
+			_dim_tapped())
+	add_child(dim)
+	_panel = PanelContainer.new()
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_panel.offset_left = 8
+	_panel.offset_right = -8
+	_panel.offset_bottom = -(8 + insets.y)
+	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_panel)
+	_panel.resized.connect(_place_centred)   # 0.93: a centred card stays centred as it is laid out
+	load("res://view/season_frame.gd").dress(_panel)  # 0.29: the border follows the season
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_panel.add_child(box)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	_title = UI.label("", 18, Palette.HEARTH)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_title)
+	_box = box
+	# The card a long press shows (describe()): above the list, tapped away.
+	_detail = PanelContainer.new()
+	var dsb := UI.frame(Palette.PANEL_HI)
+	dsb.set_content_margin_all(8)
+	dsb.shadow_size = 0
+	_detail.add_theme_stylebox_override("panel", dsb)
+	var dbox := VBoxContainer.new()
+	dbox.add_theme_constant_override("separation", 4)
+	dbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail.add_child(dbox)
+	var dhead := HBoxContainer.new()   # 0.43: the thing's picture beside its name
+	dhead.add_theme_constant_override("separation", 8)
+	dhead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dbox.add_child(dhead)
+	_detail_icon = TextureRect.new()
+	_detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_detail_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_detail_icon.visible = false
+	dhead.add_child(_detail_icon)
+	_detail_title = UI.label("", 15, Palette.HEARTH)
+	_detail_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dhead.add_child(_detail_title)
+	_detail_body = UI.label("", 13, Palette.TEXT)
+	_detail_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# 0.84 (words; the designer: the Character sheet's "Where your nature comes from" card was taller
+	# than the screen, its top out of reach): the words sit in a scroller of their own, as tall as
+	# they need up to the room left on the screen (describe), and scroll inside the card past that
+	_detail_scroll = ScrollContainer.new()
+	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_detail_scroll.scroll_deadzone = 12
+	_detail_scroll.mouse_filter = Control.MOUSE_FILTER_PASS   # (a tap still reaches the card: put away)
+	_detail_scroll.scroll_started.connect(func(): _detail_dragged = true)
+	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL   # 0.87: the words take the card's room (the card is the sheet)
+	_detail_scroll.add_child(_detail_body)
+	dbox.add_child(_detail_scroll)
+	# 0.87 (playtest: "Make Tap to close bigger or a different colour or both"): the way out is an
+	# ember bar at the card's foot, button-sized, its words big and in the parchment's colour (the
+	# whole card still puts it away: the bar is where the thumb looks)
+	_detail_close = PanelContainer.new()
+	var csb := UI.frame(Palette.HEARTH)
+	csb.shadow_size = 0
+	csb.set_content_margin_all(6)
+	_detail_close.add_theme_stylebox_override("panel", csb)
+	_detail_close.custom_minimum_size = Vector2(0, CARD_CLOSE_H)
+	_detail_close.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cwords := UI.label("Tap to close", 18, Palette.PANEL)
+	cwords.add_theme_font_override("font", UI.font(700))
+	cwords.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cwords.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cwords.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_close.add_child(cwords)
+	dbox.add_child(_detail_close)
+	_detail.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				_detail_dragged = false
+			elif _detail_dragged:   # (0.84: the end of a scroll through its words)
+				_detail_dragged = false
+			else:
+				_detail.visible = false)
+	_detail.visible = false
+	_detail.visibility_changed.connect(_card_shown)
+	box.add_child(_detail)
+	_pinned = VBoxContainer.new()   # 0.62: rows that stay put above the list (pin())
+	_pinned.add_theme_constant_override("separation", 6)
+	_pinned.visible = false
+	box.add_child(_pinned)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12  # a drag anywhere on the list scrolls it, even starting on a button
+	scroll.custom_minimum_size = Vector2(0, 120)
+	box.add_child(scroll)
+	_rows = VBoxContainer.new()
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.add_theme_constant_override("separation", 6)
+	scroll.add_child(_rows)
+	_scroll = scroll
+	# 0.28 (playtest: "make popup sheets taller, but shift buttons to the bottom of the sheet"):
+	# Close is under the list, the width of the sheet, where the thumb is.
+	close_button = UI.button("Close", dismiss)
+	close_button.custom_minimum_size = Vector2(0, 48)
+	box.add_child(close_button)
+	# A list of buttons must scroll under the thumb wherever it lands (0.16, playtest: it only
+	# scrolled when the drag began on words). A Button swallows the touch by default, so the
+	# drag never reached the scroller: every button in the list passes the touch on, and
+	# while the list is being dragged their presses are ignored.
+	_rows.child_entered_tree.connect(func(_c): _touchable.call_deferred())
+	scroll.scroll_started.connect(func(): _block_presses(true))
+	scroll.scroll_ended.connect(func(): _block_presses.call_deferred(false))
+	# 0.64 (playtest: "Keyboard obscures name when typing cat name"): a line in the sheet taking the
+	# focus starts the watch on the keyboard (_process, _keyboard_step).
+	if is_inside_tree():
+		_watch_focus()
+	else:
+		tree_entered.connect(_watch_focus, CONNECT_ONE_SHOT)
+	hide()
+
+
+func _watch_focus() -> void:
+	get_viewport().gui_focus_changed.connect(func(c: Control):
+		if c != null and (c is LineEdit or c is TextEdit) and _panel.is_ancestor_of(c):
+			set_process(true))
+
+
+func _touchable() -> void:
+	for b in _rows.find_children("*", "BaseButton", true, false):
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		if not b.has_meta("anchors"):   # 0.53: where a press was, so a redraw keeps it there
+			b.set_meta("anchors", true)
+			b.button_down.connect(_note_press.bind(b))
+		if (_settling and not _guard_off) or _tap_guarded():
+			b.set_block_signals(true)
+
+
+## 0.53 (playtest: "when I'm doing repetitive taps like 'add firewood' the menu moves under my
+## finger and I end up doing something else"): a sheet redrawn by a tap on it (the same sheet,
+## within ANCHOR_MS) keeps its height, and is scrolled so the row tapped is where it was on the
+## screen; presses wait the frame it takes to settle. A different sheet, or one opened afresh,
+## is laid out as ever.
+const ANCHOR_MS := 1500
+const PAD_MOST := 72.0     # 0.55: more padding than this to hold a row in place, and the sheet is laid out afresh
+var _anchor := {}          # {key, y, i, at}: the last press on a row
+var _settling := false
+var _held_h := -1.0        # the list's height to keep on a redraw, or -1
+
+## 0.62.1 (playtest: "Taps on a sheet in its first ~0.5-1 s after opening are ignored (Search the
+## ruin needed a second tap)"): the presses that wait for a redraw to settle waited for the whole
+## of it, fit()'s three to seven frames, and on the phone a redrawn sheet's frames are slow: half
+## a second and more of taps that did nothing. They wait SETTLE_MS at most, by the clock.
+const SETTLE_MS := 200
+var _settle_until := 0
+var _guard_off := false    # the wait is over: presses go through, though the sheet may still be settling
+var _guard_hold := false   # 0.65: the rows will move before the anchor puts them back: presses wait for it, not the clock
+
+
+func _process(_delta: float) -> void:
+	var typing := _keyboard_step()
+	if _settling:
+		if not _guard_off and not _guard_hold and Time.get_ticks_msec() >= _settle_until:
+			_guard_off = true
+			_block_presses(false)
+	elif not typing and _kb_lift == 0.0:
+		set_process(false)
+
+
+## 0.64: while a line in the sheet has the focus, the panel's foot stands on the keyboard's top
+## (`Keyboard.height`, from the phone), its top kept under the top bar by cutting the list, and
+## the line scrolled into view; the keyboard put away, it goes back. True while typing.
+func _keyboard_step() -> bool:
+	var f := Keyboard.typing_in(_panel)
+	var lift := Keyboard.height(get_viewport()) if f != null else 0.0
+	if absf(lift - _kb_lift) < 0.5:
+		return f != null
+	_kb_lift = lift
+	_panel.offset_bottom = -(8.0 + maxf(_insets.y, lift))
+	if lift > 0.0:
+		_over_keyboard.call_deferred(f)
+	elif _kb_cut > 0.0:
+		_scroll.custom_minimum_size.y += _kb_cut
+		_kb_cut = 0.0
+	return f != null
+
+
+func _over_keyboard(f: Control) -> void:
+	await get_tree().process_frame
+	_kb_cut += _on_screen()
+	if is_instance_valid(f) and _scroll.is_ancestor_of(f):
+		_scroll.ensure_control_visible(f)
+
+
+static func _anchor_key(text: String) -> String:
+	var t := text.get_slice(" · ", 0).get_slice("\n", 0)
+	var out := ""
+	for ch in t:
+		if not ch in "0123456789()/%+-×x":
+			out += ch
+	return out.strip_edges()
+
+
+func _note_press(b: BaseButton) -> void:
+	var all := _rows.find_children("*", "BaseButton", true, false)
+	_anchor = {"key": _anchor_key(String(b.get("text") if b.get("text") != null else "")), "row": _row_key(b), "y": b.get_global_rect().position.y,
+			"i": all.find(b), "at": Time.get_ticks_msec()}
+
+
+## 0.60 (playtest: two quick + taps on the Trade sheet's turnips gave a turnip and a thatch): a
+## counter's − and + have no words of their own ("+" keys to nothing), so the redraw anchored the
+## nearest "+" by its place in the list, and the table's pictures appearing above put the row
+## before it there. A button on a row with words is keyed by the row's words too ("Turnip|+").
+static func _row_key(b: BaseButton) -> String:
+	var row = b.get_parent()
+	if row is HBoxContainer:
+		for c in row.get_children():
+			if c is Label:
+				return _anchor_key(String(c.text)) + "|" + String(b.get("text") if b.get("text") != null else "")
+	return ""
+
+
+## The row a redraw puts in the tapped one's place: the same row's button, else the same words,
+## nearest the same place in the list; else nothing.
+func _anchored_button():
+	var all := _rows.find_children("*", "BaseButton", true, false)
+	for by_row in ([true, false] if String(_anchor.get("row", "")) != "" else [false]):
+		var best = null
+		var best_d := 1 << 30
+		for i in all.size():
+			var b = all[i]
+			if b.is_queued_for_deletion() or not b.is_visible_in_tree():
+				continue
+			if by_row:
+				if _row_key(b) != String(_anchor.row):
+					continue
+			elif _anchor_key(String(b.get("text") if b.get("text") != null else "")) != String(_anchor.key):
+				continue
+			var d: int = absi(i - int(_anchor.i))
+			if d < best_d:
+				best = b
+				best_d = d
+		if best != null:
+			return best
+	return null
+
+
+func _block_presses(on: bool) -> void:
+	if not on and _tap_guarded():
+		return   # 0.93: a card just come up: its buttons wait out the guard (`_guard_done`)
+	for b in _rows.find_children("*", "BaseButton", true, false):
+		b.set_block_signals(on)
+		if on and b is BaseButton and b.toggle_mode == false:
+			b.release_focus()
+
+
+var _scroll: ScrollContainer
+
+
+## 0.69.1 (playtest, of the Arena: "Close on a sub-sheet goes to the main map instead of back to
+## Arena Setup. Insanity"): the button under the list, and what it does. "Close" closes, as ever;
+## a sheet that is a page of another sets `back_to` after open(): the button reads "Back" and
+## returns there, and a tap outside the sheet does the same. A sheet that is the root of a place
+## of its own (the Arena) names its way out the same way ("Leave arena"); a tap outside it does
+## nothing then, so only the button leaves. open() puts it back to Close.
+var close_button: Button
+var _back := Callable()
+var _back_on_dim := true
+
+
+func back_to(words: String, act: Callable, on_dim := true) -> void:
+	_back = act
+	_back_on_dim = on_dim
+	close_button.text = words
+
+
+## The button under the list: back where `back_to` says, else Close.
+func dismiss() -> void:
+	if _back.is_valid():
+		Sound.sfx("sheet_close", 0.0, 0.04)
+		_back.call()
+	else:
+		close()
+
+
+func _dim_tapped() -> void:
+	if _detail.visible:   # 0.87: a card up: a tap outside puts the card away, as a tap on it does
+		_detail.visible = false
+		return
+	if centred:
+		return   # 0.93: a card that came up by itself is answered on it (or Close): the walking thumb beside it doesn't put it away
+	if not _back.is_valid():
+		close()
+	elif _back_on_dim:
+		dismiss()
+
+
+signal opened   # (0.24: a building being placed is dropped when any sheet opens)
+
+## 0.93 (the designer: "Faewen offers to teach you hunting" put Accept and Decline over the d-pad, and
+## he hit them turning while walking): a card that comes up by itself (an offer, a petition) is
+## centred on the screen with its foot above the pad (`pad_top`, set by main; never over it), its
+## buttons ignore taps for `guard_ms` after it appears, and a tap beside it does nothing (still modal:
+## answered on it, or Close). Set after open(); open() puts the sheet back at the foot. The same card
+## redrawn (its title's name unchanged, while centred) keeps the guard it had: it isn't new to the thumb.
+## `guard_ms` is a static so the older screen checks, which tap a card the frame it opens, can turn it
+## off (ui_ui093_check holds the guard itself).
+static var guard_ms := 400
+var _card_redraw := false
+const PAD_GAP := 8.0
+var centred := false
+var pad_top: Control = null
+var _guard_until := 0
+var _guard_gen := 0
+
+
+func centre_card() -> void:
+	centred = true
+	min_frac = 0.0   # 0.98: a card is as tall as its words
+	_panel.offset_bottom = _centred_foot(INF) - get_viewport_rect().size.y   # (laid out with all the room above the pad, then centred: `_centre_later`)
+	if is_inside_tree():
+		_centre_later()
+	if _card_redraw or guard_ms <= 0:
+		if _tap_guarded():   # (a redraw inside the guard: its new rows wait out the rest of it)
+			for b in _rows.find_children("*", "BaseButton", true, false) + _pinned.find_children("*", "BaseButton", true, false):
+				b.set_block_signals(true)
+		return
+	_guard_until = Time.get_ticks_msec() + guard_ms
+	_guard_gen += 1
+	var gen := _guard_gen
+	close_button.set_block_signals(true)
+	for b in _rows.find_children("*", "BaseButton", true, false) + _pinned.find_children("*", "BaseButton", true, false):
+		b.set_block_signals(true)
+	if is_inside_tree():
+		get_tree().create_timer(guard_ms / 1000.0).timeout.connect(func(): _guard_done(gen))
+
+
+func _tap_guarded() -> bool:
+	return _guard_until > 0 and Time.get_ticks_msec() < _guard_until
+
+
+func _guard_done(gen: int) -> void:
+	if gen != _guard_gen:
+		return   # (a later card's guard runs on)
+	_guard_until = 0
+	close_button.set_block_signals(false)
+	if not (_settling and not _guard_off) and not _guard_hold:
+		_block_presses(false)
+	for b in _pinned.find_children("*", "BaseButton", true, false):
+		b.set_block_signals(false)
+
+
+## Where a centred card's foot goes: the middle of the screen, or higher if that would reach the pad.
+func _centred_foot(h: float) -> float:
+	var vh: float = get_viewport_rect().size.y
+	var lowest: float = vh - (8.0 + _insets.y)
+	if pad_top != null and is_instance_valid(pad_top) and pad_top.is_visible_in_tree():
+		lowest = minf(lowest, pad_top.get_global_rect().position.y - PAD_GAP)
+	return minf(lowest, (vh + h) * 0.5)
+
+
+func _centre_later() -> void:
+	for k in 4:   # (fit's frames: the panel's height settles, then its foot goes to the middle)
+		await get_tree().process_frame
+		_place_centred()
+
+
+func _place_centred() -> void:
+	if not centred or _panel == null:
+		return
+	var vh: float = get_viewport_rect().size.y
+	var want: float = _centred_foot(_panel.size.y) - vh
+	if absf(_panel.offset_bottom - want) > 0.5:
+		_panel.offset_bottom = want
+
+
+func open(title: String) -> void:
+	# 0.98 (the designer, after the dog's and the Faith sheet came up short: "All full height"): every
+	# sheet opens up to the top bar; a centred card (centre_card) and the quantity picker are sized to
+	# what they say
+	min_frac = 1.0
+	_full_by_default = true
+	fixed_frac = 0.0
+	var was_card := centred and visible and title.get_slice(" · ", 0) == _name
+	_card_redraw = was_card
+	if centred:
+		centred = false
+		_panel.offset_bottom = -(8.0 + maxf(_insets.y, _kb_lift))
+	if not was_card:
+		_guard_until = 0
+		close_button.set_block_signals(false)
+	_back = Callable()
+	_back_on_dim = true
+	close_button.text = "Close"
+	opened.emit()
+	if not visible:
+		Sound.sfx("sheet_open", 0.0, 0.04)
+	# 0.23 (playtest: "make sure it's auto-up-the-top"): a sheet opened afresh, or a different
+	# sheet, starts at its top; the same one redrawn after a tap (taking things one by one
+	# down the pack) stays where the thumb is. The title up to its " · " names the sheet.
+	var name := title.get_slice(" · ", 0)
+	_fresh = not visible or name != _name
+	_name = name
+	_fold = null
+	_pairs = null
+	_detail.visible = false
+	next_info = Callable()
+	next_balance = []
+	next_thumb = {}
+	next_extra = {}
+	next_chips = []
+	terse = false
+	next_icon = null
+	next_gist = ""
+	for p in _held_back:   # (rows a sheet left unflushed: never shown)
+		if is_instance_valid(p[0]) and p[0].get_parent() == null:
+			p[0].free()
+	_held_back.clear()
+	for r in _cant_rows:
+		if is_instance_valid(r) and r.get_parent() == null:
+			r.free()
+	_cant_rows.clear()
+	keep_greyed = false
+	_title.text = title
+	_kb_cut = 0.0   # (0.64: a new sheet's list is its own height)
+	var anchored := not _fresh and not _anchor.is_empty() and Time.get_ticks_msec() - int(_anchor.at) < ANCHOR_MS
+	_held_h = _scroll.custom_minimum_size.y if anchored else -1.0
+	if not anchored:
+		_anchor = {}
+	_settling = anchored
+	_guard_off = false
+	_guard_hold = false
+	if anchored:   # (a sheet redrawn without fit() mustn't be left unpressable)
+		_settle_until = Time.get_ticks_msec() + SETTLE_MS
+		set_process(true)
+		get_tree().create_timer(0.3).timeout.connect(func():
+			if not _guard_hold:
+				_settle_done())
+	_pad_keep = 0.0
+	for c in _rows.get_children():
+		if anchored and c.has_meta("pad_bottom"):
+			_pad_keep += float(c.custom_minimum_size.y)
+		c.queue_free()
+	for c in _pinned.get_children():   # (hidden at once: a pinned Offer may be what was pressed)
+		c.visible = false
+		c.queue_free()
+	_pinned.visible = false
+	_pinning = false
+	show()
+	if _fresh:
+		_scroll.scroll_vertical = 0
+
+
+var _fresh := true
+var _name := ""
+var _fold: VBoxContainer = null          # the fold rows are going into, or null
+static var _open_folds := {}             # "sheet|fold" -> true: folds the player has opened stay open
+
+
+## 0.66.1 (playtest: "if there isn't anything, don't show the Here menu at all"): how many rows
+## `draw` would put on the sheet, drawn into a list of its own and thrown away: the sheet as it
+## stands (its rows, a fold being filled, rows held back, what the next row is to carry) is
+## left exactly as it was.
+func probe(draw: Callable) -> int:
+	var keep := [_rows, _pinned, _fold, _pinning, _held_back, terse, next_icon, next_gist, next_gist_colour,
+			next_info, next_thumb, next_extra, next_balance, next_nav, _pairs, _cant_rows]
+	var list := VBoxContainer.new()
+	var pins := VBoxContainer.new()
+	_rows = list
+	_pinned = pins
+	_fold = null
+	_pairs = null
+	_pinning = false
+	_held_back = []
+	_cant_rows = []
+	terse = true
+	draw.call()
+	_flush_held()
+	var n := list.get_child_count() + pins.get_child_count() + _cant_rows.size()   # (0.91: greyed rows wait for the foot's fold: they count)
+	for r in _cant_rows:
+		if is_instance_valid(r) and r.get_parent() == null:
+			r.free()
+	_rows = keep[0]
+	_pinned = keep[1]
+	_fold = keep[2]
+	_pinning = keep[3]
+	_held_back = keep[4]
+	terse = keep[5]
+	next_icon = keep[6]
+	next_gist = keep[7]
+	next_gist_colour = keep[8]
+	next_info = keep[9]
+	next_thumb = keep[10]
+	next_extra = keep[11]
+	next_balance = keep[12]
+	next_nav = keep[13]
+	_pairs = keep[14]
+	_cant_rows = keep[15]
+	list.free()
+	pins.free()
+	return n
+
+
+## Where the next row goes: the fold being filled, else the pinned rows while pinning, else the sheet.
+func _into() -> Container:
+	if _pairs != null:
+		return _pairs
+	if _fold != null:
+		return _fold
+	return _pinned if _pinning else _rows
+
+
+## 0.62 (playtest: "When trading, pin the 'offer X, ask Y, Z would be pleased/wants more' to the
+## top of the sheet so when I scroll down I can still see it"): between pin(true) and pin(false)
+## rows go above the list, under the title, and stay there while the list scrolls. The panel
+## grows upward from its foot, so a pinned row changing height moves nothing in the list.
+func pin(on: bool) -> void:
+	_flush_held()
+	_pinning = on
+	if on:
+		_pinned.visible = true
+
+
+## A fold (0.23, playtest: "collapse them into a thing I can touch to expand"): the rows added
+## until end_fold() sit under one button and are hidden until it's tapped. `text` should say
+## what and how many ("Can't do yet (7)").
+## 0.82 (the designer: "Collapsible groups must look different from ordinary buttons (a different
+## colour and a sideways › arrow). Never grey text"): the header is FoldStyle's, as every fold in
+## the game is: ember-edged peach, ink words, › closed and ⌄ open at its left (meta "fold", and
+## "fold_open"). Its words are `text` alone (the "+" / "−" it once wore are the arrow now).
+## 0.91 (the designer: "Collapsible groups coloured by type: red = things I can't do; blue = an
+## ordinary group... what I can do on top, can't-do groups at the bottom"): `cant` true makes it a
+## red fold of what can't be done, moved to the foot of the list when the sheet is fitted
+## (`_cant_to_foot`), in the order such folds were begun.
+func begin_fold(text: String, key: String, open_at_first := false, cant := false) -> void:
+	_flush_held()
+	_fold = null
+	_pairs = null
+	var id := "%s|%s" % [_name, key]
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.visible = bool(_open_folds.get(id, open_at_first))   # 0.65: a fold may start open (the Pack's Carried)
+	var b := FoldStyle.header_button(text, box.visible, cant)
+	box.set_meta("fold_box", true)
+	box.set_meta("header", b)
+	if cant:
+		box.set_meta("cant", true)
+		box.set_meta("cant_part", true)
+		b.set_meta("cant_part", true)
+	b.pressed.connect(func():
+		box.visible = not box.visible
+		_open_folds[id] = box.visible
+		FoldStyle.show_open(b, box.visible)
+		fit(_last_frac))
+	_rows.add_child(b)
+	_rows.add_child(box)
+	_fold = box
+
+
+func end_fold() -> void:
+	_flush_held()
+	_fold = null
+	_pairs = null
+
+
+## 0.82 (the designer: "Halve the width of sheet and menu buttons that don't need to be full screen
+## width (two to a row where it fits)"): between begin_pairs() and end_pairs() rows go two to a
+## line, each half the sheet's width (a compact row's room is halved to match).
+var _pairs: GridContainer = null
+
+func begin_pairs() -> void:
+	_flush_held()
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 6)
+	g.mouse_filter = Control.MOUSE_FILTER_PASS
+	g.set_meta("pairs", true)
+	_into().add_child(g)
+	_pairs = g
+
+
+func end_pairs() -> void:
+	_flush_held()
+	_pairs = null
+
+
+var _last_frac := 0.68
+
+
+## Fits the list to its content, up to `max_frac` of the screen (reading screens such as
+## the history ask for more than the Do list does).
+var min_frac := 0.0:   # set by a tabbed sheet after open(); open() clears it
+	set(v):
+		min_frac = v
+		_full_by_default = false
+## 0.98: open() makes every sheet full height; one only so by that default isn't "held tall" (0.92.1's
+## padding at the top on a redraw is for the sheets that ask for their height: tabs, the dog's, a
+## person's): a big change above the tapped row lays it out afresh, no gap at the top (0.55)
+var _full_by_default := false
+var fixed_frac := 0.0   # 0.59: set by hold_height(): the list is this share of the screen, whatever it holds
+
+
+## 0.59 (playtest: "opening Do sometimes lands... a tap meant for a tab hit a row", "Sew a hide
+## cloak" started by accident): the Do sheet's height followed what each tab held (at least half
+## the screen, growing to the top bar), and was set a frame after the sheet showed, at the height
+## of whatever sheet was open last. A tabbed sheet calls this after open(): one height for every
+## tab and every opening, set at once, so its tabs are always where the thumb expects them.
+func hold_height(frac: float) -> void:
+	min_frac = frac
+	fixed_frac = frac
+	if _held_h <= 0.0:
+		_scroll.custom_minimum_size.y = _fixed_px()
+
+
+func _fixed_px() -> float:
+	var vh: float = get_viewport_rect().size.y
+	var ceiling: float = vh * 0.68
+	if top_bar != null and is_instance_valid(top_bar) and top_bar.is_visible_in_tree():
+		# 0.92.1: what isn't the list, from what this sheet's own parts need now (title, tabs, pinned rows,
+		# margins: the minimum sizes are worked out on asking), not the laid-out sizes, which are the last
+		# sheet's until the next frame (a full-height Do opened after the Pack came up 56 px short)
+		var chrome: float = maxf(0.0, _panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y)
+		ceiling = maxf(ceiling, vh + _panel.offset_bottom - top_bar.get_global_rect().end.y - TOP_GAP - chrome)
+	return clampf(vh * fixed_frac, 60.0, ceiling)
+
+## 0.42.1 (playtest: "I'd rather them take up more real estate than scroll, but I want to be
+## able to see the top menu"): every sheet may grow until its top meets the bottom of the
+## HUD's top bar (`top_bar`, set by main); `max_frac` only matters with no top bar known.
+var top_bar: Control = null
+const TOP_GAP := 6.0
+
+## 0.65 (phase 2): the padding a short list was given below its rows to keep a tapped row in place
+## (fit's anchor), carried to the redraw that follows a tap there: without it the new rows can't be
+## scrolled as far as the old, the list jumps back to its top for the two frames the anchor takes to
+## put it back, and a second tap there in those frames lands on the row above (the Pack, once a pile
+## underfoot brings its tabs and the list is too short to scroll on by their height).
+var _pad_keep := 0.0
+
+func fit(max_frac := 0.68) -> void:
+	_flush_held()
+	_cant_to_foot()
+	_last_frac = max_frac
+	if _pad_keep > 0.0 and _settling:
+		var keep_pad := Control.new()
+		keep_pad.custom_minimum_size = Vector2(0, _pad_keep)
+		keep_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		keep_pad.set_meta("pad_bottom", true)
+		_rows.add_child(keep_pad)
+	_pad_keep = 0.0
+	var top := _fresh
+	_fresh = false   # 0.61: the opening's first fit puts it at the top; a later one (a card tapped away) keeps its place
+	if fixed_frac > 0.0 and _held_h <= 0.0:
+		_scroll.custom_minimum_size.y = _fixed_px()   # 0.92.1: the held height with this sheet's tabs and pinned rows in, from its first frame
+	await get_tree().process_frame
+	var want := _rows.get_combined_minimum_size().y
+	var vh: float = get_viewport_rect().size.y
+	var floor_px: float = vh * min_frac   # 0.31+: tabs of one sheet keep one height
+	var ceiling: float = vh * max_frac
+	if top_bar != null and is_instance_valid(top_bar) and top_bar.is_visible_in_tree():
+		var chrome: float = maxf(0.0, maxf(_panel.size.y - _scroll.size.y, _panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y))   # title, tabs, margins: what isn't the list (0.62: and the pinned rows, by what they need if not yet laid out)
+		var room: float = vh + _panel.offset_bottom - top_bar.get_global_rect().end.y - TOP_GAP - chrome
+		ceiling = maxf(ceiling, room)   # (0.62.1 tried "up to the top bar and no further": before layout the chrome is guessed from minimum sizes, over 2000 px for Trade, and the list fell to 60 px; _on_screen cuts what is over, and a settling redraw waits for that cut)
+	var natural: float = clampf(maxf(want, floor_px), 60.0, ceiling) if fixed_frac <= 0.0 else _fixed_px()
+	if _held_h > 0.0:
+		# 0.53: a tap's redraw keeps the sheet's height. 0.62: within the room the pinned rows leave; a
+		# list made shorter from its top is scrolled on by as much in the same frame, so the rows
+		# stay where they were on the screen
+		var keep: float = minf(_held_h, ceiling)
+		if keep < _scroll.size.y - 0.5:
+			var want_s := _scroll.scroll_vertical + int(roundf(_scroll.size.y - keep))
+			_scroll.scroll_vertical = want_s
+			if _scroll.scroll_vertical < want_s:   # 0.65: a short list can't be scrolled on yet: the rows will move for a frame or two, so presses wait for the anchor, however long that takes
+				_guard_hold = true
+				_block_presses(true)
+		_scroll.custom_minimum_size.y = keep
+	else:
+		# 0.99 (fights_fold_scroll; the designer: "When I expand a Fight group in the Fights sheet, it
+		# scrolls down a bit so I have to scroll up to read the fight"): a sheet already up to the top
+		# bar grows no further. It used to grow past the bar for a frame (the rows rising with it),
+		# then `_on_screen` cut it back and scrolled on by as much, as if the rows had stayed: the
+		# header tapped ended 77 px higher on the phone.
+		var grow_to := natural
+		if not top and fixed_frac <= 0.0 and _scroll.size.y > 0.0 and top_bar != null and is_instance_valid(top_bar) and top_bar.is_visible_in_tree():
+			var room_above: float = _panel.get_global_rect().position.y - (top_bar.get_global_rect().end.y + TOP_GAP)
+			grow_to = minf(natural, _scroll.size.y + maxf(0.0, room_above))
+		_scroll.custom_minimum_size.y = grow_to
+	if top:
+		_scroll.scroll_vertical = 0
+	if not _settling:
+		await get_tree().process_frame
+		_on_screen(top)
+	if _settling:
+		await get_tree().process_frame   # (laid out at the kept height)
+		if _on_screen() > 0.0:
+			await get_tree().process_frame   # 0.62.1: laid out again at the cut height (a short list can't be scrolled on by the cut: the rows moved down)
+		var b = _anchored_button() if not _anchor.is_empty() else null
+		if b != null:
+			var moved: float = b.get_global_rect().position.y - float(_anchor.y)
+			var to: float = _scroll.scroll_vertical + moved
+			# 0.55 (playtest: "the menu sheet shunts down and I get a bunch of whitespace at the top"): a
+			# redraw that changed the sheet more than a row's worth isn't a repeated tap: it is laid out
+			# afresh, no padding, its own height.
+			# 0.92.1: not a sheet held at its height (full-height tabs, a fixed share): laid out afresh it
+			# is as tall as before, so the rows would only jump; it is padded at the top instead, as a
+			# short sheet shrinking from its top keeps them (the pile's store, the Take row under the thumb)
+			var held_tall: bool = fixed_frac > 0.0 or (floor_px >= want and not _full_by_default)
+			if to < -PAD_MOST and not held_tall:   # (padding below is out of the way; above, it is a gap at the top)
+				_scroll.custom_minimum_size.y = natural
+				_settle_done()
+				return
+			if to < 0.0:   # rows above it went: the list can't scroll above its top, so it is padded there
+				var pad := Control.new()
+				pad.custom_minimum_size = Vector2(0, maxf(0.0, -to - float(_rows.get_theme_constant("separation"))))
+				pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_rows.add_child(pad)
+				_rows.move_child(pad, 0)
+				to = 0.0
+				await get_tree().process_frame
+			elif to > 0.0:   # rows above it came: scroll them out of sight, padding below if the list is short
+				var short: float = _scroll.size.y + to - _rows.get_combined_minimum_size().y
+				if short > 0.0:
+					var pad := Control.new()
+					pad.custom_minimum_size = Vector2(0, short)
+					pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					pad.set_meta("pad_bottom", true)   # (0.65: carried to the next redraw, `_pad_keep`)
+					_rows.add_child(pad)
+					await get_tree().process_frame
+			for k in 4:   # (the scroll's range catches up with the new rows a frame or so late)
+				_scroll.scroll_vertical = int(roundf(to))
+				await get_tree().process_frame
+				if not is_instance_valid(b) or absf(b.get_global_rect().position.y - float(_anchor.y)) <= 1.0:
+					break
+				to = _scroll.scroll_vertical + (b.get_global_rect().position.y - float(_anchor.y))
+			_anchor["y"] = b.get_global_rect().position.y if is_instance_valid(b) else _anchor.y
+		_settle_done()
+
+
+## 0.62: the panel's top kept on the screen and under the top bar: a list whose height was worked
+## out before the rows over it were laid out (the Trade sheet's pinned rows) is made shorter by as
+## much as the panel is over, scrolled on by as much so the rows stay where they are.
+func _on_screen(at_top := false) -> float:
+	var limit := 0.0
+	if top_bar != null and is_instance_valid(top_bar) and top_bar.is_visible_in_tree():
+		limit = top_bar.get_global_rect().end.y + TOP_GAP
+	var over: float = limit - _panel.get_global_rect().position.y
+	if over > 0.5 and _scroll.custom_minimum_size.y > 60.0:
+		var cut: float = minf(over, _scroll.custom_minimum_size.y - 60.0)
+		_scroll.custom_minimum_size.y -= cut
+		# (0.66.1: a sheet just opened stays at its top: the rows only need keeping in place on a redraw;
+		# the Storage tab, taller than the screen, opened scrolled 30 px down)
+		var want_s := _scroll.scroll_vertical + (0 if at_top and not _settling else int(roundf(cut)))
+		_scroll.scroll_vertical = want_s
+		if _settling and _scroll.scroll_vertical < want_s:   # 0.65: as in fit: the rows will move until the anchor puts them back
+			_guard_hold = true
+			_block_presses(true)
+		return cut
+	return 0.0
+
+
+func _settle_done() -> void:
+	if not _settling and _held_h < 0.0:
+		return
+	_settling = false
+	_held_h = -1.0
+	_guard_hold = false
+	_block_presses(false)
+
+
+## 0.50.3: where the sheet's panel begins, from the top of the screen (the HUD keeps its toast above it).
+func top_edge() -> float:
+	return _panel.get_global_rect().position.y
+
+
+func close() -> void:
+	if visible:
+		Sound.sfx("sheet_close", 0.0, 0.04)
+		hide()
+		closed.emit()
+
+
+## 0.82 (the designer: "Section headings... are normal text size with a thin line under them...
+## Today they're tiny"): FoldStyle's heading, ink at the body's size, a hairline under it.
+func heading(text: String) -> void:
+	_flush_held()
+	_pairs = null
+	var h := FoldStyle.heading(text)
+	h.custom_minimum_size.y = 26
+	_into().add_child(h)
+
+
+## Any control of the caller's own (a row of counters).
+func add(c: Control) -> void:
+	_flush_held()
+	_into().add_child(c)
+
+
+func note(text: String, colour := Palette.MUTED, icon: Texture2D = null, min_lines := 0) -> void:
+	if icon == null:
+		var l := UI.label(text, 13, colour)
+		if min_lines > 0:   # 0.62: a line kept this many rows tall whatever it says (the Trade sheet's verdict)
+			l.custom_minimum_size.y = ceilf(l.get_line_height() * min_lines)
+		_into().add_child(l)
+		return
+	# 0.39: a picture at the start of the line (the chore board's animals and crops, who's there)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_PASS
+	h.add_child(_icon(icon))
+	var l := UI.label(text, 13, colour)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(l)
+	_into().add_child(h)
+
+
+# --- compact rows (0.39, playtest: "a bit more visual and a bit less wordy") -------------------
+
+## A stat on one line: its name, its number, a small bar (`frac` 0..1; below 0, no bar) and a
+## few muted words after; a tap (or a hold) shows `body` in the card at the top. A "›" at the
+## end says there is more. For an attribute, a need, regard, HP, the load carried.
+## 0.78: `trend` 1 / 0 / -1 draws a small arrow after the number (rising, steady, falling; the
+## fonts have no arrows); anything else, none.
+func stat(title: String, value: String, frac: float, sub: String, body: String, bar := Palette.GOOD, colour := Palette.TEXT, trend := NO_TREND) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.custom_minimum_size.y = 44
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	var name_l := UI.label(title, 15, colour)
+	name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_l.custom_minimum_size.x = 96
+	h.add_child(name_l)
+	var v := UI.label(value, 15, colour)
+	v.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.add_theme_font_override("font", UI.font(700))
+	v.custom_minimum_size.x = 40
+	h.add_child(v)
+	if trend != NO_TREND:
+		var tr := Trend.new()
+		tr.way = trend
+		h.add_child(tr)
+	var b := Bar.new()
+	b.frac = frac
+	b.colour = bar
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(b)
+	h.add_child(Chevron.new())
+	var gap := Control.new()   # clear of the scroll bar
+	gap.custom_minimum_size.x = 8
+	h.add_child(gap)
+	box.add_child(h)
+	if not next_chips.is_empty():   # 0.82 (the designer: "use more icons"): chips in place of the words under it
+		var f := _flow(10)
+		for c in next_chips:
+			f.add_child(Rows.chip(c))
+		f.set_meta("stat_chips", true)
+		box.add_child(f)
+		next_chips = []
+	elif sub != "":
+		box.add_child(UI.label(sub, 12, Palette.MUTED))
+	box.set_meta("stat", title)
+	_tap_to(box, func(): describe(title + (" · " + value if value != "" else ""), body))
+	_into().add_child(box)
+
+
+## 0.46 (playtest: "add a visual regard bar so I can see how well liked I am by that person"):
+## a row whose bar runs from -1 (left) through nothing (the middle) to 1 (right), filled from
+## the middle toward `v` in `bar`, with marks at the thresholds in `marks` (fractions, either
+## side). No number on the row: a tap or a hold shows `value` with the words in the card.
+## 0.62 (playtest: "put the number next to the bar somewhere (make it obvious it's not their
+## age)"): `shown`, when given, is what the row says before its bar ("Thinks of you: 25") in
+## place of the bare title; the card's title is still `title · value`.
+func balance(title: String, value: String, v: float, sub: String, body: String, bar: Color, marks := [], shown := "") -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	box.custom_minimum_size.y = 44
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	var name_l := UI.label(shown if shown != "" else title, 15, Palette.TEXT)
+	name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_l.custom_minimum_size.x = 72
+	h.add_child(name_l)
+	var b := Balance.new()
+	b.v = v
+	b.colour = bar
+	b.marks = marks
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(b)
+	h.add_child(Chevron.new())
+	var gap := Control.new()   # clear of the scroll bar
+	gap.custom_minimum_size.x = 8
+	h.add_child(gap)
+	box.add_child(h)
+	if sub != "":
+		box.add_child(UI.label(sub, 12, Palette.MUTED))
+	box.set_meta("stat", title)
+	_tap_to(box, func(): describe(title + (" · " + value if value != "" else ""), body))
+	_into().add_child(box)
+
+
+## Short words in rounded chips, side by side and wrapping (what someone is doing, feeling,
+## would be glad of; what weighs on a mood). Each {text, colour, title, body}: a tap shows
+## title and body; a chip with no body is only words.
+func chips(items: Array) -> void:
+	if items.is_empty():
+		return
+	var flow := _flow(6)
+	for it in items:
+		var c := PanelContainer.new()
+		var colour: Color = it.get("colour", Palette.TEXT)
+		var sb := UI.frame(Palette.PANEL_HI)
+		sb.shadow_size = 0
+		sb.border_color = Palette.BORDER if colour == Palette.TEXT or colour == Palette.MUTED else colour.lightened(0.3)
+		sb.set_content_margin_all(6)
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		sb.set_corner_radius_all(12)
+		c.add_theme_stylebox_override("panel", sb)
+		c.custom_minimum_size.y = 36
+		var l := UI.label(String(it.get("text", "")), 13, colour)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		c.add_child(l)
+		c.set_meta("chip", l.text)
+		var body := String(it.get("body", ""))
+		if body != "":
+			var title := String(it.get("title", it.get("text", "")))
+			_tap_to(c, func(): describe(title, body))
+		else:
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+		flow.add_child(c)
+	_into().add_child(flow)
+
+
+## A muted line ending "›" that opens `body` when tapped: the rules behind a section, kept
+## off the sheet until asked for.
+func more(text: String, title: String, body: String) -> void:
+	var l := UI.label(text.trim_suffix("›").strip_edges() + "  ›", 13, Palette.TEXT)   # (one chevron, whatever the words end with; 0.82: ink, as anything tapped is)
+	l.custom_minimum_size.y = 32
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tap_to(l, func(): describe(title, body))
+	_into().add_child(l)
+
+
+## A tap on any control (not a button): it lets a drag through to scroll the sheet, and a
+## finger that moves is scrolling, not tapping. A hold is the same as a tap.
+func _tap_to(c: Control, act: Callable) -> void:
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
+	for k in c.find_children("*", "Control", true, false):
+		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var state := {"down": false, "at": Vector2.ZERO}
+	c.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				state.down = true
+				state.at = ev.global_position
+			elif state.down:
+				state.down = false
+				act.call()
+		elif ev is InputEventMouseMotion and state.down and ev.global_position.distance_to(state.at) > 12.0:
+			state.down = false)
+
+
+const NO_TREND := 99
+
+## 0.78: a trend arrow (`way` 1 up, -1 down, 0 level), drawn: green up, red down, muted level.
+class Trend extends Control:
+	const Palette := preload("res://view/palette.gd")
+	var way := 0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(14, 14)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func _draw() -> void:
+		var c := Palette.GOOD if way > 0 else (Palette.DANGER if way < 0 else Palette.MUTED)
+		if way == 0:
+			draw_colored_polygon(PackedVector2Array([Vector2(3, 3), Vector2(12, 7), Vector2(3, 11)]), c)
+		elif way > 0:
+			draw_colored_polygon(PackedVector2Array([Vector2(2, 12), Vector2(7, 2), Vector2(12, 12)]), c)
+		else:
+			draw_colored_polygon(PackedVector2Array([Vector2(2, 2), Vector2(12, 2), Vector2(7, 12)]), c)
+
+
+## The "›" at the end of a row that opens: drawn, so it sits on the row's middle.
+class Chevron extends Control:
+	const Palette := preload("res://view/palette.gd")
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(10, 14)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func _draw() -> void:
+		draw_polyline(PackedVector2Array([Vector2(3, 2), Vector2(8, 7), Vector2(3, 12)]), Palette.MUTED, 2.0)
+
+
+## 0.46: a bar from -1 to 1, filled from its middle toward `v`; ticks at `marks` and the middle.
+class Balance extends Control:
+	const Palette := preload("res://view/palette.gd")
+	var v := 0.0
+	var colour := Color.WHITE
+	var marks := []
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(80, 20)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(0, 3), Vector2(size.x, size.y - 6))
+		draw_rect(r, Palette.BORDER)
+		var inner := r.grow(-2.0)
+		draw_rect(inner, Palette.BG.lerp(Palette.BORDER, 0.25))
+		var mid := inner.position.x + inner.size.x * 0.5
+		var to := mid + inner.size.x * 0.5 * clampf(v, -1.0, 1.0)
+		var from := minf(mid, to)
+		var w := absf(to - mid)
+		if w < 2.0 and v != 0.0:   # a sliver still shows which way
+			w = 2.0
+			from = mid if v > 0.0 else mid - 2.0
+		draw_rect(Rect2(from, inner.position.y, w, inner.size.y), colour)
+		for m in marks:
+			for sgn in [-1.0, 1.0]:
+				var x: float = mid + inner.size.x * 0.5 * float(m) * float(sgn)
+				draw_rect(Rect2(x - 1.0, inner.position.y, 2.0, inner.size.y), Color(Palette.BORDER, 0.9))
+		draw_rect(Rect2(mid - 1.0, r.position.y - 3.0, 2.0, r.size.y + 6.0), Palette.TEXT)
+
+
+## A thin bar on parchment: `frac` of it filled (nothing drawn below 0).
+class Bar extends Control:
+	const Palette := preload("res://view/palette.gd")
+	var frac := 0.0
+	var colour := Color.WHITE
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(40, 10)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if frac < 0.0:
+			return
+		draw_rect(Rect2(Vector2.ZERO, size), Palette.BORDER)
+		draw_rect(Rect2(Vector2.ONE, Vector2((size.x - 2.0) * clampf(frac, 0.0, 1.0), size.y - 2.0)), colour)
+
+
+# --- icon rows (0.39, playtest: "icons that I can tap for more info rather than a line of text
+# that says 'wearing a reed cloak'") ---------------------------------------------------------
+
+## One thing in an icon row, a Dictionary:
+##   tex: Texture2D (an item icon, a figure; null draws `abbr`), title, body: what a tap shows,
+##   count: int (×n in the corner when more than one), badge: String (the corner instead:
+##   "d8", "60%"), q: int (its grade: a glow round the frame, green good, blue-violet fine),
+##   armour: int (a shield along the bottom a point), warmth: int (a flame a FLAME_WARMTH),
+##   dim: bool (not to be had now),
+##   tone: Color (the frame; Palette.DANGER for a threat), bg: Color (the well: dark ink
+##   under a spell's pale sigil), abbr: String.
+## A tap (or a hold) shows title and body in the card at the top of the sheet (describe()).
+const THUMB := 50
+const GROUP_INLINE := 4   # a group of more things than this gets a line of its own
+
+func icons(things: Array, word := "", colour := Palette.MUTED) -> void:
+	icon_groups([{"word": word, "things": things, "colour": colour}])
+
+
+## Groups of things, each under a small word ("WEARS · WARMTH +10", "IN HAND"), side by side
+## and wrapping: a group of a few sits beside the next; a long one has a line of its own.
+## A group with no things is left out.
+func icon_groups(groups: Array) -> void:
+	var flow: HFlowContainer = null
+	for g in groups:
+		var things: Array = g.get("things", [])
+		if things.is_empty():
+			continue
+		var word := String(g.get("word", "")).to_upper()
+		var colour: Color = g.get("colour", Palette.MUTED)
+		if things.size() > GROUP_INLINE:
+			flow = null
+			if word != "":
+				_into().add_child(UI.label(word, 11, colour))
+			var wide := _flow(6)
+			for t in things:
+				wide.add_child(_thumb(t))
+			_into().add_child(wide)
+			continue
+		if flow == null:
+			flow = _flow(16)
+			_into().add_child(flow)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 2)
+		box.mouse_filter = Control.MOUSE_FILTER_PASS
+		if word != "":
+			var l := UI.label(word, 11, colour)
+			l.autowrap_mode = TextServer.AUTOWRAP_OFF
+			box.add_child(l)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 6)
+		line.mouse_filter = Control.MOUSE_FILTER_PASS
+		for t in things:
+			line.add_child(_thumb(t))
+		box.add_child(line)
+		flow.add_child(box)
+
+
+## 0.62: groups of things in one line that never wraps, a thumb high whatever it holds (a group
+## with no things shows `empty` in its place), scrolled sideways by a drag when it is wider than
+## the sheet: the Trade sheet's table, pinned over the list, where a second line would push the
+## list down under the thumb.
+func icon_strip(groups: Array, empty := "nothing yet") -> void:
+	var sc := ScrollContainer.new()
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	sc.scroll_deadzone = 12
+	sc.mouse_filter = Control.MOUSE_FILTER_PASS
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 16)
+	line.mouse_filter = Control.MOUSE_FILTER_PASS
+	for g in groups:
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 2)
+		box.mouse_filter = Control.MOUSE_FILTER_PASS
+		var word := UI.label(String(g.get("word", "")).to_upper(), 11, g.get("colour", Palette.MUTED))
+		word.autowrap_mode = TextServer.AUTOWRAP_OFF
+		box.add_child(word)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.custom_minimum_size.y = THUMB
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		var things: Array = g.get("things", [])
+		for t in things:
+			row.add_child(_thumb(t))
+		if things.is_empty():
+			var none := UI.label(empty, 12, Palette.MUTED)
+			none.autowrap_mode = TextServer.AUTOWRAP_OFF
+			none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			none.size_flags_vertical = Control.SIZE_FILL
+			row.add_child(none)
+		box.add_child(row)
+		line.add_child(box)
+	sc.add_child(line)
+	sc.set_meta("strip", true)
+	_into().add_child(sc)
+
+
+func _flow(gap: int) -> HFlowContainer:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", gap)
+	f.add_theme_constant_override("v_separation", 6)
+	f.mouse_filter = Control.MOUSE_FILTER_PASS
+	return f
+
+
+func _thumb(t: Dictionary) -> Button:
+	var b := Thumb.new(t)
+	b.set_meta("thing", String(t.get("title", "")))
+	var title := String(t.get("title", ""))
+	var body := String(t.get("body", ""))
+	var tex: Texture2D = t.get("tex", null)
+	b.pressed.connect(func(): describe(title, body, tex))
+	return b
+
+
+## A thumb-sized well with the thing's picture at a whole-number scale, its count or badge
+## in the corner, a glow round the frame for its grade, shields and flames along the bottom for
+## armour and warmth (0.60, view/gear_marks.gd: they replace the grade's two diamonds and the
+## "a1" / "+10" corners). Drawn once (and again only when pressed): the pictures are the cached
+## textures UI.icon and TileArt keep, the marks two tiny textures made once.
+class Thumb extends Button:
+	const Palette := preload("res://view/palette.gd")
+	const UI := preload("res://view/ui_theme.gd")
+	const Marks := preload("res://view/gear_marks.gd")
+	var thing: Dictionary
+
+	func _init(t: Dictionary) -> void:
+		thing = t
+		custom_minimum_size = Vector2(THUMB, THUMB)
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var empty := StyleBoxEmpty.new()
+		for s in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(s, empty)
+		tooltip_text = ""
+
+	## What this tile draws (Marks.of at its size).
+	func marks() -> Dictionary:
+		return Marks.of(thing, maxf(size.x, THUMB))
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var down := get_draw_mode() == DRAW_PRESSED or get_draw_mode() == DRAW_HOVER_PRESSED
+		var tone: Color = thing.get("tone", Palette.BORDER)
+		var mk := marks()
+		var glow: Array = Marks.GLOW.get(int(mk.glow), [])
+		if not glow.is_empty():   # the halo outside the frame, inside the gap to the next (6)
+			var halo: Color = glow[1]
+			for i in 3:
+				draw_rect(r.grow(3.0 - i), Color(halo, [0.16, 0.32, 0.55][i] + (0.1 if int(mk.glow) == 2 else 0.0)), false, 1.0)
+		draw_rect(r, Palette.BUTTON if down else thing.get("bg", Palette.PANEL_HI))
+		if not glow.is_empty():   # and inside it, soft toward the picture
+			for i in 3:
+				draw_rect(r.grow(-3.5 - i), Color(glow[1], [0.5, 0.28, 0.12][i] + (0.08 if int(mk.glow) == 2 else 0.0)), false, 1.0)
+		draw_rect(r.grow(-1), Palette.HEARTH if down else (glow[0] if not glow.is_empty() else tone), false, 2.0)
+		var fade := Color(1, 1, 1, 0.35) if bool(thing.get("dim", false)) else Color.WHITE
+		var tex: Texture2D = thing.get("tex", null)
+		var font := UI.font(600)
+		if tex != null:
+			var ts := tex.get_size()
+			var k := maxf(1.0, floorf((size.x - 8.0) / maxf(ts.x, ts.y)))
+			if maxf(ts.x, ts.y) * k > size.x - 4.0:   # a big building: shrunk to fit
+				k = (size.x - 4.0) / maxf(ts.x, ts.y)
+			var at := ((size - ts * k) / 2.0).floor()
+			draw_texture_rect(tex, Rect2(at, ts * k), false, fade)
+		else:
+			var a := String(thing.get("abbr", "?"))
+			var fs := UI.px(11)
+			draw_string(font, Vector2(0, size.y / 2.0 + fs * 0.3), a, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(Palette.MUTED, fade.a))
+		var corner := String(thing.get("badge", ""))
+		if corner == "" and int(thing.get("count", 0)) > 1:
+			corner = "×%d" % int(thing.count)
+		if corner != "":
+			var fs := UI.px(11)
+			var pos := Vector2(2, fs * 0.8 + 3.0) if bool(mk.corner_top) else Vector2(2, size.y - 3)
+			draw_string_outline(font, pos, corner, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 5, fs, 4, Palette.PANEL)
+			draw_string(font, pos, corner, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 5, fs, Palette.TEXT)
+		for d in mk.marks:   # shields and flames along the bottom (Marks.of lays them out)
+			draw_texture_rect(Marks.tex(String(d[0])), d[1], false, fade)
+		for pl in mk.plus:
+			var fs := UI.px(9)
+			draw_string_outline(font, pl[1], String(pl[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Palette.PANEL)
+			draw_string(font, pl[1], String(pl[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Palette.TEXT)
+
+
+## An action: a button, and under it why it can't be done (or a detail) if `sub` is set.
+## A disabled action still shows, so the player learns what's missing.
+## 0.27 (playtest: "spell descriptions go off the edge of the screen, maybe touch and hold to
+## show description"): the button's words are cut to the sheet's width, a long detail is
+## cut to SUB_SHORT letters, and holding the button shows all of both in a card at the
+## top of the sheet (tap it away). `more` adds to that card only.
+const SUB_SHORT := 110
+
+func action(text: String, sub: String, enabled: bool, act: Callable, more := "", icon: Texture2D = null) -> Button:
+	var b := UI.button(text, Callable())
+	b.disabled = not enabled
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_text = true
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if icon == null and next_icon != null:   # 0.43: set before action() too
+		icon = next_icon
+	next_icon = null
+	if icon == null:   # 0.91 (the designer: "every action button has an icon")
+		icon = verb_icon(text)
+	if icon != null:
+		button_icon(b, icon)
+	var full := (sub + ("\n\n" + more if more != "" else "")).strip_edges()
+	var gist := next_gist   # 0.61: a line under the title (a craft's gear: what it is, against what's worn)
+	var gist_colour := next_gist_colour
+	next_gist = ""
+	if terse:
+		return _terse_action(b, text, full, enabled, act, gist, gist_colour, sub)
+	var cut := sub.length() > SUB_SHORT
+	# 0.31+ (playtest: "long press does nothing; maybe an indicator if buttons can be long
+	# pressed"): only a button with more to say than it shows can be held, and it wears a
+	# folded corner to say so.
+	if more != "" or cut:
+		var wb: WeakRef = weakref(b)   # (the card keeps the held row in sight; a redraw may free it first)
+		UI.long_press(b, func(): describe(text, full, null, wb.get_ref()), true)   # (0.64: a greyed one too)
+		b.add_child(DogEar.new())
+	b.pressed.connect(func():
+		if not UI.was_long(b) and act.is_valid():
+			act.call())
+	if enabled:
+		_into().add_child(b)
+	else:   # 0.91: never a button that can't be tapped in the open: it waits for a red fold (_flush_held)
+		_held_back.append([b, _into()])
+	# 0.82 (the designer: "Text and info go INSIDE the button, not under it"): the gist and the words
+	# under the title are the button's own lines now (cut short, the rest in the card a hold shows)
+	var lines := []
+	if gist != "":
+		lines.append([gist, Palette.WHY if gist_colour == Palette.DANGER else gist_colour])
+	if sub != "":
+		lines.append([(sub.left(SUB_SHORT).rstrip(" ,;:") + "…") if cut else sub, Palette.NOTE if enabled else Palette.WHY])
+	if not lines.is_empty():
+		inside(b, lines)
+	return b
+
+
+## 0.83.2 (the designer: "Flee/Flee, Defensive/defensive" drawn over one another on the Stance sheet): a
+## row's title in colour `c`. A button with lines inside (`inside`) keeps its own text unseen under
+## the title's label, so its font colour is never the one to set: that drew the text a second time.
+static func tint(b: Button, c: Color) -> void:
+	if b == null:
+		return
+	if b.has_meta("inside"):
+		for face in b.get_children():
+			for l in face.get_children():
+				if l is Label and l.has_meta("inside_title"):
+					l.add_theme_color_override("font_color", c)
+					return
+		return
+	b.add_theme_color_override("font_color", c)
+
+
+## 0.83.3 (the designer: "some of the buttons that are text-heavy have text that runs off the bottom
+## edge"): how tall a label in a button's face draws at width `w`, from the font: one line, or the
+## wrapped lines with the label's own spacing between them (the 0.82 measure left that out, so a
+## sub that wrapped to three lines ran ~6 px past the button's foot: the Stance sheet's Aggressive).
+const INSIDE_SLACK := 2.0
+
+static func label_height(l: Label, w: float) -> float:
+	var f: Font = l.get_theme_font("font")
+	var fs: int = l.get_theme_font_size("font_size")
+	var one: float = f.get_height(fs)
+	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		return one
+	var tall: float = f.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y
+	var lines := maxi(1, roundi(tall / maxf(1.0, one)))
+	return tall + float(lines - 1) * float(l.get_theme_constant("line_spacing"))
+
+
+## 0.82: lines inside a button, under its title: the title drawn by a label of its own (the button's
+## text stays, unseen, for the checks and the card), each line in its colour, wrapping; the button as
+## tall as they need. Meta "inside" on the button: the lines' words.
+static func inside(b: Button, lines: Array) -> void:
+	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
+		b.add_theme_color_override(c, Color(0, 0, 0, 0))
+	var face := VBoxContainer.new()
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	face.offset_left = 10 + ((BUTTON_ICON + 6) if b.icon != null else 0)
+	face.offset_right = -(14 + (NavArrow.W if b.has_meta("nav") else 0))
+	face.offset_top = 5
+	face.offset_bottom = -5
+	face.add_theme_constant_override("separation", 0)
+	face.alignment = BoxContainer.ALIGNMENT_CENTER
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := UI.label(b.text, 16, Palette.TEXT)
+	title.add_theme_font_override("font", UI.font(600))
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.custom_minimum_size.x = 1.0
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.set_meta("inside_title", true)
+	face.add_child(title)
+	var said := PackedStringArray()
+	for ln in lines:
+		var l := UI.label(String(ln[0]), 12, ln[1])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if ln.size() > 2 and bool(ln[2]):   # why it can't be done: one line, cut short (0.62.1)
+			l.autowrap_mode = TextServer.AUTOWRAP_OFF
+			l.clip_text = true
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			l.set_meta("why", true)
+		l.custom_minimum_size.x = 1.0
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.set_meta("inside", true)
+		face.add_child(l)
+		said.append(String(ln[0]))
+	b.set_meta("inside", "\n".join(said))
+	b.add_child(face)
+	# as tall as the lines need at the button's width (worked out from the font, not the labels'
+	# own minimum, which a wrapping label reports for the width it had last: a column of letters
+	# before the first layout)
+	var bw: WeakRef = weakref(b)   # (0.97: held weakly: a sheet redrawn before the deferred call freed them, and a lambda's freed capture logged an error with a backtrace each time on the phone)
+	var fw: WeakRef = weakref(face)
+	var fit := func():   # (0.99: weakly too: a freed row's face resizing as it goes called this with both gone, two errors a row, 860 in a day's play)
+		var bb: Control = bw.get_ref()
+		var ff: Control = fw.get_ref()
+		if bb == null or ff == null:
+			return
+		var w := ff.size.x
+		if w < 40.0:
+			return
+		var h := 10.0 + INSIDE_SLACK
+		for c in ff.get_children():
+			if c is Label and c.visible:
+				h += label_height(c, w)
+		h = maxf(h, Rows.TWO_LINE_H)
+		if absf(bb.custom_minimum_size.y - h) > 1.0:
+			bb.custom_minimum_size.y = h
+	face.resized.connect(fit)
+	# 0.94 (playtest screenshot: "Asking for help" over Talk, its answers a column of letters: "A b A b
+	# S"): rows built while a sheet is redrawn are laid out at a sliver of their width first, and on the
+	# phone the face stayed that sliver. The face is put to the button's own rect whenever the button
+	# changes size, and once more the frame after, rather than trusting the anchors to follow.
+	var left := face.offset_left
+	var right := face.offset_right
+	var span := func():
+		var bb: Control = bw.get_ref()
+		var ff: Control = fw.get_ref()
+		if bb == null or ff == null:
+			return
+		var want := Vector2(maxf(1.0, bb.size.x - left + right), maxf(1.0, bb.size.y - 10.0))
+		if ff.size.distance_to(want) > 0.5 or ff.position.distance_to(Vector2(left, 5.0)) > 0.5:
+			if ff.anchor_right != 0.0 or ff.anchor_bottom != 0.0:   # (0.97: sized by hand from here on, so anchored at its corner: a stretched one logged "non-equal opposite anchors" each time)
+				ff.set_anchors_preset(Control.PRESET_TOP_LEFT, true)
+			ff.position = Vector2(left, 5.0)
+			ff.size = want
+	b.resized.connect(span)
+	# 0.98 (the designer's screenshot: tossing Poppy food put "Give Poppy a name" halfway down the sheet,
+	# its button empty): laid out at a sliver while the sheet was redrawn, a wrapping line wanted 800 px,
+	# the face could be set no shorter, and nothing put it back once the lines had their width (the
+	# button never changed size). Its wants shrinking, it is put to the button again.
+	face.minimum_size_changed.connect(func(): span.call_deferred())
+	span.call_deferred()
+	b.custom_minimum_size.y = Rows.TWO_LINE_H
+
+
+## 0.43 (playtest: "If there's ANY descriptive text, put it in long-press and remove it from
+## the do menu... Make sure anything I can't do is at the bottom"): the Do tabs set `terse`
+## after open(). An action is then its button alone: what it says (and why it can't be done)
+## is in the card a hold shows (a tap too, on one that can't be done: the tap has nothing
+## else to do), marked by the folded corner. One that can't be done waits (`_held_back`)
+## and goes in at the end of its group: before the next heading, fold or control of the
+## caller's own, or the fit. Notes don't end a group. open() clears both.
+var terse := false
+var _held_back: Array = []   # [button, the container it belongs in]
+
+
+## 0.61: set before action(): a short line shown under the row's title even on a terse sheet
+## (cleared once used, and by open()), in `next_gist_colour`.
+var next_gist := ""
+var next_gist_colour := Color(0.66, 0.66, 0.56)
+
+
+func _gist_label(text: String, colour: Color, enabled: bool) -> Label:
+	var l := UI.label(text, 12, colour if enabled else Color(colour, 0.7))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (two lines on a narrow phone rather than clipped)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+
+## 0.62.1 (playtest: a greyed "Cut poles" in the compact Do list "give no reason on the row (pack
+## too full) - only on long press"): a row that can't be done says why under its title, briefly:
+## the reason's first sentence, one line, cut short with an ellipsis (the whole is the card).
+const WHY_MAX := 64
+
+static func short_why(sub: String) -> String:
+	var t := sub.strip_edges().get_slice("\n", 0)
+	var end := t.find(". ")
+	if end > 0:
+		t = t.left(end)
+	t = t.trim_suffix(".")
+	return (t.left(WHY_MAX - 1).rstrip(" ,;:") + "…") if t.length() > WHY_MAX else t
+
+
+func _why_label(text: String) -> Label:
+	var l := UI.label(text, 12, Palette.WHY)   # (0.82: "Red means bad": a reason is umber)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.custom_minimum_size.x = 1.0   # (never wider than the sheet: a long reason is cut, not the sheet widened)
+	l.set_meta("why", true)
+	return l
+
+
+func _terse_action(b: Button, text: String, full: String, enabled: bool, act: Callable, gist := "", gist_colour := Color.WHITE, sub := "") -> Button:
+	var why := short_why(sub) if not enabled and sub != "" else ""
+	if full != "":
+		var wb: WeakRef = weakref(b)   # (the card keeps the held row in sight; a redraw may free it first)
+		if enabled:
+			UI.long_press(b, func(): describe(text, full, null, wb.get_ref()))
+		else:
+			_tap_to(b, func(): describe(text, full, null, wb.get_ref()))
+		b.add_child(DogEar.new())
+	b.pressed.connect(func():
+		if not UI.was_long(b) and act.is_valid():
+			act.call())
+	var row: Control = b
+	if gist != "" or why != "":   # 0.82: the gist and why it can't be done are the button's own lines
+		var lines := []
+		if gist != "":
+			lines.append([gist, Palette.WHY if gist_colour == Palette.DANGER else gist_colour])
+		if why != "":
+			lines.append([why, Palette.WHY, true])
+		inside(b, lines)
+	if enabled:
+		_into().add_child(row)
+	else:
+		_held_back.append([row, _into()])
+	return b
+
+
+## 0.91 (the designer: "Never show a button that can't be tapped: anything I can't do lives in a
+## collapsed group"): the rows held back (greyed: they can't be done) go where they belong only when
+## that is a red fold already (`begin_fold(..., true)`) or the sheet keeps them (`keep_greyed`). Held
+## back in an ordinary fold, they go in a red fold of their own at its foot, unless nothing else is in
+## it, when the fold itself turns red and goes to the foot of the list. Anywhere else (the list, a
+## pinned row, two to a line) they wait in `_cant_rows` for the sheet's own red fold, "Can't do now",
+## at the foot of the list (`_cant_to_foot`, from fit()).
+var _cant_rows: Array = []
+var keep_greyed := false   # set after open(): this sheet's greyed rows stay where they were put
+
+func _flush_held() -> void:
+	var nested := {}
+	var order := []
+	for p in _held_back:
+		if not is_instance_valid(p[0]) or not is_instance_valid(p[1]):
+			continue
+		var into: Node = p[1]
+		if keep_greyed or into.has_meta("cant"):
+			into.add_child(p[0])
+		elif into.has_meta("fold_box"):
+			if not nested.has(into):
+				nested[into] = []
+				order.append(into)
+			nested[into].append(p[0])
+		else:
+			_cant_rows.append(p[0])
+	_held_back.clear()
+	for into in order:
+		var rows: Array = nested[into]
+		if into.get_child_count() == 0 and into.has_meta("header"):   # nothing in it can be done: the fold is red
+			var h: Button = into.get_meta("header")
+			h.set_meta("fold_cant", true)
+			h.set_meta("cant_part", true)
+			into.set_meta("cant", true)
+			into.set_meta("cant_part", true)
+			FoldStyle.show_open(h, into.visible)
+			for r in rows:
+				into.add_child(r)
+			continue
+		var f := FoldStyle.make("Can't do now (%d)" % rows.size(), "", false, Callable(), func(_f): fit(_last_frac), true)
+		FoldStyle.body(f).set_meta("cant", true)
+		for r in rows:
+			FoldStyle.body(f).add_child(r)
+		into.add_child(f)
+
+
+## The red folds to the foot of the list (in the order they were begun), then the sheet's own red
+## fold of the greyed rows from anywhere else, last.
+func _cant_to_foot() -> void:
+	var moving := []
+	for c in _rows.get_children():
+		if c.has_meta("cant_part") and not c.is_queued_for_deletion():
+			moving.append(c)
+	for c in moving:
+		_rows.move_child(c, -1)
+	for c in _rows.get_children():   # (a kept height's padding stays last)
+		if c.has_meta("pad_bottom"):
+			_rows.move_child(c, -1)
+	if _cant_rows.is_empty():
+		return
+	var rows := _cant_rows.duplicate()
+	_cant_rows.clear()
+	begin_fold("Can't do now (%d)" % rows.size(), "cant_here", false, true)
+	for r in rows:
+		if is_instance_valid(r):
+			_fold.add_child(r)
+	end_fold()
+
+
+## 0.91 (the designer: "every action button has an icon"; "if an action needs an icon that doesn't exist,
+## reuse a fitting existing one"): the picture for a row given none, by its first word: the map's and
+## the menu's own pictures (art/stats), the hand at work (`do`) when nothing fits better.
+const VERB_ICONS := {
+	"eat": "food", "feed": "food", "cook": "food", "share": "food",
+	"drink": "water", "fill": "water",
+	"rest": "rest", "sleep": "rest", "nap": "rest", "camp": "rest", "pitch": "rest", "stay": "rest",
+	"talk": "talk", "chat": "talk", "ask": "talk", "call": "talk", "tell": "talk", "say": "talk", "answer": "talk",
+	"accept": "talk", "decline": "talk", "refuse": "talk", "agree": "talk", "invite": "talk", "propose": "talk",
+	"petition": "talk", "challenge": "talk", "apologise": "talk", "calm": "talk", "comfort": "talk", "court": "talk",
+	"teach": "skills", "learn": "skills", "study": "skills", "practise": "skills", "practice": "skills", "train": "skills",
+	"fight": "melee", "attack": "melee", "hunt": "melee", "strike": "melee", "duel": "melee", "raid": "melee", "spar": "melee",
+	"defend": "intent_defensive", "guard": "intent_defensive", "protect": "intent_protect", "ward": "intent_protect",
+	"flee": "intent_flee", "leave": "intent_flee", "go": "intent_flee", "run": "intent_flee", "walk": "intent_flee",
+	"head": "intent_flee", "turn": "intent_flee", "set": "intent_flee", "sail": "intent_flee", "board": "intent_flee",
+	"build": "tool", "raise": "tool", "dig": "tool", "lay": "tool", "pave": "tool", "repair": "tool", "make": "tool",
+	"craft": "tool", "work": "tool", "dismantle": "tool", "unmake": "tool", "help": "tool", "finish": "tool",
+	"heal": "heal", "treat": "heal", "mend": "heal", "tend": "heal", "nurse": "heal", "care": "heal",
+	"light": "light", "douse": "light", "stoke": "light",
+	"follow": "band", "lead": "band", "send": "band", "order": "band", "join": "band", "found": "band", "gather": "band",
+	"stop": "time", "wait": "time", "skip": "time", "cancel": "time",
+	"pack": "pack", "store": "pack", "take": "pack", "drop": "pack", "give": "pack", "gift": "pack", "trade": "pack",
+	"offer": "pack", "sell": "pack", "buy": "pack", "put": "pack", "equip": "pack", "unequip": "pack", "carry": "pack",
+	"pay": "pack", "barter": "pack", "swap": "pack",
+	"pray": "purpose", "worship": "purpose", "follow_god": "purpose", "dream": "purpose",
+	"read": "story", "write": "story", "remember": "story", "name": "story",
+	"see": "people", "meet": "people", "visit": "people", "welcome": "people", "take_in": "people",
+	# 0.99 (spade_icon: "the spade is overused"): rows whose first word fell to the spade where it
+	# meant nothing, given the existing picture that fits
+	"back": "intent_flee", "their": "story", "rename": "story", "family": "people", "arrive": "newcomer",
+	"wake": "rest", "rouse": "effects", "bury": "grave", "fights": "stance", "mood": "mood", "injuries": "hurt",
+	"map": "realm", "place": "realm", "steal": "pack", "pick": "pack", "hand": "pack", "toss": "food", "slaughter": "food",
+	"confront": "talk", "chores": "tool", "clear": "tool", "settle": "safety", "burn": "need_warmth", "raze": "need_warmth",
+	"coat": "hurt", "poison": "hurt", "not": "time", "never": "time", "apprentice": "skills",
+}
+
+static func verb_icon(text: String) -> Texture2D:
+	var w := text.strip_edges().get_slice(" ", 0).to_lower().trim_suffix(":").trim_suffix(",")
+	return Pictures.stat(String(VERB_ICONS.get(w, "do")))
+
+
+## The card at the top of the sheet: a thing's whole description. A tap puts it away.
+## 0.43: with `icon`, the thing's picture beside its name (as a row draws it).
+## 0.61 (playtest: holding a row far down the Build tab threw the list back to its top): the
+## card is above the list, so the list keeps its place; `from`, the row held, is kept in sight
+## as the list shortens to make room for the card.
+## 0.69.1: a consequential choice, done only on a second tap (Rows.sure_press: the first shows
+## "<words>? Tap again", in red). As action() and compact(), but `act` waits for the second tap.
+func sure_action(text: String, sub: String, enabled: bool, act: Callable, more := "", icon: Texture2D = null) -> Button:
+	var hold := {}
+	var b := action(text, sub, enabled, func(): Rows.sure_press(hold.get("b"), act), more, icon)
+	hold["b"] = b
+	b.set_meta("sure", true)
+	return b
+
+
+func sure_compact(spec: Dictionary) -> Button:
+	var hold := {}
+	var act: Callable = spec.get("act", Callable())
+	var s2 := spec.duplicate()
+	s2["act"] = func(): Rows.sure_press(hold.get("b"), act)
+	var b := compact(s2)
+	hold["b"] = b
+	b.set_meta("sure", true)
+	return b
+
+
+## 0.87 (playtest: "If I tap and hold a button for help text, it shunts the sheet down a bit and still
+## presents the craft cast build buttons which is weird. And it still displays close which is confusing
+## because it closes the sheet, not the help text... don't resize the sheet. Make the help text page the
+## size of the entire sheet even if the text isn't that big, hide the here/craft/cast/build buttons, and
+## hide the close button"): the card a long press shows is the whole sheet while it is up. The sheet keeps
+## its height and place; its title, tabs and pinned rows, the list and Close are hidden (`_card_shown`) and
+## the card fills what they took, its words scrolling inside it when they are taller. Put away (a tap on
+## it, its "Tap to close" bar, a tap outside, or the sheet redrawn), everything comes back as it was,
+## the list scrolled where it was. `from` (the row held) is kept for the callers; the list doesn't move.
+const CARD_CLOSE_H := 48.0
+var _box: VBoxContainer
+var _detail_close: PanelContainer
+var _card_hid: Array = []      # what the card hid: put back when it goes
+var _card_scroll := 0          # where the list was scrolled
+
+func describe(title: String, body: String, icon: Texture2D = null, from: Control = null) -> void:
+	_detail_title.text = title
+	_detail_icon.visible = icon != null
+	if icon != null:
+		var shown := _icon(icon)
+		_detail_icon.texture = shown.texture
+		_detail_icon.expand_mode = shown.expand_mode
+		_detail_icon.stretch_mode = shown.stretch_mode
+		_detail_icon.custom_minimum_size = shown.custom_minimum_size
+		shown.free()
+	_detail_body.text = body
+	_detail_dragged = false
+	_detail_scroll.scroll_vertical = 0
+	if _detail.visible:
+		_card_fill()   # (a card over a card: the same room)
+	else:
+		_detail.visible = true   # (_card_shown lays the sheet out round it)
+	Sound.sfx("sheet_open", 0.0, 0.04)
+
+
+## The sheet's parts the card hides while it is up (in the panel's order).
+func _card_parts() -> Array:
+	return [_title.get_parent(), _pinned, _scroll, close_button]
+
+
+func _card_shown() -> void:
+	if _detail.visible:
+		if not _card_hid.is_empty():
+			return
+		# the sheet as it stands on the screen, before anything is hidden (its laid-out height: the
+		# box's minimum now counts the card itself and the list's held height on top of each other)
+		var h := _box.size.y
+		if h <= 0.0:   # (never laid out yet: what it asks for, less the card)
+			h = _box.get_combined_minimum_size().y - _detail.get_combined_minimum_size().y
+		_card_scroll = _scroll.scroll_vertical
+		for c in _card_parts():
+			if c.visible:
+				_card_hid.append(c)
+				c.visible = false
+		_detail.custom_minimum_size.y = h
+		_card_fill()
+	else:
+		_detail.custom_minimum_size.y = 0.0
+		_detail_scroll.custom_minimum_size.y = 0.0
+		for c in _card_hid:
+			if is_instance_valid(c):
+				c.visible = true
+		var had := not _card_hid.is_empty()
+		_card_hid.clear()
+		if had:
+			_scroll.scroll_vertical = _card_scroll
+			_put_scroll_back.call_deferred(_card_scroll)   # (the list's range comes back a frame late)
+
+
+func _put_scroll_back(v: int) -> void:
+	if not _detail.visible and is_instance_valid(_scroll):
+		_scroll.scroll_vertical = v
+
+
+## The words' scroller takes what the card's height leaves after its head and its bar.
+func _card_fill() -> void:
+	var dbox: VBoxContainer = _detail_scroll.get_parent()
+	var gap := float(dbox.get_theme_constant("separation"))
+	var dsb: StyleBox = _detail.get_theme_stylebox("panel")
+	var frame: float = dsb.get_margin(SIDE_TOP) + dsb.get_margin(SIDE_BOTTOM) if dsb != null else 16.0
+	var w: float = maxf(120.0, (_box.size.x if _box.size.x > 0.0 else get_viewport_rect().size.x - 40.0) - 16.0)
+	var head: float = label_height(_detail_title, w - (_detail_icon.custom_minimum_size.x + 8.0 if _detail_icon.visible else 0.0))
+	if _detail_icon.visible:
+		head = maxf(head, _detail_icon.custom_minimum_size.y)
+	# (a little under: the words' scroller fills the rest, and a head measured short never makes the sheet taller)
+	_detail_scroll.custom_minimum_size.y = maxf(24.0, _detail.custom_minimum_size.y - frame - head - CARD_CLOSE_H - 2.0 * gap - 8.0)
+
+
+## A line with a "−" and a "+" at its end (the Trade sheet: how many of an item are on the
+## table). Either button can be disabled when there's nothing more to add or take back.
+var next_icon: Texture2D = null   # set before counter() or action(): the row's picture (cleared once used, and by open())
+
+
+## 0.62 (playtest: "When I'm adding items to trade, the sheet sometimes still bounces around a bit
+## making it difficult to tap things. Holding down the button next to items in trade should
+## offer/ask all of them"): with `count` (0 or more), how many are on the table is a number of its
+## own between − and +, a fixed width, so a tap changes no words on the row and the row never
+## changes its height (the label had " · offering 3" added, and wrapped to a second or third line
+## on a long name: every row under it moved). `minus_all` and `plus_all`, held: all of it.
+## A counter's row is at least COUNTER_H tall whatever its words, the buttons centred on it.
+const COUNTER_H := 48.0
+
+func counter(text: String, minus_on: bool, plus_on: bool, minus: Callable, plus: Callable, colour := Palette.TEXT, count := -1, minus_all := Callable(), plus_all := Callable()) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.custom_minimum_size.y = COUNTER_H
+	if next_icon != null:
+		h.add_child(_icon(next_icon))
+		next_icon = null
+	var l := UI.label(text, 14, colour)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(l)
+	var specs := [["−", minus, minus_on, minus_all], ["+", plus, plus_on, plus_all]]
+	for i in specs.size():
+		var spec: Array = specs[i]
+		var b := UI.button(spec[0], Callable(), 52)
+		b.custom_minimum_size.y = 44
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.disabled = not spec[2]
+		var act: Callable = spec[1]
+		var all: Callable = spec[3]
+		if all.is_valid():
+			UI.long_press(b, all)
+			b.pressed.connect(func():
+				if not UI.was_long(b):
+					act.call())
+		else:
+			b.pressed.connect(act)
+		h.add_child(b)
+		if i == 0 and count >= 0:
+			var n := UI.label(str(count) if count > 0 else "", 15, Palette.GOOD)
+			n.add_theme_font_override("font", UI.font(700))
+			n.autowrap_mode = TextServer.AUTOWRAP_OFF
+			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			n.custom_minimum_size.x = 30
+			n.set_meta("count", count)
+			h.add_child(n)
+	_into().add_child(h)
+	return h
+
+
+## 0.87 (playtest: "Trade screen with Bree in hearthfold is super laggy"): a counter row put right
+## where it stands (its words, colour, count and which of − and + may be pressed), so one tap
+## needn't build every row of a long list again.
+func set_counter(h: HBoxContainer, text: String, minus_on: bool, plus_on: bool, colour := Palette.TEXT, count := -1) -> void:
+	if h == null or not is_instance_valid(h) or h.is_queued_for_deletion():
+		return
+	var words_done := false
+	for c in h.get_children():
+		if c is Label and c.has_meta("count"):
+			c.text = str(count) if count > 0 else ""
+			c.set_meta("count", count)
+		elif c is Label and not words_done:
+			c.text = text
+			c.add_theme_color_override("font_color", colour)
+			words_done = true
+		elif c is Button and c.text == "−":
+			c.disabled = not minus_on
+		elif c is Button and c.text == "+":
+			c.disabled = not plus_on
+
+
+## 0.87: the pinned rows drawn again by `draw` (what pin(true) .. pin(false) put there), the list
+## below left as it is.
+func repin(draw: Callable) -> void:
+	_flush_held()
+	for c in _pinned.get_children():
+		c.visible = false
+		_pinned.remove_child(c)
+		c.queue_free()
+	pin(true)
+	draw.call()
+	pin(false)
+	_flush_held()
+
+
+## A line with a button at its end (pack rows: "Berries x6 · fresh  [Store]").
+func row(text: String, button_text: String, act: Callable, colour := Palette.TEXT, long_act := Callable(), icon: Texture2D = null) -> Button:
+	var b: Button = null   # (0.62.1: returned, so a caller can grey it)
+	var h := HBoxContainer.new()
+	var thumb := next_thumb
+	next_thumb = {}
+	if not thumb.is_empty():   # 0.65: a piece of gear as the gear strip draws it (its grade's glow, armour and warmth marks)
+		var t: Button = _thumb(thumb)   # (its card, as the strip's: the exact numbers first, then what it is)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var tt := String(thumb.get("title", ""))
+		var tb := String(thumb.get("body", ""))
+		var tx: Texture2D = thumb.get("tex", null)
+		_tap_to(t, func(): describe(tt, tb, tx))   # (a touch that isn't a click reaches it as an icon's does)
+		h.add_child(t)
+	elif icon != null:
+		h.add_child(_icon(icon))
+	var l := UI.label(text, 14, colour)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if next_balance.is_empty():
+		h.add_child(l)
+	else:   # 0.62: a tiny bar under the words (Talk's people: how well each thinks of you)
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 2)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		words.mouse_filter = Control.MOUSE_FILTER_PASS
+		words.add_child(l)
+		var tiny := Balance.new()
+		tiny.v = float(next_balance[0])
+		tiny.colour = next_balance[1]
+		tiny.marks = next_balance[2] if next_balance.size() > 2 else []
+		tiny.custom_minimum_size = Vector2(TINY_BAR_W, 14)
+		tiny.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		tiny.set_meta("regard_bar", tiny.v)
+		words.add_child(tiny)
+		h.add_child(words)
+		next_balance = []
+	var row_chips := next_chips   # 0.68: chips after the words (the pouch's [coin] 43/60)
+	next_chips = []
+	if not row_chips.is_empty():
+		var cl := HBoxContainer.new()
+		cl.add_theme_constant_override("separation", 8)
+		cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for c in row_chips:
+			cl.add_child(Rows.chip(c))
+		cl.set_meta("row_chips", true)
+		h.add_child(cl)
+	if next_info.is_valid():  # 0.27: hold the words (not the button) to read about the thing
+		# 0.43 (playtest: "need to be able to tap items in my inventory and get a popup with a
+		# description"): a tap on the words or the picture opens the card (a hold still does);
+		# the button at the end keeps its own tap (store, take, drop) and its hold (how many).
+		var info := next_info
+		next_info = Callable()
+		_tap_to(l, info)
+		if icon != null and thumb.is_empty():
+			_tap_to(h.get_child(0), info)
+	var extra := next_extra
+	next_extra = {}
+	if not extra.is_empty():   # 0.65: a second button before the row's own (the Pack's Equip / Unequip)
+		var eb := UI.button(String(extra.text), Callable(), 76)
+		eb.custom_minimum_size.y = 44
+		eb.disabled = not bool(extra.get("enabled", true))
+		var eact: Callable = extra.get("act", Callable())
+		eb.pressed.connect(func():
+			if eact.is_valid():
+				eact.call())
+		eb.set_meta("extra", String(extra.text))
+		h.add_child(eb)
+	if button_text != "":
+		b = UI.button(button_text, Callable(), 76)
+		b.custom_minimum_size.y = 44
+		if long_act.is_valid():
+			UI.long_press(b, long_act)
+			b.pressed.connect(func():
+				if not UI.was_long(b):
+					act.call())
+		else:
+			b.pressed.connect(act)
+		if next_nav:
+			style_nav(b)
+		h.add_child(b)
+	next_nav = false
+	_into().add_child(h)
+	return b
+
+
+var next_info := Callable()   # set before row(): what a tap on the row's words or picture shows (cleared once used)
+var next_thumb: Dictionary = {}   # 0.65: set before row(): a thing (as icon rows take one) drawn as its thumb in place of the icon (cleared once used)
+var next_extra: Dictionary = {}   # 0.65: set before row(): {text, act, enabled}: a button before the row's own (cleared once used)
+var next_chips: Array = []   # 0.68: set before row(): chips (view/rows.gd) after its words (cleared once used, and by open())
+var next_balance: Array = []   # 0.62: set before row(): [v -1..1, colour, marks]: a tiny balance bar under its words (cleared once used, and by open())
+const TINY_BAR_W := 96.0
+var next_nav := false         # 0.51.1: set before row(): its button opens a page ("Talk", "Story"), drawn as nav() draws one
+
+
+## 0.51.1 (playtest: "Sometimes when I'm in the Do menu I'm not sure if I'm doing something or
+## navigating somewhere"): a button that opens another page rather than doing a thing. The
+## ones that do are honeyed wood, standing proud; one that goes somewhere is parchment, flat,
+## with a › at its right end.
+func nav(text: String, sub: String, enabled: bool, act: Callable, more := "", icon: Texture2D = null) -> Button:
+	var b := action(text, sub, enabled, act, more, icon)
+	style_nav(b)
+	return b
+
+
+static func style_nav(b: Button) -> void:
+	b.set_meta("nav", true)
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Palette.HEARTH if state == "pressed" else (Palette.PANEL_HI if state == "disabled" else Palette.PANEL)
+		sb.border_color = Palette.BUTTON_BORDER if state != "disabled" else Palette.BORDER
+		sb.set_border_width_all(2)   # flat: no proud bottom edge
+		sb.set_corner_radius_all(4)
+		sb.set_content_margin_all(8)
+		sb.content_margin_right = 8 + NavArrow.W
+		sb.anti_aliasing = false
+		b.add_theme_stylebox_override(state, sb)
+	b.add_child(NavArrow.new())
+	if b.has_meta("inside"):   # 0.82: lines inside it stop short of the arrow
+		for c in b.get_children():
+			if c is VBoxContainer:
+				c.offset_right = -(14 + NavArrow.W)
+
+
+## The › at the right end of a button that goes somewhere (0.51.1).
+class NavArrow extends Control:
+	const Palette := preload("res://view/palette.gd")
+	const W := 22.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)   # the button's whole height, however it's sized
+		offset_left = -W
+		offset_right = 0
+		resized.connect(queue_redraw)
+		var b := get_parent() as Button
+		if b != null:
+			b.button_down.connect(queue_redraw)
+			b.button_up.connect(queue_redraw)
+
+	func _draw() -> void:
+		var b := get_parent() as Button
+		var c: Color = Palette.MUTED if b != null and b.disabled else (Palette.PANEL if b != null and b.button_pressed else Palette.TEXT)
+		var mid := size.y * 0.5
+		var x := W * 0.5 - 2.0
+		draw_polyline(PackedVector2Array([Vector2(x - 3, mid - 7), Vector2(x + 4, mid), Vector2(x - 3, mid + 7)]), c, 3.0)
+
+
+## 0.43 (playtest: "add small icons inside the existing buttons to the left of the text so
+## it's easier to find things"): a picture inside a button, left of its words, at most
+## BUTTON_ICON px (a 16 px glyph or figure doubled, an item icon or a building shrunk to
+## it), drawn without smoothing and faded with the button when it's greyed. The texture
+## given is kept as the button's meta "icon_of" (what the checks look at).
+const BUTTON_ICON := 32
+
+static func button_icon(b: Button, tex: Texture2D) -> void:
+	b.set_meta("icon_of", tex)
+	var ts := tex.get_size()
+	var m := maxf(ts.x, ts.y)
+	if m * 2.0 <= BUTTON_ICON:   # small: doubled by whole pixels, once
+		var key := "%d:x2" % tex.get_instance_id()
+		if not _scaled.has(key):
+			var img := tex.get_image()
+			img.resize(int(ts.x) * 2, int(ts.y) * 2, Image.INTERPOLATE_NEAREST)
+			_scaled[key] = ImageTexture.create_from_image(img)
+		tex = _scaled[key]
+	b.icon = tex
+	b.expand_icon = false
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.add_theme_constant_override("icon_max_width", BUTTON_ICON)
+	b.add_theme_constant_override("h_separation", 8)
+	b.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.4))
+
+
+## A row's picture: an item icon (34 px) as it is, a 16 px figure at twice its size (0.39:
+## it was drawn at 16, a speck beside the words), anything bigger than 48 shrunk to fit.
+static var _scaled := {}
+
+static func _icon(tex: Texture2D) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var ts := tex.get_size()
+	var m := maxf(ts.x, ts.y)
+	if m > 48.0:
+		t.texture = tex
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.custom_minimum_size = Vector2(48, 48)
+		return t
+	var k := maxi(1, floori(34.0 / m))
+	if k > 1:   # scaled once, by whole pixels, and kept
+		var key := "%d:%d" % [tex.get_instance_id(), k]
+		if not _scaled.has(key):
+			var img := tex.get_image()
+			img.resize(int(ts.x) * k, int(ts.y) * k, Image.INTERPOLATE_NEAREST)
+			_scaled[key] = ImageTexture.create_from_image(img)
+		tex = _scaled[key]
+	t.texture = tex
+	t.custom_minimum_size = Vector2(maxf(34.0, ts.x * k), maxf(34.0, ts.y * k))
+	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	return t
+
+
+
+## A folded corner on a button that can be held for more (0.31+).
+class DogEar extends Control:
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# 0.43: pinned by anchors to the top-right corner, so it follows the button however
+		# it is sized (a position set once could miss a resize that came first).
+		set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		offset_left = -12
+		offset_right = 0
+		offset_top = 0
+		offset_bottom = 12
+
+	func _draw() -> void:
+		draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(12, 0), Vector2(12, 12)]), Color(0.23, 0.15, 0.09, 0.55))
+		draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(0, 0.5), Vector2(11.5, 12), Vector2(12, 12)]), Color(1, 1, 1, 0.35))
+
+
+# --- compact rows (0.65, playtest: "Our UI is A) very verbose. Wordy. B) lots of screen-wide
+# buttons... I'm keen to use more visual indicators"): view/rows.gd builds the parts ----------
+
+const Rows := preload("res://view/rows.gd")
+const Switch := preload("res://view/switch.gd")   # 0.67.1
+
+
+## A compact row: one button that says it all, [picture] "Craft club" "1hr" [chip][chip], with
+## an optional small button at its right end. `spec`:
+##   icon: Texture2D, words: "Craft club", time: "1hr", chips: [chip, ...] (view/rows.gd),
+##   enabled: bool (default true), act: Callable, sub: why it can't be done, or what it does
+##   (the held card; on a terse sheet a row that can't be done says why under it, briefly),
+##   more: more for the card, title: the card's title (default words · time),
+##   gist: a short line under the row (what's still needed), gist_colour,
+##   side: {icon, text, act, enabled, body}: the small button (a hold shows `body`); with `switch`
+##   true it is an on/off switch (view/switch.gd) standing at `on`, and `act` follows its press.
+## Holding the row shows its card, as `action` does; a row that can't be done waits for the end
+## of its group on a terse sheet (`_held_back`) and a tap shows why. Returns the row's button.
+func compact(spec: Dictionary) -> Button:
+	var enabled := bool(spec.get("enabled", true))
+	var act: Callable = spec.get("act", Callable())
+	var sub := String(spec.get("sub", ""))
+	var more_words := String(spec.get("more", ""))
+	var full := (sub + ("\n\n" + more_words if more_words != "" else "")).strip_edges()
+	var gist := String(spec.get("gist", ""))
+	var gist_colour: Color = spec.get("gist_colour", next_gist_colour)
+	# 0.82 (the designer: "Text and info go INSIDE the button, not under it"): what used to be a line
+	# under the row (a gist, why it can't be done, a short word on what it is) is the button's second
+	# line (`note`); the whole of it is still the held card.
+	var face := spec
+	if spec.get("icon", null) == null:   # 0.91 (the designer: "every action button has an icon")
+		face = spec.duplicate()
+		face["icon"] = next_icon if next_icon != null else verb_icon(String(spec.get("words", spec.get("text", ""))))
+	if not face.has("note"):
+		face = face.duplicate()
+		if gist != "":
+			face["note"] = gist
+			face["note_colour"] = Palette.WHY if gist_colour == Palette.DANGER else gist_colour
+		elif not enabled and sub != "" and String(spec.get("why", "-")) != "":
+			face["note"] = String(spec.get("why", short_why(sub)))
+			face["note_colour"] = Palette.WHY
+			face["note_why"] = true
+		elif enabled and not terse and sub != "":
+			face["note"] = short_why(sub)
+			face["note_colour"] = Palette.NOTE
+	var b := Rows.compact_button(face, _row_room(not spec.get("side", {}).is_empty()))
+	b.disabled = not enabled
+	var title := String(spec.get("title", b.text))
+	gist = ""
+	sub = ""
+	next_icon = null
+	next_gist = ""
+	var side: Dictionary = spec.get("side", {})
+	if side.is_empty():
+		var row := _terse_action(b, title, full, enabled, act, gist, gist_colour, sub) if terse else _plain_compact(b, title, full, enabled, act, gist, gist_colour, sub)
+		return row
+	# with a small button at its end: the two side by side, the lines under both
+	# (0.66.1, playtest: "'Work on palisade' and the little [x] button aren't aligned, they should be
+	# on the same row": the small button stands beside the row's button alone, not beside the
+	# button and its lines, where it sat halfway down them)
+	var holder := VBoxContainer.new()   # (what _terse_action fills: it adds b, or b and its lines, to _into())
+	holder.add_theme_constant_override("separation", 1)
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fold_stack.append([_fold, _pairs])
+	_fold = holder
+	_pairs = null
+	var keep_terse := terse
+	terse = true
+	_terse_action(b, title, full, enabled, act, gist, gist_colour, sub)
+	terse = keep_terse
+	var was: Array = _fold_stack.pop_back()
+	_fold = was[0]
+	_pairs = was[1]
+	var held := not enabled   # 0.91: on any sheet, not only a terse one
+	if not enabled:   # _terse_action held the row back: take it into the holder instead
+		var p: Array = _held_back.pop_back()
+		holder.add_child(p[0])
+	var line := HBoxContainer.new()   # the row's button and the small one
+	line.add_theme_constant_override("separation", 6)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bp := b.get_parent()
+	var at := b.get_index()
+	bp.remove_child(b)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(b)
+	var sb: Button
+	if bool(side.get("switch", false)):   # 0.67.1: an on/off switch (view/switch.gd), not a button
+		sb = Switch.new()
+		sb.text = String(side.get("text", ""))
+		sb.set_pressed_no_signal(bool(side.get("on", false)))
+	else:
+		sb = Rows.side_button(side.get("icon", null), String(side.get("text", "")))
+	sb.disabled = not bool(side.get("enabled", true))
+	sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sact: Callable = side.get("act", Callable())
+	var sbody := String(side.get("body", ""))
+	if sbody != "":
+		var wsb: WeakRef = weakref(sb)
+		UI.long_press(sb, func(): describe(String(side.get("title", title)), sbody, null, wsb.get_ref()))
+	sb.pressed.connect(func():
+		if not UI.was_long(sb) and sact.is_valid():
+			sact.call())
+	line.add_child(sb)
+	line.set_meta("compact_line", b.text)
+	bp.add_child(line)
+	bp.move_child(line, at)
+	if held:
+		_held_back.append([holder, _into()])
+	else:
+		_into().add_child(holder)
+	return b
+
+var _fold_stack: Array = []
+
+
+## 0.65 (phase 2): the width a compact row has (the list's, else the screen's less the sheet's
+## margins), less a side button's when it has one.
+func _row_room(side: bool) -> float:
+	var w := _rows.size.x if _rows != null and _rows.size.x > 120.0 else get_viewport_rect().size.x - 64.0
+	if _pairs != null:   # 0.82: two to a line
+		w = (w - 6.0) / 2.0
+	return w - (Rows.SIDE + 6.0 if side else 0.0)
+
+
+## A compact row on a sheet that isn't terse: as `action` has it, its words under it (cut to
+## SUB_SHORT, all of them in the card a hold shows), where it was put whether or not it can be done.
+func _plain_compact(b: Button, title: String, full: String, enabled: bool, act: Callable, gist: String, gist_colour: Color, sub: String) -> Button:
+	var cut := sub.length() > SUB_SHORT
+	if full != "":
+		var wb: WeakRef = weakref(b)
+		if enabled:
+			UI.long_press(b, func(): describe(title, full, null, wb.get_ref()))
+		else:
+			_tap_to(b, func(): describe(title, full, null, wb.get_ref()))
+		b.add_child(DogEar.new())
+	b.pressed.connect(func():
+		if not UI.was_long(b) and act.is_valid():
+			act.call())
+	if enabled:
+		_into().add_child(b)
+	else:   # 0.91: a row that can't be done waits for a red fold (_flush_held)
+		_held_back.append([b, _into()])
+	# 0.91 (the designer: "no text under buttons"): compact() puts its words in the button (`note`);
+	# a gist or sub still given here goes inside it too, never under it
+	var lines := []
+	if gist != "":
+		lines.append([gist, Palette.WHY if gist_colour == Palette.DANGER else gist_colour])
+	if sub != "":
+		lines.append([(sub.left(SUB_SHORT).rstrip(" ,;:") + "…") if cut else sub, Palette.NOTE if enabled else Palette.WHY])
+	if not lines.is_empty():
+		inside(b, lines)
+	return b
+
+
+## A need's bar, as the top bar draws it, with its number at the end: [picture] Rest ▬▬▬ 90/100.
+## A tap (or a hold) shows `body`.
+func bar_row(icon: Texture2D, title: String, value: float, most: float, colour: Color, body := "") -> void:
+	_flush_held()
+	var h := Rows.bar_line(icon, title, value, most, colour)
+	if body != "":
+		_tap_to(h, func(): describe("%s · %d/%d" % [title, roundi(value), roundi(most)], body))
+	else:
+		h.mouse_filter = Control.MOUSE_FILTER_PASS
+	_into().add_child(h)
+
+
+## 0.84: whether a line of chips fits on one line of the sheet (chip_line's gap of 10 between them).
+func chips_fit(chips_list: Array) -> bool:
+	var w := 0.0
+	for c in chips_list:
+		w += Rows.chip_width(c) + 10.0
+	return w - 10.0 <= _row_room(false)
+
+
+## Chips on a line of their own (a row's stats where there is no button): [icon]12 [icon]−3.
+func chip_line(chips_list: Array) -> void:
+	_flush_held()
+	var f := _flow(10)
+	for c in chips_list:
+		f.add_child(Rows.chip(c))
+	f.custom_minimum_size.y = 28
+	_into().add_child(f)

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "surplus": {
+    "notes": "1.0 (sim/systems/surplus.gd; the designer, 2026-12-22, on Broadham's 766 dried berries: a village well past enough food wants something beyond subsisting). Enough: `enough_days` of lasting food a head at home (Priorities' count: what keeps a month in full, the rest a quarter), x the lean-year and store-bent multipliers as the food want has them. Past it the household's surplus strength rises smoothly from 0 to 1 over `taper_days` more (x the same multipliers); its food gathering and laying by are x (1 - strength). With strength s: a lesson in a skill the village lacks (`useful_skills`; a taught skill is had from `has_gated`, any other from `has_level`) or a station's plan an aim wants, on `lesson_chance` x s of days (a hash), of `lesson_hours`, from a teacher of another village within `reach` tiles, paid from the stores at `fee_per_hour` of the teacher's worth an hour; a live seeker has `seek_days` to walk there before it is settled at once. Better buildings on s of days (a raise, or a station an aim wants). A parcel of the food beyond enough, at most `trade_share` of it, traded on `trade_chance` x s of days to a neighbour within `reach` under `short_days` a head, for what the household lacks, at the middle of the two sides' worths, a deal worth `least_worth` at least, a neighbour every `rest_days`, `warmth` regard each way.",
+    "enough_days": 30,
+    "taper_days": 20,
+    "useful_skills": ["smithing", "medicine", "construction", "crafting", "animal_handling", "farming"],
+    "has_level": 5,
+    "has_gated": 1,
+    "lesson_chance": 0.5,
+    "lesson_hours": 4,
+    "fee_per_hour": 4,
+    "reach": 200,
+    "seek_days": 2,
+    "trade_chance": 0.5,
+    "trade_share": 0.25,
+    "short_days": 10,
+    "least_worth": 4,
+    "rest_days": 5,
+    "warmth": 1,
+    "trade_goods": ["make_cheese"]
+  }
+}

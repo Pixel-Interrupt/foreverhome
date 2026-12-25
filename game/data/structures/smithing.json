@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "forge", "label": "Forge",
+      "notes": "A stone hearth with bellows and an anvil. It has to be fed and lit before anything is smelted or forged at it, and a lit forge cooks and warms like any fire. Its plan is learned from a smith, read from a written plan, or studied from a forge that stands. Left idle, the fire is banked and burns little.",
+      "footprint": [2, 2],
+      "build": { "inputs": [ { "item": "stone", "qty": 20 }, { "item": "poles", "qty": 4 } ], "labour_hours": 12, "skill": "construction",
+        "plan": true, "min_level": 2, "study_level": 15, "study_hours": 3 }, "wear": { "years": 40, "ruin": "ruined_shed" },
+      "station_tags": ["forge", "fire"], "burns": { "fuel_per_hour": 0.25, "warmth_c": 12, "banked_per_hour": 0.025 },
+      "storage": { "slots": 6, "spoilage_mult": 1.0, "vermin": 0.2, "keeps": ["work_forge"] } },
+    { "id": "mint", "label": "Mint",
+      "notes": "0.97 (systems/mint.gd; the designer: \"minting in 0.97 exactly as proposed\", \"possible but REALLY difficult\"): a stone strongroom with a barred door, the striking block and the blank furnace inside. Its plan comes from ruins or a market town's trader (or, rarely, from study by a master builder). Only the village's head strikes coin here (Strike coin: a silver ingot to ten coin, with a coin die), and only at their own village's mint. It keeps the silver ingots and the die.",
+      "footprint": [2, 2],
+      "build": { "inputs": [ { "item": "stone", "qty": 30 }, { "item": "iron", "qty": 4 }, { "item": "poles", "qty": 8 } ], "labour_hours": 36, "skill": "construction",
+        "plan": true, "rare": true, "min_level": 8, "study_level": 40, "study_hours": 6 }, "wear": { "years": 60, "ruin": "ruined_shed" },
+      "properties": { "weatherproofing": 40, "security": 20 },
+      "station_tags": ["mint"],
+      "storage": { "slots": 4, "spoilage_mult": 1.0, "vermin": 0.1, "keeps": ["work_mint", "die"] } }
+  ]
+}

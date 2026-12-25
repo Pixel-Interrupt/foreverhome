@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "skills": [
+    { "id": "animal_handling", "label": "Animal handling", "attribute": "willpower", "taught_gated": false,
+      "notes": "Milking, collecting eggs, shearing, slaughtering, taming, and cutting hay (Slice 5; 0.79: feeding is the animals' own, from the stores). Learned by doing; raises the milk and eggs a herd gives, like any yield." }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "bonds": [
+    {
+      "id": "leader_of", "label": "Leader", "symmetric": false,
+      "notes": "Slice 6 (design 4.6): the leader's role in a group. One per living group. A group's opinion of anyone is its leader's (Social.opinion). The obligations are owed to the group's people: a leader who leaves a member hungry has broken provide_food toward them (systems/groups.gd).",
+      "between": ["person", "group"],
+      "roles": {
+        "leader": { "label": "Leader", "obligations": [ { "action": "provide_food" }, { "action": "assign_task" }, { "action": "defend_from_aggressor" } ] },
+        "group": { "label": "Group", "provides": ["belonging"] }
+      },
+      "on_broken_obligation": { "wronged_opinion": -15, "obligor_opinion": -3, "witness_opinion": -5 }
+    },
+    {
+      "id": "member_of", "label": "Member", "symmetric": false,
+      "notes": "Slice 6: a member's role. Belonging comes from the group side's provides, like a home. Members defend the group's people (Combat's ally rule, honoured by their opinion of the leader) and work the leader's task (the employee machinery: the task lives in this bond's state). No breaks_when: Groups decides who leaves, so every leaving is recorded.",
+      "between": ["person", "group"],
+      "roles": {
+        "member": { "label": "Member", "obligations": [ { "action": "defend_from_aggressor" }, { "action": "work_assigned_task" } ] },
+        "group": { "label": "Group", "provides": ["belonging"] }
+      },
+      "on_broken_obligation": { "wronged_opinion": -15, "obligor_opinion": -3, "witness_opinion": -5 }
+    }
+  ]
+}

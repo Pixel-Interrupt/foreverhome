@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "processes": [
+    { "id": "cook_mushroom_stew", "label": "Cook mushroom stew", "kind": "craft", "recipe": "default", "skill": "cooking", "labour_minutes": 45,
+      "requires": { "station": "fire" },
+      "inputs": [ { "item": "mushrooms", "qty": 3 }, { "item": "roots", "qty": 2 }, { "item": "water", "qty": 1 } ],
+      "outputs": [ { "item": "mushroom_stew", "qty": 2 } ] },
+    { "id": "dry_berries", "label": "Dry berries", "kind": "craft", "recipe": "default", "skill": "cooking", "labour_minutes": 30, "batch": 4,
+      "notes": "Drying needs sun, so it can only be done before winter: the point of the season requirement.",
+      "requires": { "station": "drying", "season": ["summer", "autumn"] },
+      "inputs": [ { "item": "berries", "qty": 6 } ], "outputs": [ { "item": "dried_berries", "qty": 6 } ] },
+    { "id": "dry_mushrooms", "label": "Dry mushrooms", "kind": "craft", "recipe": "default", "skill": "cooking", "labour_minutes": 30, "batch": 4,
+      "requires": { "station": "drying", "season": ["summer", "autumn"] },
+      "inputs": [ { "item": "mushrooms", "qty": 4 } ], "outputs": [ { "item": "dried_mushrooms", "qty": 4 } ] },
+    { "id": "boil_salt", "label": "Boil down salt", "kind": "craft", "recipe": "default", "skill": "cooking", "labour_minutes": 180,
+      "requires": { "station": "fire" },
+      "inputs": [ { "item": "water", "qty": 12 }, { "item": "firewood", "qty": 2 } ], "outputs": [ { "item": "salt", "qty": 1 } ],
+      "notes": "0.77 (systems/salt.gd): water boiled away over a fire leaves a crust of salt. Cheap to make; what it is for is salting a razed village's ground, so nothing grows there. 0.87: and curing meat and fish; a household with meat or fish to lay by that nothing at home can take boils some at the hearth (systems/preserve.gd)." }
+  ]
+}

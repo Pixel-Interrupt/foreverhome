@@ -1,0 +1,245 @@
+{
+  "schema": 1,
+  "processes": [
+    {
+      "id": "make_stone_axe",
+      "label": "Make a stone axe",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "notes": "A stone knapped to an edge and lashed to a pole.",
+      "inputs": [
+        { "item": "stone", "qty": 2 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "stone_axe", "qty": 1 }
+      ]
+    },
+    {
+      "id": "make_stone_pickaxe",
+      "label": "Make a stone pickaxe",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "notes": "A stone knapped to a point and lashed to a pole: the first step of the iron chain.",
+      "inputs": [
+        { "item": "stone", "qty": 2 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "stone_pickaxe", "qty": 1 }
+      ]
+    },
+    {
+      "id": "make_stone_hoe",
+      "label": "Make a stone hoe",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "inputs": [
+        { "item": "stone", "qty": 2 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "stone_hoe", "qty": 1 }
+      ]
+    },
+    {
+      "id": "make_stone_sickle",
+      "label": "Make a stone sickle",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "notes": "Flakes struck off a stone and set in a bent pole.",
+      "inputs": [
+        { "item": "stone", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "stone_sickle", "qty": 1 }
+      ]
+    },
+    {
+      "id": "make_stone_hammer",
+      "label": "Make a stone hammer",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "notes": "0.85: a rounded stone lashed into a split pole.",
+      "inputs": [
+        { "item": "stone", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "stone_hammer", "qty": 1 }
+      ]
+    },
+    {
+      "id": "make_snare",
+      "label": "Make a snare",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 30,
+      "notes": "0.91 (the designer: \"add a craftable snare item, required to hunt small game\"): a springy pole bent and pegged. 0.96 (the designer: \"making one costs a pole AND a rope, a reed rope or whatever you make out of the reeds\"): its noose is a rope (reed, hemp, or flax). Anyone can make one.",
+      "inputs": [
+        { "item": "poles", "qty": 1 },
+        { "item": "rope", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "snare", "qty": 1 }
+      ]
+    },
+    {
+      "id": "make_fish_trap",
+      "label": "Make a fish trap",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 45,
+      "notes": "Poles split into withies and woven into a basket with a funnel mouth, bound with rope.",
+      "inputs": [
+        { "item": "poles", "qty": 2 },
+        { "item": "rope", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "fish_trap", "qty": 1 }
+      ]
+    },
+    {
+      "id": "make_stone_rod",
+      "label": "Make a stone fishing rod",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "notes": "0.64: a stone ground to a gorge, tied to a line on a pole. 0.87 (playtest: \"Stone fishing rod needs linen thread which is a mismatch in tech. Stone fishing rod should need reed rope.\"): the line is rope, twisted from reeds by hand (twist_reed_rope), not linen thread.",
+      "inputs": [
+        { "item": "poles", "qty": 1 },
+        { "item": "stone", "qty": 1 },
+        { "item": "rope", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "stone_rod", "qty": 1 }
+      ]
+    },
+    {
+      "id": "knot_reed_net",
+      "label": "Knot a net from reeds",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 150,
+      "notes": "Reeds twisted into cord as you go, and knotted into a net.",
+      "inputs": [
+        { "item": "thatch", "qty": 6 }
+      ],
+      "outputs": [
+        { "item": "net", "qty": 1 }
+      ]
+    },
+    {
+      "id": "knot_net",
+      "label": "Knot a net",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "notes": "Two lengths of rope knotted into a net.",
+      "inputs": [
+        { "item": "rope", "qty": 2 }
+      ],
+      "outputs": [
+        { "item": "net", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_pickaxe",
+      "label": "Forge a pickaxe",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "requires": { "station": "forge", "taught": true },
+      "inputs": [
+        { "item": "iron", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "pickaxe", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_hoe",
+      "label": "Forge a hoe",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 90,
+      "requires": { "station": "forge", "taught": true },
+      "inputs": [
+        { "item": "iron", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "hoe", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_sickle",
+      "label": "Forge a sickle",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 90,
+      "requires": { "station": "forge", "taught": true },
+      "inputs": [
+        { "item": "iron", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "sickle", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_hammer",
+      "label": "Forge a hammer",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 90,
+      "requires": { "station": "forge", "taught": true },
+      "inputs": [
+        { "item": "iron", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "hammer", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_rod",
+      "label": "Forge a fish hook",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 60,
+      "notes": "0.64: a barbed iron hook, forged, and tied to a line of linen thread on a pole: an iron fishing rod.",
+      "requires": { "station": "forge", "taught": true },
+      "inputs": [
+        { "item": "iron", "qty": 1 },
+        { "item": "poles", "qty": 1 },
+        { "item": "linen_thread", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "iron_rod", "qty": 1 }
+      ]
+    }
+  ]
+}

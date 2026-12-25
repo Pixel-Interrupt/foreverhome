@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "processes": [
+    { "id": "drill_melee", "label": "Drill at the yard", "kind": "gather", "skill": "melee", "labour_minutes": 60,
+      "notes": "0.52 (systems/training.gd): an hour at the pell and the wooden weapons. Melee grows as any work's skill does (a craft's rate: a real fight teaches far faster, a blow at a time, and costs blood), and Strength with it. No blood, no injury; it tires and makes you thirsty, and is refused once you are too worn to keep at it.",
+      "requires": { "station": "training_yard" }, "inputs": [], "outputs": [],
+      "drill": { "costs": [ { "need": "rest", "drain": 4 }, { "need": "water", "drain": 3 } ] } },
+    { "id": "shoot_at_butts", "label": "Shoot at the butts", "kind": "gather", "skill": "ranged", "labour_minutes": 60,
+      "notes": "0.52 (systems/training.gd): an hour loosing at the straw and fetching back. Ranged grows at a craft's rate, Dexterity with it. Wants a bow or a sling in hand. A little tiring.",
+      "requires": { "station": "archery_butts" }, "inputs": [], "outputs": [],
+      "drill": { "weapon": "ranged", "costs": [ { "need": "rest", "drain": 2 }, { "need": "water", "drain": 1 } ] } }
+  ]
+}

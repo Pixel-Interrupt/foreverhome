@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "skills": [
+    { "id": "calligraphy", "label": "Calligraphy", "attribute": "dexterity", "taught_gated": false,
+      "notes": "0.68 (systems/calligraphy.gd): writing plans of what you know how to make, on paper in ink, for others to learn from. Learned by doing: each plan written (or spoiled) is practice. A low hand spoils more of them as it writes: the paper and ink are lost, and the writer knows it at once." }
+  ]
+}

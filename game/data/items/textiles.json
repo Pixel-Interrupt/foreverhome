@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "wool",
+      "label": "Wool", "mass": true,
+      "tags": ["material", "fibre"],
+      "weight": 0.5,
+      "stack": 40,
+      "notes": "0.54 (textiles, systems/textiles.gd): A sheep's fleece, shorn once a year in summer. Spun on a drop spindle into yarn.",
+      "icon": "FH_wool"
+    },
+    {
+      "id": "yarn",
+      "label": "Yarn", "mass": true,
+      "tags": ["material"],
+      "weight": 0.3,
+      "stack": 40,
+      "notes": "0.54: Wool spun on a drop spindle. Woven at a loom into wool cloth.",
+      "icon": "FH_yarn"
+    },
+    {
+      "id": "wool_cloth",
+      "label": "Wool cloth", "mass": true,
+      "tags": ["material"],
+      "weight": 1,
+      "stack": 10,
+      "notes": "0.54: Yarn woven at a loom. Two make a wool cloak.",
+      "icon": "FH_wool_cloth"
+    },
+    {
+      "id": "flax",
+      "label": "Flax", "mass": true,
+      "tags": ["material", "field", "fibre"],
+      "weight": 0.3,
+      "stack": 60,
+      "notes": "0.54: The stalks of a flax harvest. Spun into linen thread on a drop spindle.",
+      "icon": "FH_flax"
+    },
+    {
+      "id": "flax_seed",
+      "label": "Flax seed", "mass": true,
+      "tags": ["seed", "field"],
+      "weight": 0.02,
+      "stack": 50,
+      "notes": "0.54: Sown in a field in spring or summer. Weavers' traders carry it.",
+      "icon": "FH_flax_seed"
+    },
+    {
+      "id": "linen_thread",
+      "label": "Linen thread", "mass": true,
+      "tags": ["material"],
+      "weight": 0.2,
+      "stack": 40,
+      "notes": "0.54: Flax spun on a drop spindle. Woven at a loom into linen.",
+      "icon": "FH_linen_thread"
+    },
+    {
+      "id": "linen",
+      "label": "Linen", "mass": true,
+      "tags": ["material"],
+      "weight": 0.6,
+      "stack": 10,
+      "notes": "0.54: Linen thread woven at a loom. Two make peasant clothes.",
+      "icon": "FH_linen"
+    },
+    {
+      "id": "drop_spindle",
+      "look": {"layer": "hand", "shape": "spindle"},
+      "label": "Drop spindle",
+      "tags": ["tool"],
+      "weight": 0.2,
+      "stack": 1,
+      "notes": "0.54: A shaft and a whorl whittled from a pole: carried, it spins wool into yarn and flax into thread.",
+      "icon": "FH_drop_spindle"
+    }
+  ]
+}

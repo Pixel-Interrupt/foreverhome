@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "stone_axe",
+      "look": {"layer": "hand", "shape": "hatchet", "colour": "#8a8478"},
+      "label": "Stone axe",
+      "tags": ["tool", "weapon"],
+      "weapon": {"kind": "melee", "damage": "d8", "range": 1, "hands": 2, "bonus": 1},
+      "weight": 2,
+      "stack": 1,
+      "notes": "A knapped stone head lashed to a pole. Fells timber, slowly: poles and firewood in one go. An axe to fight with at need: d8, both hands.",
+      "icon": "FH_stone_axe"
+    },
+    {
+      "id": "stone_pickaxe",
+      "look": {"layer": "hand", "shape": "pick", "colour": "#8a8478"},
+      "label": "Stone pickaxe",
+      "tags": ["tool"],
+      "weight": 2.5,
+      "stack": 1,
+      "notes": "A pointed stone lashed to a pole. Ore can't be dug out of an outcrop without a pickaxe: this one does it slowly. It also breaks stone off rock a little quicker.",
+      "icon": "FH_stone_pickaxe"
+    },
+    {
+      "id": "pickaxe", "look": {"layer": "hand", "shape": "pick"}, "label": "Iron pickaxe",
+      "tags": ["tool"],
+      "weight": 3,
+      "stack": 1,
+      "notes": "An iron point on a pole. Mines ore at the full pace, and quarries stone quicker.",
+      "icon": "FH_pickaxe"
+    },
+    {
+      "id": "stone_hoe",
+      "look": {"layer": "hand", "shape": "hoe", "colour": "#8a8478"},
+      "label": "Stone hoe",
+      "tags": ["tool"],
+      "weight": 1.5,
+      "stack": 1,
+      "notes": "A flat stone lashed across a pole. Sowing, tending, and clearing a field go quicker with it.",
+      "icon": "FH_stone_hoe"
+    },
+    {
+      "id": "hoe", "look": {"layer": "hand", "shape": "hoe"}, "label": "Iron hoe",
+      "tags": ["tool"],
+      "weight": 2,
+      "stack": 1,
+      "notes": "An iron blade on a pole. Sowing, tending, and clearing a field go quicker still than with a stone hoe.",
+      "icon": "FH_hoe"
+    },
+    {
+      "id": "stone_sickle",
+      "look": {"layer": "hand", "shape": "sickle", "colour": "#8a8478"},
+      "label": "Stone sickle",
+      "tags": ["tool"],
+      "weight": 0.5,
+      "stack": 1,
+      "notes": "Flakes of stone set in a curved haft. Harvesting a field and cutting thatch go quicker with it.",
+      "icon": "FH_stone_sickle"
+    },
+    {
+      "id": "sickle", "look": {"layer": "hand", "shape": "sickle"}, "label": "Iron sickle",
+      "tags": ["tool"],
+      "weight": 0.7,
+      "stack": 1,
+      "notes": "A curved iron blade on a haft. Harvesting a field and cutting thatch go quicker still than with a stone sickle.",
+      "icon": "FH_sickle"
+    },
+    {
+      "id": "stone_hammer",
+      "look": {"layer": "hand", "shape": "maul", "colour": "#8a8478"},
+      "label": "Stone hammer",
+      "tags": ["tool"],
+      "weight": 1,
+      "stack": 1,
+      "builds": 0.85,
+      "notes": "0.85 (playtest: \"Add Hammer as a tool to speed up construction. Stone and iron like everything else\"): a rounded stone lashed to a haft. Raising and mending a building go quicker with it.",
+      "icon": "FH_stone_hammer"
+    },
+    {
+      "id": "hammer", "look": {"layer": "hand", "shape": "maul", "colour": "#7f8a96"}, "label": "Iron hammer",
+      "tags": ["tool"],
+      "weight": 1,
+      "stack": 1,
+      "builds": 0.7,
+      "notes": "0.85: an iron head on a haft. Raising and mending a building go quicker still than with a stone hammer.",
+      "icon": "FH_hammer"
+    },
+    {
+      "id": "snare",
+      "look": {"layer": "hand", "shape": "rod", "colour": "#8a6a3a"},
+      "label": "Snare",
+      "tags": ["tool"],
+      "weight": 0.5,
+      "stack": 1,
+      "breaks_in_use": 0.04,
+      "notes": "0.91: A springy pole and a noose of rope. Set on woodland or meadow, it catches a rabbit now and then while you're away; collect the catch before it spoils or a fox takes it, and set it again. Now and then one breaks.",
+      "icon": "FH_snare"
+    },
+    {
+      "id": "fish_trap",
+      "look": {"layer": "hand", "shape": "rod", "colour": "#9a8a52"},
+      "label": "Fish trap",
+      "tags": ["tool"],
+      "weight": 1.5,
+      "stack": 1,
+      "breaks_in_use": 0.04,
+      "notes": "A basket of withies with a funnel mouth. Set at the water's edge, it fills with fish while you're away; empty it before an otter does or the catch spoils.",
+      "icon": "FH_fish_trap"
+    },
+    {
+      "id": "stone_rod",
+      "look": {"layer": "hand", "shape": "rod", "colour": "#9a7a4a"},
+      "label": "Stone fishing rod",
+      "tags": ["tool"],
+      "weight": 1,
+      "stack": 1,
+      "notes": "0.64 (playtest: \"add fishing rods to speed up fishing. both stone and iron\"): A springy pole, a line of linen thread, and a sharpened stone gorge for a hook. Fish come quicker with it; an iron hook quicker still.",
+      "icon": "FH_stone_rod"
+    },
+    {
+      "id": "iron_rod",
+      "look": {"layer": "hand", "shape": "rod", "colour": "#7a7e84"},
+      "label": "Iron fishing rod",
+      "tags": ["tool"],
+      "weight": 1,
+      "stack": 1,
+      "notes": "0.64: a pole and a line of linen thread with a barbed iron hook, forged. Fishing goes quicker with it than with a stone gorge.",
+      "icon": "FH_iron_rod"
+    },
+    {
+      "id": "net",
+      "look": {"layer": "hand", "shape": "rod", "colour": "#c8b27a"},
+      "label": "Fishing net",
+      "tags": ["tool"],
+      "weight": 1.5,
+      "stack": 1,
+      "notes": "A net of knotted cord, weighted at the foot: it brings in more fish than a line.",
+      "icon": "FH_net"
+    }
+  ]
+}

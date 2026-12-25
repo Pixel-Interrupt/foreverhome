@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "crops": [
+    { "id": "barley", "label": "Barley",
+      "notes": "The winter staple (design 4.3). Sown in spring (the sow process carries the season), ripe in 20 days: a season and a third, so a spring sowing comes in at the turn of summer and autumn. Tender: the first hard autumn night kills it, so a late or neglected sowing is lost. Yields grain and seed for the next sowing; a neglected crop halves both, which can leave too little seed to sow again.",
+      "seed": "barley_seed", "grow_days": 20,
+      "yields": [ { "item": "barley", "qty": 60 }, { "item": "barley_seed", "qty": 6 } ],
+      "frost_below_c": -2, "needs_tending_every_days": 5, "rots_after_days": 10,
+      "surplus_seed_as": "barley", "soil_draw": 80, "soil_hunger": 0.7 },
+    { "id": "turnip", "label": "Turnip",
+      "notes": "Hardy and quick: sown spring or summer, ripe in a season. Stands a frost down to -6, so a midsummer sowing comes in before the autumn cold; a late one is lost to it.",
+      "seed": "turnip_seed", "grow_days": 15,
+      "yields": [ { "item": "turnip", "qty": 30 }, { "item": "turnip_seed", "qty": 3 } ],
+      "frost_below_c": -6, "needs_tending_every_days": 5, "rots_after_days": 10,
+      "soil_draw": 60, "soil_hunger": 0.5 },
+    { "id": "flax", "label": "Flax",
+      "notes": "0.54 (textiles): the fibre crop for linen (cotton wants a hot country; flax is what a cool, wet one grows). Sown spring or summer, pulled in a season and a quarter: stalks to spin into linen thread, and seed for the next sowing. Not food. A household keeps it to one field (max_fields), and sows it only while it is short of flax.",
+      "seed": "flax_seed", "grow_days": 18,
+      "yields": [ { "item": "flax", "qty": 24 }, { "item": "flax_seed", "qty": 6 } ],
+      "frost_below_c": -3, "needs_tending_every_days": 5, "rots_after_days": 10,
+      "max_fields": 1, "soil_draw": 90, "soil_hunger": 0.8 },
+    { "id": "hemp", "label": "Hemp",
+      "notes": "0.68 (systems/hemp.gd): the paper crop, and rope. Sown in spring only, tall by summer's end (24 days: a spring sowing is cut in the last days of summer or the first of autumn). Stalks to ret in water for paper or fibre, and seed for the next sowing. Not food. A household keeps it to one field (max_fields), and sows it only while it is short of stalks.",
+      "seed": "hemp_seed", "grow_days": 24,
+      "yields": [ { "item": "hemp_stalks", "qty": 20 }, { "item": "hemp_seed", "qty": 6 } ],
+      "frost_below_c": -3, "needs_tending_every_days": 6, "rots_after_days": 12,
+      "max_fields": 1, "soil_draw": 80, "soil_hunger": 0.6 }
+  ]
+}

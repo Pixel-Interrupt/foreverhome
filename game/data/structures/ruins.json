@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "ruin", "label": "Ruin",
+      "notes": "0.34 (design 4.2.2: the rare fantastic, rare discoveries; systems/ruins.gd): Tumbled walls from long before the villages, out in the wilds. Searching it takes a couple of hours, and it is soon picked over. It may hold old coin, a thing finely made, a spell in faded writing, nothing, or something that should have stayed buried.",
+      "footprint": [3, 3],
+      "station_tags": ["ruin"],
+      "searches": 3, "demolish_hours": 80,
+      "finds": [
+        { "what": "nothing", "weight": 30 },
+        { "what": "coin", "weight": 30, "qty": [3, 9] },
+        { "what": "gear", "weight": 20, "items": ["knife", "axe", "iron_spear", "spear", "club", "wool_cloak", "shield", "iron_cap"] },
+        { "what": "spell", "weight": 10 }, { "what": "spell", "weight": 5, "spells": ["lay_to_rest"] },
+        { "what": "plan", "weight": 12 }, { "what": "gear", "weight": 3, "items": ["poisoners_notes"] }, { "what": "gear", "weight": 3, "items": ["staff_writing", "idol_writing"] }, { "what": "guardian", "weight": 10 }
+      ] },
+    { "id": "cairn", "label": "Cairn",
+      "notes": "0.95 (the designer: \"The hidden cache becomes a glowing cairn\"): A heap of old stones out in the wilds, with something left under it long ago. Faint light plays about it while it holds anything. The first to open it takes what it holds.",
+      "footprint": [1, 1], "station_tags": ["cairn"], "glows": "#8fd8ff" }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "spells": [
+    {
+      "id": "dark_art", "glow": "#b46ad8",
+      "cooldown": 0,
+      "modifiers": [
+        {"id": "long_draw", "label": "Long draw", "words": "draws on someone up to four tiles off", "cost": 0.1, "range": 2},
+        {"id": "unseen_draw", "label": "Unseen", "words": "only those within two tiles see you draw on someone", "cost": 0.1, "hush": 2}
+      ],
+      "label": "The hollow art",
+      "kind": "art",
+      "range": 2,
+      "effect": {
+        "type": "art"
+      },
+      "learn_cost": {
+        "need": "belonging",
+        "rate_mult": 1.3
+      },
+      "notes": "Paying a spell's price from someone else instead of yourself. An art, not a spell: knowing it, any spell's price can be paid by someone near you. It costs you belonging for good, so dark mages are lonelier; in a bad spell they draw on whoever is nearest. Anyone awake nearby who sees it thinks much less of you, and the drained come to suspect whoever was near. Taught only by a teacher who thinks very well of the student."
+    },
+    {
+      "id": "raise_thrall", "glow": "#a462c8",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "old_dead", "label": "Older dead", "words": "raises a body dead five days, not three", "cost": 0.1, "add": {"within_days": 2}},
+        {"id": "light_leash", "label": "Light leash", "words": "a thrall draws 10 rest a day from you, not 15", "cost": 0.1, "add": {"drain_per_day": -5}}
+      ],
+      "label": "Raise thrall",
+      "kind": "utility",
+      "range": 1,
+      "effect": {
+        "type": "raise",
+        "within_days": 3,
+        "drain_per_day": 15
+      },
+      "learn_cost": {
+        "need": "belonging",
+        "rate_mult": 1.5,
+        "also": [
+          {
+            "need": "warmth",
+            "rate_mult": 1.3
+          }
+        ],
+        "attribute": {
+          "id": "strength",
+          "by": 2,
+          "chance": 0.5
+        }
+      },
+      "cast_cost": {
+        "need": "rest",
+        "drain": 45,
+        "also": [
+          {
+            "need": "warmth",
+            "drain": 45
+          }
+        ]
+      },
+      "experiment": true,
+      "requires_art": true,
+      "notes": "Worked out alone by someone who knows the hollow art; nothing else teaches it. Cast on a body dead three days or less: it rises as a thrall bound to the caster, needing nothing, following them, and fighting for them, and it draws rest from its master each day it walks. If the master dies, the thrall turns on the living."
+    }
+  ]
+}

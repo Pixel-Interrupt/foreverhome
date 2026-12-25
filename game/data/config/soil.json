@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "soil": {
+    "notes": "0.70 (systems/soil.gd): a field's heart, per mille (full when not written). A harvest takes its crop's soil_draw, x(1 + same_mult x the same crop running before it, to same_most); it comes back a share of what it lacks each day, more while the field is bare. A crop's yield feels soil_hunger of what the ground lacks. Rotated, one crop a year, a field settles above nine tenths and two a year about three quarters; one crop year on year wears it to well under two thirds, and the same crop twice a year to a third.",
+    "recover_bare": 0.01, "recover_growing": 0.004,
+    "same_mult": 0.8, "same_most": 3, "least": 150,
+    "rest_below": 380,
+    "same_weight": 0.45, "before_weight": 0.7, "lack_weight": 1.6, "spread_weight": 0.7,
+    "seed": [ { "item": "oats_seed", "qty": 8 }, { "item": "rye_seed", "qty": 8 }, { "item": "rice_seed", "qty": 8 },
+      { "item": "cabbage_seed", "qty": 4 }, { "item": "onion_seed", "qty": 4 }, { "item": "carrot_seed", "qty": 4 } ]
+  }
+}

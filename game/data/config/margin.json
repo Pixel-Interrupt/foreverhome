@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "margin": {
+    "notes": "0.50, the margin (sim/systems/land.gd, years.gd, share.gd). The player, a century on: 'there's a bunch of food for everyone... what i do is inconsequential.' Three general rules, each a continuous function of world state: the land feels how hard it is worked, the years run lean and good together across the region, and a household notices who pulls their weight. Tuned 'cosy with teeth: more teeth'.",
+    "land": {
+      "notes": "Wild yields fall with harvesting pressure per square of `cell` tiles: rounds taken there, remembered with a fading memory of `recovery_days` (per process in `recovery`). A square can bear `half_take[process]` rounds a day for each tile of its ground (else `half_take_regrows` / the process's regrowth days) at half its yield; yield = abundance x 1 / (1 + (taken / bearable)^power), never below `floor`. People take ground near at hand while it gives `accept` of its best, and go up to `range` tiles for better; each `travel_tiles` beyond `free_tiles` costs as much again in time (the abstract tiers).",
+      "cell": 16,
+      "tags": ["berries", "forest", "meadow", "water", "reeds"],
+      "recovery_days": 30,
+      "recovery": { "chop_firewood": 60, "cut_poles": 60, "fell_timber": 90 },
+      "half_take_regrows": 0.2,
+      "half_take": {
+        "forage_mushrooms": 0.012, "gather_hazelnuts": 0.01,
+        "hunt_small_game": 0.012, "catch_fish": 0.05,
+        "chop_firewood": 0.01, "cut_poles": 0.006, "fell_timber": 0.004, "cut_thatch": 0.02, "cut_hay": 0.02
+      },
+      "power": 2,
+      "floor": 0.1,
+      "accept": 0.6,
+      "range": 70,
+      "free_tiles": 30,
+      "travel_tiles": 80
+    },
+    "years": {
+      "notes": "One draw a season from world.rng, shared by the whole region: z_next = persist x z_next + sqrt(1 - persist^2) x a normal draw (so runs of lean and good seasons). The coming season's is known a season ahead (the signs: news, the season card). Wild yields x (1 + land x z), harvests x (1 + crops x z), clamped to [least, most]; the air is `cold_c[season]` x z degrees warmer (colder when lean). A household puts `store_more` x the shortfall more by when a lean season is foretold (z below `lean_at`).",
+      "persist": 0.82,
+      "land": 0.2,
+      "crops": 0.2,
+      "least": 0.6,
+      "most": 1.25,
+      "ramp_days": 120,
+      "cold_c": { "spring": 1.5, "summer": 1.0, "autumn": 1.5, "winter": 2.0 },
+      "lean_at": -0.6,
+      "good_at": 0.6,
+      "store_more": 0.8
+    },
+    "share": {
+      "notes": "Pulling your weight (bonds): each person's work for the household (labour hours: work rounds, building, feeding the fire; in the day step and tier 3 their working day) kept as a rolling figure (`days`). What can be expected of them (`expect`): by age (from `age_from`, in full at `age_full`, less from `old_from` to none at `old_to`), by how able they are (capacity), not in a break. Their fair share is the household's work by that; below `idle_share` x (n - 1) / n of it (n who can be expected to work), housemates grumble (up to `grumble` regard a day each), after `ask_after` days one asks them to do their share, and after `turn_out_after` days, if the household thinks less than `turn_out_regard` of them, they lose their place at the table and their bed. Above `carry_share` x it they are thought well of (`praise` a day). The `lazy` trait offers `work` of a day; being asked makes them try (`asked_days`).",
+      "days": 7,
+      "age_from": 12,
+      "age_full": 18,
+      "old_from": 58,
+      "old_to": 80,
+      "idle_share": 0.45,
+      "carry_share": 1.3,
+      "grumble": 3.0,
+      "praise": 0.6,
+      "ask_after": 3,
+      "turn_out_after": 12,
+      "turn_out_regard": 10,
+      "asked_days": 6,
+      "fire_feed_hours": 0.1
+    }
+  }
+}

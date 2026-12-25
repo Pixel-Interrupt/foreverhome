@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "processes": [
+    {
+      "id": "make_pike_haft",
+      "label": "Make a pike haft",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 120,
+      "notes": "0.58: two poles scarfed end to end and bound, for a smith to head (forge_pike). Wants crafting 2, learned by doing.",
+      "requires": { "skill_level": 2 },
+      "inputs": [ { "item": "poles", "qty": 2 } ],
+      "outputs": [ { "item": "pike_haft", "qty": 1 } ]
+    },
+    {
+      "id": "forge_pike",
+      "label": "Forge a pike",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "notes": "0.58: an iron head set on a pike haft (made by hand first).",
+      "requires": { "station": "forge", "taught": true },
+      "inputs": [ { "item": "iron", "qty": 1 }, { "item": "pike_haft", "qty": 1 } ],
+      "outputs": [ { "item": "pike", "qty": 1 } ]
+    },
+    {
+      "id": "forge_greatsword",
+      "label": "Forge a greatsword",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 240,
+      "notes": "0.58: two blooms drawn out into one long blade and a hide grip; four hours at the anvil, at smithing 5.",
+      "requires": { "station": "forge", "taught": true, "skill_level": 5 },
+      "inputs": [ { "item": "iron", "qty": 2 }, { "item": "hide", "qty": 1 } ],
+      "outputs": [ { "item": "greatsword", "qty": 1 } ]
+    },
+    {
+      "id": "forge_maul",
+      "label": "Forge a maul",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "notes": "0.58: a bloom beaten into a heavy head and set on a pole.",
+      "requires": { "station": "forge", "taught": true },
+      "inputs": [ { "item": "iron", "qty": 1 }, { "item": "poles", "qty": 1 } ],
+      "outputs": [ { "item": "maul", "qty": 1 } ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "id": "band", "label": "Band",
+      "notes": "Slice 6 (design 4.6, 4.2.2): people starved out of a settlement band together at a camp in the wild (a lean-to), live by gathering and hunting, and raid the fullest store within reach when hungry. The strongest leads. Down to one member, it breaks up.",
+      "succession": "strongest",
+      "leader": { "bond": "leader_of" },
+      "member": { "bond": "member_of" },
+      "decisions": ["raid", "move_camp", "disband"],
+      "camp": true,
+      "names": ["the Greyfell band", "the Hollowoak band", "the Thornside band", "the Blackmere band", "the Ashcombe band", "the Redbank band", "the Coldwater band", "the Barrowdown band", "the Ashmoor band", "the Wolfscar band", "the Stonegate band", "the Fenwick band", "the Harrowfield band", "the Crowmere band", "the Ironbrook band", "the Saltmarsh band", "the Duskvale band", "the Ravenholt band", "the Emberley band", "the Gallowmoor band"]
+    },
+    {
+      "id": "trip", "label": "Band",
+      "notes": "0.67 (bands for your own endeavours): gathered by a leader for one trip (a raid, a caravan, a hunt, a patrol: sim/systems/trip.gd). Anyone may be asked to join; members keep their own homes, come to the leader, set out together and follow the leader there (sim/systems/sally.gd), and the band is over when the trip is.",
+      "succession": "chosen",
+      "leader": { "bond": "leader_of" },
+      "member": { "bond": "member_of" },
+      "decisions": [],
+      "camp": false,
+      "trip": true
+    }
+  ]
+}

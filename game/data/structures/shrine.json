@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "shrine", "label": "Standing stones", "footprint": [1, 1],
+      "notes": "0.50 (systems/strain.gd): A ring of stones raised where a place leans on magic. Land with them heals from casting twice as fast, and a rite kept beside them counts twice.",
+      "build": { "inputs": [ { "item": "stone", "qty": 6 }, { "item": "poles", "qty": 1 } ], "labour_hours": 4, "skill": "construction" },
+      "wear": { "years": 40 }, "station_tags": ["shrine"] }
+  ]
+}

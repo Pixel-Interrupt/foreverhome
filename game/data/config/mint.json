@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "mint": {
+    "notes": "0.97 (sim/systems/mint.gd; the designer, 2026-12-12: \"minting in 0.97 exactly as proposed\"; earlier: \"possible but REALLY difficult\"). Silver veins: `veins` [none, one, two] weights a map (a hash of its seed: some maps have none), each `vein_tiles` tiles of rock at a hill's face, at least `far` tiles from every village and `apart` from each other. Coin's worth falls with the coin struck on the land: trade.coin_value x supply / (supply + struck). A strike angers the heads of villages within a pact's reach that have no pact with the striker's village: `regard` off their regard of the striker, and a grudge of `grudge` heat (a fresh wrong heats an old one by half that). A die cracks `die_cracks` of strikes. An NPC head strikes on `npc_chance` of days (a hash: no draw) while ten coin are worth `npc_margin` times the ingot or more; their village digs silver within `npc_reach` tiles.",
+    "veins": [1, 2, 1],
+    "vein_tiles": 4,
+    "far": 60,
+    "apart": 120,
+    "supply": 400,
+    "regard": 3,
+    "grudge": 6,
+    "die_cracks": 0.04,
+    "npc_chance": 0.2,
+    "npc_margin": 2.0,
+    "npc_reach": 120
+  }
+}

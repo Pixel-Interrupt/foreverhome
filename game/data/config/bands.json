@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "bands": {
+    "notes": "0.77 Viking, bands grow teeth (sim/systems/bands.gd). Storyteller bands didn't grow with the villages they prey on, so raids lost their teeth: a band now has a name, a leader's renown and a memory; it asks tribute of villages it outnumbers, takes arms as well as food when nobody is awake to stop it, grows when fed and winning, scatters when beaten, buys from the far places with its coin, and splits past its cap. Far from the player it lives a day at a time.",
+    "cap": 12,
+    "most": 3,
+    "demand": {
+      "notes": "A band asks a village it outnumbers: its fighters at least outnumber x the village's forewarned night strength (Trouble.night_strength).",
+      "least": 4,
+      "reach": 160,
+      "outnumber": 1.2,
+      "chance": 0.25,
+      "rest_days": 24,
+      "first_days": 20
+    },
+    "recruit": {
+      "notes": "Fed (not lean) and winning (its last fight won or paid), a band takes in one discontented villager a day by chance: grown, free, no partner or child at home, mood, or belonging low.",
+      "reach": 60,
+      "mood_below": 30,
+      "belonging_below": 25,
+      "chance": 0.25,
+      "renown": 0.05
+    },
+    "scatter": {
+      "days": 3,
+      "chance": 0.2
+    },
+    "renown": {
+      "won": 2,
+      "paid": 1,
+      "lost": 2,
+      "most": 30,
+      "awe": 0.03
+    },
+    "loot": {
+      "coin": 8
+    },
+    "spend": {
+      "food_days": 6,
+      "markup": 1.5,
+      "most": 40
+    },
+    "regard": 0.02,
+    "revenge": {
+      "notes": "0.87 (the orphaned-mechanics audit: a razed village's survivors banded with a grudge recorded and never used): a band formed by those who fled a razed village holds the razer as its foe (`revenge_on`), each of them a grudge `grudge` hot. Every `raid_days` days (a hash of the band and the day: no draw) its raid is turned on the razer's village, hungry or not, and it asks that village no tribute. Near the player, one of it who sees the razer within `sight` tiles sets on them; the razer away from home within `stalk_reach` of its camp is followed (in sight, walked after; away, `stalk_tiles` an hour closer). A raid of theirs that gets through on the razer's village puts it to the torch (`raze`), as, with chance `raze_chance` (drawn only then), does a band's leader or a village head whose war party got through, holding a grudge `raze_grudge` or hotter against someone living there; razed by them, its ground is salted, and the band has had its revenge.",
+      "grudge": 90,
+      "raid_days": 6,
+      "sight": 10,
+      "stalk_reach": 90,
+      "stalk_tiles": 24,
+      "raze": true,
+      "raze_grudge": 80,
+      "raze_chance": 0.35
+    }
+  }
+}

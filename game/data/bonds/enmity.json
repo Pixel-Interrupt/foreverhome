@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "bonds": [
+    {
+      "id": "grudge", "label": "Grudge", "symmetric": false,
+      "notes": "0.50 (systems/grudges.gd): someone remembers a wrong. The holder (a) holds it against the target (b): one whose kin the target killed, a raider the target drove off, a thief the target caught, a household the target robbed. Its state is {why, heat (0..100), t, place (the target's home then)}. Heat fades by the day and grows with fresh wrongs; while it is hot the holder can't think well of the target, and a bold holder goes after them (their household's store, a band's next raid) and may bring friends. It ends when it cools, with peace made (a price paid, a gift and words: anyone can, the player too), when the holder is humbled in a fight with the target, or with either of them dead. A band that leaves the map with a grudge keeps it among the foes of the place it holds it against (`foes` on that place's storyteller state) and may come back stronger.",
+      "between": ["person", "person"],
+      "roles": {
+        "holder": { "label": "Holds a grudge" },
+        "target": { "label": "Is resented" }
+      }
+    }
+  ]
+}

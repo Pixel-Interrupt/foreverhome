@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "hemp_soak", "label": "Hemp in the water", "footprint": [1, 1], "loose": true, "soak": true,
+      "storage": { "slots": 1, "spoilage_mult": 1.0, "vermin": 0, "only_tags": ["retting"] },
+      "notes": "0.68 (systems/hemp.gd): Hemp stalks laid in water and weighted down with stones. After some days they are retted hemp, to lift out; left long past that, they rot away." }
+  ]
+}

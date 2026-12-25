@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "processes": [
+    {
+      "id": "carve_staff",
+      "label": "Make a staff",
+      "kind": "craft",
+      "skill": "crafting",
+      "labour_minutes": 480,
+      "notes": "0.58 (systems/casting.gd): two poles seasoned slowly over a fire into one stave, shod with iron and bound with hide: a day's work at crafting 10, and only for someone who has read a staff-maker's writing (nobody teaches it). Imbue it after (Magic) for a spell you know.",
+      "requires": { "station": "fire", "lore": "staffcraft", "skill_level": 10 },
+      "inputs": [ { "item": "poles", "qty": 2 }, { "item": "hide", "qty": 1 }, { "item": "iron", "qty": 1 } ],
+      "outputs": [ { "item": "staff", "qty": 1 } ]
+    },
+    {
+      "id": "carve_idol",
+      "label": "Carve an idol",
+      "kind": "craft",
+      "skill": "crafting",
+      "labour_minutes": 360,
+      "notes": "0.58 (systems/casting.gd): a figure worked out of stone and set with iron: six hours at crafting 8, and only for someone who has read an idol-carver's writing (nobody teaches it). Imbue it after (Magic) for a spell you know.",
+      "requires": { "lore": "idolcraft", "skill_level": 8 },
+      "inputs": [ { "item": "stone", "qty": 2 }, { "item": "iron", "qty": 1 } ],
+      "outputs": [ { "item": "idol", "qty": 1 } ]
+    }
+  ]
+}

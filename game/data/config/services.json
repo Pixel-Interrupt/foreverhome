@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "services": {
+    "notes": "0.59: services (sim/systems/services.gd; playtest: 'offer yourself to a village as healer, hunter, builder, smith, or caster; paid mostly in regard, sometimes goods'). At a village not your own, anyone of it hears an offer. What you can offer follows your skills (skill_least: medicine or a mending spell, hunting, construction, smithing, magic); what they say they need is read from the village as it stands, never made up: the sick and hurt nobody of theirs can see to (healer), food under hunt_days a head (hunt_days_cold in autumn and winter) or a band or beast near (hunter: bring game, or drive it off), a plan with its materials in and hours of labour left (builder: up to labour_most hours), the unarmed with nothing in the stores, or a tool their work lacks (smith: up to forge_most), their land strained and known to be (caster: tend it). Agreed, it is a pledge kept by doing the real work within hours_<kind>. Kept, the one you agreed it with thinks regard_asked x w better of you and each of the household regard_house x w, w = urgency x worth (worth: the goods' worth to them over worth_ref, the hours over labour_most, a healing 1, a tending 0.5 + how strained, clamped worth_least..worth_most); and with chance goods_chance x spare (spare: how far their food a head is past spare_from_days, to twice it) they press goods worth goods_worth x w on you, coin first, from their own stores. A healing is thanked as any healing is besides (Injuries.thank_healer). Broken: broken_asked and broken_house. Villagers with npc_skill_least of a craft and their own home provided do the same for neighbours within npc_reach tiles, a day's chance npc_chance x urgency, at serve_hour, off the map (healing is the asks', systems/asks.gd).",
+    "skill_least": 1.0,
+    "npc_skill_least": 3.0,
+    "hours_healer": 24,
+    "hours_hunter": 48,
+    "hours_builder": 48,
+    "hours_smith": 72,
+    "hours_caster": 24,
+    "hunt_days": 6.0,
+    "hunt_days_cold": 10.0,
+    "bring_least": 3,
+    "bring_most": 12,
+    "labour_most": 8,
+    "forge_most": 3,
+    "guard_fighter": 1.0,
+    "regard_asked": 12.0,
+    "regard_house": 4.0,
+    "worth_ref": 30.0,
+    "worth_least": 0.5,
+    "worth_most": 1.5,
+    "goods_chance": 0.5,
+    "goods_worth": 12.0,
+    "spare_from_days": 10.0,
+    "broken_asked": 8.0,
+    "broken_house": 2.0,
+    "npc_chance": 0.15,
+    "npc_reach": 200,
+    "serve_hour": 10
+  }
+}

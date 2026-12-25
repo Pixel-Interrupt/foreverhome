@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "chest", "makeshift": true, "label": "Chest", "chest": true,
+      "notes": "0.99 (the designer, 2026-12-21: \"Personal chests: made of poles, hold about 6 kinds of item, and are kept inside huts, storerooms, and so on; only the maker can open one, so good things (a fine wool cloak for winter) stay put and villagers don't use them. Villagers make them too. A thief may break one open or carry off the whole chest (heavy).\"; systems/chest.gd): a lidded box of split poles, set on a tile inside a dwelling or a roofed store. Only its maker opens it (store and take beside it); it is never the household's store, so nobody eats from it, builds from it, trades or raids from it. Someone else's may be broken open (half an hour, and the noise carries) or carried off whole (the chest and what is in it, heavy); its owner may take it up and set it down elsewhere. When its owner dies it passes to their household, or stands open.",
+      "footprint": [1, 1],
+      "build": { "inputs": [ { "item": "poles", "qty": 3 } ], "labour_hours": 1, "skill": "construction" },
+      "storage": { "slots": 6, "spoilage_mult": 1.0, "vermin": 0.0 } }
+  ]
+}

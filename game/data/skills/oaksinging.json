@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "skills": [
+    { "id": "oaksinging", "label": "Oaksinging", "attribute": "willpower", "taught_gated": true, "teaching_hours_to_unlock": 24,
+      "notes": "0.95 (systems/oaksong.gd): the forest people's art of singing wood. Taught-gated like magic and smithing: a day of teaching unlocks it, from someone who knows it. Anyone who knows it can sing a felled tree's stump into a young tree; with skill, a living tree is sung into weapons and armour as good as forged ones, with no iron, and the tree is a sapling to tend after: what a village that keeps no iron fights with. Every song costs rest and strains the land, as a spell does." }
+  ]
+}

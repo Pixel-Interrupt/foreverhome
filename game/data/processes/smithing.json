@@ -1,0 +1,507 @@
+{
+  "schema": 1,
+  "processes": [
+    {
+      "id": "quarry_stone",
+      "piles_when_full": true,
+      "label": "Quarry stone",
+      "kind": "gather",
+      "skill": "construction",
+      "labour_minutes": 90,
+      "notes": "Stone broken off rock from beside it (boulders near the villages; the ridge and outcrops in the north-east). The easy pickings run out for a month. No tool needed (so stone, and the stone tools, come from nothing); a pickaxe makes it quicker.",
+      "requires": {
+        "terrain_tag": "rock"
+      },
+      "tools": {
+        "pickaxe": 0.75,
+        "stone_pickaxe": 0.9
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "stone",
+          "qty": 4
+        }
+      ],
+      "depletes_source": {
+        "regrows_after_days": 30
+      }
+    },
+    {
+      "id": "pick_rubble",
+      "piles_when_full": true,
+      "label": "Pick stone from the rubble",
+      "kind": "gather",
+      "skill": "construction",
+      "labour_minutes": 90,
+      "notes": "0.55 (playtest: \"I'm currently quarrying stone that looks like rubble\"): rock quarried once is rubble for good, and rubble isn't quarried as rock: the stone left in it is picked over, half a quarry's yield, and it is never used up (stone never runs out). A pickaxe makes it quicker.",
+      "requires": {
+        "terrain_tag": "rubble"
+      },
+      "tools": {
+        "pickaxe": 0.75,
+        "stone_pickaxe": 0.9
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "stone",
+          "qty": 2
+        }
+      ],
+      "depletes_source": {
+        "regrows_after_days": 30
+      }
+    },
+    {
+      "id": "mine_ore",
+      "piles_when_full": true,
+      "label": "Mine ore",
+      "kind": "gather",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "notes": "Ore dug out of an outcrop: 0.54.2, only with a pickaxe held (an iron one at this pace, a stone one at half of it). Anyone can dig it; only someone taught smithing learns from it (the skill is taught-gated).",
+      "requires": {
+        "terrain_tag": "ore",
+        "tool_any": {
+          "pickaxe": 1.0,
+          "stone_pickaxe": 2.0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "iron_ore",
+          "qty": 2
+        }
+      ],
+      "depletes_source": {
+        "regrows_after_days": 20
+      }
+    },
+    {
+      "id": "mine_silver",
+      "piles_when_full": true,
+      "label": "Mine silver",
+      "kind": "gather",
+      "skill": "smithing",
+      "labour_minutes": 240,
+      "notes": "0.97 (systems/mint.gd; the designer: minting \"possible but REALLY difficult\"): silver ore cut from a vein deep in the hills, one or two to a map and none on some, far from every village. Only an iron pickaxe bites it, four hours a round, and a face cut is spent for a month. Anyone can dig it; only someone taught smithing learns from it.",
+      "requires": {
+        "terrain_tag": "silver",
+        "tool_any": {
+          "pickaxe": 1.0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "silver_ore",
+          "qty": 2
+        }
+      ],
+      "depletes_source": {
+        "regrows_after_days": 30
+      }
+    },
+    {
+      "id": "make_charcoal",
+      "label": "Make charcoal",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 180,
+      "notes": "Firewood burned slow under turf at a fire. Four logs to two charcoal: lighter, and what a smelt wants. 0.97 (the designer: \"Everyone knows it\"): everyone knows how, as with firewood.",
+      "villagers_keep": 2,
+      "feeds": "smelt_iron",
+      "not_pc_home": true,
+      "keep_score": 0.3,
+      "requires": {
+        "station": "fire"
+      },
+      "inputs": [
+        {
+          "item": "firewood",
+          "qty": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "charcoal",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "id": "smelt_iron",
+      "label": "Smelt iron",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 180,
+      "notes": "Ore and charcoal in a lit forge, three hours at the bellows, one bloom of iron. Needs to have been taught smithing. A village smith smelts the household's ore too, while it keeps fewer than two bars a head, and makes the charcoal for it.",
+      "villagers_keep": 2,
+      "keep_a_head": 2,
+      "not_pc_home": true,
+      "keep_score": 0.3,
+      "requires": {
+        "station": "forge",
+        "taught": true
+      },
+      "inputs": [
+        {
+          "item": "iron_ore",
+          "qty": 2
+        },
+        {
+          "item": "charcoal",
+          "qty": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "forge_axe",
+      "label": "Forge an axe",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "requires": {
+        "station": "forge",
+        "taught": true
+      },
+      "inputs": [
+        {
+          "item": "iron",
+          "qty": 1
+        },
+        {
+          "item": "poles",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "axe",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "forge_knife",
+      "label": "Forge a knife",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 60,
+      "requires": {
+        "station": "forge",
+        "taught": true
+      },
+      "inputs": [
+        {
+          "item": "iron",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "knife",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "forge_spear",
+      "label": "Forge a spear",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "requires": {
+        "station": "forge",
+        "taught": true
+      },
+      "inputs": [
+        {
+          "item": "iron",
+          "qty": 1
+        },
+        {
+          "item": "poles",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron_spear",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "forge_iron_cap",
+      "label": "Forge an iron cap",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 90,
+      "notes": "0.42: a bloom hammered into a bowl for the head: a point of armour. A smith with iron to spare forges them for the household (Smithing priorities).",
+      "requires": {
+        "station": "forge",
+        "taught": true
+      },
+      "inputs": [
+        {
+          "item": "iron",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron_cap",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "stud_leather_jerkin",
+      "label": "Stud a leather jerkin",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "notes": "0.88 (playtest: \"Maybe studded leather armour (add an iron bar) has more armour than quilted? Up to you.\"): an iron drawn out into studs and riveted all over a leather jerkin: three points of armour, the most on the body, heavier and colder for it.",
+      "requires": {
+        "station": "forge",
+        "taught": true,
+        "skill_level": 2
+      },
+      "inputs": [
+        {
+          "item": "leather_jerkin",
+          "qty": 1
+        },
+        {
+          "item": "iron",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "studded_jerkin",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "grub_stumps",
+      "label": "Grub out stumps",
+      "kind": "clear",
+      "skill": "construction",
+      "labour_minutes": 180,
+      "notes": "0.53 (playtest: \"rip up tree stumps so the trees don't grow back... make room for more buildings... think uruk-hai\"): where a tree has been felled, the stumps and roots dug and dragged out. The ground is open grass for good: no tree grows there again, it is quicker underfoot, and the land about it gives less to forage and hunt. The roots burn.",
+      "requires": {
+        "terrain_tag": "forest",
+        "felled": "fell_timber",
+        "felled_also": ["chop_firewood", "cut_poles"]
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "firewood",
+          "qty": 3
+        }
+      ],
+      "clears_to": "grass"
+    },
+    {
+      "id": "grub_bushes",
+      "label": "Grub out the bush",
+      "kind": "clear",
+      "skill": "construction",
+      "labour_minutes": 120,
+      "notes": "0.57 (playtest: \"I should have to rip up stumps and bushes before I can drop a field there\"): a berry thicket dug out, roots and all. The ground is open grass for good, the bush gone (no berries, no cuttings). No axe: a spade's work. The roots and canes burn.",
+      "requires": {
+        "terrain_tag": "berries"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "firewood",
+          "qty": 1
+        }
+      ],
+      "clears_to": "grass"
+    },
+    {
+      "id": "break_ford",
+      "label": "Break up the ford",
+      "kind": "clear",
+      "skill": "construction",
+      "labour_minutes": 360,
+      "notes": "0.72.1 (playtest: \"I want to be able to build bridges over the river fords, just force me to break up the rocks first\"): the ford's stones beside you (or under you) prised up and broken, a tile of it a round: heavy work, quicker with an iron pickaxe, a maul or a stone pickaxe. Some of the stone is worth carrying off. The tile is the stream's open water for good, so the crossing is gone until a bridge stands there (systems/fords.gd): nobody is stranded on it, and nothing standing on it is broken under. Villagers do it only where they are about to bridge it and would not be cut off.",
+      "requires": {
+        "terrain_tag": "ford"
+      },
+      "tools": {
+        "pickaxe": 0.6,
+        "maul": 0.7,
+        "stone_pickaxe": 0.85
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "stone",
+          "qty": 5
+        }
+      ],
+      "clears_to": "stream",
+      "breaks_ford": true
+    },
+    {
+      "id": "fell_timber",
+      "label": "Fell timber",
+      "kind": "gather",
+      "piles_when_full": true,
+      "skill": "construction",
+      "labour_minutes": 120,
+      "notes": "The axe's point: a tree down and worked up in two hours (0.54.2: with an iron axe; a stone one takes 1.4 times as long, still quicker than by hand), poles and firewood together, where cutting poles and chopping firewood by hand take two and a half for less. A felled spot is left for a season. (A round is twenty-odd kilos: as much as a pack takes; the AI puts a laden pack away.)",
+      "requires": {
+        "terrain_tag": "forest",
+        "tool_any": {
+          "axe": 1.0,
+          "stone_axe": 1.4
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "poles",
+          "qty": 3
+        },
+        {
+          "item": "firewood",
+          "qty": 4
+        }
+      ],
+      "depletes_source": {
+        "regrows_after_days": 90
+      }
+    },
+    {
+      "id": "forge_lantern",
+      "label": "Forge a lantern",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "requires": {
+        "station": "forge",
+        "taught": true
+      },
+      "inputs": [
+        {
+          "item": "iron",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "lantern",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "smelt_silver",
+      "label": "Smelt silver",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 240,
+      "notes": "0.97 (systems/mint.gd): three silver ore and two charcoal in a lit forge, four hours at the bellows, one silver ingot. Needs smithing taught and at level 10. A village smith smelts the household's silver ore as they smelt its iron (two ingots kept), never in the player's household.",
+      "villagers_keep": 2,
+      "not_pc_home": true,
+      "keep_score": 0.3,
+      "requires": {
+        "station": "forge",
+        "taught": true,
+        "skill_level": 10
+      },
+      "inputs": [
+        {
+          "item": "silver_ore",
+          "qty": 3
+        },
+        {
+          "item": "charcoal",
+          "qty": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "silver_ingot",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "forge_die",
+      "label": "Cut a coin die",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 360,
+      "notes": "0.97 (systems/mint.gd; the designer: \"the die needs smithing 25+\"): a pair of hardened iron dies, the village's mark cut in reverse, six hours at the forge. Only a smith of 25 or more cuts one true. A die cracks now and then in the striking.",
+      "requires": {
+        "station": "forge",
+        "taught": true,
+        "skill_level": 25
+      },
+      "inputs": [
+        {
+          "item": "iron",
+          "qty": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "coin_die",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "strike_coin",
+      "label": "Strike coin",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "notes": "0.97 (systems/mint.gd; the designer: \"only a village's head mints\", \"about 10 coin an ingot\"): a silver ingot rolled, cut into blanks and struck between the dies at the village's mint: ten coin, never more or less (no yield, no material saved). Only the village's head strikes, at their own village's mint, with a coin die in the pack or the mint's store. Every coin struck lowers coin's worth on the land (prices rise), and neighbours who have no pact with the village take it ill.",
+      "mints": true,
+      "requires": {
+        "station": "mint"
+      },
+      "inputs": [
+        {
+          "item": "silver_ingot",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "coin",
+          "qty": 10
+        }
+      ]
+    }
+  ]
+}

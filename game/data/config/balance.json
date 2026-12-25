@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "balance": {
+    "notes": "0.50, magic's price (sim/systems/strain.gd; design 4.2.2 'magic requires balance'). Every cast leaves strain on the land of the place it is cast in (its area and `reach` tiles round it), in proportion to its price; the land heals by half every `half_life_days` and `rest_per_day` more. Severity is 0 below `felt_from` and 1 at `full_at`; every *_at_full is that effect at severity 1, scaled down continuously. Tuned with teeth (playtest: 'cosy with teeth... more teeth').",
+    "per_drain": 0.04,
+    "reach": 16,
+    "half_life_days": 8,
+    "rest_per_day": 0.5,
+    "felt_from": 8,
+    "full_at": 36,
+    "cost_at_full": 1.0,
+    "awry_at_full": 0.5,
+    "draws_from": 0.4,
+    "draw_at_full": 0.5,
+    "draw_share": 0.5,
+    "crop_slow_at_full": 0.6,
+    "crop_fail_at_full": 0.06,
+    "animal_loss_at_full": 0.04,
+    "restless_from": 0.55,
+    "restless_at_full": 0.6,
+    "restless_most": 3,
+    "restless_kill": 0.4,
+    "read_level": 2,
+    "cut_back_from": 0.2,
+    "rite_from": 0.15,
+    "rite_restores": 1.5,
+    "rite_per_level": 0.05,
+    "shrine": "shrine",
+    "shrine_recovery_mult": 2.0,
+    "shrine_rite_mult": 2.0,
+    "shrine_from": 0.3
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "god_sticks", "label": "Stick shrine", "footprint": [1, 1], "god_shrine": 1, "upgrades_to": "god_shrine",
+      "notes": "A pile of sticks bound round a cleft post, raised to one of the six gods by someone who follows them. Offerings here give the least favour. Its worshippers raise it to a stone shrine once there are enough of them. No plan needed.",
+      "build": { "inputs": [ { "item": "poles", "qty": 3 } ], "labour_hours": 2, "skill": "construction" },
+      "wear": { "years": 10 }, "effects": { "worship": 0.7 } },
+    { "id": "god_shrine", "label": "Shrine", "footprint": [1, 1], "god_shrine": 2, "upgrades_to": "god_temple",
+      "notes": "0.81 (systems/gods.gd): a stone shrine under a little roof, an offering bowl on its ledge. Raised from a stick shrine by its worshippers; offerings here give more favour. With many more of them it becomes a temple.",
+      "build": { "inputs": [ { "item": "stone", "qty": 8 }, { "item": "poles", "qty": 4 } ], "labour_hours": 8, "skill": "construction" },
+      "wear": { "years": 40 }, "effects": { "worship": 0.85 } },
+    { "id": "god_temple", "label": "Temple", "footprint": [3, 3], "god_shrine": 3,
+      "notes": "A pillared stone temple, raised from a shrine by a village where many follow the god. Offerings here give the most favour.",
+      "build": { "inputs": [ { "item": "stone", "qty": 45 }, { "item": "poles", "qty": 15 }, { "item": "thatch", "qty": 9 } ], "labour_hours": 60, "skill": "construction" },
+      "properties": { "weatherproofing": 20 },
+      "wear": { "years": 80 }, "effects": { "worship": 1.0 } }
+  ]
+}

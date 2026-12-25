@@ -1,0 +1,251 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "club",
+      "look": {"layer": "hand", "shape": "club", "colour": "#7a5230"},
+      "label": "Club",
+      "tags": [
+        "tool",
+        "weapon"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "weapon": {
+        "kind": "melee",
+        "damage": "d6",
+        "range": 1,
+        "traits": [
+          "stun"
+        ]
+      },
+      "notes": "A pole shaped into a cudgel: the first weapon anyone makes. In a fight: d6, one hand, and a blow can daze the struck for a round, which makes it the weapon to Subdue with.",
+      "icon": "W_Mace001"
+    },
+    {
+      "id": "spear",
+      "look": {"layer": "hand", "shape": "spear"},
+      "label": "Spear",
+      "tags": [
+        "tool",
+        "weapon"
+      ],
+      "weight": 2.5,
+      "stack": 1,
+      "weapon": {
+        "kind": "melee",
+        "damage": "d8",
+        "range": 2
+      },
+      "notes": "A fire-hardened point on a pole. In a fight: d8, one hand, and reach: it strikes from two tiles off, so first at a charge. The first thing a wolf respects.",
+      "icon": "W_Spear001"
+    },
+    {
+      "id": "sling",
+      "look": {"layer": "hand", "shape": "sling", "colour": "#8a7a4a"},
+      "label": "Sling",
+      "tags": [
+        "tool",
+        "weapon"
+      ],
+      "weight": 0.3,
+      "stack": 1,
+      "weapon": {
+        "kind": "ranged",
+        "damage": "d4",
+        "range": 6
+      },
+      "notes": "Woven from thatch; stones are everywhere. In a fight: d4 at up to 6 tiles, one hand. Useless with a foe at arm's length. At work it's for the hunt: it brings down a deer that won't stand still.",
+      "icon": "W_Throw002"
+    },
+    {
+      "id": "bow",
+      "look": {"layer": "hand", "shape": "bow"},
+      "label": "Bow",
+      "tags": [
+        "tool",
+        "weapon"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "weapon": {
+        "kind": "ranged",
+        "damage": "d6",
+        "range": 8,
+        "hands": 2
+      },
+      "notes": "A pole stave strung with hide. In a fight: d6 at up to 8 tiles, both hands. Useless with a foe at arm's length. At work it's for the hunt, further than a sling.",
+      "icon": "W_Bow01"
+    },
+    {
+      "id": "longbow",
+      "look": {"layer": "hand", "shape": "longbow"},
+      "label": "Longbow",
+      "tags": [
+        "tool",
+        "weapon"
+      ],
+      "weight": 1.2,
+      "stack": 1,
+      "weapon": {
+        "kind": "ranged",
+        "damage": "d8",
+        "range": 8,
+        "hands": 2
+      },
+      "notes": "0.52: A proper bow: two poles worked into a long stave, backed, and strung with hide. In a fight: d8 at up to 8 tiles, both hands. Useless with a foe at arm's length. At work it's for the hunt.",
+      "icon": "FH_longbow"
+    },
+    {
+      "id": "shield", "look": {"layer": "arm", "shape": "shield"}, "encumbrance": 0.02,
+      "label": "Shield",
+      "tags": [
+        "armour"
+      ],
+      "weight": 3,
+      "stack": 1,
+      "block": 1, "block_shot": 0.15, "breaks_in_use": 0.04,
+      "notes": "Split poles lashed into a round board. Turns a point of every blow while a hand is free for it, and now and then takes an arrow or sling-stone that would have landed, which may crack it.",
+      "icon": "E_Wood01"
+    },
+    {
+      "id": "tower_shield", "look": {"layer": "arm", "shape": "tower"}, "encumbrance": 0.12,
+      "label": "Tower shield",
+      "tags": [
+        "armour"
+      ],
+      "weight": 9,
+      "stack": 1,
+      "block": 2, "block_shot": 0.25, "breaks_in_use": 0.02,
+      "notes": "0.69.1 (playtest: \"TOWER SHIELDS: big movement penalty, great protection, good for shield walls\"): A tall board of planks, bound with hide and iron, from chin to shin. Turns two points of every blow while a hand is free for it, and takes many arrows and sling-stones that would have landed. Heavy: it slows you.",
+      "icon": "FH_tower_shield"
+    },
+    {
+      "id": "rabbit_pelt",
+      "label": "Rabbit pelt",
+      "tags": [
+        "material"
+      ],
+      "weight": 0.2,
+      "stack": 20,
+      "notes": "0.48: From a rabbit. Four stitch into a hide; a few sew into a fur hood or a pelt cloak.",
+      "icon": "FH_rabbit_pelt"
+    },
+    {
+      "id": "hide",
+      "label": "Hide",
+      "tags": [
+        "material"
+      ],
+      "weight": 2,
+      "stack": 10,
+      "icon": "FH_hide"
+    },
+    {
+      "id": "raw_meat",
+      "label": "Raw meat", "mass": true,
+      "notes": "0.57 (playtest: \"I shouldn't be able to eat raw meat. It has to be cooked or dried first. Raw fish is fine\"): Nobody eats it as it is: cook it at a lit fire, dry it on a rack, or smoke it.",
+      "must_cook": true,
+      "tags": [
+        "food",
+        "raw"
+      ],
+      "weight": 0.5,
+      "stack": 20,
+      "properties": {
+        "nutrition": 6
+      },
+      "spoilage": {
+        "fresh_for_hours": 36
+      },
+      "icon": "I_C_RawMeat"
+    },
+    {
+      "id": "cooked_meat",
+      "label": "Cooked meat", "mass": true,
+      "tags": [
+        "food",
+        "meal"
+      ],
+      "weight": 0.4,
+      "stack": 20,
+      "notes": "0.50.3 (playtest: \"I should be able to cook raw meat like I can cook fish\"): Roasted at a fire. Feeds more than raw and keeps a little longer; dry or smoke it to keep it longer still.",
+      "properties": {
+        "nutrition": 10
+      },
+      "spoilage": {
+        "fresh_for_hours": 48
+      },
+      "icon": "I_C_Meat"
+    },
+    {
+      "id": "dried_meat",
+      "label": "Dried meat", "mass": true,
+      "tags": [
+        "food",
+        "preserved"
+      ],
+      "weight": 0.2,
+      "stack": 50,
+      "properties": {
+        "nutrition": 5
+      },
+      "spoilage": {
+        "fresh_for_hours": 2160
+      },
+      "icon": "FH_dried_meat"
+    },
+    {
+      "id": "raw_fish",
+      "label": "Fish", "mass": true,
+      "tags": [
+        "food",
+        "raw"
+      ],
+      "weight": 0.4,
+      "stack": 20,
+      "notes": "0.24: Caught where there is water, spring to autumn. Keeps a day and a half; cook it, or dry it for the winter.",
+      "properties": {
+        "nutrition": 5
+      },
+      "spoilage": {
+        "fresh_for_hours": 36
+      },
+      "icon": "I_C_RawFish"
+    },
+    {
+      "id": "cooked_fish",
+      "label": "Cooked fish", "mass": true,
+      "tags": [
+        "food",
+        "meal"
+      ],
+      "weight": 0.4,
+      "stack": 20,
+      "properties": {
+        "nutrition": 9
+      },
+      "spoilage": {
+        "fresh_for_hours": 48
+      },
+      "icon": "I_C_Fish"
+    },
+    {
+      "id": "dried_fish",
+      "label": "Dried fish", "mass": true,
+      "tags": [
+        "food",
+        "preserved"
+      ],
+      "weight": 0.15,
+      "stack": 50,
+      "properties": {
+        "nutrition": 5
+      },
+      "spoilage": {
+        "fresh_for_hours": 1440
+      },
+      "icon": "FH_dried_fish"
+    }
+  ]
+}

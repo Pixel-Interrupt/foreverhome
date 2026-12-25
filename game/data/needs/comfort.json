@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "needs": [
+    {
+      "id": "comfort", "label": "Comfort", "tier": 4, "on_hud": false,
+      "notes": "0.39 (docs/STORY_PLAN.md piece X; systems/comfort.gd): What a home feels it should have: a bed of its own, a roof that keeps the weather out, decent clothes, food that varies, and a feast now and then. A poor home expects nothing; a comfortable one notices monotony.",
+      "change": {
+        "driver": "from_comfort", "base": 65,
+        "bed": [0, 8, 12, 15, 18],
+        "roof": [0, 4, 8, 10, 12], "roof_proofing": [0, 15, 30, 30, 40],
+        "clothes": [0, 0, 6, 10, 12], "clothes_insulation": [0, 0, 4, 10, 12],
+        "variety": [0, 6, 14, 18, 24], "variety_wanted": [1, 2, 4, 5, 6], "variety_days": 5, "meal_counts": 2,
+        "feast": [0, 0, 20, 24, 30], "feast_days": 24, "paths": 4,
+        "approach_per_hour": 0.5
+      },
+      "stages": [
+        { "id": "wanting", "label": "Wanting", "at_or_below": 45, "effects": { "mood": -4 } },
+        { "id": "discontent", "label": "Discontent", "at_or_below": 25, "effects": { "mood": -10 } }
+      ],
+      "well": { "id": "at_ease", "label": "At ease", "at_or_above": 67, "mood": 5 },
+      "ai_weight": 0.0, "break_weight": 0.3
+    }
+  ]
+}

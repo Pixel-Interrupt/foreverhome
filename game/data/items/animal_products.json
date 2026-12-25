@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "milk",
+      "label": "Milk", "mass": true,
+      "tags": [
+        "food",
+        "drink"
+      ],
+      "weight": 0.5,
+      "stack": 20,
+      "notes": "A goat's day (Slice 5). Drink it the same day: it turns in a day, two in the cold.",
+      "properties": {
+        "nutrition": 3,
+        "hydration": 4
+      },
+      "spoilage": {
+        "fresh_for_hours": 24
+      },
+      "icon": "FH_milk"
+    },
+    {
+      "id": "egg",
+      "label": "Egg",
+      "tags": [
+        "food",
+        "raw"
+      ],
+      "weight": 0.06,
+      "stack": 50,
+      "notes": "A hen's day. Keeps ten days.",
+      "properties": {
+        "nutrition": 2.5
+      },
+      "spoilage": {
+        "fresh_for_hours": 240
+      },
+      "icon": "FH_egg"
+    },
+    {
+      "id": "hay",
+      "label": "Hay", "mass": true,
+      "tags": [
+        "fodder"
+      ],
+      "weight": 1,
+      "stack": 30,
+      "notes": "Cut from a meadow in summer or autumn (cut_hay); a goat eats one a day in winter. Not food for people.",
+      "icon": "FH_hay"
+    },
+    {
+      "id": "cooked_egg",
+      "label": "Cooked egg",
+      "tags": [
+        "food",
+        "meal"
+      ],
+      "weight": 0.06,
+      "stack": 50,
+      "notes": "0.23: an egg done at the fire. More of a meal than a raw one (2.5), and what there is to do with eggs; keeps three days.",
+      "properties": {
+        "nutrition": 5
+      },
+      "spoilage": {
+        "fresh_for_hours": 72
+      },
+      "icon": "FH_cooked_egg"
+    }
+  ]
+}

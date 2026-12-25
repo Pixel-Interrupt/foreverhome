@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "abandoned_farmstead", "label": "Abandoned farmstead", "told_as": "an abandoned farmstead",
+      "notes": "0.40 (systems/explore.gd, ruins.gd): Somebody farmed here once. Its barn and stores fell in, but the way they were raised can still be read in what stands: the plans for the plain stores, and seed nobody came back for.",
+      "footprint": [3, 3], "station_tags": ["ruin"], "searches": 3,
+      "finds": [
+        { "what": "nothing", "weight": 25 },
+        { "what": "goods", "weight": 25, "items": ["barley_seed", "turnip_seed"], "qty": [4, 10] },
+        { "what": "coin", "weight": 15, "qty": [2, 6] },
+        { "what": "gear", "weight": 10, "items": ["knife", "axe"] },
+        { "what": "plan", "weight": 25, "plans": ["storehouse", "granary", "root_cellar"] }
+      ] },
+    { "id": "hunters_lodge", "label": "Hunters' lodge", "told_as": "a hunters' lodge left to the woods",
+      "notes": "0.40: a lodge in the western woods where hunters smoked what they caught. Hides, old spears, the smokehouse's plan and the cold store's. An old snare can still bite.",
+      "footprint": [3, 3], "station_tags": ["ruin"], "searches": 3,
+      "finds": [
+        { "what": "nothing", "weight": 25 },
+        { "what": "goods", "weight": 20, "items": ["hide", "dried_meat"], "qty": [2, 5] },
+        { "what": "gear", "weight": 20, "items": ["spear", "sling", "bow", "knife", "hide_cloak"] },
+        { "what": "coin", "weight": 10, "qty": [1, 4] },
+        { "what": "plan", "weight": 25, "plans": ["smokehouse", "root_cellar", "archery_butts"] },
+        { "what": "hurt", "weight": 5, "injuries": ["deep_cut"] }
+      ] },
+    { "id": "old_mill", "label": "Old mill", "told_as": "an old mill on the stream",
+      "notes": "0.40: a mill on the northern stream, its wheel long gone. The miller kept grain well and worked wood better: the granary's plan and the workshop's, and (0.44) how the timber bridge over the mill-race was raised. Its floor is rotten.",
+      "footprint": [3, 3], "station_tags": ["ruin"], "searches": 4,
+      "finds": [
+        { "what": "nothing", "weight": 25 },
+        { "what": "goods", "weight": 20, "items": ["barley_seed", "stone"], "qty": [4, 10] },
+        { "what": "coin", "weight": 15, "qty": [3, 8] },
+        { "what": "gear", "weight": 10, "items": ["axe", "knife"] },
+        { "what": "plan", "weight": 25, "plans": ["granary", "workshop", "timber_bridge"] },
+        { "what": "spell", "weight": 8, "spells": ["tireless"] },
+        { "what": "hurt", "weight": 6, "injuries": ["deep_cut", "limp"] }
+      ] },
+    { "id": "fallen_watchtower", "label": "Fallen watchtower", "told_as": "a watchtower fallen in",
+      "notes": "0.40: A watch kept long ago. What's left of its top still sees for miles. Old arms, the watchtower's plan and the storehouse's, and the guard who never left. A far sight spell is written on the stair.",
+      "footprint": [3, 3], "station_tags": ["ruin"], "searches": 3, "sight": 40,
+      "finds": [
+        { "what": "nothing", "weight": 25 },
+        { "what": "gear", "weight": 25, "items": ["spear", "iron_spear", "sling", "club", "shield", "iron_cap"] },
+        { "what": "coin", "weight": 15, "qty": [3, 8] },
+        { "what": "plan", "weight": 25, "plans": ["watchtower", "storehouse", "training_yard", "archery_butts"] },
+        { "what": "spell", "weight": 8, "spells": ["far_sight", "glimmer", "flame_edge"] },
+        { "what": "guardian", "weight": 10 },
+        { "what": "hurt", "weight": 6, "injuries": ["deep_cut"] }
+      ] },
+    { "id": "healers_hut", "label": "Healer's hut", "told_as": "a healer's hut gone to ruin",
+      "notes": "0.40: far in the north-eastern woods, where a healer kept the sick. The infirmary's plan, writing a mage could read, and stores that kept.",
+      "footprint": [3, 3], "station_tags": ["ruin"], "searches": 4,
+      "finds": [
+        { "what": "nothing", "weight": 20 },
+        { "what": "goods", "weight": 15, "items": ["dried_mushrooms", "dried_berries"], "qty": [3, 8] },
+        { "what": "coin", "weight": 10, "qty": [3, 9] },
+        { "what": "spell", "weight": 15, "spells": ["quicken", "knit", "mend", "calm"] },
+        { "what": "gear", "weight": 5, "items": ["idol_writing"] },
+        { "what": "plan", "weight": 30, "plans": ["infirmary"] },
+        { "what": "guardian", "weight": 8 }
+      ] },
+    { "id": "masons_ruin", "label": "Mason's ruin", "told_as": "a mason's ruin deep in the south",
+      "notes": "0.40: Deep in the forest, a mason's yard: the plans of stone stores, the workshop, the stone bridge, and the stone watchtower; iron and good tools; walls that still fall.",
+      "footprint": [3, 3], "station_tags": ["ruin"], "searches": 5,
+      "finds": [
+        { "what": "nothing", "weight": 20 },
+        { "what": "goods", "weight": 20, "items": ["iron", "stone"], "qty": [2, 6] },
+        { "what": "coin", "weight": 15, "qty": [4, 12] },
+        { "what": "gear", "weight": 15, "items": ["axe", "knife", "iron_spear"] },
+        { "what": "plan", "weight": 30, "plans": ["stone_storehouse", "stone_granary", "workshop", "stone_bridge", "stone_watchtower"] },
+        { "what": "spell", "weight": 8, "spells": ["tireless"] },
+        { "what": "guardian", "weight": 12 },
+        { "what": "hurt", "weight": 8, "injuries": ["deep_cut", "limp"] }
+      ] },
+    { "id": "cave", "label": "Cave", "told_as": "a cave in the rock",
+      "notes": "0.40: A cave in the rock. Whoever sheltered there cut the plans of their stone stores into its walls. The most coin, the best gear, writing, and the most danger.",
+      "footprint": [3, 3], "station_tags": ["ruin"], "searches": 6,
+      "finds": [
+        { "what": "nothing", "weight": 20 },
+        { "what": "goods", "weight": 15, "items": ["iron_ore", "iron", "charcoal"], "qty": [3, 8] },
+        { "what": "coin", "weight": 20, "qty": [6, 15] },
+        { "what": "gear", "weight": 20, "items": ["iron_spear", "axe", "knife", "wool_cloak", "hide_cloak", "iron_cap"] },
+        { "what": "spell", "weight": 12, "spells": ["thunderbolt", "stone_fist", "frost_shard", "flame_edge"] },
+        { "what": "gear", "weight": 5, "items": ["staff_writing"] },
+        { "what": "plan", "weight": 25, "plans": ["stone_granary", "stone_storehouse"] },
+        { "what": "guardian", "weight": 18 },
+        { "what": "hurt", "weight": 10, "injuries": ["limp", "deep_cut", "broken_arm"] }
+      ] }
+  ]
+}

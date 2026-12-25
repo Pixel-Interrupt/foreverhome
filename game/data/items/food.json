@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "berries",
+      "label": "Berries", "one": "Berry",
+      "tags": [
+        "food",
+        "raw"
+      ],
+      "weight": 0.1,
+      "stack": 50,
+      "properties": {
+        "nutrition": 1.5
+      },
+      "spoilage": {
+        "fresh_for_hours": 72
+      },
+      "icon": "I_C_Mulberry"
+    },
+    {
+      "id": "mushrooms",
+      "label": "Mushrooms", "one": "Mushroom",
+      "tags": [
+        "food",
+        "raw"
+      ],
+      "weight": 0.1,
+      "stack": 50,
+      "properties": {
+        "nutrition": 2
+      },
+      "spoilage": {
+        "fresh_for_hours": 48
+      },
+      "icon": "I_C_Mushroom"
+    },
+    {
+      "id": "hazelnuts",
+      "label": "Hazelnuts", "one": "Hazelnut",
+      "tags": [
+        "food",
+        "raw"
+      ],
+      "weight": 0.1,
+      "stack": 50,
+      "properties": {
+        "nutrition": 2
+      },
+      "spoilage": {
+        "fresh_for_hours": 1440
+      },
+      "notes": "Gathered in the woods in autumn. They keep through the winter in their shells.",
+      "icon": "FH_hazelnuts"
+    },
+    {
+      "id": "roots",
+      "label": "Roots", "one": "Root",
+      "tags": [
+        "food",
+        "raw"
+      ],
+      "weight": 0.3,
+      "stack": 30,
+      "properties": {
+        "nutrition": 3
+      },
+      "spoilage": {
+        "fresh_for_hours": 240
+      },
+      "icon": "I_C_Carrot"
+    },
+    {
+      "id": "mushroom_stew",
+      "label": "Mushroom stew", "mass": true,
+      "tags": [
+        "food",
+        "meal"
+      ],
+      "weight": 0.5,
+      "stack": 10,
+      "properties": {
+        "nutrition": 12,
+        "hydration": 4
+      },
+      "spoilage": {
+        "fresh_for_hours": 24
+      },
+      "icon": "I_C_Pie"
+    },
+    {
+      "id": "dried_berries",
+      "label": "Dried berries", "one": "Dried berry",
+      "tags": [
+        "food",
+        "preserved"
+      ],
+      "weight": 0.05,
+      "stack": 100,
+      "properties": {
+        "nutrition": 1.5
+      },
+      "spoilage": {
+        "fresh_for_hours": 1440
+      },
+      "icon": "I_C_Grapes"
+    },
+    {
+      "id": "dried_mushrooms",
+      "label": "Dried mushrooms", "one": "Dried mushroom",
+      "tags": [
+        "food",
+        "preserved"
+      ],
+      "weight": 0.05,
+      "stack": 100,
+      "properties": {
+        "nutrition": 2
+      },
+      "spoilage": {
+        "fresh_for_hours": 1440
+      },
+      "icon": "FH_dried_mushrooms"
+    }
+  ]
+}

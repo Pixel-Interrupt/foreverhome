@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "tent", "makeshift": true, "label": "Tent",
+      "notes": "0.62 (systems/tents.gd): A carried tent, pitched where its owner stands. A bed out of the wind and rain, but no hearth: make a campfire beside it. Struck, it packs up again.",
+      "footprint": [1, 1],
+      "properties": { "insulation": 6, "weatherproofing": 20, "comfort": 3, "security": 2 },
+      "tent": { "item": "tent", "pitch_minutes": 20, "strike_minutes": 15 } },
+    { "id": "raft", "label": "Raft",
+      "notes": "0.62 (playtest: \"rafts. A building that can move on water, hold one person (and their gear), and move one tile onto land. Isn't an item for inventory. Can be used by anyone. Can only be built one tile away from water... I can use the waterways as trade routes\"; systems/rafts.gd): Poles lashed side by side and decked with bundled thatch. It carries one and their pack over the water and a tile up a bank, where it is left for the next.",
+      "footprint": [1, 1],
+      "build": { "inputs": [ { "item": "poles", "qty": 8 }, { "item": "thatch", "qty": 4 } ], "labour_hours": 3, "skill": "construction" },
+      "raft": { "move_cost": 0.8, "reach": 1 } },
+    { "id": "longship", "label": "Longship",
+      "notes": "A planked hull of poles on a keel, a linen sail on a mast, hides over the thwarts. Built at the water's edge by someone with some construction. It takes up to two more aboard, keeps a small hold, and sails itself along the water. Raiders come by longship.",
+      "footprint": [1, 1],
+      "build": { "inputs": [ { "item": "poles", "qty": 24 }, { "item": "linen", "qty": 6 }, { "item": "hide", "qty": 4 } ], "labour_hours": 30, "skill": "construction", "min_level": 5,
+        "plan": true, "study_level": 20, "study_hours": 4 },
+      "storage": { "slots": 6, "spoilage_mult": 1.0 },
+      "raft": { "move_cost": 0.6, "reach": 1, "crew": 3, "steers": true } },
+    { "id": "coracle", "label": "Coracle",
+      "notes": "A round basket of bent poles with hides stretched over it, paddled by one. Cheap and quick to make, a little slower than a raft, but it holds a heading as a longship does (1.1, coracle_heading).",
+      "footprint": [1, 1],
+      "build": { "inputs": [ { "item": "hide", "qty": 2 }, { "item": "poles", "qty": 3 } ], "labour_hours": 2, "skill": "construction" },
+      "raft": { "move_cost": 0.9, "reach": 1, "steers": true } }
+  ]
+}

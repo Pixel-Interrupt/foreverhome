@@ -1,0 +1,200 @@
+{
+  "schema": 1,
+  "spells": [
+    {
+      "id": "unweave", "glow": "#ececff",
+      "cooldown": 0,
+      "modifiers": [
+        {"id": "unravel", "label": "Unravel", "words": "a spell you unweave can't be cast again by them for a minute past its own gathering", "cost": 0.1, "block": 6},
+        {"id": "backlash", "label": "Backlash", "words": "a spell you unweave stuns its caster for 10 s", "cost": 0.1, "stun": 1},
+        {"id": "wide_unweave", "label": "Wide reach", "words": "reaches ten tiles, not six", "cost": 0.1, "add": {"radius": 4}}
+      ],
+      "label": "Unweave",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "unweave",
+        "radius": 6,
+        "base": 0.45,
+        "per_level": 0.04,
+        "least": 0.1,
+        "most": 0.85
+      },
+      "learn_cost": {
+        "need": "rest",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "rest",
+        "drain": 15
+      },
+      "requires_spells": [
+        "ward"
+      ],
+      "min_magic": 3,
+      "colour": "#e0e0f0",
+      "notes": "0.64 (playtest: \"counterspells, auras, enchantments, all sorts of cool shit like that\"). Never cast at will: in a fight, when a foe casts near you, you may pull their spell apart as it forms. Their price is paid and nothing comes of it; yours is a sudden weariness. The better their magic than yours, the less often it takes. Turn it off on the Stance sheet. Taught by the hermit to someone with magic 3. Builds on Ward."
+    },
+    {
+      "id": "dispel", "glow": "#bce2ee",
+      "cooldown": 4,
+      "modifiers": [
+        {"id": "far_dispel", "label": "Far dispel", "words": "reaches three tiles, not one", "cost": 0.1, "range": 2},
+        {"id": "dispel_paid", "label": "Clean hands", "words": "a dispelling makes the next one free", "cost": 0.1, "free_next": true}
+      ],
+      "label": "Dispel",
+      "kind": "utility",
+      "range": 1,
+      "effect": {
+        "type": "dispel"
+      },
+      "learn_cost": {
+        "need": "water",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "water",
+        "drain": 20
+      },
+      "requires_spells": [
+        "ward"
+      ],
+      "min_magic": 2,
+      "colour": "#a8c8d8",
+      "notes": "Ends the spells standing on you or someone beside you: a ward, an aura, a calming, a hearthglow, a glimmer, Keep. Cast on a thrall it breaks the binding, and the risen thing turns on the living. It leaves the caster parched, and those who know it thirst a little faster for good. Taught by the hermit to someone with magic 2. Builds on Ward."
+    },
+    {
+      "id": "lay_to_rest", "glow": "#ece2b4",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "wide_rest", "label": "Wide rest", "words": "reaches five tiles, not three", "cost": 0.1, "add": {"radius": 2}},
+        {"id": "sure_rest", "label": "Sure rest", "words": "a tenth likelier to lay each one down", "cost": 0.1, "add": {"chance": 0.1, "restless": 0.05}},
+        {"id": "deep_rest", "label": "Deep rest", "words": "eases the land half as much again", "cost": 0.1, "add": {"eases": 0.2}}
+      ],
+      "label": "Lay to rest",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "lay_to_rest",
+        "radius": 3,
+        "chance": 0.5,
+        "restless": 0.85,
+        "per_level": 0.02,
+        "eases": 0.4
+      },
+      "learn_cost": {
+        "need": "belonging",
+        "rate_mult": 1.15
+      },
+      "cast_cost": {
+        "need": "belonging",
+        "drain": 15,
+        "also": [
+          {
+            "need": "rest",
+            "drain": 10
+          }
+        ]
+      },
+      "min_magic": 2,
+      "colour": "#b8b090",
+      "notes": "The undead near the caster may go back to the ground, the restless dead more surely than a guardian or a thrall, and the better your magic, the surer. It puts no strain on the land, and eases it a little. It costs company and sleep both, and company warms the caster a little less for good. Nobody living teaches it: it is written in old ruins, for someone with magic 2."
+    },
+    {
+      "id": "bulwark", "glow": "#f4dc92",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "wide_bulwark", "label": "Wide bulwark", "words": "reaches five tiles, not three", "cost": 0.1, "add": {"radius": 2}},
+        {"id": "thick_bulwark", "label": "Thick bulwark", "words": "2 more armour, not 1", "cost": 0.15, "add": {"armour": 1}}
+      ],
+      "label": "Bulwark",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "aura",
+        "aura": "bulwark",
+        "radius": 3,
+        "per_hour": 10,
+        "armour": 1
+      },
+      "learn_cost": {
+        "need": "rest",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "rest",
+        "drain": 10
+      },
+      "requires_spells": [
+        "ward"
+      ],
+      "min_magic": 4,
+      "colour": "#d8c080",
+      "notes": "An aura held about the caster until dropped: everyone on their side nearby has a point more armour. It turns blows, not spells. Holding it wearies the caster and strains the land every hour. Taught by the hermit to someone with magic 4. Builds on Ward."
+    },
+    {
+      "id": "steadfast", "glow": "#ffc482",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "wide_steadfast", "label": "Wide steadfast", "words": "reaches six tiles, not four", "cost": 0.1, "add": {"radius": 2}},
+        {"id": "iron_nerve", "label": "Iron nerve", "words": "nerve 5 better, not 3", "cost": 0.1, "add": {"willpower": 2}}
+      ],
+      "label": "Steadfast",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "aura",
+        "aura": "steadfast",
+        "radius": 4,
+        "per_hour": 8,
+        "willpower": 3
+      },
+      "learn_cost": {
+        "need": "belonging",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "belonging",
+        "drain": 10
+      },
+      "requires_spells": [
+        "calm"
+      ],
+      "min_magic": 3,
+      "colour": "#f0a868",
+      "notes": "An aura: everyone on the caster's side nearby holds their nerve better, and nobody within it falls into a bad spell. Calm turned on friends. It costs the caster belonging for every hour held, and strains the land. Taught by the hermit to someone with magic 3. Builds on Calm."
+    },
+    {
+      "id": "dread", "glow": "#a274cc",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "wide_dread", "label": "Wide dread", "words": "reaches six tiles, not four", "cost": 0.1, "add": {"radius": 2}},
+        {"id": "black_dread", "label": "Black dread", "words": "their nerve 5 worse, not 3", "cost": 0.1, "add": {"willpower": 2}}
+      ],
+      "label": "Dread",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "aura",
+        "aura": "dread",
+        "radius": 4,
+        "per_hour": 10,
+        "willpower": 3
+      },
+      "learn_cost": {
+        "need": "warmth",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "warmth",
+        "drain": 10
+      },
+      "requires_spells": [
+        "calm"
+      ],
+      "min_magic": 4,
+      "colour": "#7a6a9a",
+      "notes": "An aura of cold fear: everyone against the caster nearby holds their nerve worse, and a wild beast won't close in. The chill is the caster's own: warmth for every hour held, and the land strained. Taught by the hermit to someone with magic 4. Builds on Calm."
+    }
+  ]
+}

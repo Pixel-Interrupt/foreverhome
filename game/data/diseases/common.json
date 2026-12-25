@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "diseases": [
+    { "id": "chill", "label": "A chill",
+      "notes": "Cold and damp: the frontier's commonest killer. Caught mostly by the cold and the hungry; never passed on. Treated in its first days it passes in a week; left, it often breaks while fevered, sooner for someone abed, warm, and fed, else it wastes and kills.",
+      "contagious": false, "immune_after": false, "treat_within_days": 4,
+      "catch": { "base_per_day": 0.0005, "cold_per_day": 0.02, "hungry_per_day": 0.01, "contact_per_day": 0.0 },
+      "stages": [
+        { "id": "shivering", "label": "shivering", "days": 3, "effects": { "capacity": 0.8, "mood": -10 } },
+        { "id": "fevered", "label": "fevered", "days": 4, "effects": { "capacity": 0.5, "mood": -25, "breaks_per_day": 0.15 } },
+        { "id": "wasting", "label": "wasting", "days": 5, "effects": { "capacity": 0.3, "mood": -40, "kills_after_days": 4 } }
+      ] },
+    { "id": "fever", "label": "The fever",
+      "notes": "Passes from person to person: a shared hut, a long talk. Once through it, never again. Untreated, it often breaks on its own, more often for someone kept abed, warm, and fed; left to sink, it often kills. Treated in time, almost nobody dies of it.",
+      "contagious": true, "immune_after": true, "treat_within_days": 3,
+      "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.0, "contact_per_day": 0.05,
+        "spark_per_day": 0.00015, "outside_per_meeting": 0.005 },
+      "stages": [
+        { "id": "flushed", "label": "flushed", "days": 2, "effects": { "capacity": 0.7, "mood": -15 } },
+        { "id": "burning", "label": "burning", "days": 4, "effects": { "capacity": 0.4, "mood": -30, "breaks_per_day": 0.18 } },
+        { "id": "sinking", "label": "sinking", "days": 4, "spreads": false, "effects": { "capacity": 0.2, "mood": -50, "kills_after_days": 3 } }
+      ] },
+    { "id": "cough", "label": "A cough",
+      "notes": "0.50: The commonest sickness that passes on: a shared roof in winter, a long talk, a crowded village. Most shake it off in a few days; in the old, the very young, and the neglected it can settle on the chest, and that kills. Once over it, a body resists it for a season or so.",
+      "contagious": true, "immune_after": false, "resist_days": 75, "treat_within_days": 3,
+      "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.0, "contact_per_day": 0.07,
+        "spark_per_day": 0.0008, "outside_per_meeting": 0.008 },
+      "stages": [
+        { "id": "coughing", "label": "coughing", "days": 3, "effects": { "capacity": 0.85, "mood": -8 } },
+        { "id": "hacking", "label": "hacking", "days": 3, "effects": { "capacity": 0.65, "mood": -15, "breaks_per_day": 0.4 } },
+        { "id": "on_the_chest", "label": "on the chest", "days": 5, "spreads": false, "effects": { "capacity": 0.35, "mood": -30, "kills_after_days": 5, "breaks_per_day": 0.15 } }
+      ] },
+    { "id": "flux", "label": "The flux",
+      "notes": "0.50: a sickness of the gut that comes where many live close, and where beasts are kept close by; it passes through a household's food and hands. Wretched for days; it wastes the weak, and kills the frail left untended.",
+      "contagious": true, "immune_after": false, "resist_days": 50, "treat_within_days": 2,
+      "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.0, "contact_per_day": 0.05,
+        "spark_per_day": 0.0003, "outside_per_meeting": 0.003, "animals_per_day": 0.0004 },
+      "stages": [
+        { "id": "griping", "label": "griping", "days": 2, "effects": { "capacity": 0.6, "mood": -20, "breaks_per_day": 0.25 } },
+        { "id": "wasting", "label": "wasting", "days": 4, "effects": { "capacity": 0.35, "mood": -35, "kills_after_days": 6, "breaks_per_day": 0.12 } }
+      ] },
+    { "id": "sweat", "label": "The sweating sickness",
+      "notes": "0.50: rare, and dreadful: it comes up the roads, runs through a crowded place in days and kills in a day or two. Caught early a healer can bring someone through; once through it, never again.",
+      "contagious": true, "immune_after": true, "treat_within_days": 1,
+      "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.0, "contact_per_day": 0.12,
+        "spark_per_day": 0.00001, "outside_per_meeting": 0.0005 },
+      "stages": [
+        { "id": "sweating", "label": "sweating", "days": 1, "effects": { "capacity": 0.4, "mood": -30, "breaks_per_day": 0.2 } },
+        { "id": "racked", "label": "racked", "days": 2, "effects": { "capacity": 0.15, "mood": -50, "kills_after_days": 1.5, "breaks_per_day": 0.2 } }
+      ] },
+    { "id": "gripe", "label": "The gripe",
+      "notes": "Hunger's companion: a short, miserable thing that passes on its own, and never kills.",
+      "contagious": false, "immune_after": false, "treat_within_days": 2,
+      "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.04, "contact_per_day": 0.0 },
+      "stages": [
+        { "id": "griping", "label": "griping", "days": 3, "effects": { "capacity": 0.6, "mood": -20 } }
+      ] },
+    { "id": "poisoned", "label": "Poisoning",
+      "notes": "0.46: Deathcap poison, from a coated blade or arrow, or a poisoned store or well. A day of retching, then two wracked: it rarely kills, except someone already weak. A healer treats it in its first two days; a charcoal draught purges it outright; a fever draught or a posset helps it break.",
+      "contagious": false, "immune_after": false, "treat_within_days": 2,
+      "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.0, "contact_per_day": 0.0 },
+      "stages": [
+        { "id": "retching", "label": "retching", "days": 1, "effects": { "capacity": 0.6, "mood": -20, "breaks_per_day": 0.3 } },
+        { "id": "wracked", "label": "wracked", "days": 2, "effects": { "capacity": 0.4, "mood": -30, "kills_after_days": 5, "breaks_per_day": 0.3 } }
+      ] }
+  ]
+}

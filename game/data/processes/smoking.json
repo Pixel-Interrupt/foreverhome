@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "processes": [
+    { "id": "smoke_meat", "label": "Smoke meat", "kind": "craft", "recipe": "default", "skill": "cooking", "labour_minutes": 30, "batch": 4,
+      "notes": "0.40: at a smokehouse. Half again as much as the rack takes at once, in less time, in any season (smoke needs no sun); burns a firewood a batch. Smoked meat keeps longer than dried and loses nothing.",
+      "requires": { "station": "smoking" },
+      "inputs": [ { "item": "raw_meat", "qty": 6 }, { "item": "firewood", "qty": 1 } ], "outputs": [ { "item": "smoked_meat", "qty": 6 } ] },
+    { "id": "smoke_fish", "label": "Smoke fish", "kind": "craft", "recipe": "default", "skill": "cooking", "labour_minutes": 30, "batch": 4,
+      "notes": "0.40: at a smokehouse, any season; a firewood a batch.",
+      "requires": { "station": "smoking" },
+      "inputs": [ { "item": "raw_fish", "qty": 6 }, { "item": "firewood", "qty": 1 } ], "outputs": [ { "item": "smoked_fish", "qty": 6 } ] },
+    { "id": "salt_meat", "label": "Salt meat", "kind": "craft", "recipe": "default", "skill": "cooking", "labour_minutes": 30, "batch": 6, "full_batch": true,
+      "notes": "0.87 (systems/preserve.gd): raw meat packed in salt, anywhere, any season: a salt to six, or a salt to as few as there are (0.93: any number, six a round, the last round smaller). Salted meat keeps a year and more. Villagers salt what neither a smokehouse nor a rack can take that day. 0.95 (playtest: \"don't allow the creation of 1 salted meat, force the maximum stack each time so the salt is optimally used\"): `full_batch`, a salt only ever on a full six, for everyone.",
+      "inputs": [ { "item": "raw_meat", "qty": 6 }, { "item": "salt", "qty": 1 } ], "outputs": [ { "item": "salted_meat", "qty": 6 } ] },
+    { "id": "salt_fish", "label": "Salt fish", "kind": "craft", "recipe": "default", "skill": "cooking", "labour_minutes": 30, "batch": 6, "full_batch": true,
+      "notes": "0.87 (systems/preserve.gd): raw fish packed in salt, anywhere, any season: a salt to six, or to as few as there are (0.93). 0.95: `full_batch`, a full six or none, as salt_meat.",
+      "inputs": [ { "item": "raw_fish", "qty": 6 }, { "item": "salt", "qty": 1 } ], "outputs": [ { "item": "salted_fish", "qty": 6 } ] }
+  ]
+}

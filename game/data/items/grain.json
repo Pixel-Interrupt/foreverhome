@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "barley_seed",
+      "label": "Barley seed", "mass": true,
+      "tags": [
+        "seed",
+        "field"
+      ],
+      "weight": 0.1,
+      "stack": 50,
+      "notes": "Seed corn: not food, so nobody eats next year's crop.",
+      "icon": "FH_barley_seed"
+    },
+    {
+      "id": "barley",
+      "label": "Barley", "mass": true,
+      "tags": [
+        "food",
+        "grain",
+        "field"
+      ],
+      "weight": 0.1,
+      "stack": 100,
+      "notes": "The winter staple: keeps most of a year. Cook it into porridge at a fire.",
+      "properties": {
+        "nutrition": 2
+      },
+      "spoilage": {
+        "fresh_for_hours": 2000
+      },
+      "icon": "FH_barley"
+    },
+    {
+      "id": "turnip_seed",
+      "label": "Turnip seed", "mass": true,
+      "tags": [
+        "seed",
+        "field"
+      ],
+      "weight": 0.02,
+      "stack": 50,
+      "icon": "FH_turnip_seed"
+    },
+    {
+      "id": "turnip",
+      "label": "Turnip",
+      "tags": [
+        "food",
+        "raw",
+        "field"
+      ],
+      "weight": 0.3,
+      "stack": 30,
+      "properties": {
+        "nutrition": 3
+      },
+      "spoilage": {
+        "fresh_for_hours": 600
+      },
+      "icon": "I_C_Radish"
+    },
+    {
+      "id": "porridge",
+      "label": "Porridge", "mass": true,
+      "tags": [
+        "food",
+        "meal"
+      ],
+      "weight": 0.5,
+      "stack": 10,
+      "properties": {
+        "nutrition": 10,
+        "hydration": 3
+      },
+      "spoilage": {
+        "fresh_for_hours": 24
+      },
+      "icon": "FH_porridge"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "ruined_hut", "label": "Ruined hut",
+      "notes": "0.47 (systems/wear.gd): A timber building nobody mended, fallen in. Whatever it kept that doesn't spoil may still be under the rubble: search it. It can't be mended; clearing it is a long, thankless job that frees the ground.",
+      "footprint": [3, 3], "station_tags": ["ruin"], "fallen": true, "demolish_hours": 60 },
+    { "id": "ruined_stone_house", "label": "Ruined stone house",
+      "notes": "0.47 (systems/wear.gd): stone walls with the roof fallen through, a building nobody mended for a lifetime. Search it for what it kept; clearing it is a great deal of work and gives nothing back.",
+      "footprint": [3, 3], "station_tags": ["ruin"], "fallen": true, "demolish_hours": 100 },
+    { "id": "ruined_shed", "label": "Fallen shed",
+      "notes": "0.47 (systems/wear.gd): a small building gone to ruin: a workshop, smokehouse, cellar, forge, or tower nobody kept up. Search it; clearing it gives nothing back.",
+      "footprint": [2, 2], "station_tags": ["ruin"], "fallen": true, "demolish_hours": 30 },
+    { "id": "ruined_well", "label": "Choked well",
+      "notes": "0.47 (systems/wear.gd): a well whose stones fell in and choked it. No water comes up. Clearing it is hard work and gives nothing back.",
+      "footprint": [1, 1], "station_tags": ["ruin"], "fallen": true, "demolish_hours": 24 }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "worship": {
+    "notes": "0.60, the day of prayer (sim/systems/worship.gd; playtest: \"join the church, pray once a week, be among people who worship the same god\"). Each village keeps one day in `week_days` (which day is its own, from its id). At `from_hour` plus its own minute (up to `spread_minutes`) the call goes out: each of its people comes with a chance of `attend_lean` x how far their own view leans to `theme` (0..2) + `attend_village` x the village's `worship` effect, at most `attend_most` (decided by a hash of who and which week, never world.rng). Those free walk to the house of prayer (0.87: the village's best god shrine, the chapel taken out; without one the middle of the village) and stand there `minutes`; whoever is within `reach` tiles of it when it ends kept it, the player as anyone. A gathering's worth is the house's `worship` (a god's sticks 0.7, shrine 0.85, temple 1.0; without, `open_air`) x (1 - `company_share` + `company_share` x others / (others + `company`)): the keeping itself, and being among others who keep it. A prayer alone at a shrine of your own god (the player's Pray, any day, once a day; 0.87: was a chapel) is worth `alone`. Someone's keeping (`ai.worship` {d: the day, v: hundredths, n: quarters kept, w: the week}) counts in full for `fresh_days` after, then fades to nothing over `fade_days`. What it does: belonging x the need's per_worship (Needs.belonging_target, needing no friends); `regard` each way between everyone who kept it together (the first `regard_people`); `tie` of it holds them at home (Moving), `hold` of it eases the wish to leave (Exodus); `view` of it counts toward the theme in the aims part of their view; a gathering counts `per_gathering` quarters toward the aim to keep the faith, a prayer `per_prayer`. Away from the player it is the same, with the free coming; in the day step the household keeps it on its day.",
+    "theme": "pious",
+    "week_days": 7,
+    "from_hour": 10,
+    "spread_minutes": 40,
+    "minutes": 90,
+    "reach": 6,
+    "attend_lean": 0.6,
+    "attend_village": 0.25,
+    "attend_most": 0.95,
+    "open_air": 0.6,
+    "alone": 0.35,
+    "company": 3,
+    "company_share": 0.6,
+    "fresh_days": 7,
+    "fade_days": 7,
+    "regard": 1.5,
+    "regard_people": 24,
+    "tie": 0.15,
+    "hold": 0.5,
+    "view": 0.5,
+    "pray_hours": 1,
+    "per_gathering": 4,
+    "per_prayer": 1
+  }
+}

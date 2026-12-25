@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "formations": [
+    { "id": "loose", "label": "Loose", "places": {},
+      "notes": "No formation: everyone fights by their own stance, as they always have." },
+    { "id": "shield_wall", "label": "Shield wall", "wall": true, "line": true,
+      "places": {
+        "guard":  { "row": 0, "spread": "centre", "engage": 1, "gear": ["tower_shield"] },
+        "attack": { "row": 0, "spread": "flanks", "engage": 2, "gear": ["tower_shield"] },
+        "caster": { "row": -1, "spread": "centre", "engage": 0 },
+        "ranged": { "row": -2, "spread": "centre", "engage": 0 },
+        "weak":   { "row": -3, "spread": "centre", "engage": 0 }
+      },
+      "notes": "Those who hold their ground stand side by side at the front, those who go in hard on both flanks, casters behind the line, and archers at the back. It waits for the foe to come on, then the flanks go in." },
+    { "id": "flank", "label": "Flank attack",
+      "places": {
+        "guard":  { "row": 0, "spread": "centre", "engage": 1 },
+        "attack": { "row": 1, "spread": "flank", "engage": 3, "with_front": true },
+        "caster": { "row": 0, "spread": "flank", "engage": 0 },
+        "ranged": { "row": -1, "spread": "centre", "engage": 0 },
+        "weak":   { "row": -2, "spread": "centre", "engage": 0 }
+      },
+      "notes": "Those who hold their ground take the front; all who go in hard and the casters gather out on one flank, archers behind the front. Once the foe is at the front, the flank goes in on their side." },
+    { "id": "wedge", "label": "Wedge", "anchor": "point",
+      "places": {
+        "attack": { "row": 0, "spread": "wedge", "engage": 1, "drives": true },
+        "guard":  { "row": -1, "spread": "centre", "engage": 1 },
+        "caster": { "row": -2, "spread": "centre", "engage": 0 },
+        "ranged": { "row": -3, "spread": "centre", "engage": 0 },
+        "weak":   { "row": -4, "spread": "centre", "engage": 0 }
+      },
+      "notes": "Those who go in hard make a point and go in together, at the pace of the slowest, driving at the other side's leader; once they meet the foe they all set on them. The rest close behind; casters and archers follow on." },
+    { "id": "skirmish", "label": "Skirmish",
+      "places": {
+        "ranged": { "row": 1, "spread": "centre", "engage": 0, "fall_back": { "within": 3, "row": -1 }, "gear": ["longbow"] },
+        "guard":  { "row": 0, "spread": "centre", "engage": 1 },
+        "attack": { "row": 0, "spread": "flanks", "engage": 2 },
+        "caster": { "row": -1, "spread": "centre", "engage": 0 },
+        "weak":   { "row": -2, "spread": "centre", "engage": 0 }
+      },
+      "notes": "Archers out in front, shooting as the foe comes on; once the foe is close, they fall back behind those who fight hand to hand." },
+    { "id": "ring", "label": "Ring", "line": true,
+      "places": {
+        "guard":  { "row": -1, "spread": "ring", "engage": 1, "gear": ["tower_shield"] },
+        "attack": { "row": -1, "spread": "ring", "engage": 1, "gear": ["tower_shield"] },
+        "caster": { "row": -1, "spread": "inside", "engage": 0 },
+        "ranged": { "row": -1, "spread": "inside", "engage": 0 },
+        "weak":   { "row": -1, "spread": "inside", "engage": 0 }
+      },
+      "notes": "Those who fight hand to hand stand all round; the weak, the casters, and the archers inside the ring." }
+  ]
+}

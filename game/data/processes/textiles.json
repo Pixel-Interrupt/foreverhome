@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "processes": [
+    {
+      "id": "make_spindle",
+      "label": "Whittle a drop spindle",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "requires": {"skill_level": 1},
+      "inputs": [{"item": "poles", "qty": 1}],
+      "outputs": [{"item": "drop_spindle", "qty": 1}],
+      "notes": "0.54 (textiles): a shaft and a wooden whorl from one pole. The first step of every thread, and it wants nothing that spinning makes."
+    },
+    {
+      "id": "spin_wool",
+      "label": "Spin wool",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {"tool": "drop_spindle"},
+      "inputs": [{"item": "wool", "qty": 1}],
+      "outputs": [{"item": "yarn", "qty": 1}],
+      "notes": "0.54: by hand on a drop spindle, anywhere: slow (an hour and a half a yarn). The fleece is carded and spun in the one go."
+    },
+    {
+      "id": "spin_flax",
+      "label": "Spin flax",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {"tool": "drop_spindle"},
+      "inputs": [{"item": "flax", "qty": 2}],
+      "outputs": [{"item": "linen_thread", "qty": 1}],
+      "notes": "0.54: the stalks retted, broken, combed, and spun on a drop spindle: one step here, though in life it is weeks of soaking and a day of beating."
+    },
+    {
+      "id": "weave_wool_cloth",
+      "label": "Weave wool cloth",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 180,
+      "requires": {"station": "loom", "skill_level": 2},
+      "inputs": [{"item": "yarn", "qty": 3}],
+      "outputs": [{"item": "wool_cloth", "qty": 1}],
+      "notes": "0.54: at a loom (a plan-gated building: Eastmere's weavers know it)."
+    },
+    {
+      "id": "weave_linen",
+      "label": "Weave linen",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 180,
+      "requires": {"station": "loom", "skill_level": 2},
+      "inputs": [{"item": "linen_thread", "qty": 3}],
+      "outputs": [{"item": "linen", "qty": 1}],
+      "notes": "0.54: at a loom."
+    },
+    {
+      "id": "sew_peasant_clothes",
+      "label": "Sew peasant clothes",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 180,
+      "requires": {"skill_level": 1},
+      "inputs": [{"item": "linen", "qty": 2}],
+      "outputs": [{"item": "peasant_clothes", "qty": 1}],
+      "notes": "0.54: a shirt and breeches from two lengths of linen, anywhere, with no tool (a bone needle is taken as given)."
+    },
+    {
+      "id": "sew_wool_cloak",
+      "label": "Sew a wool cloak",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 180,
+      "requires": {"skill_level": 3},
+      "inputs": [{"item": "wool_cloth", "qty": 2}],
+      "outputs": [{"item": "wool_cloak", "qty": 1}],
+      "notes": "0.54: from two lengths of wool cloth, anywhere. A little more skill than a hide cloak (which is two hides stitched): it must hang right."
+    },
+    {"id": "sew_wool_tunic", "label": "Sew a wool tunic", "kind": "craft", "recipe": "learned", "skill": "crafting", "labour_minutes": 180, "requires": {"skill_level": 2}, "inputs": [{"item": "wool_cloth", "qty": 2}], "outputs": [{"item": "wool_tunic", "qty": 1}], "notes": "0.57: anywhere, no tool."},
+    {"id": "sew_quilted_jerkin", "label": "Quilt a jerkin", "kind": "craft", "recipe": "learned", "skill": "crafting", "labour_minutes": 300, "requires": {"skill_level": 4}, "inputs": [{"item": "linen", "qty": 1}, {"item": "wool_cloth", "qty": 1}, {"item": "wool", "qty": 2}], "outputs": [{"item": "quilted_jerkin", "qty": 1}], "notes": "0.57: linen, wool cloth and raw wool together: five hours' close work."},
+    {"id": "sew_wool_cape", "label": "Sew a wool cape", "kind": "craft", "recipe": "learned", "skill": "crafting", "labour_minutes": 120, "requires": {"skill_level": 2}, "inputs": [{"item": "wool_cloth", "qty": 1}, {"item": "linen_thread", "qty": 1}], "outputs": [{"item": "wool_cape", "qty": 1}], "notes": "0.57: wool cloth hemmed with linen thread."},
+    {"id": "line_a_cloak", "label": "Line a cloak", "kind": "craft", "recipe": "learned", "skill": "crafting", "labour_minutes": 240, "requires": {"skill_level": 5}, "inputs": [{"item": "wool_cloak", "qty": 1}, {"item": "linen", "qty": 1}, {"item": "hide", "qty": 1}], "outputs": [{"item": "lined_cloak", "qty": 1}], "notes": "0.57: a wool cloak made over: lined with linen, faced with hide."},
+    {"id": "make_felt_boots", "label": "Felt boots", "kind": "craft", "recipe": "learned", "skill": "crafting", "labour_minutes": 150, "requires": {"skill_level": 2}, "inputs": [{"item": "wool", "qty": 3}, {"item": "hide", "qty": 1}], "outputs": [{"item": "felt_boots", "qty": 1}], "notes": "0.57: wool felted on a hide sole."},
+    {"id": "knit_mittens", "label": "Knit mittens", "kind": "craft", "recipe": "learned", "skill": "crafting", "labour_minutes": 90, "requires": {"skill_level": 1}, "inputs": [{"item": "yarn", "qty": 2}], "outputs": [{"item": "wool_mittens", "qty": 1}], "notes": "0.57: knitted, no loom wanted."}
+  ]
+}

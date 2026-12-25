@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "light": {
+    "notes": "0.87 (the orphaned-mechanics audit: light was only for the player's eyes; 'nothing in the simulation sees in the dark'). Lit ground at night (systems/light.gd `lit_at`): within `tiles` of a lit fire by kind (a campfire, a lamp; a dwelling's hearth (`hearth`) glows only at its door and is 0, so a hut's store is not lit by its own fire and the yard stays night; a lamp with a `light_scale` lights that x `per_scale`), or of anyone carrying a light (a torch, a lantern, Glimmer: the light's own radius x `carried`). Wolves take nobody standing on lit ground at night and give up on whoever reaches it (Combat.tile_is_refuge); raiders go for a store that stands in the dark, and a village whose every store is lit is worth `raid_lit` x as much to them (Raids.target_for). Lit lamps and campfires within `near_home` tiles of home make people feel safer at night (data/needs/upper.json: safety `light`, full at `light_full` of them).",
+    "tiles": { "hearth": 0, "fire": 4, "lamp": 6 },
+    "per_scale": 2.3,
+    "carried": 1.0,
+    "near_home": 6,
+    "raid_lit": 0.5
+  }
+}

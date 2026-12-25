@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "items": [
+    { "id": "handcart", "label": "Handcart", "tags": ["cart"], "weight": 15, "stack": 1,
+      "notes": "0.35 (playtest: \"would be nice if there was a way of making myself a handcart so I can become a trader\"; nothing NPCs have that the player can't): Carried (pushed), it lets you carry four times as much (carry_mult). Traders come with one; anyone with the craft can make one. A household that hauls a lot keeps one in a store at home, and whoever has a big load to move takes it and puts it back after.",
+      "carry_mult": 4, "icon": "FH_handcart" }
+  ]
+}

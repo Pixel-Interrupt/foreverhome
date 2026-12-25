@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "skills": [
+    { "id": "farming", "label": "Farming", "attribute": "dexterity", "taught_gated": false,
+      "notes": "Sowing, tending, and harvesting fields, and digging them (Slice 4). Learned by doing, like foraging." }
+  ]
+}

@@ -1,0 +1,14 @@
+Art by Luis Zuno (ansimuz), https://ansimuz.com
+
+town-at-dusk.png   "Gothicvania Town" (environment-preview.png, verbatim)
+                   https://opengameart.org/content/gothicvania-town
+                   CC0 (public domain): "Public domain and free to use on whatever you want,
+                   personal or commercial. Credit is not required but appreciated."
+magic-cliffs.png   "Magic Cliffs Environment" (PREVIEWS/magic-cliffs-PREVIEWx1.png, verbatim)
+                   https://opengameart.org/content/magic-cliffs-environment
+                   CC0 on OpenGameArt; the pack's own licence file says CC-BY 3.0
+                   (http://creativecommons.org/licenses/by/3.0/): credited, so either is met.
+mountain-dusk.png  "Mountain at Dusk Background" (parallax_mountain_pack), CC0
+                   https://opengameart.org/content/mountain-at-dusk-background
+                   Its five layers laid over one another into one 544 x 160 picture (the sky
+                   twice across, the second without its moon); nothing redrawn.

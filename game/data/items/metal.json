@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "stone",
+      "label": "Stone", "mass": true,
+      "tags": [
+        "material"
+      ],
+      "weight": 2,
+      "stack": 20,
+      "notes": "Quarried from beside rock.",
+      "icon": "I_Rock01"
+    },
+    {
+      "id": "iron_ore",
+      "label": "Iron ore", "mass": true,
+      "tags": [
+        "material",
+        "ore"
+      ],
+      "weight": 2.5,
+      "stack": 20,
+      "notes": "Mined on an ore outcrop. Smelted to iron at a forge with charcoal.",
+      "icon": "I_Rock02"
+    },
+    {
+      "id": "charcoal",
+      "label": "Charcoal", "mass": true,
+      "tags": [
+        "fuel"
+      ],
+      "weight": 0.5,
+      "stack": 20,
+      "properties": {
+        "fuel": 2
+      },
+      "notes": "Firewood burned slow under turf: more fuel for less weight, and what a smelt needs.",
+      "icon": "I_Coal"
+    },
+    {
+      "id": "iron",
+      "label": "Iron", "mass": true,
+      "tags": [
+        "material",
+        "metal"
+      ],
+      "weight": 2,
+      "stack": 10,
+      "notes": "A bloom of smelted iron: it makes an axe, a knife, or a spearhead.",
+      "icon": "I_SilverBar"
+    },
+    {
+      "id": "silver_ore",
+      "label": "Silver ore", "mass": true,
+      "tags": [
+        "material",
+        "silver"
+      ],
+      "weight": 3,
+      "stack": 20,
+      "notes": "0.97 (systems/mint.gd): cut from a silver vein deep in the hills with an iron pickaxe. Three, with two charcoal, smelt to a silver ingot at a forge.",
+      "icon": "FH_silver_ore"
+    },
+    {
+      "id": "silver_ingot",
+      "label": "Silver ingot", "mass": true,
+      "tags": [
+        "material",
+        "metal",
+        "silver"
+      ],
+      "weight": 1.5,
+      "stack": 10,
+      "notes": "0.97 (systems/mint.gd): smelted silver. Worth a little in trade as it is; struck at a mint by a village's head, ten coin.",
+      "icon": "FH_silver_ingot"
+    },
+    {
+      "id": "coin_die",
+      "label": "Coin die",
+      "tags": [
+        "die"
+      ],
+      "weight": 1.5,
+      "stack": 1,
+      "notes": "0.97 (systems/mint.gd): a pair of hardened iron dies, a village's mark cut in reverse, made at a forge by a smith of 25 or more. Coin is struck between them at a mint; one cracks now and then in the striking.",
+      "icon": "FH_coin_die"
+    },
+    {
+      "id": "axe", "look": {"layer": "hand", "shape": "axe"}, "label": "Iron axe",
+      "tags": [
+        "tool",
+        "weapon"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "notes": "An iron head on a pole. At work it fells timber, bringing poles and firewood in one go. In a fight: d10, both hands, and it cleaves: each blow carries on into a second foe within reach, for half.",
+      "icon": "W_Axe001",
+      "weapon": {
+        "kind": "melee",
+        "damage": "d10",
+        "range": 1,
+        "hands": 2, "bonus": 1,
+        "traits": [
+          "cleave"
+        ]
+      }
+    },
+    {
+      "id": "knife",
+      "look": {"layer": "hand", "shape": "knife"},
+      "label": "Knife", "plural": "Knives",
+      "tags": [
+        "tool",
+        "weapon"
+      ],
+      "weight": 0.3,
+      "stack": 1,
+      "weapon": {
+        "kind": "melee",
+        "damage": "d6",
+        "range": 1
+      },
+      "dressing": 0.5,
+      "notes": "A hand's length of iron. At work it dresses game, for more meat and hide, and cuts thatch quicker. In a fight: d6, one hand, and light.",
+      "icon": "W_Dagger001"
+    },
+    {
+      "id": "iron_spear",
+      "look": {"layer": "hand", "shape": "iron_spear"},
+      "label": "Iron spear",
+      "tags": [
+        "tool",
+        "weapon"
+      ],
+      "weight": 3,
+      "stack": 1,
+      "weapon": {
+        "kind": "melee",
+        "damage": "d10",
+        "range": 2
+      },
+      "notes": "A forged head on a pole. In a fight: d10, one hand, and reach: it strikes from two tiles off, so first at a charge.",
+      "icon": "W_Spear003"
+    },
+    {
+      "id": "iron_cap", "look": {"layer": "head", "shape": "cap", "colour": "#8a9098"}, "encumbrance": 0.01,
+      "label": "Iron cap",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1.5,
+      "stack": 1,
+      "slot": "head",
+      "armour": 1,
+      "notes": "A bowl of hammered iron worn on the head: a point of armour on top of the rest. No warmth in it: iron is cold.",
+      "icon": "C_Elm01"
+    }
+  ]
+}

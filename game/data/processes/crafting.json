@@ -1,0 +1,280 @@
+{
+  "schema": 1,
+  "processes": [
+    {
+      "id": "make_club",
+      "label": "Make a club",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "inputs": [
+        {
+          "item": "poles",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "club",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "make_spear",
+      "label": "Make a spear",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 120,
+      "notes": "The point is hardened in a fire, so it needs one.",
+      "requires": {
+        "station": "fire"
+      },
+      "inputs": [
+        {
+          "item": "poles",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "spear",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "make_sling",
+      "label": "Make a sling",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 45,
+      "inputs": [
+        {
+          "item": "thatch",
+          "qty": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sling",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "make_bow",
+      "label": "Make a bow",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 180,
+      "notes": "0.42: a pole worked down to a stave and strung with hide. Wants crafting 3, learned by doing; the hide is a hunter's, so the nimble go from a sling to a bow by way of a deer.",
+      "requires": { "skill_level": 3 },
+      "inputs": [ { "item": "poles", "qty": 1 }, { "item": "hide", "qty": 1 } ],
+      "outputs": [ { "item": "bow", "qty": 1 } ]
+    },
+    {
+      "id": "make_longbow",
+      "label": "Make a longbow",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 300,
+      "notes": "0.52 (playtest: a proper bow): two poles worked down to one long stave, backed with hide and strung. Wants crafting 6, learned by doing: a bow-maker's hand. Hits harder than the plain bow (d8 against d6) at the same reach.",
+      "requires": { "skill_level": 6 },
+      "inputs": [ { "item": "poles", "qty": 2 }, { "item": "hide", "qty": 1 } ],
+      "outputs": [ { "item": "longbow", "qty": 1 } ]
+    },
+    {
+      "id": "make_shield",
+      "label": "Make a shield",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 120,
+      "notes": "0.42: three poles split and lashed into a round board.",
+      "inputs": [ { "item": "poles", "qty": 3 } ],
+      "outputs": [ { "item": "shield", "qty": 1 } ]
+    },
+    {
+      "id": "make_tower_shield",
+      "label": "Make a tower shield",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 300,
+      "notes": "0.69.1: eight poles split into planks, faced with hide and bound with iron at top and foot. A learned recipe (taught, read from a plan, or worked out by taking one apart), crafting 6.",
+      "requires": { "skill_level": 6 },
+      "inputs": [ { "item": "poles", "qty": 8 }, { "item": "hide", "qty": 2 }, { "item": "iron", "qty": 1 } ],
+      "outputs": [ { "item": "tower_shield", "qty": 1 } ]
+    },
+    {
+      "id": "weave_reed_cape",
+      "label": "Weave a reed cape",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 180,
+      "inputs": [
+        {
+          "item": "thatch",
+          "qty": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "reed_cape",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "stitch_pelts",
+      "label": "Stitch pelts into a hide",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "notes": "0.48: four rabbit pelts make a hide (for a cloak, a cart, a sling's pouch...). Rabbits are on the meadows from spring to autumn. 0.61 (playtest: \"Yes, stitch them\"): villagers stitch the pelts in their stores into hides while they have fewer than four hides put by.",
+      "villagers_keep": 4,
+      "inputs": [
+        {
+          "item": "rabbit_pelt",
+          "qty": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "hide",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "sew_hide_cloak",
+      "label": "Sew a hide cloak",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 240,
+      "inputs": [
+        {
+          "item": "hide",
+          "qty": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "hide_cloak",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "sew_pelt_cloak",
+      "label": "Sew a pelt cloak",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 180,
+      "notes": "Rabbit pelts sewn into a warm cloak: no loom wanted.",
+      "inputs": [
+        {
+          "item": "rabbit_pelt",
+          "qty": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "pelt_cloak",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "sew_fur_hood",
+      "label": "Sew a fur hood",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 60,
+      "notes": "Rabbit pelts sewn into a hood.",
+      "inputs": [
+        {
+          "item": "rabbit_pelt",
+          "qty": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fur_hood",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "make_torches",
+      "label": "Make torches",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 20,
+      "inputs": [
+        {
+          "item": "poles",
+          "qty": 1
+        },
+        {
+          "item": "thatch",
+          "qty": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "torch",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "id": "make_handcart",
+      "label": "Make a handcart",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 360,
+      "notes": "0.35: a frame of poles, hide straps, and an iron axle. Wants crafting 8, learned by doing (about 28 hours of crafting from nothing). 0.65: a household with a lot to haul makes one when one of them can, at the store holding the poles (systems/carts.gd).",
+      "requires": { "skill_level": 8 },
+      "inputs": [ { "item": "poles", "qty": 10 }, { "item": "hide", "qty": 2 }, { "item": "iron", "qty": 1 } ],
+      "outputs": [ { "item": "handcart", "qty": 1 } ]
+    },
+    {
+      "id": "make_tent",
+      "label": "Make a tent",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 240,
+      "notes": "0.62 (systems/tents.gd): three lengths of linen sewn into a fly, two poles to hold it up. Wants crafting 3, learned by doing.",
+      "requires": { "skill_level": 3 },
+      "inputs": [ { "item": "linen", "qty": 3 }, { "item": "poles", "qty": 2 } ],
+      "outputs": [ { "item": "tent", "qty": 1 } ]
+    },
+    {
+      "id": "make_hide_tent",
+      "label": "Make a hide tent",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 150,
+      "villagers_keep": 1,
+      "notes": "0.94 (designer: \"tents craftable from hides and poles\"): two hides laced over three poles, the plain tent anyone can make (the linen one is learned). A household keeps one made, so a villager setting out on an overnight trip has one to take (systems/trip_kit.gd).",
+      "inputs": [ { "item": "hide", "qty": 2 }, { "item": "poles", "qty": 3 } ],
+      "outputs": [ { "item": "tent", "qty": 1 } ]
+    }
+  ]
+}

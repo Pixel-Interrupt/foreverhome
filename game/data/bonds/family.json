@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "bonds": [
+    {
+      "id": "parent", "label": "Family", "symmetric": false,
+      "notes": "Parent and child (design 4.11): offspring are raised off-screen and arrive as adults at 18 with this bond.",
+      "between": ["person", "person"],
+      "roles": {
+        "parent": { "label": "Parent", "obligations": [ { "action": "provide_food" } ], "requests": ["help_with_task"] },
+        "child": { "label": "Child", "requests": ["teach_skill", "help_with_task"] }
+      },
+      "on_broken_obligation": { "wronged_opinion": -10, "obligor_opinion": -2 }
+    },
+    {
+      "id": "partner", "label": "Partners", "symmetric": true,
+      "notes": "0.31 (design 4.11): two friends who think the world of each other, of an age to have children (systems/fellowship.gd). Children come of partners. Ends like a friendship.",
+      "between": ["person", "person"],
+      "roles": {
+        "partner": { "label": "Partner", "obligations": [ { "action": "defend_from_aggressor" } ], "requests": ["help_with_task", "teach_skill"] }
+      },
+      "on_broken_obligation": { "wronged_opinion": -25, "obligor_opinion": -5, "witness_opinion": -5 },
+      "breaks_when": [ { "condition": "opinion_below", "value": 0, "of": "either" } ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "needs": [
+    {
+      "id": "safety", "label": "Safety", "tier": 2, "on_hud": false,
+      "notes": "0.31+ (design 4.3 tier 2: shelter, security, health; systems/standing.gd). Comes from a bed under a roof, a lit fire at home, walls, being whole and well, and no danger in sight. Lights about home at night help. Danger brings it down fast; feeling safe comes back slowly.",
+      "change": { "driver": "from_safety", "base": 30, "shelter": 25, "fire": 15, "security_per_point": 1, "security_max": 15, "health": 15, "threat": 45, "threat_within": 10, "word": 15, "light": 12, "light_full": 3, "rise_per_hour": 3, "fall_per_hour": 25 },
+      "stages": [
+        { "id": "uneasy", "label": "Uneasy", "at_or_below": 35, "effects": { "mood": -5 } },
+        { "id": "afraid", "label": "Afraid", "at_or_below": 15, "effects": { "mood": -12 } }
+      ],
+      "well": { "id": "secure", "label": "Secure", "at_or_above": 100, "mood": 3 },
+      "ai_weight": 0.0, "break_weight": 0.6
+    },
+    {
+      "id": "esteem", "label": "Esteem", "tier": 4, "on_hud": false,
+      "notes": "0.31+ (design 4.3 tier 4: respect and achievement, from others' opinions, skills, and reputation; systems/standing.gd). Comes from what others think of you, how many think well of you, and being good at something.",
+      "change": { "driver": "from_regard", "base": 35, "per_regard": 0.4, "respect_at": 40, "per_admirer": 4, "admirers_max": 20, "per_level": 1.5, "mastery_max": 20, "approach_per_hour": 0.5 },
+      "stages": [
+        { "id": "overlooked", "label": "Overlooked", "at_or_below": 30, "effects": { "mood": -4 } },
+        { "id": "scorned", "label": "Scorned", "at_or_below": 12, "effects": { "mood": -10 } }
+      ],
+      "well": { "id": "respected", "label": "Respected", "at_or_above": 80, "mood": 5 },
+      "ai_weight": 0.0, "break_weight": 0.5
+    }
+  ]
+}

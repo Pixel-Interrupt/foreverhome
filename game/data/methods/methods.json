@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "methods": [
+    { "id": "melee", "label": "Melee", "range": 1, "needs_weapon_kind": "melee", "fallback": "",
+      "notes": "Hand to hand. Bare fists count as a d4 weapon, so this is always possible." },
+    { "id": "ranged", "label": "Ranged", "range": 6, "needs_weapon_kind": "ranged", "fallback": "melee", "in_melee": false, "screened": true,
+      "notes": "Shoot from a distance with a sling or a bow. Without one, or with a foe at arm's length, fight hand to hand, and shoot again once clear." },
+    { "id": "magic", "label": "Magic", "range": 5, "needs_weapon_kind": "magic", "fallback": "ranged", "screened": true,
+      "notes": "Throw the best bolt spell you know, paying its cost each time. Knowing none, or too spent to pay, fall back to a sling or bow, then hand to hand." }
+  ]
+}

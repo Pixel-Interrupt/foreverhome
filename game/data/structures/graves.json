@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "headstone", "label": "Headstone", "footprint": [1, 1], "grave": true, "movable": true,
+      "build": { "inputs": [ { "item": "stone", "qty": 2 } ], "labour_hours": 2, "skill": "construction" },
+      "notes": "0.45 (playtest: \"turn corpses into headstones using stone\"): A stone cut with a name, over someone laid to rest in the burial ground. Tap it to see who lies there, their story, and their family." },
+    { "id": "grave_marker", "label": "Grave marker", "footprint": [1, 1], "grave": true, "movable": true, "upgrades_to": "headstone",
+      "build": { "inputs": [], "labour_hours": 1, "skill": "construction" },
+      "notes": "0.45: A wooden cross over a grave, two sticks lashed together, for a household with no stone to spare: it says what a headstone says, and takes only an hour's work." },
+    { "id": "burial_marker", "label": "Burial ground marker", "footprint": [1, 1], "ground_mark": true,
+      "notes": "0.96 (the designer: \"put a fancy headstone on the center tile that just denotes the burial ground that can be moved\"): a tall carved stone cross on the middle of a village's burial ground, set there by the village when the ground is chosen. It marks the block kept for the dead: nothing else is built on it or against it. Tap it to see whose ground it is and how many graves are free; the village's head can move the whole ground, the graves and those under them with it (systems/graves.gd). It is never taken down, picked up, or burned." }
+  ]
+}

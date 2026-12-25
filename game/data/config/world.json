@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "calendar": {
+    "season_days": 15, "seasons": ["spring", "summer", "autumn", "winter"],
+    "daylight": { "spring": [6, 19], "summer": [5, 21], "autumn": [7, 18], "winter": [8, 16] }
+  },
+  "clock": { "game_minutes_per_real_second": 5, "tile_walk_seconds": 60 },
+  "climate": {
+    "temperature": { "spring": [2, 14], "summer": [10, 24], "autumn": [3, 13], "winter": [-14, -5] },
+    "day_to_day_c": 4,
+    "weather": { "wet_chance": { "spring": 0.32, "summer": 0.18, "autumn": 0.38, "winter": 0.3 }, "persist": 1.6, "storm_share": 0.22,
+      "snow_below_c": 1, "wet_c": 4, "storm_c": 8, "snow_c": 3, "cover_per_proofing": 0.3, "drought_days": 6, "drought_tend_days": 2 },
+    "bands": {
+      "cold": { "temp_c": { "spring": -4, "summer": -3, "autumn": -4, "winter": -4 }, "wet_mult": { "summer": 1.3, "winter": 1.25 }, "drought_days": 10 },
+      "equatorial": { "temp_c": { "spring": 4, "summer": 6, "autumn": 4, "winter": 10 }, "wet_mult": { "spring": 0.8, "summer": 0.6 }, "drought_days": 4,
+        "drought_seasons": ["spring", "summer"] }
+    }
+  },
+  "person": { "base_mood": 60, "thriving_mood": 75, "thriving_learn": 1.05, "health_recover_per_hour": 1, "max_sleep_hours": 14, "min_sleep_hours": 6, "warm_radius": 2, "carry_weight": 30,
+    "break_below_mood": 25, "break_chance_per_hour": 0.15, "break_min_hours": 4, "relief_mood": 20, "relief_hours": 24,
+    "opinion_drift_per_day": 0.5, "chat_minutes": 30, "chat_opinion": 3, "winter_insulation": 10 },
+  "combat": {
+    "round_seconds": 10, "base_hp": 6, "rest_hp_per_hour": 2, "strength_recover_per_day": 1,
+    "morale_check_losing_ratio": 0.5, "ally_joins_within": 12, "injury_chance_on_critical": 0.6, "charge_mult": 2, "beast_charge_mult": 5, "flee_mult": 1.5, "strike_seconds": 40, "elders": { "strike_per_year": 0.04, "strike_most": 2.0, "hp_years_a_point": 5, "hp_least_share": 0.5 }, "shot_seconds": 40, "stun_chance": 0.2,
+    "morale_first_loss": true, "morale_at_no_hp": true, "let_the_broken_go": true,
+    "tuning": { "attack_speed": 1.0, "charge_speed": 1.0 },
+    "team": { "wait_rounds": 6, "alone_power": 1.0, "screen_within": 5, "exposure_min": 0.75, "cover_within": 2,
+      "focus_hurt": 0.0, "focus_on_exposed": 2.0, "focus_shared": 0.0, "focus_stick": 1.0 },
+    "real_seconds_per_round": 0.25
+  },
+  "disease": { "survive_chance_per_day": 0.15 },
+  "hardening": { "per_day": 0.02, "floor": 0.6, "fade_per_day": 0.01 },
+  "raids": { "after_hungry_days": 2, "take_days": 1, "desperate_below": 30 },
+  "trade": {
+    "base_value": 0.5, "coin_value": 8, "fresh_floor": 0.2, "scarcity": 3, "rumour_at": 2,
+    "want": { "full_at": 70, "max": 3 },
+    "property_value": { "nutrition": 1, "hydration": 0.05, "insulation": 0.6, "weatherproofing": 0.25, "comfort": 0.25, "security": 0.25, "fuel": 1.5 },
+    "material_value": { "silver_ore": 5, "silver_ingot": 20, "coin_die": 30, "heartwood_mace": 3, "ironwood_spear": 7, "bark_armour": 7, "oaksung_longbow": 10, "oaksung_glaive": 15, "linen_pouch": 2, "hide_purse": 5, "hide_belt": 4, "leather_belt": 5, "cowhide": 8, "leather": 3.5, "leather_jerkin": 4, "studded_jerkin": 9, "iron_bound_purse": 12, "paper": 1, "ink": 2, "hemp_stalks": 0.3, "retted_hemp": 0.4, "hemp_pulp": 0.9, "hemp_fibre": 0.3, "rope": 1.2, "paper_frame": 3,
+      "staff": 12, "idol": 10, "staff_writing": 25, "idol_writing": 20, "pike_haft": 3, "pike": 3, "greatsword": 6, "maul": 2, "staff_firebolt": 18, "idol_firebolt": 15, "staff_frost_shard": 18, "idol_frost_shard": 15, "staff_stone_fist": 18, "idol_stone_fist": 15, "staff_thunderbolt": 18, "idol_thunderbolt": 15, "staff_mend": 18, "idol_mend": 15, "staff_ward": 18, "idol_ward": 15, "staff_calm": 18, "idol_calm": 15, "staff_hearthglow": 18, "idol_hearthglow": 15, "poles": 2, "thatch": 0.5, "hide": 3.5, "iron": 5, "axe": 2, "stone_axe": 5, "stone_pickaxe": 5, "stone_hoe": 5, "stone_sickle": 4, "stone_rod": 4.5, "snare": 3.5, "iron_rod": 8, "net": 4, "pickaxe": 9, "hoe": 8, "sickle": 8, "shield": 5, "tower_shield": 24, "iron_cap": 5, "bow": 3, "lantern": 8, "written_plan_well": 20, "written_plan_stone_house": 36, "written_plan_training_yard": 24, "written_plan_archery_butts": 16, "longbow": 4, "handcart": 36, "tent": 14, "wool": 0.8, "yarn": 1.2, "wool_cloth": 4, "flax": 0.3, "linen_thread": 0.8, "linen": 3, "drop_spindle": 2, "written_plan_loom": 16, "wool_cloak": 6, "peasant_clothes": 5, "wool_tunic": 6, "quilted_jerkin": 2, "wool_cape": 2.5, "lined_cloak": 15, "felt_boots": 7, "wool_mittens": 3, "reed_cape": 1, "written_plan_granary": 22, "written_plan_root_cellar": 18, "written_plan_storehouse": 20, "written_plan_timber_bridge": 14, "written_plan_smokehouse": 18, "written_plan_infirmary": 26, "written_plan_stone_bridge": 22, "written_plan_stone_granary": 32, "written_plan_stone_storehouse": 32, "written_plan_watchtower": 28, "written_plan_stone_watchtower": 34, "written_plan_workshop": 20, "written_plan_armoury": 28,
+      "emberberry": 4, "bloodberry": 4, "moonberry": 6, "woundwort": 1, "berry_cordial": 4, "egg_posset": 6, "fever_draught": 9, "woundwort_poultice": 3, "wound_salve": 7, "healing_draught": 8, "calming_draught": 12, "charcoal_draught": 5, "deathcap": 3, "poison": 15, "poisoners_notes": 20 },
+    "gear_value": { "armour": 3, "damage": 2 },
+    "seed_value": 0.1,
+    "daily_use": { "fuel": 3 },
+    "opinion_divisor": 400, "pleased_at": 1.3, "trade_opinion": 2,
+    "held": 1, "animal_days": 25, "mouser_worth": 20,
+    "plenty_days": 30, "glut": 1, "rot_floor": 0.15,
+    "need": { "build": 1.0, "feed": 1.0, "variety": 0.6, "round": 1.0 }
+  },
+  "news": { "price_items": ["dried_meat", "barley", "firewood", "hide", "iron", "wool_cloak"] },
+  "traits": [
+    { "id": "bold", "label": "Bold", "opposite": "timid", "notes": "Takes risks and goes in hard when it comes to a fight. Wants to make a mark.", "goals": { "master_craft": 1.5, "build": 1.3, "magic": 1.3, "warrior": 3.0, "hunt": 2.0, "no_magic": 0.4 },
+      "skills": { "melee": 1.5, "hunting": 1.4, "ranged": 1.25, "smithing": 1.15, "medicine": 0.8, "cooking": 0.8, "crafting": 0.85 } },
+    { "id": "steady", "label": "Steady", "notes": "Even-tempered: holds their ground, does the work in front of them.", "goals": { "master_craft": 1.3, "land": 2.5, "forge": 1.5, "no_magic": 1.5, "faith": 1.5 },
+      "skills": { "farming": 1.5, "construction": 1.4, "animal_handling": 1.25, "cooking": 1.1, "smithing": 1.1, "magic": 0.8, "ranged": 0.85 } },
+    { "id": "caring", "label": "Caring", "notes": "Looks after their own: stands by them in a fight, wants people about them.", "goals": { "family": 2.0, "friends": 2.0, "partner": 1.5, "care": 3.0, "warrior": 0.5, "faith": 1.5 },
+      "skills": { "medicine": 1.7, "animal_handling": 1.45, "cooking": 1.4, "social": 1.2, "melee": 0.7, "hunting": 0.8, "smithing": 0.85 } },
+    { "id": "curious", "label": "Curious", "notes": "Wants to know how things work: seeks out lessons, and a caster to learn a spell from. Leans to calligraphy too.", "goals": { "magic": 4.0, "master_craft": 1.5, "trade": 1.3, "no_magic": 0.2, "faith": 0.6 },
+      "skills": { "magic": 1.65, "crafting": 1.4, "foraging": 1.3, "medicine": 1.2, "calligraphy": 1.3, "oaksinging": 1.3, "construction": 0.8, "melee": 0.8 } },
+    { "id": "ambitious", "label": "Ambitious", "opposite": "lazy", "notes": "Wants to be somebody: to master a craft, build something that lasts, have power in hand.", "goals": { "master_craft": 2.0, "build": 2.0, "magic": 1.8, "trade": 2.5, "forge": 2.0 },
+      "skills": { "smithing": 1.65, "social": 1.4, "construction": 1.25, "magic": 1.2, "foraging": 0.8, "cooking": 0.8 } },
+    { "id": "timid", "label": "Timid", "opposite": "bold", "notes": "Steers clear of trouble and runs from a fight they can't win.", "goals": { "friends": 1.5, "family": 1.3, "no_magic": 4.0, "land": 1.3, "warrior": 0.4, "faith": 1.3 },
+      "skills": { "foraging": 1.4, "crafting": 1.4, "cooking": 1.25, "farming": 1.15, "medicine": 1.1, "melee": 0.6, "hunting": 0.75, "ranged": 0.85 } },
+    { "id": "lazy", "label": "Lazy", "opposite": "ambitious", "notes": "0.50: Does what must be done and not much more; housemates notice.", "goals": { "friends": 1.3, "trade": 1.2 },
+      "skills": { "social": 1.2, "foraging": 0.9, "construction": 0.8, "smithing": 0.8 }, "work": 0.55 },
+    { "id": "devout", "label": "Devout", "notes": "0.60 (systems/worship.gd): Keeps the faith: comes to the day of prayer, prays alone besides, and wants people about them who worship as they do.", "goals": { "faith": 4.0, "family": 1.3, "care": 1.3, "magic": 0.7 },
+      "skills": { "social": 1.2, "medicine": 1.1, "cooking": 1.05, "magic": 0.9 } }
+  ],
+  "succession": { "min_days_at_home": 15, "accept_opinion_at_least": 20, "heir_bonds": ["partner", "parent", "friend"] },
+  "chronicle": {
+    "work_hours_per_day": 8, "old_age": [60, 95], "offspring_chance_per_year": 0.45, "parent_age_years": [18, 65],
+    "come_of_age_years": 18, "migrant_chance_per_year": 0.35, "settle_chance_per_year": 1.5, "leave_after_hungry_days": 6,
+    "children": {
+      "notes": "0.84 (the designer: 'make sure babies are a thing'; 'children are immortal until they're 18. they're essentially just cosmetic'; 'children cost beds though, make that a thing'): a child is born at home and grows up there (sim/systems/children.gd): a baby to baby_years, carried by a parent; a child to youth_years, playing near home; a youth to come_of_age_years; then grown, a person like anyone. Until then a child has no needs, eats nothing, cannot die and is asked for nothing: what they cost is a bed, from birth. A couple living together at a village with a bed free has offspring_chance_per_year (0.45: about one every two years while young) while the elder is under fertile_full_until, falling straight to fertile_least of it at the end of parent_age_years; never within spacing_years of their last; slowed near the world's ceiling (Exodus.slow). A couple who could have one and no bed free wants room, and builds.",
+      "baby_years": 2,
+      "youth_years": 12,
+      "fertile_full_until": 30,
+      "fertile_least": 0.2,
+      "spacing_years": 1,
+      "roof_one": 0.1,
+      "roof_per": 0.2,
+      "roof_notes": "0.87 (playtest: \"Make sure baby probability goes up when sleeping in hut with multiple partners\"): a couple whose beds are under one roof has x (1 + roof_one + roof_per x each other partner pair under that roof either of them is in): a couple at home together x1.1; someone living with two partners, each couple x1.3. Apart, x1."
+    }
+  },
+  "newcomers": {
+    "names": ["Aldric", "Bettany", "Dunstan", "Elowen", "Fenna", "Garrick", "Hesper", "Idony", "Jory", "Merrit", "Nell", "Osric", "Perrin", "Sabine", "Tam", "Agnes", "Alard", "Alys", "Amice", "Annis", "Avice", "Barnaby", "Basil", "Beatrix", "Benet", "Bertram", "Brice", "Cecily", "Christabel", "Clemence", "Clement", "Constance", "Cuthbert", "Demelza", "Dickon", "Doran", "Dowsabel", "Drogo", "Ebrel", "Edith", "Edmund", "Edwin", "Elinor", "Emeline", "Emmet", "Enid", "Ernald", "Everild", "Ewan", "Fulk", "Gib", "Gillian", "Godric", "Godwin", "Griselda", "Guy", "Hamon", "Hawise", "Helewise", "Hereward", "Herne", "Hodge", "Hugh", "Ida", "Ingram", "Ivo", "Jago", "Jenet", "Joan", "Jocelyn", "Josse", "Jowan", "Juliot", "Kenelm", "Kerra", "Lambert", "Leofric", "Lettice", "Lowen", "Lucet", "Mabel", "Malkin", "Margery", "Marian", "Matilda", "Merryn", "Milo", "Morwen", "Nicol", "Noll", "Odo", "Olwen", "Orme", "Pask", "Pell", "Petronel", "Piers", "Quenby", "Ralf", "Ranulf", "Rohese", "Rook", "Sander", "Selwyn", "Senara", "Seward", "Sibyl", "Simkin", "Swithun", "Tacey", "Tegan", "Thomasin", "Thurstan", "Tressa", "Tristram", "Ulric", "Walter", "Warin", "Wat", "Wilmot", "Winifred", "Wulfric", "Wystan", "Yolande", "Ysmay", "Bran", "Cador", "Gisela", "Hulda", "Kenna", "Loveday", "Nonna", "Oriel", "Peregrine", "Radegund", "Sewell", "Tamar", "Ursula", "Wenna", "Bruidge", "Eithne", "Cathal", "Gormlaith", "Aed", "Muirenn", "Ailill", "Brigid", "Conaing", "Deirdre", "Cuiline", "Grainne", "Maeldúin", "Emer", "Fergus", "Finola", "Niall", "Sive", "Donnchad", "Una", "Oisín", "Etain", "Ruadh", "Caireann", "Conall", "Sorcha", "Cormac", "Alva", "Diarmait", "Bebinn", "Domnall", "Blathnat", "Eogan", "Liadan", "Fiachra", "Mugain", "Flann", "Mairenn", "Lorcan", "Niamh", "Murchad", "Dervorgilla", "Muiredach", "Ethlenn", "Ronan", "Fainche", "Senan", "Gelges", "Tadg", "Cacht", "Colum", "Lassar", "Cian", "Morag", "Fintan", "Beathag", "Lugaid", "Ishbel", "Dubthach", "Fenella", "Cellach", "Gruoch", "Ultan", "Bethoc", "Ciaran", "Muirgel", "Cairbre", "Eilidh", "Eochaid", "Catriona", "Angus", "Mor", "Dougal", "Rathnait", "Lachlan", "Ite", "Somerled", "Moninne", "Torcall", "Cranat", "Ferchar", "Ruaidri", "Nechtan", "Talorc", "Feidlimid", "Brocc", "Cuan", "Conn"],
+    "age_years": [16, 26],
+    "kit": [ { "item": "peasant_clothes", "qty": 1 }, { "item": "water", "qty": 2 }, { "item": "berries", "qty": 6 } ],
+    "cold_kit": [ { "item": "reed_cape", "qty": 1 } ],
+    "skills": { "foraging": 1 },
+    "colour": "#5a7a9a"
+  },
+  "tiers": { "bubble_radius": 40, "hysteresis": 8, "away_card_hours": 6, "asleep_radius": 0, "far_radius": 120, "far_hysteresis": 16 },
+  "skills": { "xp_per_hour": 0.1, "max_level": 100, "yield_at_zero": 0.75, "yield_per_level": 0.025, "soft_cap": 20, "half_life_levels": 10,
+    "learning": {
+      "crafting": { "learn_boost": 3.0, "learn_fade": 10, "learn_slow": 20, "notes": "0.60 (playtest: crafting 96 by day 180; 'yes slow crafting and building too'): crafts have no yield curve, but crafting is learned on the gatherers' pace: quick at first, half as fast at 20, a fifth at 40, a tenth at 60" } },
+    "curves": {
+      "foraging":     { "least": 0.5, "most": 3.4, "mid": 33, "width": 12, "learn_boost": 3.0, "learn_fade": 10, "learn_slow": 20, "notes": "0.60 (playtest: 'at skill 1 I shouldn't be getting 6 berries... at level 100 I get 20 berries but bell curve the shit out of it'): a round of a gathering x this at the gatherer's raw level, a logistic from least at 0 to most at 100, steepest at mid. Berries 3.1 at 1, 4.3 at 10, 6.6 at 20, 17 at 50, 20 at 100; learned x(1 + learn_boost e^(-level/learn_fade)) / (1 + (level/learn_slow)^2): quick at first, slow toward mastery" },
+      "hunting":      { "least": 0.5, "most": 3.4, "mid": 33, "width": 12, "learn_boost": 3.0, "learn_fade": 10, "learn_slow": 20, "notes": "snares and fishing: as foraging" },
+      "construction": { "least": 0.75, "most": 2.5, "mid": 25, "width": 10, "learn_boost": 3.0, "learn_fade": 10, "learn_slow": 20, "notes": "poles, firewood, thatch, stone: no less than before at the foot (0.75, the old line's), rising to 2.5: firewood is life in winter (the census: at 0.55 a lean winter froze eleven), and most villagers build little" },
+      "smithing":     { "least": 0.75, "most": 2.5, "mid": 25, "width": 10, "learn_boost": 3.0, "learn_fade": 10, "learn_slow": 20, "notes": "ore: as the woodcutter's; 0.60: learned on the gatherers' pace, as crafting and building are (quick at first, slow toward mastery)" }
+    } },
+  "spoilage": { "outdoors_mult": 1.5, "by_temperature": [[-2, 0.0], [4, 0.3], [15, 1.0], [25, 1.6]] },
+  "start": {
+    "map": "slice_region", "hour": 6, "pc_name": "Wren", "pc_age_years": 17, "homestead_name": "the homestead",
+    "village_names": {
+      "heads": ["Alder", "Ash", "Birch", "Bram", "Broad", "Cold", "Crane", "Elder", "Elm", "Fern", "Fox", "Hazel", "Heron", "Holly", "Lark",
+                "Linden", "Mill", "Moss", "North", "Oak", "Rowan", "Rush", "Sedge", "South", "Stone", "Thorn", "West", "Willow", "Wold"],
+      "tails": ["bourne", "brook", "by", "combe", "dale", "den", "field", "ford", "ham", "hithe", "holt", "hurst", "ley", "mere", "stead",
+                "thorpe", "ton", "well", "wick", "worth"],
+      "plain": { "human": 0.4 },
+      "styles": {
+        "elvish": {
+          "heads": ["Ael", "Cael", "Ela", "Ili", "Ithe", "Lae", "Lir", "Myre", "Nae", "Nyl", "Ora", "Sae", "Sile", "Tae", "Thali", "Vae", "Yse", "Eri", "Aun", "Fae"],
+          "tails": ["wyn", "rael", "thil", "venn", "lith", "mira", "sael", "thael", "nesse", "vael", "andra", "ielle", "lyr", "ithen", "aleth", "ova", "ynn", "esta", "ilun", "vass"],
+          "peoples": { "elf": 1.0, "human": 0.25 }
+        },
+        "dwarvish": {
+          "heads": ["Ard", "Bard", "Brun", "Gald", "Hagr", "Kel", "Krom", "Norr", "Orm", "Rag", "Skar", "Tarn", "Ulm", "Varr", "Hjal", "Brod", "Faln", "Stagg", "Thrud", "Vigg"],
+          "tails": ["grav", "dremm", "hald", "bakk", "ott", "kaddar", "gruf", "ovar", "stok", "heddin", "rumm", "bodd", "kell", "agund", "ohl", "drast", "vik", "embar", "ust", "orrin"],
+          "peoples": { "dwarf": 1.0, "human": 0.2 }
+        },
+        "orcish": {
+          "heads": ["Agh", "Brag", "Gruk", "Hruz", "Krag", "Nakh", "Rukh", "Shak", "Thrag", "Ugr", "Vrak", "Zagh", "Drok", "Muzg", "Yagr", "Ghur", "Skrel", "Throk", "Brukh", "Ozg"],
+          "tails": ["mash", "ruk", "gat", "zog", "thak", "nagh", "krul", "ogg", "zakh", "bruz", "hakk", "ug", "rakh", "gash", "dakk", "uzz", "mogh", "tugg", "kresh", "vor"],
+          "peoples": { "orc": 1.0, "human": 0.15 }
+        },
+        "gaelic": {
+          "heads": ["Ard", "Bally", "Kil", "Glen", "Inver", "Knock", "Drum", "Carrick", "Lis", "Rath", "Strath", "Ach", "Tully", "Clon", "Letter", "Cul", "Ben", "Doon", "Kin", "Tober"],
+          "tails": ["more", "mor", "brack", "nagh", "roe", "beg", "keel", "derg", "ross", "lea", "garry", "fin", "glas", "kerran", "owen", "cullen", "carra", "bane", "duff", "rannoch"],
+          "peoples": { "human": 0.5, "elf": 0.25, "dwarf": 0.25, "orc": 0.25 }
+        },
+        "norse": {
+          "heads": ["Hval", "Brekk", "Kirkju", "Sker", "Hrafn", "Ulfs", "Eyr", "Holm", "Stein", "Fjall", "Sel", "Gard", "Hof", "Bors", "Skal", "Grund", "Mel", "Hlid", "Akur", "Reyk"],
+          "tails": ["fell", "vik", "holt", "nes", "dal", "stad", "gard", "by", "ey", "foss", "hof", "vatn", "eyri", "brekka", "skali", "tunga", "haug", "sker", "land", "botn"],
+          "peoples": { "human": 0.4, "dwarf": 0.2 }
+        }
+      }
+    },
+    "kit": [ { "item": "peasant_clothes", "qty": 1 }, { "item": "water", "qty": 2 }, { "item": "berries", "qty": 6 } ],
+    "skills": { "foraging": 3, "cooking": 2, "construction": 2 },
+    "fire_fuel_hours": 2
+  }
+}

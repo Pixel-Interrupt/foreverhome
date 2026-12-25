@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "torch",
+      "look": {"layer": "hand", "shape": "torch"},
+      "label": "Torch",
+      "tags": [
+        "tool",
+        "weapon"
+      ],
+      "weight": 0.4,
+      "stack": 10,
+      "weapon": {
+        "kind": "melee",
+        "damage": "d4",
+        "range": 1
+      },
+      "light": {
+        "radius": 4,
+        "hours": 2,
+        "consumed": true
+      },
+      "notes": "A pole's end wound with thatch: two hours of light on a dark walk, and a firebrand in a pinch.",
+      "icon": "I_Torch02"
+    },
+    {
+      "id": "lantern",
+      "look": {"layer": "hand", "shape": "lantern"},
+      "label": "Lantern",
+      "tags": [
+        "tool"
+      ],
+      "weight": 1.2,
+      "stack": 1,
+      "light": {
+        "radius": 7,
+        "hours": 10,
+        "fuel": "charcoal",
+        "consumed": false
+      },
+      "notes": "Forged iron around a flame: ten hours of wide light on a lump of charcoal.",
+      "icon": "S_Light01"
+    }
+  ]
+}

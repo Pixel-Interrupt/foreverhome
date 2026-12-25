@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "water",
+      "label": "Water", "mass": true,
+      "notes": "One skin's worth of drinks.",
+      "tags": [
+        "drink"
+      ],
+      "weight": 0.5,
+      "stack": 20,
+      "properties": {
+        "hydration": 10
+      },
+      "icon": "I_Water"
+    }
+  ]
+}

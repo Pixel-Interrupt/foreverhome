@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "snare_trap", "makeshift": true, "label": "Snare",
+      "notes": "0.96 (the designer: \"snares set on a woodland or meadow tile, working the 3x3 around it while you're away\"; systems/snares.gd): A springy pole pegged down with a rope noose, set on woodland or meadow. It catches one rabbit, then holds the catch until it is collected and set again. A catch left a day or more may go to a fox, and in three days it spoils. Now and then a rabbit breaks one and gets away.",
+      "footprint": [1, 1], "station_tags": ["snare"] },
+    { "id": "fish_trap", "makeshift": true, "label": "Fish trap",
+      "notes": "A basket of withies with a funnel mouth, staked in the shallows at the water's edge. Fish swim in and can't find the way out. Empty it before an otter does, or the catch spoils.",
+      "footprint": [1, 1], "station_tags": ["fish_trap"] }
+  ]
+}

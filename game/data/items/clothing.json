@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "peasant_clothes",
+      "look": {"layer": "body", "shape": "plain"},
+      "label": "Peasant clothes", "one": "Set of peasant clothes", "plural": "Sets of peasant clothes",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 6
+      },
+      "icon": "A_Clothing01",
+      "slot": "body"
+    },
+    {
+      "id": "wool_cloak",
+      "look": {"layer": "back", "shape": "cloak", "colour": "#6a6458"},
+      "label": "Wool cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "properties": {
+        "insulation": 11
+      },
+      "notes": "0.62: Two lengths of wool cloth: the warmer of the plain cloaks, 11 against a hide cloak's 9, though it turns no blow.",
+      "icon": "FH_wool_cloak",
+      "slot": "cloak"
+    },
+    {
+      "id": "reed_cape",
+      "look": {"layer": "back", "shape": "cape", "colour": "#b8a060", "trim": "#8a7840"},
+      "label": "Reed cape",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 4,
+        "weatherproofing": 2
+      },
+      "notes": "Woven thatch over the shoulders: the cloak you can make in the first week, and it keeps the rain off.",
+      "icon": "I_Fabric",
+      "slot": "cloak"
+    },
+    {
+      "id": "hide_cloak", "look": {"layer": "back", "shape": "cloak", "colour": "#7a5a3a", "trim": "#c8b090"}, "encumbrance": 0.01,
+      "label": "Hide cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2.5,
+      "stack": 1,
+      "properties": {
+        "insulation": 9,
+        "weatherproofing": 1
+      },
+      "armour": 1,
+      "notes": "Sewn from a hunted animal's hide: it turns a blow. The cheapest warm cloak by far. It keeps its armour, the reason to wear it. 0.99 (playtest: \"hide capes should keep the rain off like a reed cape does\"): it sheds some rain, half what a reed cape keeps off, so the cape stays the one for wet weather.",
+      "icon": "FH_hide_cloak",
+      "slot": "cloak"
+    },
+    {
+      "id": "pelt_cloak",
+      "look": {"layer": "back", "shape": "cloak", "colour": "#8a7a66", "trim": "#d8ccb4"},
+      "label": "Pelt cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "properties": {
+        "insulation": 10,
+        "weatherproofing": 1
+      },
+      "notes": "Rabbit pelts sewn fur inward: a hunter's winter cloak, warmer than a hide cloak, though it turns no blow.",
+      "icon": "FH_pelt_cloak",
+      "slot": "cloak",
+      "fine": true
+    },
+    {
+      "id": "fur_hood",
+      "look": {"layer": "head", "shape": "cap", "colour": "#9a8a72"},
+      "label": "Fur hood",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 0.5,
+      "stack": 1,
+      "properties": {
+        "insulation": 1,
+        "weatherproofing": 1
+      },
+      "notes": "A hood of rabbit fur that keeps the snow off your ears. Worn where an iron cap would go.",
+      "icon": "FH_fur_hood",
+      "slot": "head",
+      "fine": true
+    },
+    {
+      "id": "wool_tunic",
+      "look": {"layer": "body", "shape": "plain"},
+      "label": "Wool tunic",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1.5,
+      "stack": 1,
+      "properties": {
+        "insulation": 8
+      },
+      "icon": "FH_wool_tunic",
+      "slot": "body",
+      "notes": "0.57 (playtest: \"more items to make with flax and wool, mainly clothes better than peasant clothes\"): A tunic and leggings of wool cloth. Warmer than peasant clothes.",
+      "fine": true
+    },
+    {
+      "id": "quilted_jerkin", "look": {"layer": "body", "shape": "quilted", "colour": "#b8a47a"}, "encumbrance": 0.02,
+      "label": "Quilted jerkin",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "properties": {
+        "insulation": 10
+      },
+      "armour": 1,
+      "icon": "FH_quilted_jerkin",
+      "slot": "body",
+      "notes": "0.57: Linen outside, wool cloth within, raw wool quilted between. The warmest thing worn on the body, warmer than a hide cloak, and its padding turns a point of a blow.",
+      "fine": true
+    },
+    {
+      "id": "wool_cape",
+      "look": {"layer": "back", "shape": "cape", "colour": "#5a6a7a"},
+      "label": "Wool cape",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 7,
+        "weatherproofing": 2
+      },
+      "icon": "FH_wool_cape",
+      "slot": "cloak",
+      "notes": "0.57: a short cape of wool cloth hemmed with linen thread: lighter than a cloak, not as warm, sheds the rain better.",
+      "fine": true
+    },
+    {
+      "id": "lined_cloak",
+      "look": {"layer": "back", "shape": "cloak", "colour": "#4a3a5a", "trim": "#b89050"},
+      "label": "Lined cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 3,
+      "stack": 1,
+      "properties": {
+        "insulation": 12,
+        "weatherproofing": 3
+      },
+      "icon": "FH_lined_cloak",
+      "slot": "cloak",
+      "notes": "0.57: A wool cloak lined with linen and faced with hide at the shoulders: the warmest cloak there is, and the best in rain. Made from a wool cloak; it turns no blow, so wear an iron cap with it for armour.",
+      "fine": true
+    },
+    {
+      "id": "felt_boots",
+      "look": {"layer": "feet", "shape": "boots", "colour": "#6a5a4a"},
+      "label": "Felt boots", "one": "Pair of felt boots", "plural": "Pairs of felt boots",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 2
+      },
+      "icon": "FH_felt_boots",
+      "slot": "feet",
+      "notes": "0.57: Raw wool felted into boots on hide soles. Worn on the feet: a little more against the cold.",
+      "fine": true
+    },
+    {
+      "id": "wool_mittens",
+      "look": {"layer": "hands", "shape": "mittens", "colour": "#a04a3a"},
+      "label": "Wool mittens", "one": "Pair of wool mittens", "plural": "Pairs of wool mittens",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 0.2,
+      "stack": 1,
+      "properties": {
+        "insulation": 1
+      },
+      "icon": "FH_wool_mittens",
+      "slot": "hands",
+      "notes": "0.57: Knitted from yarn, no loom wanted. Worn on the hands: a little more against the cold.",
+      "fine": true
+    }
+  ]
+}

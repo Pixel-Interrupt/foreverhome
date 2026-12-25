@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "timber_bridge", "label": "Timber bridge",
+      "notes": "0.44 (playtest: \"If bridge isn't on the list of buildings it should be\"). A plank deck on driven posts, across a stream from bank to bank, built from the bank outward a section at a time. It can be raised to a stone bridge. Never over a ford's stones: break them up first.",
+      "footprint": [1, 1],
+      "build": { "inputs": [ { "item": "poles", "qty": 12 }, { "item": "thatch", "qty": 6 } ], "labour_hours": 3, "skill": "construction",
+        "plan": true, "min_level": 3, "study_level": 16, "study_hours": 3 },
+      "bridge": { "max_span": 4, "move_cost": 1.0 }, "upgrades_to": "stone_bridge" },
+    { "id": "stone_bridge", "label": "Stone bridge",
+      "notes": "0.44: A stone arch. Longer spans than timber, and a dry, level road across. Heavy work, a mason's hand. Never over a ford's stones: they are broken up first.",
+      "footprint": [1, 1],
+      "build": { "inputs": [ { "item": "stone", "qty": 10 }, { "item": "poles", "qty": 2 } ], "labour_hours": 6, "skill": "construction",
+        "plan": true, "min_level": 8, "study_level": 26, "study_hours": 4 },
+      "bridge": { "max_span": 6, "move_cost": 0.8 } }
+  ]
+}

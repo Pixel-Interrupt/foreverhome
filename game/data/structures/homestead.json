@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "hut", "label": "Hut", "notes": "Pre-built on the slice map; buildable in principle.",
+      "footprint": [3, 3], "capacity": 4,
+      "build": { "inputs": [ { "item": "poles", "qty": 20 }, { "item": "thatch", "qty": 30 } ], "labour_hours": 60, "skill": "construction" }, "wear": { "years": 20, "ruin": "ruined_hut" },
+      "properties": { "insulation": 12, "weatherproofing": 30, "comfort": 4, "security": 10 },
+      "storage": { "slots": 20, "spoilage_mult": 0.9 },
+      "station_tags": ["fire"], "burns": { "fuel_per_hour": 0.15, "warmth_c": 12 },
+      "upgrades_to": "stone_house",
+      "notes": "A hearth inside warms those in the hut and cooks while it has firewood. Walls and clothes alone can't keep out a deep winter night." },
+    { "id": "campfire", "makeshift": true, "label": "Campfire", "footprint": [1, 1],
+      "build": { "inputs": [], "labour_hours": 1 },
+      "station_tags": ["fire"], "burns": { "fuel_per_hour": 0.25, "warmth_c": 12 } },
+    { "id": "drying_rack", "label": "Drying rack", "notes": "A rack of poles for drying meat, fish, and berries in the sun and the dry.",
+      "footprint": [2, 1],
+      "build": { "inputs": [ { "item": "poles", "qty": 4 }, { "item": "thatch", "qty": 2 } ], "labour_hours": 4, "skill": "construction" }, "wear": { "years": 10 },
+      "station_tags": ["drying"] }
+  ]
+}

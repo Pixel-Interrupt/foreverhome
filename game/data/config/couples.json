@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "couples": {
+    "notes": "0.70: a couple in every village (sim/systems/couples.gd; the designer: 'when a world is generated, every village gets at least one couple (partners of parent age, 18-65) so each has its own source of new people'). At founding and once on load, a map place with no couple of parent age (chronicle.parent_age_years) has two of its free adults paired (the two who think best of each other; never the player, kin, or a trader), each then thinking at least `regard` of the other; with one free adult a partner comes to them from away, with none a couple comes as settlers aged `settler_age_years`, each needing a bed free. `skip_places`: map places that are not villages for this (the hermitage: one hermit, by design).",
+    "skip_places": ["hermitage"],
+    "regard": 65,
+    "settler_age_years": [20, 40]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "camp", "makeshift": true, "label": "Founders' camp",
+      "notes": "0.53 (sim/systems/exodus.gd; playtest: founders \"should have to build\" their first hut): A lean-to of boughs and thatch over a fire, their bundles stacked under it: where a group that has left a crowded village to found its own sleeps while it builds. Warmer than a campfire, far short of a hut. Struck once their first hut stands. Nobody builds one on purpose.",
+      "footprint": [2, 2], "capacity": 4,
+      "properties": { "insulation": 10, "weatherproofing": 15, "comfort": 1, "security": 2 },
+      "storage": { "slots": 10, "spoilage_mult": 1.0, "vermin": 1.2 },
+      "station_tags": ["fire"], "burns": { "fuel_per_hour": 0.25, "warmth_c": 12 } }
+  ]
+}

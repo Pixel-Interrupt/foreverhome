@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "lean_to", "makeshift": true, "label": "Lean-to",
+      "notes": "Boughs and thatch leaned over a fire: a band's camp in the wild, and a cheap shelter for a night away. Warmer than a campfire, far short of a hut.",
+      "footprint": [2, 2], "capacity": 6,
+      "build": { "inputs": [ { "item": "poles", "qty": 6 }, { "item": "thatch", "qty": 10 } ], "labour_hours": 6, "skill": "construction" },
+      "properties": { "insulation": 10, "weatherproofing": 15, "comfort": 1, "security": 2 },
+      "station_tags": ["fire"], "burns": { "fuel_per_hour": 0.25, "warmth_c": 12 },
+      "upgrades_to": "hut" }
+  ]
+}

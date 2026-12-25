@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "spellcraft": {
+    "notes": "0.82 Magic Expansion (sim/systems/magic.gd, the spellcraft part; the designer, 2026-12-06). Every cast paid (Magic.pay: a bolt, a utility spell, an aura raised, an enchantment laid, a rite, an unweaving; a spell drawn from someone else counts for the art too) earns its caster `cast_xp` in that spell, hidden (`ai.sx` {spell: xp}). At `first` XP the spell grows a modifier, then at `first` x `ratio`, then x `ratio` again (8, 24, 72: each step three times the last): one of the spell's own `modifiers` (data/spells) not had yet, drawn by a hash of the world, the person, the spell and the step (never world.rng), up to all of them (`ai.sm` {spell: bit mask, bit i = the data's modifier i: append new ones, never reorder}). Each modifier adds use or value and its `cost` to the spell's price (x 1 + the costs had). Casters of a world from before (and the cast of a new one) start with `per_level` XP a level of magic in every spell they know, once (1: a caster at magic 10 has one modifier in each spell, at 24 two; the designer's at 10.6 had two in all seventeen at 3, too steep a price at once). Cooldowns are each spell's own `cooldown` in combat rounds (`ai.cd` {spell: rounds left}): a round off each of the caster's rounds in a fight, `per_minute` a minute out of one. 0.94: a failed attempt to work a spell out alone costs its lasting price for `failed_cost_days` (a season), then it wears off; only learning it is for good.",
+    "cast_xp": 1,
+    "first": 8,
+    "ratio": 3,
+    "per_level": 1,
+    "per_minute": 6,
+    "failed_cost_days": 15
+  }
+}

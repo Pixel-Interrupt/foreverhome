@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "pike_haft",
+      "label": "Pike haft",
+      "tags": ["material"],
+      "weight": 2.5,
+      "stack": 2,
+      "notes": "0.58: Two poles scarfed and bound into one long haft. A smith sets an iron head on it to make a pike.",
+      "icon": "FH_pike_haft"
+    },
+    {
+      "id": "pike",
+      "look": {"layer": "hand", "shape": "pike"},
+      "label": "Pike",
+      "tags": ["tool", "weapon"],
+      "weight": 4,
+      "stack": 1,
+      "weapon": { "kind": "melee", "damage": "d12", "range": 3, "hands": 2, "bonus": 1 },
+      "notes": "0.58: An iron head on a long haft. In a fight: d12, both hands, and the longest reach: it strikes from three tiles off, so first at a charge even against a spear.",
+      "icon": "FH_pike"
+    },
+    {
+      "id": "greatsword",
+      "look": {"layer": "hand", "shape": "greatsword"},
+      "label": "Greatsword",
+      "tags": ["tool", "weapon"],
+      "weight": 3.5,
+      "stack": 1,
+      "weapon": { "kind": "melee", "damage": "2d6", "range": 1, "hands": 2, "bonus": 1, "traits": ["cleave"] },
+      "notes": "0.58: A long two-handed blade, two blooms of iron and a hide-wrapped grip. In a fight: 2d6, the steadiest blow, both hands, and it cleaves: each blow carries on into a second foe within reach, for half.",
+      "icon": "FH_greatsword"
+    },
+    {
+      "id": "maul",
+      "look": {"layer": "hand", "shape": "maul"},
+      "label": "Maul",
+      "tags": ["tool", "weapon"],
+      "weight": 4,
+      "stack": 1,
+      "weapon": { "kind": "melee", "damage": "d12", "range": 1, "hands": 2, "bonus": 1, "pierce": 2, "traits": ["stun"] },
+      "notes": "0.58: An iron head the size of a loaf on a short pole. In a fight: d12, both hands, and a blow can daze the struck for a round. At work, it breaks up a ford's stones.",
+      "icon": "FH_maul"
+    }
+  ]
+}

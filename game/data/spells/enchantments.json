@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "spells": [
+    {
+      "id": "warmth_weave", "glow": "#ffb25a",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "lasting_weave", "label": "Lasting weave", "words": "holds 45 days, not 30", "cost": 0.1, "add": {"days": 15}},
+        {"id": "quick_weave", "label": "Quick hands", "words": "worked in 40 minutes, not an hour", "cost": 0.1, "add": {"minutes": -20}}
+      ],
+      "mark": "warmth-woven",
+      "label": "Warmth-weave",
+      "kind": "enchant",
+      "range": 1,
+      "effect": {
+        "type": "enchant",
+        "on": "clothing",
+        "minutes": 60,
+        "days": 30,
+        "lasting_strain": 1.0,
+        "insulation": 4
+      },
+      "learn_cost": {
+        "need": "food",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "food",
+        "drain": 30
+      },
+      "requires_spells": ["hearthglow"],
+      "colour": "#e89a4a",
+      "notes": "0.64 (playtest: \"counterspells, auras, enchantments, all sorts of cool shit like that\"). An hour's working into something worn (a cloak, a tunic, boots): it is warmer for thirty days, then the weave fades. Paid once, in food. Strains the land more than a cast. Taught to someone who knows Hearthglow."
+    },
+    {
+      "id": "warding", "glow": "#b4d4ff",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "lasting_warding", "label": "Lasting warding", "words": "holds 45 days, not 30", "cost": 0.1, "add": {"days": 15}},
+        {"id": "quick_warding", "label": "Quick hands", "words": "worked in 40 minutes, not an hour", "cost": 0.1, "add": {"minutes": -20}}
+      ],
+      "mark": "warded",
+      "label": "Warding",
+      "kind": "enchant",
+      "range": 1,
+      "effect": {
+        "type": "enchant",
+        "on": "armour",
+        "minutes": 60,
+        "days": 30,
+        "lasting_strain": 1.0,
+        "armour": 1
+      },
+      "learn_cost": {
+        "need": "rest",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "rest",
+        "drain": 30
+      },
+      "requires_spells": ["ward"],
+      "colour": "#8fb8e8",
+      "notes": "0.64: A Ward made to last, worked into a piece of armour, a cloak, or a shield: one more point of armour on it for thirty days. Paid once, in rest. Taught to someone who knows Ward."
+    },
+    {
+      "id": "flame_edge", "glow": "#ff7a36",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "lasting_edge", "label": "Lasting edge", "words": "holds 45 days, not 30", "cost": 0.1, "add": {"days": 15}},
+        {"id": "quick_edge", "label": "Quick hands", "words": "worked in 40 minutes, not an hour", "cost": 0.1, "add": {"minutes": -20}}
+      ],
+      "mark": "flame-edged",
+      "label": "Flame edge",
+      "kind": "enchant",
+      "range": 1,
+      "effect": {
+        "type": "enchant",
+        "on": "weapon",
+        "minutes": 60,
+        "days": 30,
+        "lasting_strain": 1.0,
+        "blow": "d4"
+      },
+      "learn_cost": {
+        "need": "warmth",
+        "rate_mult": 1.15
+      },
+      "cast_cost": {
+        "need": "warmth",
+        "drain": 30
+      },
+      "requires_spells": ["firebolt"],
+      "colour": "#f0703a",
+      "notes": "0.64: Fire laid along a weapon for thirty days. Every blow it lands burns for more, straight through armour; only a ward turns it. Paid once, in warmth. Nobody teaches it: it is found written in ruins."
+    },
+    {
+      "id": "tireless", "glow": "#8ff2d4",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "lasting_tireless", "label": "Lasting", "words": "holds 45 days, not 30", "cost": 0.1, "add": {"days": 15}},
+        {"id": "quick_tireless", "label": "Quick hands", "words": "worked in 40 minutes, not an hour", "cost": 0.1, "add": {"minutes": -20}}
+      ],
+      "mark": "tireless",
+      "label": "Tireless",
+      "kind": "enchant",
+      "range": 1,
+      "effect": {
+        "type": "enchant",
+        "on": "tool",
+        "minutes": 60,
+        "days": 30,
+        "lasting_strain": 1.0,
+        "work_pace": 0.15
+      },
+      "learn_cost": {
+        "need": "water",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "water",
+        "drain": 30
+      },
+      "colour": "#7ccfb8",
+      "notes": "0.64: A work tool that doesn't tire: the work it is held for goes quicker for thirty days. Paid once, in water. Nobody teaches it: it is found written in old ruins."
+    }
+  ]
+}

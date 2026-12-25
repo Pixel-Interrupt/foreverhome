@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "items": [
+    { "id": "chest", "label": "Chest", "tags": ["furniture"], "weight": 8, "stack": 1,
+      "notes": "0.99 (systems/chest.gd): a personal chest taken up and carried: whoever takes it up has what was in it in their pack too, so the chest and its contents count against what they can carry. Set down inside a dwelling or a roofed store (Do → Set the chest down), it stands as a chest again, theirs.",
+      "icon": "FH_chest" }
+  ]
+}

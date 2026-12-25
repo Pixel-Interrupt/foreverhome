@@ -1,0 +1,462 @@
+{
+  "schema": 1,
+  "spells": [
+    {
+      "id": "tend_land", "glow": "#a8f06c",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "swift_rite", "label": "Swift rite", "words": "worked in half an hour, not three quarters", "cost": 0.1, "add": {"minutes": -15}},
+        {"id": "rite_paid", "label": "Gift of the land", "words": "a rite that takes makes the next one free", "cost": 0.1, "free_next": true}
+      ],
+      "label": "Tend the land",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "tend",
+        "minutes": 45
+      },
+      "learn_cost": {},
+      "cast_cost": {
+        "need": "food",
+        "drain": 6,
+        "also": [
+          {
+            "need": "water",
+            "drain": 6
+          },
+          {
+            "need": "warmth",
+            "drain": 6
+          },
+          {
+            "need": "rest",
+            "drain": 6
+          },
+          {
+            "need": "belonging",
+            "drain": 6
+          }
+        ]
+      },
+      "innate": true,
+      "colour": "#e8cf6a",
+      "notes": "0.58 (playtest: \"tend the land should only be doable by people who know magic... and is actually casting a spell... make it cost a little bit of everything to use, but anyone who knows magic automatically knows that spell and it has no cost to learn\"). Known to anyone with magic. Three quarters of an hour standing still, mending what casting has worn thin, at a little of everything. The one cast that puts no strain on the land, and it never goes awry."
+    },
+    {
+      "id": "firebolt", "glow": "#ff8a32", "trail": "embers",
+      "cooldown": 8,
+      "modifiers": [
+        {"id": "smoulder", "label": "Smoulder", "words": "what it strikes burns two rounds more, 1 a round, through armour", "cost": 0.1, "burn": {"rounds": 2, "damage": 1}},
+        {"id": "kindling", "label": "Kindling", "words": "a bolt that strikes makes the next one free", "cost": 0.1, "free_next": true},
+        {"id": "fire_step", "label": "Fire in the feet", "words": "a bolt that strikes quickens your step for a round (10 s)", "cost": 0.1, "haste": 1}
+      ],
+      "label": "Firebolt",
+      "kind": "combat",
+      "range": 5,
+      "effect": {
+        "type": "bolt",
+        "damage": "d8"
+      },
+      "learn_cost": {
+        "need": "warmth",
+        "rate_mult": 1.3
+      },
+      "cast_cost": {
+        "need": "warmth",
+        "drain": 15
+      },
+      "notes": "0.68 (playtest: 'two firebolts and I'm done'): A bolt of fire thrown in a fight. Each bolt leaves the caster chilled; knowing it, the cold bites harder for good. Fire mages struggle in winter.",
+      "experiment": true
+    },
+    {
+      "id": "hearthglow", "glow": "#ffbc5a",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "long_glow", "label": "Long glow", "words": "lasts six hours, not four", "cost": 0.1, "add": {"hours": 2}},
+        {"id": "deep_glow", "label": "Deep glow", "words": "four degrees warmer again", "cost": 0.1, "add": {"c": 4}}
+      ],
+      "label": "Hearthglow",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "warmth",
+        "c": 12,
+        "hours": 4
+      },
+      "learn_cost": {
+        "need": "food",
+        "rate_mult": 1.15
+      },
+      "cast_cost": {
+        "need": "food",
+        "drain": 20
+      },
+      "notes": "A warmth like standing by a fire, carried with you for four hours. It burns the caster's own fuel: hunger at once, and a lasting appetite.",
+      "experiment": true
+    },
+    {
+      "id": "mend", "glow": "#7df07a",
+      "cooldown": 4,
+      "modifiers": [
+        {"id": "full_mend", "label": "Full mending", "words": "two more HP back", "cost": 0.1, "add": {"hp": 2}},
+        {"id": "reaching_mend", "label": "Reaching hands", "words": "mends someone up to three tiles off", "cost": 0.1, "range": 2},
+        {"id": "mend_paid", "label": "Easy hands", "words": "a mending makes the next one free", "cost": 0.1, "free_next": true}
+      ],
+      "label": "Mend",
+      "kind": "utility",
+      "range": 1,
+      "effect": {
+        "type": "mend",
+        "hp": 4
+      },
+      "learn_cost": {
+        "need": "rest",
+        "rate_mult": 1.2
+      },
+      "cast_cost": {
+        "need": "rest",
+        "drain": 30
+      },
+      "notes": "Closes wounds, and heals one injury still fresh enough to treat, on the caster or someone beside them. Mending drains the mender: the tiredness comes at once, and those who know it tire faster ever after.",
+      "experiment": true
+    },
+    {
+      "id": "keep", "glow": "#c4e6ff",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "long_keep", "label": "Long keeping", "words": "holds for three days, not two", "cost": 0.1, "add": {"hours": 24}},
+        {"id": "keep_paid", "label": "Stillness", "words": "a keeping makes the next one free", "cost": 0.1, "free_next": true}
+      ],
+      "label": "Keep",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "keep",
+        "hours": 48
+      },
+      "learn_cost": {
+        "need": "water",
+        "rate_mult": 1.15,
+        "also": [
+          {
+            "need": "food",
+            "rate_mult": 1.1
+          }
+        ]
+      },
+      "cast_cost": {
+        "need": "water",
+        "drain": 25,
+        "also": [
+          {
+            "need": "food",
+            "drain": 25
+          }
+        ]
+      },
+      "notes": "Nothing in the caster's pack spoils for two days. It draws the water and the strength out of the preserver: a sudden thirst and hunger, and a lasting thirst.",
+      "experiment": true
+    },
+    {
+      "id": "glimmer", "glow": "#fff2c0",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "wide_glimmer", "label": "Wide light", "words": "the light reaches three tiles further", "cost": 0.1, "add": {"radius": 3}},
+        {"id": "long_glimmer", "label": "Long light", "words": "lasts twelve hours, not six", "cost": 0.1, "add": {"hours": 6}}
+      ],
+      "label": "Glimmer",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "light",
+        "radius": 6,
+        "hours": 6
+      },
+      "learn_cost": {
+        "need": "rest",
+        "rate_mult": 1.15
+      },
+      "cast_cost": {
+        "need": "rest",
+        "drain": 20
+      },
+      "notes": "A cold light about the caster for six hours. It is borrowed from sleep: a sudden weariness, and a lasting one.",
+      "experiment": true
+    },
+    {
+      "id": "knit", "glow": "#b4f48c",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "light_burden", "label": "Light burden", "words": "you bear the hurt two days, not four", "cost": 0.15, "add": {"days": -2}},
+        {"id": "reaching_knit", "label": "Reaching knit", "words": "knits someone up to two tiles off", "cost": 0.1, "range": 1}
+      ],
+      "label": "Knit",
+      "kind": "utility",
+      "range": 1,
+      "effect": {
+        "type": "knit",
+        "days": 4
+      },
+      "learn_cost": {
+        "attribute": {
+          "id": "strength",
+          "by": 1
+        }
+      },
+      "cast_cost": {
+        "hp": 3
+      },
+      "notes": "One injury that has set is cured on someone beside the caster, never the caster themselves; the healer then bears that same hurt for four days. Bone and sinew are made of what you eat: knowing it, hunger comes faster for good. It costs the healer blood, and learning it costs a point of Strength for good. Too deep to work out alone: it must be taught."
+    },
+    {
+      "id": "ward", "glow": "#d4e8ff",
+      "cooldown": 3,
+      "modifiers": [
+        {"id": "thick_ward", "label": "Thick ward", "words": "turns 3 of every blow, not 2", "cost": 0.15, "add": {"armour": 1}},
+        {"id": "long_ward", "label": "Long ward", "words": "holds three rounds longer", "cost": 0.1, "add": {"rounds": 3}},
+        {"id": "far_ward", "label": "Far ward", "words": "wards someone up to five tiles off", "cost": 0.1, "range": 2}
+      ],
+      "label": "Ward",
+      "kind": "utility",
+      "range": 3,
+      "effect": {
+        "type": "ward",
+        "armour": 2,
+        "rounds": 6
+      },
+      "learn_cost": {
+        "need": "rest",
+        "rate_mult": 1.15
+      },
+      "cast_cost": {
+        "need": "rest",
+        "drain": 15
+      },
+      "experiment": true,
+      "notes": "A ward on yourself or someone near you turns 2 points of every blow for a minute of fighting. Holding a ward steady tires you, and those who learn it find company warms them a little less, for good."
+    },
+    {
+      "id": "frost_shard", "glow": "#8cdcff", "trail": "shards",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "deep_frost", "label": "Deep frost", "words": "the struck loses a round's closing more", "cost": 0.1, "add": {"chill_rounds": 1}},
+        {"id": "long_shard", "label": "Long throw", "words": "reaches eight tiles, not six", "cost": 0.1, "range": 2},
+        {"id": "keen_shard", "label": "Keen edge", "words": "strikes one harder", "cost": 0.1, "add": {"bonus": 1}}
+      ],
+      "label": "Frost shard",
+      "kind": "combat",
+      "range": 6,
+      "effect": {
+        "type": "bolt",
+        "damage": "d6",
+        "chill_rounds": 2
+      },
+      "learn_cost": {
+        "need": "water",
+        "rate_mult": 1.15
+      },
+      "cast_cost": {
+        "need": "water",
+        "drain": 20
+      },
+      "requires_spells": [
+        "glimmer"
+      ],
+      "experiment": true,
+      "colour": "#9fd8ff",
+      "notes": "0.42: Glimmer's cold light made hard and thrown. A lighter blow than a firebolt from further off, and the cold of it slows what it strikes. Paid in water: a sudden thirst each throw, and knowing it, a lasting one. Builds on Glimmer."
+    },
+    {
+      "id": "stone_fist", "glow": "#e0b47a", "trail": "dust",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "stunning_fist", "label": "Stunning blow", "words": "a blow that lands stuns the struck a round", "cost": 0.15, "stun": 1},
+        {"id": "long_fist", "label": "Long arm", "words": "reaches two tiles, not one", "cost": 0.1, "range": 1},
+        {"id": "heavy_fist", "label": "Heavy fist", "words": "strikes one harder", "cost": 0.1, "add": {"bonus": 1}}
+      ],
+      "label": "Stone fist",
+      "kind": "combat",
+      "range": 1,
+      "effect": {
+        "type": "bolt",
+        "damage": "2d6"
+      },
+      "learn_cost": {
+        "need": "food",
+        "rate_mult": 1.15
+      },
+      "cast_cost": {
+        "need": "food",
+        "drain": 20
+      },
+      "requires_spells": [
+        "hearthglow"
+      ],
+      "experiment": true,
+      "colour": "#b08a5a",
+      "notes": "0.42: Hearthglow burns the body's fuel to warm it; this burns it into a blow. A hard bolt, but only at arm's length: the caster must close as a fighter does. Each blow is a meal gone; knowing it, hunger comes faster for good. Builds on Hearthglow."
+    },
+    {
+      "id": "thunderbolt", "glow": "#f6f8ff", "trail": "flash",
+      "cooldown": 12,
+      "modifiers": [
+        {"id": "thunderclap", "label": "Thunderclap", "words": "a bolt that strikes stuns the struck a round", "cost": 0.15, "stun": 1},
+        {"id": "scorch", "label": "Scorch", "words": "what it strikes burns three rounds more, 1 a round, through armour", "cost": 0.1, "burn": {"rounds": 3, "damage": 1}},
+        {"id": "long_thunder", "label": "Long throw", "words": "reaches eight tiles, not six", "cost": 0.1, "range": 2}
+      ],
+      "label": "Thunderbolt",
+      "kind": "combat",
+      "range": 6,
+      "effect": {
+        "type": "bolt",
+        "damage": "2d8"
+      },
+      "learn_cost": {
+        "need": "warmth",
+        "rate_mult": 1.15,
+        "also": [
+          {
+            "need": "water",
+            "rate_mult": 1.15
+          }
+        ]
+      },
+      "cast_cost": {
+        "need": "warmth",
+        "drain": 20,
+        "also": [
+          {
+            "need": "water",
+            "drain": 20
+          }
+        ]
+      },
+      "requires_spells": [
+        "firebolt",
+        "frost_shard"
+      ],
+      "colour": "#f2e35c",
+      "notes": "0.42: Fire and frost thrown together: the heaviest blow there is, and the dearest, warmth and water both every throw. Too deep to work out alone: it is written in the oldest places, and taught on by whoever reads it. Builds on Firebolt and Frost shard."
+    },
+    {
+      "id": "quicken", "glow": "#ccf466",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "deep_quicken", "label": "Deep growth", "words": "the crop grows five days on, not three", "cost": 0.1, "add": {"days": 2}},
+        {"id": "quicken_paid", "label": "Green hands", "words": "a quickening makes the next one free", "cost": 0.1, "free_next": true}
+      ],
+      "label": "Quicken",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "quicken",
+        "days": 3
+      },
+      "learn_cost": {
+        "need": "food",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "food",
+        "drain": 25
+      },
+      "requires_spells": [
+        "mend"
+      ],
+      "experiment": true,
+      "colour": "#7ccf4a",
+      "notes": "0.42: Mend's craft turned on a field. The crop growing beside the caster grows three days on at once; a crop takes it once. The growth is the caster's own strength poured into the soil: a deep hunger at once, and an appetite for good. Builds on Mend."
+    },
+    {
+      "id": "calm", "glow": "#e4bcf4",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "wide_calm", "label": "Wide calm", "words": "reaches six tiles, not four", "cost": 0.1, "add": {"radius": 2}},
+        {"id": "long_calm", "label": "Long calm", "words": "the kept and straying stay calm twelve hours, not six", "cost": 0.1, "add": {"hours": 6}}
+      ],
+      "label": "Calm",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "calm",
+        "radius": 4,
+        "hours": 6
+      },
+      "learn_cost": {
+        "need": "belonging",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "belonging",
+        "drain": 20
+      },
+      "requires_spells": [
+        "ward"
+      ],
+      "experiment": true,
+      "colour": "#d6a8e8",
+      "notes": "0.42: A ward laid on a beast's mind. A beast near the caster that means harm must hold its nerve or turn and leave for good; a kept or straying animal is calmed for a while and is easier to tame. It takes something of the caster's fellow-feeling: a loneliness at once, and company warms them a little less for good. Builds on Ward."
+    },
+    {
+      "id": "far_sight", "glow": "#d4e2ff",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "farther_sight", "label": "Farther sight", "words": "sees sixty tiles, not forty", "cost": 0.1, "add": {"radius": 20}},
+        {"id": "sight_paid", "label": "Open eyes", "words": "a far sight makes the next one free", "cost": 0.1, "free_next": true}
+      ],
+      "label": "Far sight",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "sight",
+        "radius": 40
+      },
+      "learn_cost": {
+        "need": "rest",
+        "rate_mult": 1.1
+      },
+      "cast_cost": {
+        "need": "rest",
+        "drain": 25
+      },
+      "requires_spells": [
+        "glimmer"
+      ],
+      "experiment": true,
+      "colour": "#c8dcff",
+      "notes": "0.42: Glimmer's light sent out instead of held close. The land for forty tiles about the caster is seen as if walked. Paid in sleep: a heavy weariness at once, and a lasting one. Written in the fallen watchtower. Builds on Glimmer."
+    },
+    {
+      "id": "witchfyre", "glow": "#ff7a2a",
+      "cooldown": 6,
+      "modifiers": [
+        {"id": "long_fyre", "label": "Long burning", "words": "burns two hours, not one", "cost": 0.1, "add": {"hours": 1}},
+        {"id": "hot_fyre", "label": "Hot skin", "words": "burns whoever strikes you one harder", "cost": 0.1, "add": {"burn": 1}}
+      ],
+      "label": "Witchfyre",
+      "kind": "utility",
+      "range": 0,
+      "effect": {
+        "type": "fyre",
+        "hours": 1,
+        "radius": 2,
+        "cook": 5,
+        "burn": 2
+      },
+      "learn_cost": {
+        "need": "warmth",
+        "rate_mult": 1.15
+      },
+      "cast_cost": {
+        "need": "warmth",
+        "drain": 15
+      },
+      "requires_spells": [
+        "hearthglow"
+      ],
+      "experiment": true,
+      "colour": "#ff7a2a",
+      "notes": "0.90 (designer): A fire kindled in the caster's own body for an hour. They glow and light the ground about them, can cook food on their hands with no fire, and whoever strikes them hand to hand is burned. Paid in warmth; knowing it, the cold bites a little harder for good. Builds on Hearthglow."
+    }
+  ]
+}

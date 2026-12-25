@@ -1,0 +1,217 @@
+extends RefCounted
+## Tall tales (0.96; playtest: "false rumours (ruin not there) and ore deposit rumours, less
+## reliable (goldrush)").
+##
+## Once a day (Explore.rumours, from News.day) each village with people may have a tale going
+## round, one a season, decided by a hash of the village and the season (no draw on world.rng):
+##   a false site  FALSE_SITE_CHANCE: word of a ruin where there is none, told in the very words
+##                 of a true site's news (kind `site`, `f` 1 on the piece, which nobody's words read)
+##   ore           ORE_CHANCE: word of ore to be had (kind `ore`). ORE_TRUE of these are true (a
+##                 deposit of ore outcrops within ORE_WITHIN of the village); the rest point at
+##                 ground with no ore near it (`f` 1)
+## The village's people learn it like any news, so it travels by every road news takes, true or not.
+## Nobody can tell a false tale from a true one until someone goes and looks.
+##
+## The player: a tale they carry is noted on the homestead's `ai.tales` ([x, y, kind, false] each),
+## so the minimap marks it as it marks a site heard of. Once its spot has been seen (Explore's grid),
+## a false one is found out: event `tale_false` (toasted), the tale dropped from the player's news;
+## a true one simply leaves the list (the site or the ore is there to be seen; 0.96: a true ore tale's
+## deposit is known to the player's home from then, Prospect.learn_deposit). Checked only after a
+## step (Explore.look) and only while the list has anything in it.
+##
+## Ties and cost: built on news (pieces, travel, STANDING kinds) and Explore's grid and minimap
+## marks; no new state but the list and two piece kinds; a hash a village a day.
+
+const Lazy := preload("res://sim/core/lazy.gd")
+const Clock := preload("res://sim/core/clock.gd")
+
+## 0.97 (the designer: "a lot of 'no sign of a ruin here' toasts despite being in the middle of the
+## village"): a false tale found out is remembered on the homestead's `ai.tales_out` ("x,y,kind", the
+## last OUT_MOST): villagers kept retelling it, it was noted again, its spot was seen already, and it
+## was found out (and toasted) again at every telling, wherever the player stood.
+const OUT := "tales_out"
+const OUT_MOST := 64
+const FALSE_SITE_CHANCE := 0.3
+const ORE_CHANCE := 0.45
+const ORE_TRUE := 0.35
+const ORE_WITHIN := 160          # tiles: a true ore tale is of a deposit this near the village
+const NEAR_MIN := 35             # a false tale's spot: this far from the village...
+const NEAR_MAX := 95             # ...at most
+const CLEAR_OF_SITES := 12       # a false site's spot is no nearer a real site than this
+const CLEAR_OF_ORE := 10         # a false ore tale's spot has no ore within this
+const TRIES := 12
+const FALSE_TYPES := ["ruin", "abandoned_farmstead", "hunters_lodge", "fallen_watchtower", "healers_hut", "cave"]
+const KEY := "tales"
+
+static var _ore_memo := {}
+
+
+static func _season(world, defs) -> int:
+	return Clock.day(world.time) / maxi(1, int(defs.config.calendar.season_days))
+
+
+static func _hash(world, defs, place_id: String, what: String) -> int:
+	return absi(("%s|%d|%s" % [place_id, _season(world, defs), what]).hash()) % 10000
+
+
+## The ore deposits of the map: the middle tile of each run of ore-tagged ground (8-connected).
+static func deposits(world, defs) -> Array:
+	var map = world.map
+	var key := "%s:%d:%d:%s" % [map.id, map.width, map.height, str(map.get("worked_sig")) if map.get("worked_sig") != null else ""]
+	if _ore_memo.get("key", "") == key:
+		return _ore_memo.list
+	var kinds := PackedByteArray()
+	for i in map.terrain_ids.size():
+		kinds.append(1 if "ore" in defs.get_def("terrain", String(map.terrain_ids[i])).get("tags", []) else 0)
+	var cells: PackedByteArray = map.cells
+	var taken := {}
+	var out := []
+	for i in cells.size():
+		if kinds[cells[i]] == 0 or taken.has(i):
+			continue
+		var run := []
+		var todo := [i]
+		taken[i] = true
+		while not todo.is_empty():
+			var j: int = todo.pop_back()
+			var p := Vector2i(j % map.width, j / map.width)
+			run.append(p)
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					var q := p + Vector2i(dx, dy)
+					if (dx != 0 or dy != 0) and map.in_bounds(q):
+						var k: int = q.y * map.width + q.x
+						if not taken.has(k) and kinds[cells[k]] != 0:
+							taken[k] = true
+							todo.append(k)
+		run.sort()
+		out.append(run[run.size() / 2])
+	_ore_memo = {"key": key, "list": out}
+	return out
+
+
+## A spot for a false tale: walkable ground NEAR_MIN..NEAR_MAX from `c`, clear as `clear` says.
+static func _spot(world, defs, c: Vector2i, seed_h: int, clear: Callable) -> Vector2i:
+	for i in TRIES:
+		var h := absi(("%d|%d" % [seed_h, i]).hash())
+		var ang := float(h % 3600) / 3600.0 * TAU
+		var d := NEAR_MIN + (h / 3600) % (NEAR_MAX - NEAR_MIN + 1)
+		var p := c + Vector2i(roundi(cos(ang) * d), roundi(sin(ang) * d))
+		if world.map.in_bounds(p) and world.map.walkable(p) and world.map.place_at(p).is_empty() and world.structure_at(p) == null and clear.call(p):
+			return p
+	return Vector2i(-1, -1)
+
+
+## Today's tales (Explore.rumours): each village with people learns its tales of the season.
+static func rumours(world, defs) -> void:
+	var News = Lazy.l("res://sim/systems/news.gd")
+	var Explore = Lazy.l("res://sim/systems/explore.gd")
+	var site_at := []
+	for s in Explore.sites(world, defs):
+		site_at.append(Explore.centre(defs, s))
+	var types := FALSE_TYPES.filter(func(t): return defs.has("structures", t))
+	for p in world.map.places:
+		var id := String(p.id)
+		var people: Array = News._members(world, id)
+		if people.is_empty():
+			continue
+		var c: Vector2i = p.area.position + p.area.size / 2
+		for it in tales_of(world, defs, id, c, site_at, types):
+			for e in people:
+				News.learn(world, e, it)
+
+
+## The tales going round a village this season (zero, one, or two pieces). Pure: the same day
+## gives the same pieces.
+static func tales_of(world, defs, id: String, c: Vector2i, site_at: Array, types: Array) -> Array:
+	var out := []
+	var News = Lazy.l("res://sim/systems/news.gd")
+	if not types.is_empty() and _hash(world, defs, id, "site") < int(FALSE_SITE_CHANCE * 10000):
+		var h := _hash(world, defs, id, "site_at")
+		var p := _spot(world, defs, c, h, func(q): return site_at.all(func(s): return (s - q).length() > CLEAR_OF_SITES))
+		if p.x >= 0:
+			out.append({"k": "site", "p": News._nearest_place(world, p), "t": world.time, "s": String(types[h % types.size()]), "x": p.x, "y": p.y, "f": 1})
+	if _hash(world, defs, id, "ore") < int(ORE_CHANCE * 10000):
+		var ore := deposits(world, defs)
+		var near := ore.filter(func(q): return (q - c).length() <= ORE_WITHIN)
+		var p := Vector2i(-1, -1)
+		var false_one := true
+		if not near.is_empty() and _hash(world, defs, id, "ore_true") < int(ORE_TRUE * 10000):
+			p = near[_hash(world, defs, id, "ore_which") % near.size()]
+			false_one = false
+		else:
+			p = _spot(world, defs, c, _hash(world, defs, id, "ore_at"), func(q): return ore.all(func(o): return (o - q).length() > CLEAR_OF_ORE))
+		if p.x >= 0:
+			var it := {"k": "ore", "p": News._nearest_place(world, p), "t": world.time, "x": p.x, "y": p.y}
+			if false_one:
+				it["f"] = 1
+			out.append(it)
+	return out
+
+
+## After a step (Explore.look): the tales the player carries are noted; those whose spot has been
+## seen are found true or false.
+static func note(world, defs, pc) -> void:
+	var home = world.entities.get(world.homestead)
+	if home == null or pc == null:
+		return
+	var list: Array = home.ai.get(KEY, [])
+	var changed := false
+	for it in pc.ai.get("news", []):
+		var k := String(it.get("k", ""))
+		if not (k == "ore" or (k == "site" and int(it.get("f", 0)) == 1)):
+			continue
+		var x := int(it.get("x", -1))
+		var y := int(it.get("y", -1))
+		if list.any(func(r): return int(r[0]) == x and int(r[1]) == y):
+			continue
+		if (home.ai.get(OUT, []) as Array).has("%d,%d,%s" % [x, y, k]):
+			continue   # 0.97: found out already: retold, it isn't found out again (dropped from the news below)
+		var Explore = Lazy.l("res://sim/systems/explore.gd")
+		if Explore.seen(world, defs, Vector2i(x, y)) and k == "ore":
+			continue   # ore you've seen the ground of already: nothing to wonder at
+		list.append([x, y, k, int(it.get("f", 0)), String(it.get("s", ""))])
+		changed = true
+	var out: Array = home.ai.get(OUT, [])
+	if not out.is_empty():
+		var news: Array = pc.ai.get("news", [])
+		var kept := news.filter(func(it): return not out.has("%d,%d,%s" % [int(it.get("x", -1)), int(it.get("y", -1)), String(it.get("k", ""))]))
+		if kept.size() != news.size():
+			pc.ai["news"] = kept
+	if list.is_empty():
+		return
+	var Explore = Lazy.l("res://sim/systems/explore.gd")
+	var keep := []
+	for r in list:
+		var at := Vector2i(int(r[0]), int(r[1]))
+		if not Explore.seen(world, defs, at):
+			keep.append(r)
+			continue
+		changed = true
+		if int(r[3]) == 1:
+			_found_out(world, defs, pc, r)
+		elif String(r[2]) == "ore":   # 0.96: a true one seen: home knows the deposit, so housemates can dig it (systems/prospect.gd)
+			var Prospect = Lazy.l("res://sim/systems/prospect.gd")
+			var ore: Vector2i = Prospect.ore_near(world, at)
+			if ore.x >= 0:
+				Prospect.learn_deposit(world, Lazy.l("res://sim/systems/places.gd").home_id(world, pc), ore)
+	if changed:
+		home.ai[KEY] = keep
+
+
+## The tales noted and not yet looked into ([x, y, kind, false, site type]).
+static func unseen(world) -> Array:
+	var home = world.entities.get(world.homestead)
+	return home.ai.get(KEY, []) if home != null else []
+
+
+static func _found_out(world, defs, pc, r: Array) -> void:
+	var what := "ore" if String(r[2]) == "ore" else String(defs.get_def("structures", String(r[4])).get("told_as", "an old ruin")) if defs.has("structures", String(r[4])) else "an old ruin"
+	world.record("tale_false", [pc.id], {"what": what, "x": int(r[0]), "y": int(r[1])})
+	var home = world.entities.get(world.homestead)
+	if home != null:   # 0.97: remembered, so the tale retold isn't found out (and toasted) again and again
+		var out: Array = home.ai.get(OUT, []).duplicate()
+		out.append("%d,%d,%s" % [int(r[0]), int(r[1]), String(r[2])])
+		home.ai[OUT] = out.slice(maxi(0, out.size() - OUT_MOST))
+	var news: Array = pc.ai.get("news", [])
+	pc.ai["news"] = news.filter(func(it): return not (int(it.get("x", -2)) == int(r[0]) and int(it.get("y", -2)) == int(r[1]) and String(it.get("k", "")) == String(r[2])))

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "items": [
+    { "id": "smoked_meat", "label": "Smoked meat", "mass": true, "tags": ["food", "preserved"], "weight": 0.25, "stack": 50,
+      "notes": "0.40: Smoked in a smokehouse. Keeps all the meat's goodness, and keeps about a year.",
+      "properties": { "nutrition": 6 }, "spoilage": { "fresh_for_hours": 1440 }, "icon": "FH_smoked_meat" },
+    { "id": "smoked_fish", "label": "Smoked fish", "mass": true, "tags": ["food", "preserved"], "weight": 0.2, "stack": 50,
+      "notes": "0.40: Smoked in a smokehouse. Keeps about half a year.",
+      "properties": { "nutrition": 5 }, "spoilage": { "fresh_for_hours": 720 }, "icon": "FH_smoked_fish" },
+    { "id": "salted_meat", "label": "Salted meat", "mass": true, "tags": ["food", "preserved"], "weight": 0.25, "stack": 50,
+      "notes": "0.87 (the orphaned-mechanics audit: salt's only use was salting razed ground): Raw meat packed in salt. Done anywhere, no rack or smokehouse; keeps a year and a half, and loses a little of the meat's goodness, as drying does.",
+      "properties": { "nutrition": 5 }, "spoilage": { "fresh_for_hours": 2160 }, "icon": "FH_salted_meat" },
+    { "id": "salted_fish", "label": "Salted fish", "mass": true, "tags": ["food", "preserved"], "weight": 0.2, "stack": 50,
+      "notes": "0.87: Raw fish packed in salt. Keeps the longest of anything, about three years.",
+      "properties": { "nutrition": 5 }, "spoilage": { "fresh_for_hours": 4320 }, "icon": "FH_salted_fish" }
+  ]
+}

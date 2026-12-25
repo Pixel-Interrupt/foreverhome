@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "items": [
+    { "id": "linen_pouch", "look": {"layer": "belt", "shape": "pouch", "colour": "#c8b890"}, "label": "Linen pouch", "weight": 0.1, "stack": 5, "slot": "pouch", "pouch": 20,
+      "notes": "0.68 (playtest: coin moves out of the general pack into a coin pouch, so putting away never stores it): A drawstring bag of linen on the belt that holds up to 20 coin. Paying takes from it first, and the pack's coin fills it again.",
+      "icon": "FH_linen_pouch" },
+    { "id": "hide_purse", "look": {"layer": "belt", "shape": "pouch", "colour": "#7a5a3a"}, "label": "Hide purse", "weight": 0.3, "stack": 5, "slot": "pouch", "pouch": 60,
+      "notes": "0.68: A purse cut and stitched from a hide, a thong to close it: holds up to 60 coin on the belt.",
+      "icon": "FH_hide_purse" },
+    { "id": "hide_belt", "look": {"layer": "belt", "shape": "strap", "colour": "#7a5a3a"}, "label": "Hide belt", "weight": 0.3, "stack": 5, "slot": "belt", "belt": 1,
+      "notes": "0.92 (the designer: \"potion belt (hide 1 slot, leather 2, auto-use, auto-equip draughts, poisons too)\"): A strip of hide with a loop for a flask: holds one potion, and in a fight it is drunk from the belt without losing the round.",
+      "icon": "FH_hide_belt" },
+    { "id": "leather_belt", "look": {"layer": "belt", "shape": "strap", "colour": "#5e3d24", "trim": "#c8a860"}, "label": "Leather belt", "weight": 0.4, "stack": 5, "slot": "belt", "belt": 2,
+      "notes": "0.92: Tanned leather with a buckle and two flask loops: holds two potions.",
+      "icon": "FH_leather_belt" },
+    { "id": "iron_bound_purse", "look": {"layer": "belt", "shape": "pouch", "colour": "#5a4a3a", "trim": "#9aa0a8"}, "label": "Iron-bound purse", "weight": 0.8, "stack": 5, "slot": "pouch", "pouch": 200,
+      "notes": "0.68: A stiff hide purse with an iron frame and clasp, forged by a smith: holds up to 200 coin.",
+      "icon": "FH_iron_bound_purse" }
+  ]
+}

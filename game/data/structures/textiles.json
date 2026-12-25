@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "structures": [
+    {
+      "id": "loom",
+      "label": "Loom",
+      "footprint": [2, 1],
+      "build": {"inputs": [{"item": "poles", "qty": 6}, {"item": "thatch", "qty": 2}, {"item": "stone", "qty": 2}], "labour_hours": 8, "skill": "construction",
+        "plan": true, "min_level": 2, "study_level": 15, "study_hours": 2},
+      "wear": {"years": 15},
+      "station_tags": ["loom"],
+      "storage": {"slots": 4, "spoilage_mult": 1.0, "vermin": 0.6, "keeps": ["work_loom"]},
+      "notes": "0.54 (textiles, systems/textiles.gd): A warp-weighted frame, poles, and cords with a row of stone weights: yarn woven into wool cloth, and linen thread into linen. Its plan must be learned from weavers, studied, or read."
+    }
+  ]
+}

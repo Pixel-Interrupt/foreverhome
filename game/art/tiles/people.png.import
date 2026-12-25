@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c5hj6x201o0kh"
+path="res://.godot/imported/people.png-c6f3a4fc94d86df6bf042f9e6a6f227b.image"
+
+[deps]
+
+source_file="res://art/tiles/people.png"
+dest_files=["res://.godot/imported/people.png-c6f3a4fc94d86df6bf042f9e6a6f227b.image"]
+
+[params]
+

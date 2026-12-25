@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "skills": [
+    { "id": "foraging", "label": "Foraging", "attribute": "dexterity", "taught_gated": false },
+    { "id": "cooking", "label": "Cooking", "attribute": "dexterity", "taught_gated": false },
+    { "id": "construction", "label": "Construction", "attribute": "strength", "taught_gated": false },
+    { "id": "crafting", "label": "Crafting", "attribute": "dexterity", "taught_gated": false },
+    { "id": "hunting", "label": "Hunting", "attribute": "dexterity", "taught_gated": false },
+    { "id": "melee", "label": "Melee", "attribute": "strength", "taught_gated": false },
+    { "id": "ranged", "label": "Ranged", "attribute": "dexterity", "taught_gated": false },
+    { "id": "social", "label": "Social", "attribute": "willpower", "taught_gated": false },
+    { "id": "medicine", "label": "Medicine", "attribute": "dexterity", "taught_gated": true, "teaching_hours_to_unlock": 20,
+      "notes": "Taught-gated (design 4.5): learning by doing only works once someone has taught it." },
+    { "id": "magic", "label": "Magic", "attribute": "willpower", "taught_gated": true, "teaching_hours_to_unlock": 30,
+      "notes": "Taught-gated (design 4.2.2): thirty hours of teaching unlock it; each spell is then its own lesson from someone who knows it (data/spells). Grows with every cast; magic / 4 is added to a bolt's damage." },
+    { "id": "smithing", "label": "Smithing", "attribute": "strength", "taught_gated": true, "teaching_hours_to_unlock": 24,
+      "notes": "Taught-gated (design 4.5, Slice 6): a day of teaching unlocks it, and the forge work (smelting, forging) refuses anyone who hasn't been taught (requires.taught). Orrin in Brackenford knows it and teaches a friend. Grows by mining and forge work." }
+  ]
+}

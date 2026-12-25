@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "young_tree", "label": "Young tree", "footprint": [1, 1],
+      "notes": "0.54 (playtest: \"the inverse [of grubbing stumps]... a tiny tree... that you can plant on grass and then grows into a big tree\"): A sapling set in the ground, on grass or meadow in spring. In two years it is woods for good: firewood, poles, mushrooms, and game. A hard frost in its first winter may kill it. Through its first year it wants tending every few days, or it grows slowly and may wither.",
+      "build": { "inputs": [ { "item": "sapling", "qty": 1 } ], "labour_hours": 1, "skill": "farming",
+        "on": ["grass", "meadow", "forest_floor"], "seasons": ["spring"] },
+      "station_tags": ["planting"],
+      "grows": { "into": "forest", "days": 120,
+        "frost": { "below_c": -10, "per_degree": 0.005, "until_days": 60 },
+        "tending": { "every_days": 5, "until_days": 60, "wither": { "per_day": 0.01, "hot_c": 16, "per_degree": 0.01 } },
+        "want": { "fuel": 1.0, "a_head": 3 } } },
+    { "id": "young_bush", "label": "Young berry bush", "footprint": [1, 1],
+      "notes": "0.54 (playtest: \"cultivating berry bushes would be cool too\"): A berry cutting set in the ground, on grass or meadow in spring. In about a year it is a berry thicket for good. A hard frost in its first winter may kill it, and through its first year it wants tending every few days.",
+      "build": { "inputs": [ { "item": "berry_cutting", "qty": 1 } ], "labour_hours": 0.5, "skill": "farming",
+        "on": ["grass", "meadow", "forest_floor"], "seasons": ["spring"] },
+      "station_tags": ["planting"],
+      "grows": { "into": "berry_thicket", "days": 60,
+        "frost": { "below_c": -11, "per_degree": 0.005, "until_days": 60 },
+        "bears": { "process": "forage_berries", "from": "summer" },
+        "tending": { "every_days": 5, "until_days": 60, "wither": { "per_day": 0.01, "hot_c": 16, "per_degree": 0.01 } },
+        "want": { "share": 0.2 } } }
+  ]
+}

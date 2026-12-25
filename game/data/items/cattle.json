@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "items": [
+    { "id": "butter", "label": "Butter", "mass": true, "tags": ["food"], "weight": 0.25, "stack": 20,
+      "notes": "0.70: Three milk churned (churn_butter, anywhere): it keeps about three weeks where the milk keeps a day.",
+      "properties": { "nutrition": 8 }, "spoilage": { "fresh_for_hours": 480 }, "icon": "FH_butter" },
+    { "id": "cheese", "label": "Cheese", "tags": ["food", "preserved"], "weight": 0.5, "stack": 20,
+      "notes": "0.70: four milk curdled, pressed, and left to age on a drying rack (make_cheese): it keeps four months, so a summer's milk is a winter's food. Villagers with a rack make it from the milk in their stores, as they dry meat (systems/preserve.gd).",
+      "properties": { "nutrition": 10 }, "spoilage": { "fresh_for_hours": 2880 }, "icon": "FH_cheese" },
+    { "id": "cowhide", "label": "Cowhide", "tags": ["material"], "weight": 6, "stack": 5,
+      "notes": "0.70: a cow's whole hide, green from the slaughter: heavy, and it rots in four days unless it is tanned on a drying rack into leather (tan_cowhide). Villagers with a rack tan it as they dry meat.",
+      "spoilage": { "fresh_for_hours": 96 }, "icon": "FH_cowhide" },
+    { "id": "leather", "label": "Leather", "mass": true, "tags": ["material"], "weight": 1, "stack": 20,
+      "notes": "0.70: tanned cowhide, three to a hide: tougher and lighter than a raw hide. Cut into a purse (sew_leather_purse) or a leather jerkin (sew_leather_jerkin).",
+      "icon": "FH_leather" },
+    { "id": "leather_jerkin", "look": {"layer": "body", "shape": "leather", "colour": "#7a5232"}, "label": "Leather jerkin", "encumbrance": 0.01, "tags": ["clothing"], "weight": 2.5, "stack": 1,
+      "properties": { "insulation": 5 }, "armour": 2, "slot": "body",
+      "notes": "0.70: A jerkin of two leathers, stitched. It turns two points of a blow, a point more than a quilted jerkin, but keeps less of the cold off. Studded at the forge with an iron it turns three damage (stud_leather_jerkin).",
+      "icon": "FH_leather_jerkin" },
+    { "id": "studded_jerkin", "look": {"layer": "body", "shape": "studded", "colour": "#5e3d24", "trim": "#b4bac0"}, "label": "Studded jerkin", "encumbrance": 0.04, "tags": ["clothing"], "weight": 4, "stack": 1,
+      "properties": { "insulation": 4 }, "armour": 3, "slot": "body",
+      "notes": "0.88: A leather jerkin riveted all over with iron studs at the forge (stud_leather_jerkin): the most armour of anything worn on the body, three points off a blow, but heavier and colder than the leather under it.",
+      "icon": "FH_studded_jerkin" }
+  ]
+}

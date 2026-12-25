@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "bonds": [
+    {
+      "id": "companion",
+      "label": "Companion",
+      "symmetric": false,
+      "notes": "0.31 (design 4.6: bonds with animals; systems/companion.gd): a stray won over by food. It follows and stands with its person in a fight; its person feeds it. It goes its own way when its regard falls (the animal's `tames.leaves_below`).",
+      "between": [
+        "animal",
+        "person"
+      ],
+      "roles": {
+        "companion": {
+          "label": "Companion",
+          "obligations": [
+            {
+              "action": "defend_from_aggressor"
+            }
+          ]
+        },
+        "keeper": {
+          "label": "Keeper",
+          "obligations": [
+            {
+              "action": "provide_food"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "thrall",
+      "label": "Thrall",
+      "symmetric": false,
+      "notes": "Design 3: the Master/Thrall bond. The risen (a) is bound to its master (b): it follows, and fights for them (defend_from_aggressor, honoured as surely as anything can be: its regard for its master is fixed at 100). It ends with the master's death, and the thrall turns on the living (systems/undead.gd).",
+      "between": [
+        "person",
+        "person"
+      ],
+      "roles": {
+        "thrall": {
+          "label": "Thrall",
+          "obligations": [
+            {
+              "action": "defend_from_aggressor"
+            }
+          ]
+        },
+        "master": {
+          "label": "Master"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "coin",
+      "label": "Coin", "mass": true,
+      "tags": [
+        "coin"
+      ],
+      "weight": 0.01,
+      "stack": 500,
+      "notes": "Worth the same to everyone, hungry or full, and it doesn't spoil. Scarce on the frontier.",
+      "icon": "I_BronzeCoin"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "bonds": [
+    {
+      "id": "friend", "label": "Friend", "symmetric": true,
+      "between": ["person", "person"],
+      "roles": {
+        "friend": {
+          "label": "Friend",
+          "obligations": [ { "action": "defend_from_aggressor" } ],
+          "requests": ["help_with_task", "teach_skill"]
+        }
+      },
+      "on_broken_obligation": { "wronged_opinion": -20, "obligor_opinion": -5, "witness_opinion": -5 },
+      "breaks_when": [ { "condition": "opinion_below", "value": 0, "of": "either" } ]
+    },
+    {
+      "id": "employer", "label": "Employer", "symmetric": false,
+      "notes": "No coin in Vertical Slice 1: the wage is paid in goods, set on each bond when it forms.",
+      "between": ["person", "person"],
+      "roles": {
+        "employer": {
+          "label": "Employer",
+          "obligations": [ { "action": "pay_wage", "every_days": 1 }, { "action": "provide_food" } ],
+          "requests": ["assign_task"]
+        },
+        "employee": {
+          "label": "Employee",
+          "obligations": [ { "action": "work_assigned_task" } ],
+          "requests": ["ask_time_off"]
+        }
+      },
+      "on_broken_obligation": { "wronged_opinion": -15, "obligor_opinion": -3, "witness_opinion": -5 },
+      "breaks_when": [
+        { "condition": "obligation_broken_count", "at_least": 3, "within_days": 7 },
+        { "condition": "opinion_below", "value": -20, "of": "either" }
+      ]
+    }
+  ]
+}

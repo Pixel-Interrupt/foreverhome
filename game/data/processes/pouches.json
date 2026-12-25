@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "processes": [
+    { "id": "sew_linen_pouch", "recipe": "default", "label": "Sew a linen pouch", "kind": "craft", "skill": "crafting", "labour_minutes": 45,
+      "notes": "0.68: a little bag netted from linen thread, a drawstring through its mouth: holds 20 coin. (At the merge: it was a length of woven linen and a thread, 14 hours of flax to loom for the smallest pouch, dearer than a hide purse that holds three times as much; netted from thread it is the cheapest, as the smallest should be.)",
+      "inputs": [ { "item": "linen_thread", "qty": 1 } ], "outputs": [ { "item": "linen_pouch", "qty": 1 } ] },
+    { "id": "sew_hide_purse", "recipe": "default", "label": "Sew a hide purse", "kind": "craft", "skill": "crafting", "labour_minutes": 90,
+      "notes": "0.68: cut from a hide and stitched: holds 60 coin. A household keeps one made for whoever of them carries coin (villagers_keep).",
+      "requires": { "skill_level": 2 }, "villagers_keep": 1,
+      "inputs": [ { "item": "hide", "qty": 1 } ], "outputs": [ { "item": "hide_purse", "qty": 1 } ] },
+    { "id": "sew_hide_belt", "recipe": "default", "label": "Sew a hide belt", "kind": "craft", "skill": "crafting", "labour_minutes": 60,
+      "notes": "0.92 (systems/belt.gd): a strip cut from a hide, a loop stitched on for a flask: a belt that holds one potion. A household keeps one made (villagers_keep), for whoever of them carries a draught.",
+      "requires": { "skill_level": 1 }, "villagers_keep": 1,
+      "inputs": [ { "item": "hide", "qty": 1 } ], "outputs": [ { "item": "hide_belt", "qty": 1 } ] },
+    { "id": "sew_leather_belt", "recipe": "default", "label": "Sew a leather belt", "kind": "craft", "skill": "crafting", "labour_minutes": 90,
+      "notes": "0.92: two loops on a belt of tanned leather: it holds two potions.",
+      "requires": { "skill_level": 2 },
+      "inputs": [ { "item": "leather", "qty": 1 } ], "outputs": [ { "item": "leather_belt", "qty": 1 } ] },
+    { "id": "forge_iron_bound_purse", "recipe": "learned", "label": "Forge an iron-bound purse", "kind": "craft", "skill": "smithing", "labour_minutes": 120,
+      "notes": "0.68: a hide purse on an iron frame with a clasp, at the forge: holds 200 coin.",
+      "requires": { "station": "forge", "taught": true },
+      "inputs": [ { "item": "hide", "qty": 1 }, { "item": "iron", "qty": 1 } ], "outputs": [ { "item": "iron_bound_purse", "qty": 1 } ] }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "bonds": [
+    {
+      "id": "home", "label": "Home", "symmetric": false,
+      "notes": "One-directional (design 4.6). Succession eligibility is measured on this bond (design 4.9).",
+      "between": ["person", "place"],
+      "roles": {
+        "resident": { "label": "Lives here" },
+        "homestead": { "label": "Home", "provides": ["shelter_access", "belonging", "succession_eligibility"] }
+      }
+    }
+  ]
+}

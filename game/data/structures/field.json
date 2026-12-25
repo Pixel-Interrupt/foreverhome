@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "field", "label": "Field",
+      "notes": "Turned ground, two tiles square, dug with nothing but labour; digging teaches farming. Holds one crop at a time: sow it, tend it, and harvest it from beside it. Never on woods or berry thickets: clear them first.",
+      "footprint": [2, 2],
+      "build": { "inputs": [], "labour_hours": 8, "skill": "farming", "clear_of": ["forest"] },
+      "station_tags": ["field"] }
+  ]
+}

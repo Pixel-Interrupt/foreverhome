@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "ironwood_spear",
+      "look": {"layer": "hand", "shape": "iron_spear", "colour": "#5e4a2e"},
+      "label": "Ironwood spear",
+      "tags": ["tool", "weapon"],
+      "weight": 2.5,
+      "stack": 1,
+      "weapon": { "kind": "melee", "damage": "d10", "range": 2 },
+      "notes": "0.95: A living tree's straightest limb sung hard as iron and drawn to a point; the tree becomes a sapling to tend. In a fight, an iron spear's match: d10, one hand, and reach: it strikes from two tiles off. No iron in it.",
+      "icon": "FH_ironwood_spear"
+    },
+    {
+      "id": "heartwood_mace",
+      "look": {"layer": "hand", "shape": "club", "colour": "#8a5a26"},
+      "label": "Heartwood mace",
+      "tags": ["tool", "weapon"],
+      "weight": 2.5,
+      "stack": 1,
+      "weapon": { "kind": "melee", "damage": "d8", "range": 1, "pierce": 2, "traits": ["stun"] },
+      "notes": "0.95: A club sung from a living tree's heart into a knotted, dense head; the tree becomes a sapling to tend. In a fight: d8, one hand, and a blow can daze the struck for a round.",
+      "icon": "FH_heartwood_mace"
+    },
+    {
+      "id": "bark_armour",
+      "look": {"layer": "body", "shape": "leather", "colour": "#5c5034"},
+      "label": "Bark armour",
+      "encumbrance": 0.02,
+      "tags": ["clothing"],
+      "weight": 3,
+      "stack": 1,
+      "properties": { "insulation": 6 },
+      "armour": 2,
+      "slot": "body",
+      "notes": "0.95: Plates of living bark sung off a standing tree and over a body, overlapping like scales; the tree becomes a sapling to tend. As much armour as a leather jerkin, and warmer: the forest people's mail.",
+      "icon": "FH_bark_armour"
+    },
+    {
+      "id": "oaksung_glaive",
+      "look": {"layer": "hand", "shape": "glaive", "colour": "#b8904a", "trim": "#c8d86a"},
+      "label": "Oaksung Glaive",
+      "tags": ["tool", "weapon"],
+      "weight": 3,
+      "stack": 1,
+      "weapon": { "kind": "melee", "damage": "2d6", "range": 1, "hands": 2, "bonus": 1, "traits": ["cleave"] },
+      "notes": "0.95: Oaksinging's best work: a living tree sung into one long shaft of pale heartwood, its head grown into a curved blade like a leaf, its edge glinting green-gold; the tree becomes a sapling to tend. In a fight, a greatsword's match: 2d6, both hands, and it cleaves into a second foe within reach for half. Lighter than iron.",
+      "icon": "FH_oaksung_glaive"
+    },
+    {
+      "id": "oaksung_longbow",
+      "look": {"layer": "hand", "shape": "longbow", "colour": "#b8904a"},
+      "label": "Oaksung longbow",
+      "tags": ["tool", "weapon"],
+      "weight": 1.0,
+      "stack": 1,
+      "weapon": { "kind": "ranged", "damage": "d8", "range": 9, "hands": 2 },
+      "notes": "0.95: A living tree sung into one long stave of pale heartwood, its grain running true end to end, strung with hide; the tree becomes a sapling to tend. A little better than a longbow: d8 at up to 9 tiles, and lighter. Both hands; useless with a foe at arm's length.",
+      "icon": "FH_oaksung_longbow"
+    },
+    {
+      "id": "lantern_staff",
+      "label": "Lantern-staff",
+      "plural": "Lantern-staves",
+      "tags": ["material"],
+      "weight": 2,
+      "stack": 4,
+      "notes": "0.98 (oak_lantern): a staff sung up out of a living tree's limb by an oaksinger beside it (Oaksinging 1); the tree is left standing, whole. Light sleeps in its grain: set it in the ground between two stones as a sung glow-lantern, and wake it with Oaksinging's waking song, or with Glimmer or Hearthglow cast into it.",
+      "icon": "FH_lantern_staff"
+    }
+  ]
+}

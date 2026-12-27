@@ -62,6 +62,7 @@ var _air := 0.0
 var _climate_cell := ""      # 1.0 (systems/climate.gd): the live map's band, kept while its cell and the atlas's rows hold (not saved)
 var _climate_rows := -1
 var _climate_band := "temperate"
+var _stubs = null             # 1.2 (head_kept_away): the entities here that are away on another land (Atlas.stubs), found once a load; null until looked for
 var _home_cache := {}
 var _defs = null              # the definitions, for helpers that get only the world (set by the tiers)         # person -> home place id (Places.home_id); cleared when bonds change
 var _structure_at := {}       # tile -> structure covering it (not saved: rebuilt by index_structures)
@@ -822,6 +823,8 @@ func _apply_pc_opts(p: Entity, pc_opts: Dictionary) -> void:
 		look["hair"] = hair.left(32)
 	if pc_opts.has("skin"):
 		look["skin"] = clampi(int(pc_opts.skin), 0, 31)   # 0.99: past the sheet's three, the tones (view/tile_art.gd PLAYER_SKINS)
+		if int(pc_opts.get("skin_over", 0)) == 1:   # 1.2.1 (skin_all_peoples): chosen over a people's own skin
+			look["skin_over"] = 1
 	var eyes := String(pc_opts.get("eyes", ""))   # 0.99 (npe_eye_colour): an id of view/tile_art.gd PLAYER_EYES
 	if eyes != "":
 		look["eyes"] = eyes.left(16)

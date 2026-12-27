@@ -330,9 +330,9 @@ func the_axe_unlocks_felling() -> String:
 		return "no forest near the homestead"
 	pc.pos = spot
 	var why: String = Work.check(w, defs, pc, "fell_timber").why
-	if why != "Needs an iron axe or a stone axe.":   # 0.54.2: either axe (tools in tiers)
+	if why != "Needs a steel axe, an iron axe, or a stone axe.":   # 0.54.2: either axe (tools in tiers); 1.2: steel, the best first
 		return "felling without an axe: \"%s\"" % why
-	if not Work.options(w, defs, pc).any(func(o): return o[0] == "fell_timber" and o[1] == "Needs an iron axe or a stone axe."):
+	if not Work.options(w, defs, pc).any(func(o): return o[0] == "fell_timber" and o[1] == "Needs a steel axe, an iron axe, or a stone axe."):
 		return "felling should be offered in the woods, with the reason"
 	_give(w, pc, "axe", 1)
 	why = Work.check(w, defs, pc, "fell_timber").why
@@ -344,7 +344,7 @@ func the_axe_unlocks_felling() -> String:
 	if Inventory.count(pc.inventory, "poles") < 1 or Inventory.count(pc.inventory, "firewood") < 1:
 		return "felling should give poles and firewood: %s" % [pc.inventory]
 	if Inventory.count(pc.inventory, "axe") != 1:
-		return "the axe doesn't wear"
+		return "one round of felling leaves the axe in hand (1.2: it wears, one round in about three hundred)"
 	return _problems(w)
 
 

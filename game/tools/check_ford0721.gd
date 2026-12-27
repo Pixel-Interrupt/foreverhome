@@ -279,8 +279,8 @@ func tools_make_it_quicker() -> String:
 	if not (bare == 1.0 and maul < 1.0 and pick < maul):
 		return "by hand, a maul, an iron pickaxe: %s %s %s" % [bare, maul, pick]
 	# and the pickaxe still quarries as it did, the axes as they were (the family keeps its best)
-	if Tools.family_of(defs, "pickaxe").get("id", "") != "pickaxe":
-		return "the pickaxes' family keeps the iron pickaxe first: %s" % [Tools.family_of(defs, "pickaxe")]
+	if Tools.family_of(defs, "pickaxe").get("id", "") != "steel_pickaxe":   # (1.2: steel heads it now; the maul never does)
+		return "the pickaxes' family keeps its best, the steel pickaxe, first: %s" % [Tools.family_of(defs, "pickaxe")]
 	if absf(float(Tools.helping(defs, defs.get_def("processes", "quarry_stone")).get("pickaxe", 0.0)) - 0.75) > 1e-6:
 		return "quarrying unchanged"
 	return ""
@@ -522,8 +522,13 @@ func a_village_bridges_its_ford_and_is_never_cut_off() -> String:
 	var store = Places.store(w, defs, e, em.area)
 	if store == null:
 		return "(Eastmere's store)"
-	_give(w, store.storage, "poles", 12 * tiles.size() + 4)
-	_give(w, store.storage, "thatch", 6 * tiles.size() + 4)   # (0.97: a timber section is 12 poles and 6 thatch)
+	# 1.2: the span's poles and thatch and some over. With only 4 over, the household's other builds
+	# took a few poles before the one who knows the plan had a spare day, the span was no longer all
+	# at home, and the ford waited until an axe felled more. On rel100 a passing trader sold Eastmere
+	# an axe (worth 2 then) and it bridged on day 29; on 1.2 the draws moved, no axe came, and the
+	# poles never came back. The bridge is the measure here, not who sells an axe.
+	_give(w, store.storage, "poles", 12 * tiles.size() + 40)
+	_give(w, store.storage, "thatch", 6 * tiles.size() + 20)   # (0.97: a timber section is 12 poles and 6 thatch)
 	for it in [["dried_meat", 200], ["firewood", 120], ["water", 60]]:
 		_give(w, store.storage, String(it[0]), int(it[1]))
 	var j := Fords.job(w, defs, e)

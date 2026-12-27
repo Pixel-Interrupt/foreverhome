@@ -72,7 +72,7 @@ func _process(_delta: float) -> bool:
 			var t := _sheet_text(true)
 			check("no pickaxe: Mine ore is on the Do sheet", t.contains("Mine ore"), t.substr(0, 800))
 			var why: String = Work.check(w, defs, pc, "mine_ore").why
-			check("its reason says which will do", why == "Needs an iron pickaxe or a stone pickaxe.", why)
+			check("its reason says which will do", why == "Needs a steel pickaxe, an iron pickaxe, or a stone pickaxe.", why)   # (1.2: steel, the best first)
 			var sub: String = ToolWords.words(defs, pc, "mine_ore", why)
 			check("and what a round would bring, and the stone one's pace", sub.contains("a round brings 2 iron ore") and sub.contains("A stone pickaxe at 50% of the pace"), sub)
 			m.sheet.close()
@@ -83,7 +83,7 @@ func _process(_delta: float) -> bool:
 			var t := _sheet_text(true)
 			check("with a stone one the row's time is twice an iron one's", t.contains("Mine ore · 4hr"), t.substr(0, 800))
 			var sub: String = ToolWords.words(defs, pc, "mine_ore", "")
-			check("and it says the pace, and that an iron one is quicker", sub.contains("50% of the pace") and sub.contains("an iron pickaxe is quicker"), sub)
+			check("and it says the pace, and that a steel one is quicker", sub.contains("50% of the pace") and sub.contains("a steel pickaxe is quicker"), sub)   # (1.2: the quickest is steel now)
 			m.sheet.close()
 			var card: String = m._item_words("stone_hoe", 0)
 			check("the hoe's card says what it speeds", card.contains("quicker work of") and card.contains("tend the field"), card)

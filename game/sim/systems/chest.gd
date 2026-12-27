@@ -76,7 +76,7 @@ static func owner_id(s: Dictionary) -> int:
 ## household whose dwelling it stands in; else -1 (nobody's: open to anyone).
 static func holder(world, defs, s: Dictionary) -> int:
 	var o = world.entities.get(owner_id(s))
-	if o != null and o.alive:
+	if o != null and (o.alive or Lazy.l("res://sim/systems/atlas.gd").is_stub(o)):   # (1.2, chest_kept_away: away on another land, still theirs)
 		return int(o.id)
 	var Doors = Lazy.l("res://sim/systems/doors.gd")
 	var at := Vector2i(int(s.pos[0]), int(s.pos[1]))
@@ -453,8 +453,8 @@ static func day(world, defs) -> void:
 		if not Night.mine_s(world, s):
 			continue
 		var o = world.entities.get(owner_id(s))
-		if o != null and o.alive:
-			continue
+		if o != null and (o.alive or Lazy.l("res://sim/systems/atlas.gd").is_stub(o)):
+			continue   # (1.2, chest_kept_away: away on another land is not dead; the chest waits for them)
 		var h := holder(world, defs, s)
 		if h != owner_id(s):
 			world.record("chest_passed", [h] if h >= 0 else [], {"from": owner_id(s), "structure": int(s.id)})

@@ -203,8 +203,11 @@ func an_ally_of_a_raider_calls_the_household_in() -> String:
 	return ""
 
 
+## 1.2 (tools_wear): world 12. Each blow now draws once for the weapon's wear, and on world 11 Wren
+## parried Idony's first blow and her riposte broke Idony's nerve: Idony fled at once and the fight was
+## rightly over (worlds 12 to 16: it goes on, as it did on world 11 before the draw).
 func the_fight_goes_on_while_one_of_yours_is_beaten() -> String:
-	var s := _scene()
+	var s := _scene(12)
 	var w: World = s.w
 	var hale = s.hale
 	var idony = s.idony

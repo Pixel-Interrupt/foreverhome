@@ -311,7 +311,7 @@ static func learn_refusal(defs, e, lore: String) -> String:
 	return ""
 
 
-## A caster's writing carried: read, the writing stays. "" or why not.
+## A caster's writing carried: read, and used up (1.2). "" or why not.
 static func read(world, defs, e, item: String) -> String:
 	var lore := String(defs.get_def("items", item).get("teaches_lore", ""))
 	if not is_lore(lore):
@@ -322,6 +322,7 @@ static func read(world, defs, e, item: String) -> String:
 	if why != "":
 		return why
 	Lazy.l("res://sim/systems/poison.gd").learn(world, e, lore, "read")
+	Lazy.l("res://sim/systems/poison.gd").use_up(world, e.inventory, item)   # 1.2 (writings_used_up): read, it's gone
 	return ""
 
 
@@ -372,10 +373,11 @@ static func _read_day(world, defs, e) -> void:
 	if store != null and store.has("storage"):
 		sources.append(store.storage)
 	for src in sources:
-		for st in src:
+		for st in (src as Array).duplicate():
 			var lore := String(defs.get_def("items", String(st.item)).get("teaches_lore", ""))
 			if is_lore(lore) and not knows(e, lore):
 				Lazy.l("res://sim/systems/poison.gd").learn(world, e, lore, "read")
+				Lazy.l("res://sim/systems/poison.gd").use_up(world, src, String(st.item))   # 1.2 (writings_used_up): a villager's reading uses it up too
 
 
 static func _imbue_day(world, defs, e) -> void:

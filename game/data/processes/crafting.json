@@ -253,6 +253,20 @@
       "outputs": [ { "item": "handcart", "qty": 1 } ]
     },
     {
+      "id": "make_sumpter_pack",
+      "label": "Make a sumpter pack",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 180,
+      "notes": "A travel pack of poles and hide, worn on the back: twice what a back carries, and only a little slower when full.",
+      "requires": { "skill_level": 4 },
+      "villagers_keep": 2,
+      "kept_after_trips": 30,
+      "inputs": [ { "item": "poles", "qty": 3 }, { "item": "hide", "qty": 2 } ],
+      "outputs": [ { "item": "sumpter_pack", "qty": 1 } ]
+    },
+    {
       "id": "make_tent",
       "label": "Make a tent",
       "kind": "craft",

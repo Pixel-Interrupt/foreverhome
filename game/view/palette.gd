@@ -36,6 +36,7 @@ const ON_MAP_GOOD := Color("a4ec6e")
 const ON_MAP_PC := Color("7cfc5a")       # 0.91: the player's own name, when Settings asks for it green (found at night)
 const ON_MAP_HOME := Color("8fd3ff")     # 0.83.2: a name of your own village: sky blue (not red, ember or the fight's green; reads at night). 0.99.1 swapped the two blues; 1.1 (the designer: "changed my mind on that one, you had it right the first time") swaps them back
 const ON_MAP_PET := Color("7a9cff")      # 0.99 (pet_names_blue; the designer: "companion pets (dogs, cats) names in blue, not white"): cornflower, deeper than a villager's sky blue (1.1: as first built)
+const ON_MAP_PAST := Color("ffcf3f")     # 1.2 (family_tree_colours; the designer: "past characters' names in gold"): a character the player once was, in the family tree: gold that reads on parchment with the outline
 
 
 ## A palette colour lifted for use over the map (a floater in GOOD over grass).

@@ -38,6 +38,8 @@ const TIE_YEARS := 0.05         # a year lived there, to TIE_YEARS_MAX
 const TIE_YEARS_MAX := 0.2
 const TIE_PLAYER := 0.35        # at most, from regard for the player, at the player's home
 const TIE_PLAYER_FRIEND := 0.2  # more, for a friend of the player's
+const TIE_TRADE := 0.3          # 1.2 (sell_to_eat): its caravans brought food home within TRADE_DAYS: they see the food coming (the floor: a village fed by selling doesn't empty for food)
+const TRADE_DAYS := 15
 const PULL_FRIEND := 0.15       # a friend lives there
 const PULL_PEOPLE := 0.15       # at most, from regard for its people
 
@@ -104,6 +106,9 @@ static func ties(world, e, home_id: String, seen := {}) -> float:
 	if world._defs != null:   # 0.54 (systems/bent.gd): sharing home's ways holds them; being at odds with them loosens it
 		t += Lazy.l("res://sim/systems/bent.gd").moving_term(world, world._defs, e, home_id)
 	t += Lazy.l("res://sim/systems/culture.gd").pull(world, home_id)   # 0.78: a village with draw holds its people...
+	var he = world.entities.get(int(world.place_ids.get(home_id, -1)))
+	if he != null and he.ai.has("fed_at") and Clock.day(world.time) - int(he.ai.fed_at) <= TRADE_DAYS:
+		t += TIE_TRADE
 	return t
 
 

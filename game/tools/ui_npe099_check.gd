@@ -29,6 +29,7 @@ const Combat := preload("res://sim/systems/combat.gd")
 const ScreenSettings := preload("res://view/screen_settings.gd")
 const MenuPanel := preload("res://view/menu_panel.gd")
 const Newcomer := preload("res://sim/systems/newcomer.gd")
+const Peoples := preload("res://sim/systems/peoples.gd")
 const Palette := preload("res://view/palette.gd")
 const UTC := "2026-01-01T00:00:00Z"
 
@@ -80,6 +81,8 @@ func _run() -> void:
 	check("npe_eye_colour: eye colours are offered, drawn, kept, and greyed by the hollow", _eyes())
 	check("npe_skin_colour: skin tones are offered, drawn, kept, and greyed by the hollow", _skins())
 	check("npe_hair_styles: one braid, two braids, shaved, mohawk, and wild are offered and drawn", _hair())
+	check("hair_label_fits: every people's hair colour names fit their cells", await _labels_fit())
+	check("skin_all_peoples: a people with its own skin has it first, then every skin, and a pick is drawn and kept", await _all_skins())
 	nw.show_page(nw.pages.find("aim"))
 	await _frames(2)
 	check("npe_purpose_tier1: only each path's first step is offered", _aims())
@@ -327,11 +330,90 @@ func _skins() -> String:
 		return "the hollow should grey the tone: %s" % gone.to_html(false)
 	var elf: Dictionary = defs.get_def("peoples", "elf")
 	if _img({"skin": k}, elf).get_data() != _img({"skin": 0}, elf).get_data():
-		return "a people's own skin should win over a tone"
+		return "a people's own skin should win over a tone (a look from before 1.2.1, no skin_over)"
 	var w := World.new()
 	w.found(defs, 7, UTC, true, {"pc": {"name": "Ash", "skin": n_skin - 1}})
 	if int(w.pc_entity().ai.look.get("skin", -1)) != n_skin - 1:
 		return "the world didn't keep the last tone: %s" % [w.pc_entity().ai.look]
+	return ""
+
+
+## 1.2.1 (hair_label_fits): on every people's look page, each picture's words wrap inside its cell:
+## no word wider than the cell, at most two lines, and the cell tall enough for them.
+func _labels_fit() -> String:
+	for pid in defs.ids("peoples"):
+		nw.show_page(nw.pages.find("you"))
+		await _frames(1)
+		nw.tap("people:" + String(pid))
+		nw.show_page(nw.pages.find("look"))
+		await _frames(2)
+		for key in nw._cards:
+			if not (String(key).begins_with("shade:") or String(key).begins_with("cut:") or String(key).begins_with("eyes:")):
+				continue
+			var cell: Control = nw._cards[key]
+			for l in cell.find_children("*", "Label", false, false):
+				var font: Font = l.get_theme_font("font")
+				var fs: int = l.get_theme_font_size("font_size")
+				for word in String(l.text).split(" "):
+					if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > cell.custom_minimum_size.x:
+						return "%s %s: \"%s\" is wider than its cell" % [pid, key, word]
+				if l.autowrap_mode == TextServer.AUTOWRAP_OFF or l.size.x > cell.custom_minimum_size.x:
+					return "%s %s: the words don't wrap inside the cell" % [pid, key]
+				if l.get_line_count() > 2 or l.position.y + l.get_line_count() * font.get_height(fs) > cell.custom_minimum_size.y + 1.0:
+					return "%s %s: \"%s\" runs past the cell (%d lines)" % [pid, key, l.text, l.get_line_count()]
+	nw.show_page(nw.pages.find("you"))
+	nw.tap("people:" + Peoples.default_id(defs))
+	nw.show_page(nw.pages.find("look"))
+	await _frames(2)
+	return ""
+
+
+## 1.2.1 (skin_all_peoples; the designer: "it only works for humans. Add all options to all races").
+func _all_skins() -> String:
+	nw.show_page(nw.pages.find("you"))
+	await _frames(1)
+	nw.tap("people:elf")
+	nw.show_page(nw.pages.find("look"))
+	await _frames(2)
+	if int(nw.choice.skin) != nw.OWN_SKIN:
+		return "an elf doesn't begin with their own skin: %s" % nw.choice.skin
+	if not nw._choices.has("skin:%d" % nw.OWN_SKIN):
+		return "the elf's own skin isn't offered"
+	for i in TileArt.skin_count():
+		if not nw._choices.has("skin:%d" % i):
+			return "skin %d not offered to an elf" % i
+	if nw.opts().pc.has("skin") or nw.opts().pc.has("skin_over"):
+		return "their own skin should write no skin: %s" % [nw.opts().pc]
+	var elf: Dictionary = defs.get_def("peoples", "elf")
+	var own := TileArt.player_image(elf, nw.look()).get_pixel(7, 4)
+	var k := TileArt.FOLK_BODIES.size() + 5   # a green
+	nw.tap("skin:%d" % k)
+	var pc: Dictionary = nw.opts().pc
+	if int(pc.get("skin", -1)) != k or int(pc.get("skin_over", 0)) != 1:
+		return "the tone wasn't chosen over the elf's: %s" % [pc]
+	var tone := Color("#" + String(TileArt.PLAYER_SKINS[5]))
+	var face := TileArt.player_image(elf, nw.look()).get_pixel(7, 4)
+	if absf(face.r - tone.r) > 0.02 or absf(face.g - tone.g) > 0.02 or absf(face.b - tone.b) > 0.02:
+		return "the elf's face is %s, not the tone %s" % [face.to_html(false), tone.to_html(false)]
+	nw.tap("skin:0")
+	var sheet0 := TileArt.player_image(elf, nw.look()).get_pixel(7, 4)
+	if sheet0 == own or sheet0 != TileArt.player_image({}, {"skin": 0}).get_pixel(7, 4):
+		return "a sheet skin chosen for an elf isn't drawn untinted: %s" % sheet0.to_html(false)
+	nw.tap("skin:%d" % k)
+	var w := World.new()
+	w.found(defs, 7, UTC, true, {"pc": nw.opts().pc})
+	var lk: Dictionary = w.pc_entity().ai.look
+	if int(lk.get("skin", -1)) != k or int(lk.get("skin_over", 0)) != 1:
+		return "the world didn't keep the elf's chosen skin: %s" % [lk]
+	var e = Newcomer.make(w, defs, "Thistle", false, nw.opts().pc)
+	if int(e.ai.get("look", {}).get("skin_over", 0)) != 1:
+		return "a newcomer didn't keep the chosen skin: %s" % [e.ai.get("look")]
+	nw.show_page(nw.pages.find("you"))
+	nw.tap("people:" + Peoples.default_id(defs))
+	if defs.get_def("peoples", Peoples.default_id(defs)).has("skin") or int(nw.choice.skin) < 0:
+		return "back to the default people, the skin isn't a real one: %s" % nw.choice.skin
+	nw.show_page(nw.pages.find("look"))
+	await _frames(2)
 	return ""
 
 

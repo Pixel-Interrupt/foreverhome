@@ -240,6 +240,70 @@
       "outputs": [
         { "item": "iron_rod", "qty": 1 }
       ]
+    },
+    {
+      "id": "forge_steel_pickaxe",
+      "label": "Forge a steel pickaxe",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 150,
+      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "inputs": [
+        { "item": "steel", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "steel_pickaxe", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_steel_hoe",
+      "label": "Forge a steel hoe",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "inputs": [
+        { "item": "steel", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "steel_hoe", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_steel_sickle",
+      "label": "Forge a steel sickle",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "inputs": [
+        { "item": "steel", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "steel_sickle", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_steel_hammer",
+      "label": "Forge a steel hammer",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 120,
+      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "inputs": [
+        { "item": "steel", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "steel_hammer", "qty": 1 }
+      ]
     }
   ]
 }

@@ -237,6 +237,14 @@ static func read(world, defs, e, item: String) -> String:
 	if not item in readable(world, defs, e):
 		return "You know it already." if knows(e, t) else "You have no %s to hand." % String(defs.get_def("items", item).label).to_lower()
 	learn(world, defs, e, t, "read")
+	# 1.2 (writings_used_up): the writing is used up, from the pack first, else the store beside
+	var Poison = Lazy.l("res://sim/systems/poison.gd")
+	if Inventory.count(e.inventory, item) > 0:
+		Poison.use_up(world, e.inventory, item)
+	else:
+		var store = Lazy.l("res://sim/core/commands.gd").store_near(world, defs, e.pos) if e.pos != null else null
+		if store != null and store.has("storage"):
+			Poison.use_up(world, store.storage, item)
 	return ""
 
 

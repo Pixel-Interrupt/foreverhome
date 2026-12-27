@@ -551,14 +551,16 @@ static func wants(world, defs, home_id: String, people: Array) -> Array:
 				for st in o.inventory:
 					have[st.item] = int(have.get(st.item, 0)) + int(st.qty)
 		var best := INF
+		var best_k := ""
 		for k in fam.order:
 			var n: int = have.get(String(k), 0)
-			if n > 0:
-				best = minf(best, float(fam.items[k]))
+			if n > 0 and float(fam.items[k]) < best:
+				best = float(fam.items[k])
+				best_k = String(k)
 		if best == INF:
 			out.append({"fam": fam, "kind": "missing", "u": U_NEEDED if fam.needed else U_QUICKER})
 		elif best > float(fam.items[fam.id]) and not pc_home:
-			out.append({"fam": fam, "kind": "better", "u": U_BETTER, "best": best})
+			out.append({"fam": fam, "kind": "better", "u": U_BETTER, "best": best, "has": best_k})
 	return out
 
 
@@ -566,8 +568,12 @@ static func wants(world, defs, home_id: String, people: Array) -> Array:
 static func want(world, defs, home_id: String, people: Array) -> Dictionary:
 	var w := wants(world, defs, home_id, people)
 	for x in w:
-		if String(x.kind) == "missing" or _someone_forges(world, defs, home_id, people, x.fam):
-			return {"u": float(x.u), "tool": String(x.fam.id), "kind": String(x.kind)}
+		if String(x.kind) == "missing":   # (1.2: named by the best of it the household's smith can forge now, else the plain head below steel: it had named a steel hoe where no steel was to be had)
+			var can := _someone_forges(world, defs, home_id, people, x.fam)
+			return {"u": float(x.u), "tool": can if can != "" else plain_head(x.fam), "kind": String(x.kind)}
+		var forged := _someone_forges(world, defs, home_id, people, x.fam, float(x.get("best", INF)))
+		if forged != "":   # (1.2: the best of the family the smith can forge, steel where they can, else iron)
+			return {"u": float(x.u), "tool": forged, "kind": String(x.kind), "has": String(x.get("has", ""))}
 		var hand := _hand_better(world, defs, home_id, people, x)
 		if hand != "":
 			return {"u": float(x.u), "tool": hand, "kind": "better"}
@@ -591,14 +597,31 @@ static func _hand_better(world, defs, home_id: String, people: Array, x: Diction
 	return ""
 
 
-static func _someone_forges(world, defs, home_id: String, people: Array, fam: Dictionary) -> bool:
+## The best item of `fam` better than `than` (a labour multiplier) that one of `people` could forge
+## now, or "". 1.2 (steel): the family's best is steel, which only a smith of 20 forges; an iron one is
+## the next best, as before.
+static func _someone_forges(world, defs, home_id: String, people: Array, fam: Dictionary, than := INF) -> String:
 	var Places = Lazy.l("res://sim/systems/places.gd")
 	var home: Rect2i = Places.area(world, home_id)
 	var store = Places.store(world, defs, people[0], home)
 	for o in people:
-		if o.id != world.pc and _forge_pid(world, defs, o, home, store, String(fam.id)) != "":
-			return true
-	return false
+		if o.id != world.pc:
+			var fp := _forge_best(world, defs, o, home, store, fam, than)
+			if fp != "":
+				return String(defs.get_def("processes", fp).outputs[0].item)
+	return ""
+
+
+## 1.2 (steel): the forge craft of the best item of `fam` better than `than` that `e` could do now
+## (steel before iron), or "".
+static func _forge_best(world, defs, e, home: Rect2i, store, fam: Dictionary, than := INF) -> String:
+	for k in fam.order:
+		if float(fam.items[k]) >= than - 1e-9:
+			break
+		var fp := _forge_pid(world, defs, e, home, store, String(k))
+		if fp != "":
+			return fp
+	return ""
 
 
 ## The craft `e` should do for the household's tools now, or "": `stage` "need" (one it lacks:
@@ -620,7 +643,7 @@ static func job(world, defs, e, home: Rect2i, store, stage := "need", household 
 		if lacking:
 			# (0.96, the designer: "If villagers aren't crafting tools like hammers and hoes, they should":
 			# a speed-up too is forged in iron where it can be, not made in stone first and iron after)
-			var fp := _forge_pid(world, defs, e, home, store, String(fam.id))
+			var fp := _forge_best(world, defs, e, home, store, fam)   # (1.2: steel where they can, else iron)
 			if fp != "":
 				return fp
 			for k in fam.order:
@@ -628,7 +651,7 @@ static func job(world, defs, e, home: Rect2i, store, stage := "need", household 
 				if sp != "":
 					return sp
 		elif (stage == "better" or (stage == "upgrade" and bool(fam.needed))) and String(x.kind) == "better":
-			var fp2 := _forge_pid(world, defs, e, home, store, String(fam.id))
+			var fp2 := _forge_best(world, defs, e, home, store, fam, float(x.get("best", INF)))   # (1.2: steel for iron, or iron for stone)
 			if fp2 != "":
 				return fp2
 			if stage == "better":   # 1.1 (hf_nets): or one made by hand that beats the best they have (a net for a stone rod)
@@ -652,6 +675,8 @@ static func _forge_pid(world, defs, e, home: Rect2i, store, item: String) -> Str
 		return ""
 	if Smithing.forge_at(world, defs, home) == null or not Lazy.l("res://sim/systems/work.gd").knows_skill(defs, e, String(d.get("skill", ""))):
 		return ""
+	if float(e.skills.get(String(d.get("skill", "")), 0.0)) < float(d.get("requires", NONE).get("skill_level", 0.0)):
+		return ""   # 1.2 (steel): a steel tool is a master smith's (level 20); below it, the iron one is the best they forge
 	if not Lazy.l("res://sim/systems/knowledge.gd").can_make(defs, e, pid):   # 0.68: a recipe they know
 		return ""
 	return pid if Smithing._inputs_to_hand(defs, e, Lazy.l("res://sim/systems/places.gd").stock_from(world, defs, home, store), pid) else ""   # 0.58: every store at home
@@ -736,20 +761,34 @@ static func spares(defs, e) -> Array:
 	return out
 
 
+## 1.2 (steel): the item a family is named by when one is wanted and none had: its head, but below
+## steel, which heads the families it was forged for (the iron pickaxe, as before steel came). Steel
+## is a master smith's work, never what a missing tool waits on.
+static func plain_head(fam: Dictionary) -> String:
+	var head := String(fam.get("id", ""))
+	if head.begins_with("steel_") and fam.get("order", []).size() > 1:
+		return String(fam.order[1])
+	return head
+
+
 ## The chore board's words for the household's tool want: "A pickaxe to make: Mine ore needs
 ## one (a stone one will do)", "A hoe to make: quicker at sowing...", "Forge a hoe for the stone one".
 static func want_words(defs, w: Dictionary) -> String:
 	var fam := family_of(defs, String(w.get("tool", "")))
 	if fam.is_empty():
 		return "A tool to make"
-	var best := String(fam.id)
+	var best := plain_head(fam)
 	var a_label := an(defs, best)   # 0.64: "An iron fishing rod", not "A iron..."
 	a_label = a_label.substr(0, 1).to_upper() + a_label.substr(1)
-	if String(w.get("kind", "")) == "better" and String(w.get("tool", "")) != best:   # 1.1 (hf_nets): one made by hand, better than what they have
+	var forged: bool = String(defs.get_def("processes", Lazy.l("res://sim/systems/smithing.gd").tool_process(defs, String(w.get("tool", best)))).get("requires", NONE).get("station", "")) == "forge"
+	if String(w.get("kind", "")) == "better" and not forged:   # 1.1 (hf_nets): one made by hand, better than what they have
 		var mine := an(defs, String(w.tool))
 		return "%s to make: better at %s" % [mine.substr(0, 1).to_upper() + mine.substr(1), _works_words(defs, fam)]
-	if String(w.get("kind", "")) == "better":
-		return "Forge %s for the stone one" % an(defs, best)
+	if String(w.get("kind", "")) == "better":   # (1.2: steel for the iron one, or iron for the stone one)
+		var had := String(w.get("has", ""))
+		if had == "" or not defs.has("items", had):
+			return "Forge %s for the stone one" % an(defs, String(w.get("tool", best)))
+		return "Forge %s for the %s" % [an(defs, String(w.get("tool", best))), String(defs.get_def("items", had).get("label", had)).to_lower()]
 	var need := []
 	var quick := []
 	for pid in fam.pids:
@@ -854,32 +893,83 @@ static func populate(world, defs, founding: bool) -> void:
 # --- 0.91: tools that break in use ----------------------------------------------------------------
 
 ## 0.91 (the designer: "a craftable snare item, required to hunt small game. Not used up: each use
-## has a small chance to break, like tool wear"): a needed tool whose item has `breaks_in_use` may
-## break at the end of a round of `d` (`rounds` of them at once: the day step), the chance
-## 1 - (1 - p)^rounds, one draw from world.rng. The one that breaks is the needed one carried
-## (the plainest first, as Inventory.take takes); it leaves the ledger, event `tool_broke`. Only
-## an item with `breaks_in_use` draws, so no other work's draws move.
-## Ties and cost: Tools' needed families (the household makes another, as for a missing axe);
-## the ledger. A dictionary lookup a round; a draw only for a breakable tool.
+## has a small chance to break, like tool wear"): a tool whose item has `breaks_in_use` may break at
+## the end of a round of `d` (`rounds` of them at once: the day step), the chance 1 - (1 - p)^rounds,
+## one draw from world.rng; it leaves the ledger, event `tool_broke`. Only an item with
+## `breaks_in_use` draws.
+## 1.2 (tools_wear; the designer: "tools wear out: stone soonest, then iron, steel last, so smiths
+## always have buyers"): the tool that wears is the one the round was worked with (`used`: the best
+## carried for it, needed or a speed-up), so axes, pickaxes, hoes, sickles, hammers (`hammer_wear`,
+## on building labour), and knives wear as the snare does, each by its own `breaks_in_use` (stone
+## 0.01, iron 0.003, steel 0.001 a round). Weapons wear on the blows they land (Combat._weapon_wear).
+## A household without its tool works at the bare pace and wants another (Tools.wants "missing"),
+## which the smith makes: the buyers.
+## Ties and cost: Tools' needed families (the household makes another); the ledger. A dictionary
+## lookup a round; a draw only for a tool that wears.
 static func wear_out(world, defs, e, d: Dictionary, rounds := 1) -> String:
-	var need := needed(defs, d)
-	if need.is_empty() or rounds <= 0:
+	if rounds <= 0:
 		return ""
-	for k in need:
-		var item := String(k)
-		if Inventory.count(e.inventory, item) <= 0:
-			continue
-		var p := float(defs.get_def("items", item).get("breaks_in_use", 0.0))
-		if p <= 0.0:
-			return ""
-		var chance := 1.0 - pow(1.0 - p, rounds)
-		if world.rng.randf() >= chance:
-			return ""
-		Inventory.take(e.inventory, item, 1)
-		world.ledger_change(item, -1)
-		world.record("tool_broke", [e.id], {"item": item, "process": String(d.get("id", ""))})
-		return item
-	return ""
+	var item := used(defs, e, d)
+	if item == "":
+		return ""
+	return wear(world, defs, e, item, rounds, String(d.get("id", "")))
+
+
+## 1.2: `item` carried by `e` worn by `rounds` uses: broken with 1 - (1 - p)^rounds (one draw, only
+## for an item with `breaks_in_use`). Returns the item when it broke, else "".
+static var tally = null   # tools only (the industry census): {item: uses} worn, when a Dictionary
+
+static func wear(world, defs, e, item: String, rounds := 1, process := "") -> String:
+	var p := float(defs.get_def("items", item).get("breaks_in_use", 0.0))
+	if p <= 0.0 or rounds <= 0 or Inventory.count(e.inventory, item) <= 0:
+		return ""
+	if tally != null:
+		tally[item] = int(tally.get(item, 0)) + rounds
+		tally["u:%s:%d" % [item, int(e.id)]] = true
+	var chance := 1.0 - pow(1.0 - p, rounds)
+	if world.rng.randf() >= chance:
+		return ""
+	Inventory.take(e.inventory, item, 1)
+	world.ledger_change(item, -1)
+	if String(e.ai.get(SLOT, "")) == item and Inventory.count(e.inventory, item) <= 0:
+		e.ai.erase(SLOT)
+	world.record("tool_broke", [e.id], {"item": item, "process": process})
+	return item
+
+
+## 1.2 (tools_wear; the coordinator: "weapons and shields wear in fights, so bands want arms too"): a
+## fight decided by the numbers (Trouble.clash) wears the melee weapon in `e`'s hand and the shield
+## they hold by `blows` uses each, one draw apiece, as a live fight's blows would (Combat._weapon_wear,
+## _shield_wear). Never in the Arena.
+static func wear_in_fight(world, defs, e, blows: int) -> void:
+	if e == null or not e.alive or e.kind != "person" or blows <= 0 or not world.arena.is_empty():
+		return
+	var Arms = Lazy.l("res://sim/systems/arms.gd")
+	var held := String(Arms.hand(defs, e, "melee").get("item", ""))
+	if held != "":
+		wear(world, defs, e, held, blows, "fight")
+	var sh := String(Arms.shield_held(defs, e).get("item", ""))
+	if sh != "":
+		wear(world, defs, e, sh, blows, "fight")
+
+
+## 1.2 (tools_wear): building labour wears the hammer held, as a round wears a tool: the seconds
+## worked with it are kept on `ai.hw` (whole seconds), and each whole hour of them is a use.
+const HAMMER_WEAR := "hw"
+
+static func hammer_wear(world, defs, e, seconds: int) -> void:
+	var t := used(defs, e, BUILD_D)
+	if t == "" or float(defs.get_def("items", t).get("breaks_in_use", 0.0)) <= 0.0:
+		return
+	var s := int(e.ai.get(HAMMER_WEAR, 0)) + maxi(0, seconds)
+	var hours := s / 3600
+	s -= hours * 3600
+	if s > 0:
+		e.ai[HAMMER_WEAR] = s
+	else:
+		e.ai.erase(HAMMER_WEAR)
+	if hours > 0:
+		wear(world, defs, e, t, hours, BUILD)
 
 
 ## 0.91: a world from before snares: everyone who has hunted small game (hunting at NEEDED_LEVEL)

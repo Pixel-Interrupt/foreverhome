@@ -371,6 +371,10 @@ static func roster(world) -> Dictionary:
 	for c in Lazy.l("res://sim/systems/children.gd").all(world):   # 0.84: a child at home holds a bed too (a bed's change bumps keep_rev)
 		if c.bed != null:
 			taken[c.bed] = true
+	if String(world.cell) != "":
+		for o in Lazy.l("res://sim/systems/atlas.gd").stubs(world):   # 1.2 (chest_kept_away): someone away on another land keeps their bed for coming back
+			if o.bed != null:
+				taken[o.bed] = true
 	r = {"people": people, "homes": world._home_cache, "rev": Entity.keep_rev, "by_home": by_home, "beds": beds, "bedless": bedless, "taken": taken}
 	world._roster = r
 	return r

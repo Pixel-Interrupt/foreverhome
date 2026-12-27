@@ -2071,7 +2071,7 @@ static func _to_put_away(world, defs, e) -> Array:
 			out.append([st.item, st.qty])   # 0.68: a plan written (or bought) goes on the household's shelf (systems/calligraphy.gd)
 		elif "retting" in d.get("tags", []) and String(e.ai.get("goal", "")) != "ret_hemp":
 			out.append([st.item, st.qty])   # 0.68: hemp lifted from the water, home to be beaten (systems/hemp.gd)
-		elif not String(e.ai.get("goal", "")) in CLOTH_GOALS and _kept_home(defs, String(st.item)):
+		elif not String(e.ai.get("goal", "")) in CLOTH_GOALS and _kept_home(defs, String(st.item), e):
 			out.append([st.item, st.qty])   # 0.61: a hide (stitched from the store's pelts, or off a hunt) for the household's shelf
 		elif not String(e.ai.get("goal", "")) in CLOTH_GOALS and Lazy.l("res://sim/systems/textiles.gd").is_textile(defs, String(st.item)):
 			# 0.55: wool, yarn, cloth and spare garments carried off the textiles job go home, where
@@ -2119,7 +2119,7 @@ static func _remedies_carried(defs, e) -> bool:
 static func _home_made(defs, e) -> bool:
 	var HC = Lazy.l("res://sim/systems/home_crafts.gd")
 	for st in e.inventory:
-		if HC.is_kept(defs, String(st.item)) and not _is_kit(defs, String(st.item)):
+		if HC.is_kept(defs, String(st.item)) and not _is_kit(defs, String(st.item), e):
 			return true
 	return false
 
@@ -2128,12 +2128,17 @@ static func _home_made(defs, e) -> bool:
 ## tent (the hide tent is kept by households) stays in the pack that carries it, as a belt does:
 ## put away, a band's people stashed theirs before setting out and camped with none
 ## (check_orders079). The household's want counts packs, so it is still the household's.
-static func _kept_home(defs, item: String) -> bool:
-	return Lazy.l("res://sim/systems/home_crafts.gd").is_kept(defs, item) and not _is_kit(defs, item)
+## 1.2: a sumpter pack (a home craft, kept by a household that sends bands out) is kit while drawn for a
+## trip (on `ai.trip_kit`, TripKit, gone when the trip ends): then it goes back on the shelf.
+static func _kept_home(defs, item: String, e = null) -> bool:
+	return Lazy.l("res://sim/systems/home_crafts.gd").is_kept(defs, item) and not _is_kit(defs, item, e)
 
 
-static func _is_kit(defs, item: String) -> bool:
-	return "camp" in defs.get_def("items", item).get("tags", [])
+static func _is_kit(defs, item: String, e = null) -> bool:
+	var d: Dictionary = defs.get_def("items", item)
+	if "camp" in d.get("tags", []):
+		return true
+	return e != null and float(d.get("carry_mult", 1.0)) > 1.0 and int(e.ai.get("trip_kit", {}).get(item, 0)) > 0
 
 
 ## 0.42: carrying gear they don't use (Arms.spare).

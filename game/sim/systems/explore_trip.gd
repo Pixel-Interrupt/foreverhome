@@ -40,7 +40,7 @@ const LANDS := "res://sim/systems/lands.gd"
 const GROUPS := "res://sim/systems/groups.gd"
 
 const SEARCH := "search_ruin"
-const HOURS := 4             # the longest a band in sight searches before it heads home
+const HOURS := 8             # the longest a band in sight searches before it heads home (1.2: 4 -> 8, band_disband_told)
 const SIGHT := 12            # tiles round the site the player's band brings back on the map
 const NPC_REACH := 60        # tiles from home a village's band goes exploring
 const NPC_HOUR := 8          # the hour of the day a head may send one

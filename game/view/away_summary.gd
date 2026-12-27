@@ -40,6 +40,7 @@ static func lines(world, defs, since: int, place := "") -> PackedStringArray:
 	for e in members:
 		per[e.id] = {"meals": 0, "fires": 0, "made": {}, "worst": "", "broke": false, "died": "", "built": [],
 				"tended": {}, "sowed": {}, "cared": 0, "fed": 0, "taught": {}, "supplied": 0}
+	var told := raid_lines(world, defs, since, place)   # 1.2 (away_raids_told): raids and war parties, and who died in them
 	for ev in world.events:
 		if ev.t < since:
 			continue
@@ -102,8 +103,10 @@ static func lines(world, defs, since: int, place := "") -> PackedStringArray:
 				p.supplied += 1
 	for e in members:
 		var p: Dictionary = per[e.id]
+		if p.died != "" and told.dead.has(int(e.id)):
+			continue   # (1.2: said with the raid they fell in)
 		if p.died != "":
-			out.append("%s died of %s." % [e.name, defs.get_def("needs", p.died).get("died_of", p.died)])
+			out.append("%s died of %s." % [e.name, EventText.died_of_who(world, defs, e) if not e.alive else EventText.died_of(defs, p.died)])   # 1.2 (wounds_by): who dealt the wounds
 			continue
 		if not e.alive:
 			continue  # 0.28 (playtest: "Tamsin kept to themselves": Tamsin was dead): died before this stretch; said then
@@ -134,6 +137,8 @@ static func lines(world, defs, since: int, place := "") -> PackedStringArray:
 		var now := Needs.worst(defs, e)
 		var state := "Fine now." if now.is_empty() else "Now %s." % String(now[1].get("label", "")).to_lower()
 		out.append("%s %s. %s" % [e.name, Words.and_list(did) if not did.is_empty() else "kept to themselves", state])
+	for l in told.lines:
+		out.append(l)
 	for ev in raids:
 		out.append(EventText.told(ev, world, defs))
 	for ev in herd:
@@ -153,6 +158,93 @@ static func lines(world, defs, since: int, place := "") -> PackedStringArray:
 		else:
 			out.append("The stores have food for about %s for everyone." % ("%.0f days" % days if days >= 1.5 else "a day" if days >= 0.75 else "less than a day"))
 	return out
+
+
+## 1.2 (away_raids_told; the designer: "The 'while you were away' / welcome-home card tells of raids and
+## war parties and who died in them: 'Isolation raided Broadham. Mabel and one of Broadham's villagers
+## died.'"): a line or two for each war party `place` sent, and each raid on it, since `since`.
+## A war party is its `war_party` event, and its fight, when it was decided by the numbers (a skipped or
+## caught-up day: Forays.go), the `clash` at the place it went against with its people; a raid on home
+## is a `clash` at home. Who died: the party's or home's people who died at the fight (by name), and
+## the other side's dead as a number ("one of Broadham's villagers", "two of the raiders"). A war party
+## out in the live world (no clash yet) says it went, and names any of it who have died since.
+## {lines: [String], dead: {id: true} (named here, so the household's lines leave them out)}.
+static func raid_lines(world, defs, since: int, place: String) -> Dictionary:
+	var out := {"lines": [], "dead": {}}
+	if place == "":
+		return out
+	var home := Places.mid(world, place)
+	var parties := []   # [war_party event, clash event or {}]
+	for ev in world.events:
+		if int(ev.t) < since:
+			continue
+		var k := String(ev.kind)
+		if k == "war_party" and String(ev.data.get("place", "")) == place:
+			parties.append([ev, {}])
+		elif k == "clash":
+			var at := String(ev.data.get("place", ""))
+			var claimed := false
+			for pr in parties:
+				if (pr[1] as Dictionary).is_empty() and String(pr[0].data.get("target", "")) == at and int(ev.t) - int(pr[0].t) <= Clock.DAY \
+						and not ev.who.is_empty() and (pr[0].who as Array).has(int(ev.who[0])):
+					pr[1] = ev
+					claimed = true
+					break
+			if not claimed and at == place:
+				var bits := []
+				var held := bool(ev.data.get("held", true))
+				var by := String(ev.data.get("by", ""))
+				var line := ("%s fought off a raid%s." % [_cap(home), (" by " + by) if by != "" else ""]) if held \
+						else ("%s raided %s." % [_cap(by) if by != "" else "Raiders", home])
+				for id in _fallen(world, place, int(ev.t)):
+					bits.append(world.entities[id].name)
+					out.dead[id] = true
+				var theirs := int(ev.data.get("raid_dead", 0))
+				if theirs > 0:
+					bits.append("%s of the raiders" % _number(theirs))
+				if not bits.is_empty():
+					line += " %s died." % _cap(Words.and_list(bits))
+				out.lines.append(line)
+	for pr in parties:
+		var wp: Dictionary = pr[0]
+		var cl: Dictionary = pr[1]
+		var target := Places.mid(world, String(wp.data.get("target", "")))
+		var bits := []
+		for id in wp.who:
+			var m = world.entities.get(int(id))
+			if m != null and not m.alive and m.kind == "person" and int(m.died) >= int(wp.t) and String(m.cause) != "away":
+				bits.append(String(m.name))
+				out.dead[int(id)] = true
+		var line := ""
+		if cl.is_empty():
+			line = "%s sent a war party against %s." % [_cap(home), target]
+		else:
+			line = ("%s's war party was beaten off at %s." % [_cap(home), target]) if bool(cl.data.get("held", true)) else ("%s raided %s." % [_cap(home), target])
+			var theirs := int(cl.data.get("def_dead", 0))
+			if theirs > 0:
+				bits.append("%s of %s's villagers" % [_number(theirs), target])
+		if not bits.is_empty():
+			line += " %s died." % _cap(Words.and_list(bits))
+		out.lines.append(line)
+	return out
+
+
+## The people of `place` who died of wounds at the moment `t` (a fight decided by the numbers).
+static func _fallen(world, place: String, t: int) -> Array:
+	var out := []
+	for id in world.entity_ids():
+		var e = world.entities[id]
+		if e.kind == "person" and not e.alive and int(e.died) == t and String(e.cause) == "wounds" and Places.home_id(world, e) == place:
+			out.append(int(id))
+	return out
+
+
+static func _number(n: int) -> String:
+	return ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] if n <= 10 else str(n)
+
+
+static func _cap(s: String) -> String:
+	return s.substr(0, 1).to_upper() + s.substr(1) if s != "" else s
 
 
 ## "finished the drying rack", "finished 2 young berry bushes".

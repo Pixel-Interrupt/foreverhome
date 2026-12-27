@@ -420,18 +420,19 @@ func _fire(w, defs, pc) -> void:
 
 func _cleared(w, defs, pc) -> void:
 	var mv = m.map_view
+	# The nearest wood anywhere on the map (a fresh world, as CI's always is, may have none within
+	# a few rings of the player; the designer's pull did).
 	var p := Vector2i(-1, -1)
-	for r in range(2, 30):
-		for dy in range(-r, r + 1):
-			for dx in [-r, r]:
-				var q: Vector2i = pc.pos + Vector2i(dx, dy)
-				if w.map.in_bounds(q) and w.map.has_tag(q, "forest") and w.structure_at(q) == null and not TileArt.has_banks(defs, w.map.terrain_at(q)):
-					p = q
-					break
-			if p.x >= 0:
-				break
-		if p.x >= 0:
-			break
+	var best := 1 << 30
+	for y in w.map.height:
+		for x in w.map.width:
+			var q := Vector2i(x, y)
+			var dd: int = (q - pc.pos).length_squared()
+			if dd >= best or dd < 4:
+				continue
+			if w.map.has_tag(q, "forest") and w.structure_at(q) == null and not TileArt.has_banks(defs, w.map.terrain_at(q)):
+				p = q
+				best = dd
 	check("woods near the player to grub out", p.x >= 0, "")
 	if p.x < 0:
 		return

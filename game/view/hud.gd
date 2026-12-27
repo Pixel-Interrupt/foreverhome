@@ -557,7 +557,12 @@ static func centre_icon_word(b: Button) -> void:
 	var word := Label.new()
 	word.text = b.text
 	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	word.autowrap_mode = b.autowrap_mode
+	# 1.2 (wait_button_next; the phone showed Wait as a bare hourglass): one line, never wrapped. It
+	# took the button's wrapping (Wait's, from 0.9: "the text never moves the d-pad"), and a wrapping,
+	# clipped label in the face's box is given no height: the word was laid out one pixel tall. The
+	# words are short now (Wait, Pause, the work's verb); one too long ends in an ellipsis, and the
+	# face is over the button, so nothing of it moves the pad.
+	word.autowrap_mode = TextServer.AUTOWRAP_OFF
 	word.clip_text = true
 	word.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -568,6 +573,46 @@ static func centre_icon_word(b: Button) -> void:
 	b.add_child(face)
 	b.set_meta("centre_word", word)
 	b.draw.connect(func(): _centre_now(b))   # (redrawn: its words, size or state changed)
+
+
+## 1.2 (wait_button_next): the big left button's picture to match its word: `key` "stat:<id>",
+## "item:<id>", "skill:<id>" (Pictures.skill), or "pause" (two bars, drawn once). Set only when it changes.
+var _hold_icon_key := "stat:time"
+static var _pause_tex: Texture2D = null
+
+func show_hold_icon(key: String, defs = null) -> void:
+	if key == _hold_icon_key or hold_button == null:
+		return
+	var tex: Texture2D = null
+	if key == "pause":
+		tex = _pause_icon()
+	elif key.begins_with("skill:") and defs != null:
+		tex = Pictures.skill(defs, key.trim_prefix("skill:"))
+	elif key.begins_with("item:") and defs != null:
+		tex = Pictures.of(defs, key)
+	elif key.begins_with("stat:"):
+		tex = Pictures.stat(key.trim_prefix("stat:"))
+	if tex == null:
+		return
+	_hold_icon_key = key
+	hold_button.icon = tex
+	hold_button.set_meta("hold_icon", key)
+	if hold_button.has_meta("centre_word"):
+		var pic = (hold_button.get_meta("centre_word") as Label).get_parent().get_child(0)
+		if pic is TextureRect:
+			pic.texture = tex
+
+
+## Two upright bars, parchment-light with a dark rim: seen on the pressed (dark) button, which is the
+## only time it shows.
+static func _pause_icon() -> Texture2D:
+	if _pause_tex == null:
+		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		for bx in [7, 19]:
+			img.fill_rect(Rect2i(bx, 5, 7, 22), Color("3a2a1a"))
+			img.fill_rect(Rect2i(bx + 1, 6, 5, 20), Palette.PANEL)
+		_pause_tex = ImageTexture.create_from_image(img)
+	return _pause_tex
 
 
 ## The face follows the button: its words, their size (a fight's 18 px), pressed or greyed.

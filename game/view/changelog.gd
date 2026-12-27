@@ -9,6 +9,14 @@ extends RefCounted
 ## tools/check_patch_notes.gd holds the bullets to plain words (no version tags, no provenance).
 
 const RELEASES := [
+	{"version": "1.2", "name": "Steel and Spoil", "date": "2026-12-25", "bullets": [
+		"Tools wear with use and break in the end: a stone tool lasts about a season of steady work, an iron one about a year, and steel a few years. Weapons wear in fights, and villages buy the tools they can't make.",
+		"A skilled smith forges steel from iron and charcoal, and a smelter turns ore into iron faster. With a pickaxe on you, dig out open ground for stone and ore: the land stays scarred for decades. New seams of ore turn up in the hills.",
+		"Villages make goods to sell for food, send caravans to whoever pays most, and send work parties to the nearest ore. A smith's household that is short of food feeds itself before it forges.",
+		"A sumpter pack of poles and hide carries twice what your back can and barely slows you, and villagers take them on trips. Bands set out with a day's food and water each, stay out longer, and ask you before they head home, waiting for morning if you're asleep.",
+		"After a night's sleep you may dream of something you met lately, such as a sickness, wolves, or a band camped nearby, and wake knowing more about it. Your village keeps you as its head while you're away in another land, the away card tells of raids, and an obituary says who dealt the fatal wounds. Search News for goods to buy.",
+		"The Wait button says what a tap will do, the Health sheet explains each thing affecting you, and the year sheet reads more plainly. Tap the date to see the whole status line. A writing is used up once read, coracles cost more, and wolves hunt wild herds all year. A new character picks where to begin on the world map, any land of your line's included, and every people may choose any skin.",
+	]},
 	{"version": "1.1", "name": "Track and Trap", "date": "2026-12-24", "bullets": [
 		"Look for tracks in the woods and footprints lead toward the nearest game: the better the hunter, the further they see. Fish traps fill like snares, nets catch more fish, and housemates check your traps on their morning round.",
 		"Rabbit pelts make a fur hood and a pelt cloak, hazelnuts gathered in autumn keep through the winter, and bringing a deer or a boar home warms your housemates to you.",

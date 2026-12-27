@@ -532,6 +532,7 @@ static func _march(world, defs, c: Dictionary, people: Array) -> void:
 	tr["stage"] = "out"
 	tr["out"] = world.time
 	tr["n"] = fs.size()
+	Lazy.l("res://sim/systems/trip_kit.gd").pack(world, defs, tr, [leader] + fs)   # 1.2 (band_provisions): food and water for the road, as every band setting out
 	var si = Trip.leave_stand_in(world, defs, leader, g, fs, -1)
 	c.tg = int(g.id)
 	var who: Array = [leader.id]

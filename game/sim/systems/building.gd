@@ -38,6 +38,8 @@ static func placement_problem(world, defs, type: String, pos: Vector2i) -> Strin
 			on_stone = on_stone or stone
 			if not world.map.walkable(p) and not stone:   # (a quarry may stand over the rock face itself)
 				return "It has to stand on open ground."
+			if world.map.in_bounds(p) and world.map.has_tag(p, "spoil"):   # 1.2 (ground_wreck, systems/spoil.gd): dug-out ground bears nothing
+				return "Nothing will stand on dug-out ground."
 			var there = world.structure_at(p)
 			if (there != null and not (grounds.is_empty() and is_planting(defs, there))) or plan_at(world, defs, p) != null:   # 0.99 (playtest: "I can't build buildings on top of tree saplings and new bushes"): a young planting is built over, cleared as it goes up (`clear_plantings`)
 				return "Something is already there."
@@ -454,6 +456,7 @@ static func add_labour(world, defs, e, plan: Dictionary, seconds: int) -> bool:
 	var T = Lazy.l("res://sim/systems/tools.gd")
 	T.take_up(defs, e, T.BUILD_D)
 	var hm: float = T.mult(defs, e, T.BUILD_D)
+	T.hammer_wear(world, defs, e, seconds)   # 1.2 (tools_wear): the hammer wears with the hours
 	if plan.has("mend") or plan.has("clear"):   # 0.47: a mend or a clearing (systems/wear.gd)
 		return Lazy.l("res://sim/systems/wear.gd").add_labour(world, defs, e, plan, roundi(seconds / hm))
 	if plan.has("regrave"):   # 0.97: moving a burial ground (systems/graves.gd)

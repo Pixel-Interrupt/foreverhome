@@ -105,7 +105,7 @@ func the_hut_is_as_it_was_till_picked() -> String:
 	var tex := TileArt.structure(_hut(), true)
 	if TileArt.winter_dress(_hut(), tex) != tex:
 		return "with no ridge picked, winter_dress changes the hut"
-	for id in ["stone_house", "forge", "storehouse", "god_temple"]:   # (0.87: the chapel taken out)
+	for id in ["stone_house", "forge", "storehouse"]:   # (0.87: the chapel taken out; 1.2: the temple has its own snow, tools/ui_temple120_check.gd)
 		var d: Dictionary = defs.get_def("structures", id)
 		var t := TileArt.structure(d, true)
 		if TileArt.winter_dress(d, t) != t:

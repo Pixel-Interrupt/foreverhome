@@ -1125,6 +1125,7 @@ static func _rounds(world, defs, e, pid: String, centre: Vector2i, hours: float,
 		for q in spots:
 			Work.work_out(world, defs, q, String(d.clears_to))
 	Work.finds_abstract(world, defs, e, d, rounds, e.inventory)   # 0.60: as everyone's rounds (a snarer's pelts)
+	Lazy.l("res://sim/systems/tools.gd").wear_out(world, defs, e, d, rounds)   # 1.2 (tools_wear): the tool wears with the rounds
 	Work.grow_skill(defs, e, d.get("skill", ""), per_round * rounds)
 	return per_round * rounds
 
@@ -1169,7 +1170,7 @@ static func _band_raid_day(world, defs, g, lead, people: Array) -> void:
 		var res: Dictionary = Trouble.clash(world, defs, String(t.place), rows, {"by": String(g.name)})
 		for r in rows:
 			if r.has("dead"):
-				Needs.die(world, defs, r.e, "wounds")
+				Needs.die(world, defs, r.e, "wounds", String(r.get("by", "")))
 		if bool(res.held):
 			return
 		people = people.filter(func(e): return e.alive)

@@ -57,6 +57,14 @@ not a manual.
 - **Grammar the player can't trip on.** "was slain by", "says yes", "took the shot on their shield",
   "it was {name}". Second person for the player, and the verb to match: "You mind", "You hand".
 - **The game's own names**, used the same everywhere: hollow ground, the hollow art, Oaksinging.
+- **Sumpter pack**: the travel pack of poles and hide, always called that in full, lower case mid-sentence
+  ("let go of the sumpter pack to fight"), never "backpack" or "frame". Say what it does for the
+  player: "twice what a back carries, and only a little slower when full". The handcart is still "the
+  handcart"; where either may be meant (the cart pace line, the pile after a fight), name the one carried.
+- **A band's end** is asked, not announced: "The band is done at {place}: {what it got}. Home together,
+  stay on, or go on?" Answers are "Home together", "Stay on" (or "Keep on" when the days have run long),
+  and "Go on"; what was chosen is told after as "{leader}'s band stayed on at {place}." or "...went on to
+  {place}."
 - **No proper names that may not exist in this world**: not "Orrin of Brackenford knows it" or "Maud
   teaches it". Say "a smith", "the hermit", "weavers".
 - **Oxford commas** in every list: "a, b, and c".

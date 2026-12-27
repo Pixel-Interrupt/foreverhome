@@ -111,9 +111,11 @@ static func stamp_made(defs, got: Dictionary) -> Array:
 
 ## The veins of the world's map ([[x, y], ...]): its meta's (a made map), else none.
 static func veins(world) -> Array:
+	var more: Array = Lazy.l("res://sim/systems/seams.gd").silver(world)   # 1.2 (new_seams): silver struck since
 	if world.map_src == null or world.map_src.is_empty():
-		return []
-	return world.map_meta().get("silver", NO_LIST)
+		return more
+	var base: Array = world.map_meta().get("silver", NO_LIST)
+	return base if more.is_empty() else base + more
 
 
 # --- coin's worth --------------------------------------------------------------------------------

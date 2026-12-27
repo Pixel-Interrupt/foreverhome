@@ -82,7 +82,8 @@ static func learn_refusal(defs, e, lore := LORE) -> String:
 	return ""
 
 
-## The poisoner's notes (an item with `teaches_lore`), carried: read, the writing stays.
+## The poisoner's notes (an item with `teaches_lore`), carried: read, and used up (1.2, writings_used_up;
+## the designer: "otherwise they'll just circulate forever"), as a spell scroll is.
 static func read(world, defs, e, item: String) -> String:
 	var lore := String(defs.get_def("items", item).get("teaches_lore", ""))
 	if lore == "":
@@ -95,7 +96,15 @@ static func read(world, defs, e, item: String) -> String:
 	if why != "":
 		return why
 	learn(world, e, lore, "read")
+	use_up(world, e.inventory, item)
 	return ""
+
+
+## 1.2 (writings_used_up): one of `item` taken out of `stacks` and out of the world (the ledger), as a
+## writing read is used up. Every reader of a writing calls it: the player's read, a villager's.
+static func use_up(world, stacks: Array, item: String) -> void:
+	if int(Inventory.take(stacks, item, 1).qty) > 0:
+		world.ledger_change(item, -1)
 
 
 ## Asked of someone who knows it (beside them): taught at once, or why not.

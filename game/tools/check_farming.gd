@@ -258,8 +258,12 @@ func _sow_grows_ripens_harvests() -> String:
 	_grow(w, f, 10, 4, 10)
 	if not Farming.is_ripe(defs, f.crop) or Farming.stage(defs, f) != "ripe":
 		return "not ripe after 20 tended days: %s" % Farming.crop_of(f)
-	if _events(w, "crop_ripe").size() != 1:
-		return "one crop_ripe event expected, got %d" % _events(w, "crop_ripe").size()
+	# (1.2: this field's own, and below the player's harvest: a village's cabbage field across the map
+	# ripened and was brought in within the same days once the draws moved, as Eastmere's sowing and
+	# tending are left out below)
+	var ripe: Array = _events(w, "crop_ripe").filter(func(ev): return int(ev.data.get("field", -1)) == int(f.id))
+	if ripe.size() != 1:
+		return "one crop_ripe event expected, got %d" % ripe.size()
 	pc.pos = _beside(w, f)
 	err = _go(w, {"type": "work", "process": "harvest"})
 	if err != "":
@@ -272,9 +276,9 @@ func _sow_grows_ripens_harvests() -> String:
 		return "harvested %d barley and %d seed, expected ~46 and ~6" % [grain, seed]
 	if f.has("crop"):
 		return "the field should be bare after the harvest"
-	if _events(w, "harvested").size() != 1 or not w.events.any(func(ev): return ev.kind == "harvested"):
+	if _events(w, "harvested").filter(func(ev): return int(ev.who[0]) == w.pc).size() != 1 or not w.events.any(func(ev): return ev.kind == "harvested"):
 		return "a harvest is recorded and goes into the history"
-	var made: Array = _events(w, "made").filter(func(ev): return ev.data.process == "harvest")
+	var made: Array = _events(w, "made").filter(func(ev): return ev.data.process == "harvest" and int(ev.who[0]) == w.pc)
 	if made.size() != 1 or int(made[0].data.made.barley) != grain:
 		return "the harvest should also be what was made: %s" % [made]
 	# (0.70: only the player's own: Eastmere, now holding the new crops' seed, farms its fields meanwhile)

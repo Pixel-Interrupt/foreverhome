@@ -50,7 +50,7 @@ static func pages_of(world, defs, id: int) -> Array:
 		return [["", CLOSING]]
 	var cal: Dictionary = defs.config.calendar
 	var age: int = (int(e.died) - int(e.born)) / Clock.year_seconds(cal)
-	out.append([String(e.name), "%s has died.\n\n%s\n%s, at %d." % [e.name, EventText.death_cause(e.cause, defs), Clock.describe(int(e.died), cal), age]])
+	out.append([String(e.name), "%s has died.\n\n%s\n%s, at %d." % [e.name, EventText.death_cause(e.cause, defs, EventText.obituary_of(world, id)), Clock.describe(int(e.died), cal), age]])
 	for sec in LifeStory.sections(world, defs, id):
 		var lines: PackedStringArray = sec[1]
 		if lines.is_empty():

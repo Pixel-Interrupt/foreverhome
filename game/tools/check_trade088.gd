@@ -70,7 +70,7 @@ func _world(p_seed := 5) -> World:
 	for x in ms:
 		for y in ms:
 			var d: float = (x.mid as Vector2).distance_to(y.mid)
-			if x.id < y.id and d < best and d <= Rounds.REACH:
+			if x.id < y.id and d < best and d <= Rounds.REACH and not x.get("lone", false) and not y.get("lone", false):   # (1.2: a village of one is a market now, that sends but is never sent to)
 				best = d
 				a = String(x.id)
 				b = String(y.id)
@@ -181,7 +181,7 @@ func _home_short(w: World) -> String:
 	var hm: Dictionary = Rounds.home_market(w, defs)
 	for x in Rounds.markets(w, defs):
 		var d: float = (x.mid as Vector2).distance_to(hm.mid)
-		if d <= Rounds.REACH and d < best:
+		if d <= Rounds.REACH and d < best and not x.get("lone", false):   # (1.2: never sent to a village of one)
 			best = d
 			b = String(x.id)
 	if b == "":

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "processes": [
-    { "id": "sow_hemp", "label": "Sow hemp", "kind": "craft", "skill": "farming", "labour_minutes": 90, "tools": { "hoe": 0.6, "stone_hoe": 0.8 },
+    { "id": "sow_hemp", "label": "Sow hemp", "kind": "craft", "skill": "farming", "labour_minutes": 90, "tools": { "steel_hoe": 0.51, "hoe": 0.6, "stone_hoe": 0.8 },
       "notes": "0.68 (systems/hemp.gd): hemp for paper and rope, sown in spring only and cut at summer's end. A household keeps it to one field, and sows it only while it is short of stalks: it is not food.",
       "requires": { "station": "field", "season": ["spring"] },
       "inputs": [ { "item": "hemp_seed", "qty": 4 } ], "outputs": [], "plants": "hemp" },

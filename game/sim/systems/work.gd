@@ -82,6 +82,11 @@ static func check(world, defs, e, pid: String) -> Dictionary:
 			out.why = ("Picked clean around here. It grows back; try further along." if tagged
 					else "Needs %s close by." % _tag_words(defs, req.terrain_tag))
 			return out
+		if d.get("wrecks", false):   # 1.2 (ground_wreck, systems/spoil.gd): never a path, a plan, a grave, or under a building
+			var sw: String = Lazy.l("res://sim/systems/spoil.gd").refusal(world, defs, out.source)
+			if sw != "":
+				out.why = sw
+				return out
 		if d.get("breaks_ford", false):   # 0.72.1: a ford tile beside them before the one underfoot (systems/fords.gd)
 			var fs: Dictionary = Lazy.l("res://sim/systems/fords.gd").source(world, defs, e)
 			if String(fs.why) != "":
@@ -1025,6 +1030,8 @@ static func work_out(world, defs, p: Vector2i, to_terrain := "") -> void:
 		list.append("%d,%d,%s" % [p.x, p.y, to])
 		home.ai["worked"] = list
 	world.record("worked_out", [], {"x": p.x, "y": p.y, "to": to}, false)
+	if to == "spoil":
+		Lazy.l("res://sim/systems/spoil.gd").on_worked(world, defs, p)   # 1.2 (ground_wreck): kept with its day, the land strained
 
 
 ## On load: the ground as the world has worked it.
@@ -1262,6 +1269,8 @@ static func placed(world, defs, e, pid: String, here = null) -> bool:
 		return false   # 0.68: sowing fescue is offered beside a pen
 	if d.get("tends_planting", false) and Lazy.l("res://sim/systems/saplings.gd").tend_target(world, defs, e) == null:
 		return false   # 0.54.1: tending is offered beside a planting that wants it (0.57: now, not some day)
+	if d.get("wrecks", false) and not d.get("tools", {}).keys().any(func(t): return Inventory.count(e.inventory, t) > 0):
+		return false   # 1.2: digging the ground out is offered only with a pickaxe on you, so open ground isn't a row
 	if req.has("terrain_tag"):
 		var near := false
 		var felled := String(req.get("felled", ""))

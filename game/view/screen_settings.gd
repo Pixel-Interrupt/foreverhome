@@ -12,6 +12,9 @@ static var pc_green := true   # 0.99 (green_name_default; the designer: "on by d
 ## (view/dress.gd leaves the head slot out of the player's dress; what it does in a fight is unchanged).
 ## The player's alone: everyone else is drawn in what they wear. Off unless turned on.
 static var hide_helmet := false
+## 1.2 (help_dreams; the designer: "a setting, on by default"): after a night's sleep, now and then, a
+## page about something just met (sim/systems/help_dreams.gd; main's `_help_dream`). On until turned off.
+static var help_dreams := true
 static var _loaded := false
 
 
@@ -20,6 +23,7 @@ static func load_setting() -> void:
 	var ok := cfg.load(settings_path) == OK
 	pc_green = bool(cfg.get_value("view", "pc_name_green", true)) if ok else true
 	hide_helmet = bool(cfg.get_value("view", "hide_helmet", false)) if ok else false
+	help_dreams = bool(cfg.get_value("view", "help_dreams", true)) if ok else true
 	_loaded = true
 
 
@@ -51,4 +55,20 @@ static func set_helmet_hidden(v: bool) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(settings_path)
 	cfg.set_value("view", "hide_helmet", v)
+	cfg.save(settings_path)
+
+
+static func is_help_dreams_on() -> bool:
+	if not _loaded:
+		load_setting()
+	return help_dreams
+
+
+static func set_help_dreams(v: bool) -> void:
+	if not _loaded:
+		load_setting()
+	help_dreams = v
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path)
+	cfg.set_value("view", "help_dreams", v)
 	cfg.save(settings_path)

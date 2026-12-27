@@ -505,6 +505,7 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 	AI.Claims.take(world, e, goal)   # 0.43: the hour's job is theirs: housemates stepping later this hour see it
 	e.t2.activity = goal.name
 	AI.Carts.hour(world, defs, e, goal)   # 0.65: the household's cart taken for a haul worth it, or put back (systems/carts.gd)
+	Lazy.l("res://sim/systems/trip_kit.gd").put_back_away(world, defs, e, home)   # 1.2: a sumpter pack back on the shelf after its trip
 	match goal.name:
 		"satisfy":
 			_satisfy(world, defs, e, goal.need, home)
@@ -961,6 +962,27 @@ static func _deposit(world, defs, e, home: Rect2i) -> void:
 		var gin = Places.store_for(world, defs, e, home, String(sp[0]))
 		if gin != null:
 			Inventory.move(e.inventory, gin.storage, String(sp[0]), int(sp[1]))
+	# 1.2 (found by check_smelt096): the rest of what the bubble's putting away lists (AI._to_put_away:
+	# a kept home craft's output such as iron, a written plan, cloth, a tool for the household). The
+	# AI chose "put_away" for it, this hour put none of it away, and the next hour chose the same: a
+	# smith carrying the iron fetched for a hoe put it away, and away, for days and forged nothing.
+	for row in AI._to_put_away(world, defs, e):
+		var item := String(row[0])
+		if row.size() > 2 or item == task_item:
+			continue   # (the cart is Carts.hour's; the task's item is the employer's)
+		if float(defs.get_def("items", item).get("carry_mult", 1.0)) > 1.0:
+			continue   # (anything that carries loads is Carts.hour's to put back: its put-away row can be a plain [item, n], so check_cart065's firewood cart went in the store after the first hour)
+		var p2: Dictionary = defs.get_def("items", item).get("properties", {})
+		if float(p2.get("nutrition", 0.0)) > 0.0 or float(p2.get("fuel", 0.0)) > 0.0:
+			continue   # (food and fuel: the lines above, with their own keeping back)
+		var n2: int = mini(int(row[1]), Inventory.count(e.inventory, item))
+		if n2 <= 0 or Places.store_for(world, defs, e, home, item) == null:
+			continue
+		if Smithing.Tools.shared(defs, item):
+			for k in n2:
+				Smithing.Tools.put_by(world, defs, e, item)   # (the household's tool: the slot and the maker's mark go with it)
+			continue
+		Inventory.move(e.inventory, Places.store_for(world, defs, e, home, item).storage, item, n2)
 
 
 ## 0.37: water drawn for the store (at a well at home, else the stream) and put away.

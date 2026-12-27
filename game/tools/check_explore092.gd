@@ -534,7 +534,8 @@ func an_exploring_band_searches_a_ruin_in_sight() -> String:
 		return "set out"
 	var tr := Trip.state(Trip.band_of(w, pc))
 	var to := Vector2i(int(tr.x), int(tr.y))
-	for i in 600:
+	var asked := false
+	for i in 600 + (ExploreTrip.HOURS - 4) * 60:   # (1.2: a search of 8 hours, was 4)
 		if not _last(w, "trip_over").is_empty():
 			break
 		if pc.action == null or pc.action.type != "walk":
@@ -542,7 +543,12 @@ func an_exploring_band_searches_a_ruin_in_sight() -> String:
 				_go(w, {"type": "walk_to", "x": to.x, "y": to.y})
 		Sim.run(w, defs, 60)
 		_keep_well(w, [pc] + helpers)
+		if String(pc.ai.get("petition", {}).get("kind", "")) == "trip_end":   # 1.2: done, the band asks what next: home together
+			asked = true
+			_go(w, {"type": "petition", "choice": "home"})
 	var over := _last(w, "trip_over")
+	if not asked and not over.is_empty():
+		return "the player is asked before the band goes home (systems/trip_end.gd)"
 	if over.is_empty():
 		return "the exploring trip should end (stage %s)" % [Trip.state(Trip.band_of(w, pc)).get("stage", "?") if Trip.band_of(w, pc) != null else "-"]
 	if String(over.data.get("outcome", "")) != "searched":

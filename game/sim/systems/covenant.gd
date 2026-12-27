@@ -92,18 +92,27 @@ const LIST := {
 	"made_things": {"theme": "mining", "act": "steal", "words": "no one takes what another has made"},
 	"spring_beasts": {"theme": "farming", "act": "slaughter", "season": "spring", "words": "no beast is slaughtered in spring"},
 	"stores": {"theme": "farming", "act": "steal", "words": "no one takes from another's store"},
+	# 1.2 (kind_themes): fishers', herders', and weavers' ways have covenants of their own
+	"spawning": {"theme": "fishing", "act": "hunt", "season": "spring", "words": "nothing is fished or hunted in spring, while the young are small"},
+	"catch": {"theme": "fishing", "act": "steal", "words": "no one takes another's catch"},
+	"at_foot": {"theme": "herding", "act": "slaughter", "season": "spring", "words": "no beast is killed while its young are at foot"},
+	"beast_given": {"theme": "herding", "act": "word", "words": "a beast promised is a beast given"},
+	"thread": {"theme": "weaving", "act": "word", "words": "a word given is a thread that holds"},
+	"cloth": {"theme": "weaving", "act": "steal", "words": "no one takes what another has spun or woven"},
 	# 0.86 (sim/systems/hollow.gd): not a prohibition but a keeping, chosen by a head come round to
 	# the hollow art (no way's theme: `pick` never draws it by lean); nothing breaks it
 	"hollow_way": {"theme": "hollow", "act": "", "words": "the old ways are kept, and the willing give a little to the hollow art"},
 }
 const ORDER := ["no_felling", "no_grubbing", "spring_hunt", "winter_roof", "no_blows", "no_casting", "no_stones",
 		"no_iron", "no_dark", "holy_ground", "true_word", "no_running", "oath", "bargain", "no_theft", "debts",
-		"made_things", "spring_beasts", "stores", "hollow_way"]
+		"made_things", "spring_beasts", "stores", "spawning", "catch", "at_foot", "beast_given", "thread", "cloth", "hollow_way"]
 
 ## The test a village's head is challenged by, by its strongest way.
 const TESTS := {"hearth": "wisdom", "pious": "wisdom", "mercantile": "wisdom", "anti_magic": "wisdom",
-		"hunting": "skill", "farming": "skill", "mining": "skill", "magic": "skill", "warlike": "fight"}
-const TEST_SKILL := {"hunting": "hunting", "farming": "farming", "mining": "smithing", "magic": "magic"}
+		"hunting": "skill", "farming": "skill", "mining": "skill", "magic": "skill", "warlike": "fight",
+		"fishing": "skill", "herding": "skill", "weaving": "skill"}
+const TEST_SKILL := {"hunting": "hunting", "farming": "farming", "mining": "smithing", "magic": "magic",
+		"fishing": "hunting", "herding": "animal_handling", "weaving": "crafting"}
 
 const NONE := {}
 static var _proc_act := {}
@@ -615,7 +624,7 @@ static func challenge(world, defs, e, head, walk := true) -> String:
 				var won := _fight_away(world, defs, e, head)
 				var loser = head if won else e
 				_settle(world, defs, pid, e, head, t, won, {})
-				Lazy.l("res://sim/systems/needs.gd").die(world, defs, loser, "wounds")
+				Lazy.l("res://sim/systems/needs.gd").die(world, defs, loser, "wounds", String((e if won else head).name))   # 1.2 (wounds_by)
 	return ""
 
 

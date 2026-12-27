@@ -46,7 +46,7 @@
       "notes": "0.54: canes cut from a berry thicket to root elsewhere, two at a time. Not from a bush picked bare (requires.standing), and a bush gives no more for a fortnight. 0.57 (playtest: \"Taking berry cuttings should remove the berries\"): the berries go with the canes (depletes_source.also): the bush is picked bare until its berries come again. They wilt in about a week unless planted (Build: Young berry bush, on grass or meadow, in spring or autumn). 0.94 (the designer: \"Same with berry cuttings\"): only in spring (requires.season), villagers too.",
       "requires": { "terrain_tag": "berries", "standing": ["forage_berries"], "season": ["spring"] },
       "inputs": [], "outputs": [ { "item": "berry_cutting", "qty": 2 } ], "depletes_source": { "regrows_after_days": 15, "also": ["forage_berries"] } },
-    { "id": "cut_thatch", "label": "Cut thatch", "kind": "gather", "skill": "construction", "labour_minutes": 60, "tools": { "sickle": 0.5, "stone_sickle": 0.75 },
+    { "id": "cut_thatch", "label": "Cut thatch", "kind": "gather", "skill": "construction", "labour_minutes": 60, "tools": { "steel_sickle": 0.42, "sickle": 0.5, "stone_sickle": 0.75 },
       "requires": { "terrain_tag": "reeds", "season": ["spring", "summer", "autumn"] }, "aided_by": { "item": "knife", "labour_mult": 0.67 },
       "inputs": [], "outputs": [ { "item": "thatch", "qty": 4 } ], "depletes_source": { "regrows_after_days": 30 } },
     { "id": "search_ruin", "label": "Search the ruin", "kind": "gather", "labour_minutes": 120,

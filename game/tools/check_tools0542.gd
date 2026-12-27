@@ -153,12 +153,12 @@ func _labour(e, pid: String, w: World) -> int:
 
 func the_data_and_the_rule() -> String:
 	var fams: Array = Tools.families(defs).map(func(f): return [String(f.id), f.order, bool(f.needed)])
-	if fams != [["pickaxe", ["pickaxe", "maul", "stone_pickaxe"], true], ["axe", ["axe", "stone_axe"], true], ["hoe", ["hoe", "stone_hoe"], false], ["sickle", ["sickle", "stone_sickle"], false], ["iron_rod", ["iron_rod", "net", "stone_rod"], false], ["hammer", ["hammer", "stone_hammer"], false]]:   # (1.1: a fishing net among the rods, between iron and stone by a catch's time; 0.64: the fishing rods; 0.72.1: breaking a ford takes a maul too; 0.85: hammers, for building; 0.91: the snare, for small game; 0.96: gone again, small game wants a sling or a bow, snares are set on the map)
+	if fams != [["steel_pickaxe", ["steel_pickaxe", "pickaxe", "maul", "stone_pickaxe"], true], ["steel_axe", ["steel_axe", "axe", "stone_axe"], true], ["steel_hoe", ["steel_hoe", "hoe", "stone_hoe"], false], ["steel_sickle", ["steel_sickle", "sickle", "stone_sickle"], false], ["iron_rod", ["iron_rod", "net", "stone_rod"], false], ["steel_hammer", ["steel_hammer", "hammer", "stone_hammer"], false]]:   # (1.2: steel heads each family it was forged for, a step past iron; 1.1: a fishing net among the rods, between iron and stone by a catch's time; 0.64: the fishing rods; 0.72.1: breaking a ford takes a maul too; 0.85: hammers, for building; 0.91: the snare, for small game; 0.96: gone again, small game wants a sling or a bow, snares are set on the map)
 		return "the families, needed first: %s" % [fams]
 	var mine: Dictionary = defs.get_def("processes", "mine_ore")
-	if Tools.needed(defs, mine) != {"pickaxe": 1.0, "stone_pickaxe": 2.0}:
+	if Tools.needed(defs, mine) != {"steel_pickaxe": 0.85, "pickaxe": 1.0, "stone_pickaxe": 2.0}:   # (1.2: steel quicker than iron)
 		return "mining needs a pickaxe, stone at half the pace: %s" % [Tools.needed(defs, mine)]
-	if Tools.needed(defs, defs.get_def("processes", "fell_timber")) != {"axe": 1.0, "stone_axe": 1.4}:
+	if Tools.needed(defs, defs.get_def("processes", "fell_timber")) != {"steel_axe": 0.85, "axe": 1.0, "stone_axe": 1.4}:
 		return "felling needs an axe"
 	if Tools.needs_tool(defs, defs.get_def("processes", "quarry_stone")) or float(Tools.helping(defs, defs.get_def("processes", "quarry_stone")).get("pickaxe", 1.0)) != 0.75:
 		return "quarrying is by hand, a pickaxe a quarter quicker"
@@ -200,7 +200,7 @@ func no_pickaxe_no_ore() -> String:
 		return "no outcrop"
 	pc.pos = ore
 	var why: String = Work.check(w, defs, pc, "mine_ore").why
-	if why != "Needs an iron pickaxe or a stone pickaxe.":
+	if why != "Needs a steel pickaxe, an iron pickaxe, or a stone pickaxe.":   # (1.2: steel, the best first)
 		return "mining with no pickaxe: \"%s\"" % why
 	if Commands.apply(w, defs, {"type": "work", "process": "mine_ore", "repeat": false}) == "":
 		return "the command is refused too"
@@ -255,7 +255,7 @@ func the_axes_paces() -> String:
 	var pc := w.pc_entity()
 	pc.pos = _tile_by(w, pc.pos, "forest", false)
 	var why: String = Work.check(w, defs, pc, "fell_timber").why
-	if why != "Needs an iron axe or a stone axe.":
+	if why != "Needs a steel axe, an iron axe, or a stone axe.":
 		return "felling with no axe: \"%s\"" % why
 	_give(w, pc.inventory, "stone_axe", 1)
 	var stone := _labour(pc, "fell_timber", w)
@@ -462,7 +462,8 @@ func a_household_makes_a_stone_pickaxe() -> String:
 	_drop(w, orrin.inventory, "pickaxe")
 	_drop(w, store.storage, "iron")
 	var pri: Dictionary = Priorities.of(w, defs, orrin)
-	if not pri.has("tools") or String(pri.tools.tool) != "pickaxe" or String(pri.tools.kind) != "missing":
+	# (1.2: a missing want names the family by its head, steel since steel came; any pickaxe meets it)
+	if not pri.has("tools") or String(Tools.family_of(defs, String(pri.tools.tool)).get("id", "")) != String(Tools.family_of(defs, "pickaxe").id) or String(pri.tools.kind) != "missing":
 		return "Brackenford wants a pickaxe: %s" % [pri.get("tools")]
 	var board: Array = ChoreList.wants(w, defs, "brackenford")
 	var row: Array = board.filter(func(c): return String(c.id) == "want:tools")
@@ -493,6 +494,7 @@ func a_smith_forges_iron_for_stone() -> String:
 	_drop(w, orrin.inventory, "pickaxe")
 	_give(w, orrin.inventory, "stone_pickaxe", 1)
 	_give(w, orrin.inventory, "axe", 1)   # (the household's axe made already)
+	_give(w, store.storage, "dried_berries", 200)   # (1.2, food first: under six days of food a head the day step forges only a tool the work can't be done without, and an iron pickaxe for a stone one waits; Brackenford starts on four or five)
 	if Tools.job(w, defs, orrin, home, store, "upgrade") != "forge_pickaxe":
 		return "with iron and the forge: an iron pickaxe for the stone (%s)" % Tools.job(w, defs, orrin, home, store, "upgrade")
 	if Tools.job(w, defs, _who(w, "Bree"), home, store, "upgrade") != "":

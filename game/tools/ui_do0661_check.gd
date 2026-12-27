@@ -167,7 +167,7 @@ func _run() -> void:
 	m.sheet.close()
 
 	# --- where Here has nothing ---
-	pc.inventory.clear()
+	pc.inventory.clear()   # (1.2: with no pickaxe on you, open ground offers no digging out either)
 	var empty := Vector2i(-1, -1)
 	for r in range(1, 60):
 		for dy in range(-r, r + 1):

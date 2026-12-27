@@ -28,6 +28,8 @@ var pictures_drawn: Array = []   # the keys the last drawing drew a picture for 
 var seasons_drawn := {}   # 0.99.1: key -> the season its picture was drawn in (for the checks)
 var mark_start := false   # 1.0 (climate_rows): the new world alone: the temperate rows, the recommended start, each land marked with a leaf
 var marks_drawn: Array = []   # ...the keys the last drawing marked (for the checks)
+var mark_made := false    # 1.2.1 (new_land_world_grid): a new character's picker: lands not yet made washed pale, the made ones in full colour
+var washed: Array = []    # ...the keys the last drawing washed (for the checks)
 var _blink := 0.0
 
 
@@ -99,6 +101,7 @@ func _draw() -> void:
 	pictures_drawn = []
 	seasons_drawn = {}
 	marks_drawn = []
+	washed = []
 	var faint := Color(OldMap.INK, 0.18)
 	for k in maps:
 		var at := Atlas.cell_of(String(k))
@@ -112,6 +115,9 @@ func _draw() -> void:
 			draw_rect(r, Color(OldMap.INK, 0.7), false, 1.0)
 			pictures_drawn.append(String(k))
 			seasons_drawn[String(k)] = OldMap.season_of_row(at.y, rows)
+			if mark_made and String(m.get("state", "")) != "built":
+				draw_rect(r, Color(Palette.PANEL, 0.55))
+				washed.append(String(k))
 		else:
 			draw_rect(r, faint, false, 1.0)
 			if scouted:   # 0.92: scouted by a band (sim/systems/explore_trip.gd): an inked dot, no picture yet

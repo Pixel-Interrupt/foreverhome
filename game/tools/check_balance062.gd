@@ -167,8 +167,11 @@ func armour(id: String) -> int:
 	return int(defs.get_def("items", id).get("armour", 0))
 
 
+## 1.2 (steel): with the weapon's `bonus`, the damage a blow does on average (a steel axe's edge is a
+## point over an iron one's, the same dice).
 func dmg(id: String) -> float:
-	return Arms.avg(String(defs.get_def("items", id).weapon.damage))
+	var w: Dictionary = defs.get_def("items", id).weapon
+	return Arms.avg(String(w.damage)) + float(w.get("bonus", 0))
 
 
 # --- cost -------------------------------------------------------------------------------------

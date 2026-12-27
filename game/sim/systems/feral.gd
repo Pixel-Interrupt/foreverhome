@@ -321,6 +321,11 @@ static func _step_toward(world, e, to: Vector2i, tiles: int) -> void:
 
 # --- the day --------------------------------------------------------------------------------
 
+## 1.2 (feral_wolves): how many the wolves have taken from herds out of sight since the start (the
+## checks count it; not saved, not read by the sim).
+static var wolf_kills := 0
+const OFF_SEASON_WOLVES := 0.5
+
 ## Once a day for every feral animal, in either tier (see the head of the file).
 static func day(world, defs) -> void:
 	if Features.off.has("feral herds"):
@@ -359,13 +364,17 @@ static func day(world, defs) -> void:
 				if world.rng.randf() < loss:
 					_die(world, a, "cold")
 					herd.erase(a)
-			if wolves and not herd.is_empty() and herd.all(func(a): return a.tier == 2):
+			if not herd.is_empty() and herd.all(func(a): return a.tier == 2):
 				# 0.70 (systems/herds.gd): a lone one is taken oftener than a big huddled herd, a kind
 				# that stands at bay seldom; and the herd that lost one moves off to new ground.
-				if world.rng.randf() < float(fb.wolf_loss_per_day) * Herds.wolf_mult(world, defs, herd):
+				# 1.2 (feral_wolves): the packs are about all year out in the wilds, fewer out of their
+				# season (OFF_SEASON_WOLVES), and a herd grown past its start draws them (Herds.CROWD_MULT).
+				var wm: float = Herds.wolf_mult(world, defs, herd, int(fb.herd[1])) * (1.0 if wolves else OFF_SEASON_WOLVES)
+				if world.rng.randf() < float(fb.wolf_loss_per_day) * wm:
 					var prey = herd[herd.size() - 1]   # the youngest (the newest id)
 					_die(world, prey, "wolves")
 					herd.erase(prey)
+					wolf_kills += 1
 					if not herd.is_empty():
 						_flee_ground(world, defs, kind, herd)
 			if not herd.is_empty() and herd.all(func(a): return a.tier == 2):

@@ -528,8 +528,11 @@ func villagers_lay_paths_as_a_chore() -> String:
 		# 0.95: a newcomer who comes to stay wants a hut, the household's real want, and raising one
 		# took the whole three days whenever the draws brought one (the Oaksinging merge moved them
 		# so): a hut whose materials are in is all but raised for them (the chore is the measure)
+		# 1.2: and a field likewise. The seed in store is a real want for fields (Priorities._field_want),
+		# and as the draws fell on 1.2 two more were dug in the three days (7, against rel100's 5),
+		# 16 labour hours the chore never got (no 1.2 change digs fields: rel100 wanted 9 and dug 5)
 		for pl in w.plans:
-			if int(defs.get_def("structures", String(pl.type)).get("capacity", 0)) > 0 and home_area.has_point(Vector2i(pl.pos[0], pl.pos[1])) \
+			if (int(defs.get_def("structures", String(pl.type)).get("capacity", 0)) > 0 or String(pl.type) == "field") and home_area.has_point(Vector2i(pl.pos[0], pl.pos[1])) \
 					and not pl.has("on") and Building.labour_of(defs, pl) > 0.0:
 				var all_in := true
 				for inp in defs.get_def("structures", String(pl.type)).build.get("inputs", []):

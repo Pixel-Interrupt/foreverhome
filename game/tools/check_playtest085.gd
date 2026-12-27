@@ -107,7 +107,7 @@ func _invariants(w: World) -> String:
 
 func hammers_are_tools_in_tiers() -> String:
 	var f: Dictionary = Tools.family_of(defs, "hammer")
-	if f.is_empty() or f.get("order", []) != ["hammer", "stone_hammer"]:
+	if f.is_empty() or f.get("order", []) != ["steel_hammer", "hammer", "stone_hammer"]:   # (1.2: steel, a step past iron)
 		return "the hammers aren't a family, best first: %s" % [f.get("order", [])]
 	if bool(f.get("needed", true)):
 		return "a hammer is never needed, only quicker"
@@ -164,7 +164,8 @@ func a_building_household_makes_and_fetches_a_hammer() -> String:
 	if plan.is_empty() or not area.has_point(Vector2i(int(plan.pos[0]), int(plan.pos[1]))):
 		return "no plan inside %s" % place
 	var wants: Array = Tools.wants(w, defs, place, people)
-	if not wants.any(func(x): return String(x.fam.id) == "hammer" and String(x.kind) == "missing"):
+	var hammers := String(Tools.family_of(defs, "hammer").id)   # (1.2: the family is headed by steel now)
+	if not wants.any(func(x): return String(x.fam.id) == hammers and String(x.kind) == "missing"):
 		return "a household with a plan and no hammer doesn't want one: %s" % [wants.map(func(x): return [x.fam.id, x.kind])]
 	var said: String = Tools.want_words(defs, {"tool": "hammer", "kind": "missing"})   # (the chore board's line)
 	if not said.contains("building"):
@@ -176,7 +177,7 @@ func a_building_household_makes_and_fetches_a_hammer() -> String:
 	var made := ""
 	for o in defs.get_def("processes", job).get("outputs", []):
 		made = String(o.item)
-	if not made in ["hammer", "stone_hammer"] and not wants.any(func(x): return String(x.fam.id) != "hammer" and String(x.kind) == "missing"):
+	if not made in ["hammer", "stone_hammer"] and not wants.any(func(x): return String(x.fam.id) != hammers and String(x.kind) == "missing"):
 		return "its tool job isn't a hammer: %s" % job
 	# fetched from the store for building
 	_give(w, store.storage, "stone_hammer", 1)

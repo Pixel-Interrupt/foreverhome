@@ -105,6 +105,7 @@ const REMEDIES := "res://sim/systems/remedies.gd"   # 0.89: the doses a village 
 const SET_HOUR := 7             # live: a village's trader sets out in the morning
 const REST_DAYS := 4            # a village sends one at most this often
 const REACH := 200.0            # tiles between villages' middles: within a round
+const FAR_REACH := 450.0        # 1.2: ...and for goods made to sell, or a tool nobody at home can make (a day's walk and more: a smith's buyers are few and far)
 const CHANCE := 0.3             # a day, for a village with a reason to trade
 const BENT_MULT := 0.5          # x(1 + this x the village's trade bent, 0..2)
 const SELL_DAYS := 20.0         # food a head beyond this goes to market (Trip.FOOD_KEEP_DAYS)
@@ -132,7 +133,7 @@ const SEED_KEEP := 8            # 0.88: a village parts only with seed beyond th
 const GOODS_KINDS := 3          # 0.88: the player's village packs at most this many kinds of thing for an asked round
 const ASK_HOURS := 24           # 0.88: an asked round's petition waits this long
 const KIND := "round"           # 0.88: the petition's kind
-const WANTS := ["buy", "fuel", "seed", "arms", "plan", "stone", "remedy"]   # 0.88: the reasons that are a lack, not a glut
+const WANTS := ["buy", "fuel", "seed", "arms", "plan", "stone", "remedy", "tool"]   # 0.88: the reasons that are a lack, not a glut
 const BUSY := ["trader", "undead", "raid", "sally", "follow", "abroad", "tithe", "round", "trip_goods", "calling",
 		"visit", "commit", "wandering", "order", "summon"]
 const NONE := {}
@@ -200,7 +201,7 @@ static func _market(world, defs, pid: String, per: float) -> Dictionary:
 	if Lazy.l(RAIDS).store_in(world, area) == null or Lazy.l(SALT).struck(world, pid):
 		return NONE
 	var fd: Dictionary = Places.food_days(world, defs, pid, per)
-	if int(fd.people) < 2:
+	if int(fd.people) < 1:
 		return NONE
 	var stone: int = Places.count_at(world, defs, area, STONE)
 	var waits := _waits_on(world, defs, area)
@@ -208,6 +209,10 @@ static func _market(world, defs, pid: String, per: float) -> Dictionary:
 	var m := {"id": pid, "mid": Vector2(area.get_center()), "n": int(fd.people), "days": float(fd.days),
 			"coin": Places.count_at(world, defs, area, _coin(defs)), "stone": stone, "stone_short": waits == STONE,
 			"waits": waits, "target": target, "keep": maxf(SHORT_DAYS, target) + KEEP_OVER}
+	if int(fd.people) < 2:
+		m["lone"] = true   # 1.2 (found by the census: a smiths' village down to one could never send its wares to market): it sends, but nobody comes to it to deal
+	if _wares_piled(world, defs, pid, area):
+		m["wares"] = true   # 1.2 (sell_to_eat): what it made to sell waits in its stores: the caravan takes it out for food
 	if float(fd.days) < maxf(SHORT_DAYS, target):
 		m["forage"] = forage(world, defs, area)   # (read only when short: the land isn't asked otherwise)
 	return m
@@ -289,6 +294,8 @@ static func _day(world, defs, abstract: bool) -> void:
 			continue
 		# (0.88: the roll before the reason, the same outcome: a village's wants are read only on a day it would go)
 		var chance: float = CHANCE * (1.0 + BENT_MULT * float(Lazy.l(BENT).strength(world, defs, pid, "mercantile")))
+		if float(m.days) < SHORT_DAYS and _lives_by_selling(pe):
+			chance = 1.0   # 1.2 (sell_to_eat; found by the thinning census: rounds a week apart while the last two starved): a village that lives by selling goes to market as soon as it runs short
 		if _roll(pid, today, 1) >= chance:
 			continue
 		var why := _why(world, defs, m)
@@ -298,6 +305,8 @@ static func _day(world, defs, abstract: bool) -> void:
 		if why in WANTS and not hm.is_empty() and _calls_home(world, m):   # 0.88: a lack may be met at the player's home (a call)
 			cands = ms + [hm]
 		_spares(world, defs, cands, why, m.get("want", NONE))
+		if why == "buy":
+			pays(world, defs, m, cands)   # 1.2 (village_caravans): to whoever would pay the most food for what it can spare
 		var to := target(m, why, cands)
 		if not abstract and not why in WANTS and _calls_home(world, m):   # live: now and then the player's home instead
 			to = Places.home_id(world, world.pc_entity()) if _roll(pid, today, 2) < HOME_SHARE else to
@@ -395,6 +404,9 @@ static func want_of(world, defs, m: Dictionary) -> Dictionary:
 				n += 1
 		if n > 0:
 			return {"k": "arms", "item": "", "n": n}
+	var tw := tool_want(world, defs, pid)   # 1.2 (tools_wear; the plan: "so smiths always have buyers"): a tool its work wants that none of it can make
+	if tw != "":
+		return {"k": "tool", "item": tw, "n": 1}
 	if season in ["autumn", "winter"]:   # 0.89 (systems/remedies.gd): nobody at home to brew, and short of the doses kept for winter
 		var rn: int = Lazy.l(REMEDIES).winter_short(world, defs, pid, stacks)
 		if rn > 0:
@@ -403,6 +415,32 @@ static func want_of(world, defs, m: Dictionary) -> Dictionary:
 
 
 const FUEL_ITEM := "firewood"
+
+
+## 1.2 (tools_wear): the tool `pid`'s household should buy, or "": the first of its tool wants
+## (Tools.wants: one it lacks, or better than its best) with a tool better than what it has that
+## nobody of it could make at home (Selling.makes_it: an iron one, for a village without a forge),
+## the plainest such. A stone tool any household makes for itself is never bought.
+static func tool_want(world, defs, pid: String) -> String:
+	var folk: Array = Places.members(world, pid)
+	if folk.is_empty():
+		return ""
+	var Selling = Lazy.l("res://sim/systems/selling.gd")
+	for x in Lazy.l("res://sim/systems/tools.gd").wants(world, defs, pid, folk):
+		var fam: Dictionary = x.fam
+		var than := float(x.get("best", INF))
+		var pick := ""
+		var pm := -1.0
+		for k in fam.order:
+			var m := float(fam.items[k])
+			if m >= than or Selling.makes_it(world, defs, pid, folk, String(k)):
+				continue
+			if m > pm:
+				pm = m
+				pick = String(k)
+		if pick != "" and Lazy.l("res://sim/systems/knowledge.gd").makers(defs, pick).size() > 0:
+			return pick
+	return ""
 
 
 ## The home's fuel as Priorities weighs it: {have (logs in store and held in the hearths), want (the
@@ -466,7 +504,7 @@ static func wants_item(defs, want: Dictionary, item: String) -> bool:
 			return defs.get_def("items", item).has("weapon")
 		"remedy":   # 0.89
 			return defs.get_def("items", item).has("remedy")
-		"seed", "plan", "stone":
+		"seed", "plan", "stone", "tool":
 			return item == String(want.get("item", ""))
 	return false
 
@@ -498,6 +536,8 @@ static func spare_of(world, defs, pid: String, want: Dictionary) -> float:
 			return float(maxi(0, n - Places.members(world, pid).size()))
 		"plan", "stone":
 			return float(Places.count_at(world, defs, area, item) / 2)
+		"tool":   # 1.2: beyond the one a head the household keeps (Selling.waiting: a smith's goods made to sell)
+			return float(Lazy.l("res://sim/systems/selling.gd").waiting(world, defs, area, item, Places.members(world, pid).size()))
 		"remedy":   # 0.89: beyond what a household keeps (a brewer's shelf, or the winter's doses)
 			return float(maxi(0, Lazy.l(REMEDIES).doses_in(defs, Places.stock(world, defs, area)) - Lazy.l(REMEDIES).WINTER_DOSES))
 	return 0.0
@@ -530,6 +570,8 @@ static func foraging(m: Dictionary) -> bool:
 
 
 static func reason(m: Dictionary) -> String:
+	if bool(m.get("wares", false)):
+		return "buy"   # 1.2: made to sell, and enough of it waiting: out to whoever pays most food for it (before "sell": found by the census, a fed village's wares waited for a neighbour short of food)
 	if float(m.days) > SELL_DAYS:
 		return "sell"
 	if float(m.days) < maxf(SHORT_DAYS, float(m.get("target", 0.0))) and not foraging(m):
@@ -551,11 +593,12 @@ static func reason(m: Dictionary) -> String:
 static func target(m: Dictionary, why: String, ms: Array) -> String:
 	var best := ""
 	var bs := 0.0
+	var reach := FAR_REACH if why == "tool" or (why == "buy" and m.get("wares", false)) else REACH   # 1.2 (found by the census: a smiths' village with one small neighbour in reach)
 	for o in ms:
-		if o.id == m.id:
+		if o.id == m.id or o.get("lone", false):
 			continue
 		var d: float = (o.mid as Vector2).distance_to(m.mid)
-		if d > REACH:
+		if d > reach:
 			continue
 		var s := 0.0
 		match why:
@@ -564,19 +607,109 @@ static func target(m: Dictionary, why: String, ms: Array) -> String:
 			"buy":    # to food to spare (0.88: beyond what they keep for the season)
 				var spare: float = float(o.days) - float(o.get("keep", SHORT_DAYS + KEEP_OVER))
 				s = clampf(spare / SELL_DAYS, 0.0, 1.5) if spare >= SPARE_LEAST else 0.0
+				if s > 0.0 and o.has("pays") and float(m.get("short_nut", 0.0)) > 0.0:   # 1.2 (village_caravans): the food it would pay for what we carry, against what we lack
+					s = clampf(float(o.pays) / float(m.short_nut), 0.0, 1.5)
 			"goods":  # to the unlike: a fuller larder than ours, or one with coin to buy ours
 				s = absf(float(o.days) - float(m.days)) / SELL_DAYS + minf(float(o.coin), 30.0) / 60.0
-			"fuel", "seed", "arms", "plan", "stone", "remedy":   # 0.86 stone, 0.88 any lack (0.89: remedies): to it in store, the more the likelier
+			"fuel", "seed", "arms", "plan", "stone", "remedy", "tool":   # 0.86 stone, 0.88 any lack (0.89: remedies; 1.2: a tool): to it in store, the more the likelier
 				var sp := float(o.get("spare", o.get("stone", 0) if why == "stone" else 0))
 				var need := float(m.get("want", NONE).get("n", 0))
 				if need <= 0.0:
 					need = STONE_ENOUGH if why == "stone" else 1.0
 				s = minf(sp, need) / need
-		s /= 1.0 + d / REACH
+		s /= 1.0 + d / reach
 		if s > bs + 1e-9:
 			bs = s
 			best = String(o.id)
 	return best
+
+## 1.2 (village_caravans; INDUSTRIAL_120_PLAN piece 12: "A village short of food with goods to spare
+## sends its own caravan to whoever would pay it the most food"): on a day `m` would go to buy food,
+## each market in `ms` is given `pays`: the food (nutrition) it would part with for what `m` can spare,
+## as the caravan packs it (Trip.load_goods' measure: half a material, gear beyond one a head, half
+## the coin; never food, fuel, seed, or water), its GOODS_LOOKED most worth at home, each at that
+## market's own worth (its first member's Trade.value) turned into its commonest food at its worth
+## (Selling.food_price), no more than its food beyond its keep. `m` gets `short_nut`: the food it lacks
+## to its target. `target` then weighs "buy" by pays / short_nut. A few Trade.value calls a market, on
+## a buying village's roll day only.
+const GOODS_LOOKED := 6
+
+
+## 1.2 (sell_to_eat): whether the craft `pid` makes to sell (its place's `ai.sell.p`, Selling) has piled
+## up to the most it makes ahead (Selling.STOCK_MOST) in its stores.
+static func _wares_piled(world, defs, pid: String, area: Rect2i) -> bool:
+	var item := wares_item(world, defs, pid)
+	if item == "":
+		return false
+	var Selling = Lazy.l("res://sim/systems/selling.gd")
+	return Selling.waiting(world, defs, area, item, Places.members(world, pid).size()) >= int(Selling.STOCK_MOST)
+
+
+## 1.2: whether a place's households make to sell rather than gather (its appraisal, Selling.appraise
+## and choice, beats the land's best by Selling.EDGE).
+static func _lives_by_selling(pe) -> bool:
+	var a = pe.ai.get("sell")
+	if not a is Dictionary or String(a.get("p", "")) == "" or not a.has("g"):
+		return false
+	return float(a.get("r", 0)) > float(a.g) * Lazy.l("res://sim/systems/selling.gd").EDGE
+
+
+## 1.2: what `pid` makes to sell (its place's `ai.sell.p`'s first output), or "".
+static func wares_item(world, defs, pid: String) -> String:
+	var pe = world.entities.get(int(world.place_ids.get(pid, -1)))
+	if pe == null or not pe.ai.has("sell"):
+		return ""
+	var p := String(pe.ai.sell.get("p", ""))
+	if p == "" or not defs.has("processes", p) or defs.get_def("processes", p).get("outputs", []).is_empty():
+		return ""
+	return String(defs.get_def("processes", p).outputs[0].item)
+
+static func pays(world, defs, m: Dictionary, ms: Array) -> void:
+	var pid := String(m.id)
+	var area := Places.area(world, pid)
+	var per: float = Lazy.l(RAIDS).per_day_food(defs)
+	m["short_nut"] = maxf(1.0, maxf(SHORT_DAYS, float(m.get("target", 0.0))) - float(m.days)) * float(m.n) * per
+	var Trade = Lazy.l(TRADE)
+	var heads := maxi(1, int(m.n))
+	var counts := {}
+	for st in Places.stock(world, defs, area):
+		counts[String(st.item)] = int(counts.get(String(st.item), 0)) + int(st.qty)
+	var goods := []   # [worth at home x n, item, n]
+	for item in counts:
+		var d: Dictionary = defs.get_def("items", String(item))
+		var props: Dictionary = d.get("properties", NONE)
+		var tags: Array = d.get("tags", [])
+		if float(d.get("carry_mult", 1.0)) > 1.0 or "seed" in tags or String(item).ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0 \
+				or float(props.get("nutrition", 0.0)) > 0.0 or float(props.get("hydration", 0.0)) > 0.0:
+			continue
+		var have: int = int(counts[item])
+		var n: int = have - heads if Trade.is_kept_thing(defs, String(item)) else have / 2
+		if n > 0:
+			goods.append([Trade.base_worth(defs, String(item)) * n, String(item), n])
+	goods.sort_custom(func(a, b): return float(a[0]) > float(b[0]) or (float(a[0]) == float(b[0]) and String(a[1]) < String(b[1])))
+	goods = goods.slice(0, GOODS_LOOKED)
+	var coin := _coin(defs)
+	if coin != "" and int(counts.get(coin, 0)) / 2 > 0 and not goods.any(func(g): return String(g[1]) == coin):
+		goods.append([0.0, coin, int(counts[coin]) / 2])   # (the purse always goes: half the coin)
+	var Selling = Lazy.l("res://sim/systems/selling.gd")
+	for o in ms:
+		if String(o.id) == pid or o.get("pc", false):
+			continue
+		var folk: Array = Places.members(world, String(o.id))
+		if folk.is_empty():
+			continue
+		var fp: float = Selling.food_price(world, defs, String(o.id), folk[0])
+		if fp <= 0.0:
+			o["pays"] = 0.0
+			continue
+		var w := 0.0
+		for g in goods:
+			w += float(Trade.value(world, defs, folk[0], String(g[1]))) * int(g[2])
+		var spare: float = maxf(0.0, float(o.days) - float(o.get("keep", SHORT_DAYS + KEEP_OVER))) * float(o.n) * per
+		o["pays"] = minf(w / fp, spare)
+		if m.get("wares", false):   # 1.2: wares go to whoever pays most for them, not to the nearest that pays a little (found by the census: every round to one small village with little to spare)
+			m["short_nut"] = maxf(float(m.short_nut), float(o.pays))
+
 
 ## Who of `pid` carries its round: grown, able, home and free; not the head while another can; the
 ## best at Social first (ties by id). Null if nobody.
@@ -623,13 +756,25 @@ static func _set_out(world, defs, c, from: String, to: String, why: String, good
 		if p.x >= 0:
 			c.pos = p
 	var goods: Dictionary
+	var wares := ""
 	if goods_in.is_empty():
+		var first := {}
+		if why == "buy":   # 1.2 (sell_to_eat): what was made to sell goes first, and is the last put back (found by the census: the heaviest lot was put back first, so a pile of axes never left home)
+			wares = wares_item(world, defs, from)
+			var n: int = Lazy.l("res://sim/systems/selling.gd").waiting(world, defs, home, wares, Places.members(world, from).size()) if wares != "" else 0
+			n = mini(n, Inventory.room_for(defs, c, wares)) if n > 0 else 0
+			if n > 0:
+				var got: int = Places.fetch_at(world, defs, home, wares, n, c.inventory)
+				if got > 0:
+					first[wares] = got
 		Lazy.l(TRIP).load_goods(world, defs, c)
-		goods = c.ai.get("trip_goods", NONE)
+		goods = c.ai.get("trip_goods", {})
 		c.ai.erase("trip_goods")
+		for item in first:
+			goods[item] = int(goods.get(item, 0)) + int(first[item])
 	else:
 		goods = _pack(world, defs, c, from, goods_in)
-	_lighten(world, defs, c, goods, from)
+	_lighten(world, defs, c, goods, from, wares)
 	if goods.is_empty():
 		c.pos = at
 		return false
@@ -736,7 +881,7 @@ static func _ask_goods(world, defs, c, from: String, to: String) -> Dictionary:
 		var d: Dictionary = defs.get_def("items", item)
 		var props: Dictionary = d.get("properties", NONE)
 		var tags: Array = d.get("tags", [])
-		if item == coin or item == "handcart" or "seed" in tags or item.ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0 or item == Lazy.l(FAR).PLAN or item == Lazy.l(FAR).SCROLL \
+		if item == coin or float(d.get("carry_mult", 1.0)) > 1.0 or "seed" in tags or item.ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0 or item == Lazy.l(FAR).PLAN or item == Lazy.l(FAR).SCROLL \
 				or float(props.get("hydration", 0.0)) > 0.0 and float(props.get("nutrition", 0.0)) <= 0.0:   # (nor water: drawn, not carried to market)
 			continue
 		var have: int = int(counts[item])
@@ -852,6 +997,9 @@ static func words(world, defs, p: Dictionary) -> String:
 			get = "for a few remedies"
 		"plan", "stone":
 			lack = "The building at home waits on %s, and there's none in the stores" % Trade.key_words(defs, item, 2)
+		"tool":   # 1.2
+			lack = "We could do with a new %s, and nobody here can make one" % Trade.key_words(defs, item, 1)
+			get = "for a new %s" % Trade.key_words(defs, item, 1)
 	return "%s. %s would take %s to %s %s." % [lack, String(p.get("nm", "Someone")), Trade.items_words(defs, p.get("goods", NONE)),
 			Places.mid(world, String(p.get("to", ""))), get]
 
@@ -870,6 +1018,8 @@ static func want_words(defs, why: String, item := "") -> String:
 			return "remedies"
 		"seed", "plan", "stone":
 			return Lazy.l(TRADE).key_words(defs, item if item != "" else STONE, 2)
+		"tool":   # 1.2
+			return Lazy.l(TRADE).key_words(defs, item, 1)
 	return ""
 
 
@@ -906,11 +1056,14 @@ static func _cap(s: String) -> String:
 
 ## Room to bring things home: the pack's goods put back (the heaviest share first) until it weighs
 ## no more than PACK_SHARE of what they can carry.
-static func _lighten(world, defs, c, goods: Dictionary, from: String) -> void:
+static func _lighten(world, defs, c, goods: Dictionary, from: String, last := "") -> void:
 	var limit: float = Inventory.carry_limit(defs, c) * PACK_SHARE
 	var keys := goods.keys()
 	keys.sort_custom(func(x, y): return int(goods[x]) * float(defs.get_def("items", String(x)).get("weight", 0.0)) \
 			> int(goods[y]) * float(defs.get_def("items", String(y)).get("weight", 0.0)))
+	if last != "" and keys.has(last):   # 1.2: the wares put back last
+		keys.erase(last)
+		keys.append(last)
 	var Pacts = Lazy.l(PACTS)
 	for item in keys:
 		var over: float = Inventory.weight(defs, c.inventory) - limit
@@ -1001,6 +1154,10 @@ static func _reach(world, defs, e) -> void:
 			Social.shift(world, rep.id, e.id, WARMTH)
 		world.record("round_dealt", [e.id] + ([rep.id] if rep != null else []), {"from": String(r.from), "to": to,
 				"sold": res.get("sold", NONE), "bought": res.get("bought", NONE), "got": maxi(0, after - before), "paid": maxi(0, before - after)}, false)
+		if String(r.get("why", "")) == "buy" and not res.get("bought", NONE).is_empty():
+			var fe = world.entities.get(int(world.place_ids.get(String(r.from), -1)))
+			if fe != null and res.bought.keys().any(func(it): return float(defs.get_def("items", String(it)).get("properties", NONE).get("nutrition", 0.0)) > 0.0):
+				fe.ai["fed_at"] = Clock.day(world.time)   # 1.2 (sell_to_eat): its caravan is bringing food home (Moving.ties: it holds its people)
 	r.stage = "back"
 	var spot := _store_spot(world, defs, String(r.from), e.pos)
 	r.x = spot.x
@@ -1011,11 +1168,13 @@ static func _reach(world, defs, e) -> void:
 ## when that is what the round is after: {item: most}, by its own spare (`spare_of`).
 static func _allow(world, defs, to: String, want: Dictionary) -> Dictionary:
 	var k := String(want.get("k", ""))
-	if not k in ["fuel", "seed", "plan", "stone"]:
+	if not k in ["fuel", "seed", "plan", "stone", "tool"]:
 		return NONE
 	var most := int(spare_of(world, defs, to, want))
 	if most <= 0:
 		return NONE
+	if k == "tool":
+		most = mini(most, maxi(1, int(want.get("n", 1))))   # 1.2: the tool it lacks, one, not the smith's stock (the next break is the next buyer)
 	if k == "fuel":
 		var out := {}
 		for st in Places.stock(world, defs, Places.area(world, to)):

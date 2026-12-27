@@ -57,7 +57,7 @@ static func day(world, defs) -> int:
 	var ids: Array = world.place_ids.keys()
 	ids.sort()
 	var pc = world.pc_entity()
-	var mine := Places.home_id(world, pc) if pc != null and pc.alive else ""
+	var mine := Places.home_id(world, pc) if pc != null and (pc.alive or Lazy.l("res://sim/systems/atlas.gd").is_stub(pc)) else ""   # 1.2 (head_kept_away): away on another land, the player's village still never sends one by itself
 	for pid in ids:
 		if String(pid) == mine or Places.is_group_home(String(pid)):
 			continue
@@ -92,6 +92,8 @@ static func weigh(world, defs, pid: String) -> Dictionary:
 	var head = Trouble.decider(world, defs, pid)
 	if head == null or head.id == world.pc:
 		return {}
+	if Trouble.land_away_head(world, pid) != null:
+		return {}   # 1.2 (head_kept_away): a stand-in for a head away on another land sends no war party
 	var party := party_of(world, defs, pid)
 	if party.size() < PARTY_LEAST:
 		return {}
@@ -203,10 +205,11 @@ static func go(world, defs, pid: String, w: Dictionary) -> void:
 	var Threat = Lazy.l("res://sim/systems/threat.gd")
 	var Needs = Lazy.l("res://sim/systems/needs.gd")
 	var rows := party.map(func(e): return {"worth": maxf(0.5, Threat.fighter(world, defs, e)), "e": e})
-	var res: Dictionary = Trouble.clash(world, defs, to, rows, {"by": Lazy.l("res://sim/systems/villages.gd").name_of(world, pid)})
+	var res: Dictionary = Trouble.clash(world, defs, to, rows, {"by": Lazy.l("res://sim/systems/villages.gd").name_of(world, pid),
+			"by_words": "a war party from %s" % Lazy.l("res://sim/systems/villages.gd").name_of(world, pid)})
 	for r in rows:
 		if r.has("dead"):
-			Needs.die(world, defs, r.e, "wounds")
+			Needs.die(world, defs, r.e, "wounds", String(r.get("by", "")))
 	if bool(res.held):
 		return
 	var taken := {}

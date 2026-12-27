@@ -48,7 +48,7 @@ static func words(defs, pc, pid: String, why: String) -> String:
 			if qt != "":
 				out += " With your %s, %s brings %s at once, quicker." % [_label(defs, qt), String(q.label), Work.list_words(outs)]
 			else:
-				out += " (%s, with %s, brings %s at once.)" % [String(q.label), Tools.words(defs, qneed), Work.list_words(outs)]
+				out += " (With %s, %s brings %s at once.)" % [Tools.words(defs, qneed), String(q.label), Work.list_words(outs)]   # (1.2: the list first, now that steel makes it three)
 	# Speed-ups (`tools`, `aided_by`): the one you'd work with, or which would help.
 	var help: Dictionary = Tools.helping(defs, d)
 	var aid: Dictionary = d.get("aided_by", {})

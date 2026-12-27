@@ -39,11 +39,11 @@ A copy built by someone else won't, and Android will refuse it rather than repla
 
 ### Check it yourself
 
-This release's APK has the SHA-256 `f5229551a5eb2704e08f37b379fefadc22b96b4ab5821f2bc88b32089c5cfcb1`. Every release is signed by the
+This release's APK has the SHA-256 `6aeafe48667d980e6a50659a2efae0252c6ab3ec209923789acbb5de3edd02f2`. Every release is signed by the
 certificate with this SHA-256 fingerprint, which never changes:
 `c8bd396ac7912882da572399c90354e955296a137f8c94d080efade3f8d1b4ea`.
 
-1. **[VirusTotal](https://www.virustotal.com/)**: [this release's report](https://www.virustotal.com/gui/file/f5229551a5eb2704e08f37b379fefadc22b96b4ab5821f2bc88b32089c5cfcb1).
+1. **[VirusTotal](https://www.virustotal.com/)**: [this release's report](https://www.virustotal.com/gui/file/6aeafe48667d980e6a50659a2efae0252c6ab3ec209923789acbb5de3edd02f2).
 2. **Permissions and signer**: `aapt dump permissions` on the APK prints only the package name,
    because nothing is requested (on the phone: Settings → Apps → Foreverhome → Permissions).
    Then [`apksigner verify --print-certs`](https://developer.android.com/tools/apksigner) on the

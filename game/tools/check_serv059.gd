@@ -458,7 +458,8 @@ func a_tool_their_work_lacks() -> String:
 			return "a tool asked for that their work doesn't lack"
 		print("  (Brackenford lacks no tool in this world: the rule is the tools' own)")
 		return ""
-	if ns.is_empty() or (String(ns[0].goods) == "tool" and String(ns[0].fam) != String(wants[0].fam.id)):
+	# (1.2: the want names the family by its head below steel, Tools.plain_head)
+	if ns.is_empty() or (String(ns[0].goods) == "tool" and String(ns[0].fam) != Tools.plain_head(wants[0].fam)):
 		return "the smith's want is Tools.wants: %s against %s" % [ns, wants[0].fam.id]
 	return ""
 

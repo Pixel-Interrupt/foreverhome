@@ -283,6 +283,8 @@ static func start(world, defs, leader, target: Dictionary, followers: Array) -> 
 			f.action = null
 	var tk := String(s.get("tk", ""))
 	Lazy.l("res://sim/systems/remedies.gd").kit_up(world, defs, [leader] + followers)   # 0.89: a healing draught each as kit, a salve for the band
+	if String(s.get("k", "")) != "trip":
+		Lazy.l("res://sim/systems/trip_kit.gd").provision(world, defs, [leader] + followers)   # 1.2 (band_provisions): a day's food and water each from home (a trip draws its own: TripKit.pack)
 	if String(s.get("k", "")) != "trip" or tk in Lazy.l(TRIP).FIGHTS or tk == "defend":
 		Lazy.l("res://sim/systems/clothes.gd").set_out(world, defs, [leader] + followers)   # 0.79: armour on to go out and fight; the outfit back once home
 	if String(s.get("k", "")) == "trip":
@@ -960,11 +962,11 @@ static func clash_by_day(world, defs, place: String, head, ours: Array, rows: Ar
 		v.hp = mini(int(v.hp), 1)
 	for v in out.our_dead:
 		Lazy.l(COMBAT).leave_combat(world, v)
-		Needs.die(world, defs, v, "wounds")
+		Needs.die(world, defs, v, "wounds", String(Places.mid(world, place)))   # 1.2 (wounds_by): the band they went against
 	for r in rows:
 		if r.has("dead") and r.get("e") != null and r.e.alive:
 			Lazy.l(COMBAT).leave_combat(world, r.e)
-			Needs.die(world, defs, r.e, "wounds")
+			Needs.die(world, defs, r.e, "wounds", ("%s's people" % head.name) if head != null else "")
 	return out
 
 

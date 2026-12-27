@@ -57,8 +57,14 @@ static func _welcome():   # 0.96: someone asks the player, as head, to come and 
 	return Lazy.l("res://sim/systems/welcome.gd")
 
 
+static func _trip_end():   # 1.2: the player's band, its errand done, asks what next (systems/trip_end.gd): kind "trip_end"
+	return Lazy.l("res://sim/systems/trip_end.gd")
+
+
 static func _answered(world, defs, p: Dictionary, choice: String) -> void:
-	if _welcome().owns(String(p.get("kind", ""))):
+	if _trip_end().owns(String(p.get("kind", ""))):
+		_trip_end().answered(world, defs, p, choice)
+	elif _welcome().owns(String(p.get("kind", ""))):
 		_welcome().answered(world, defs, p, choice)
 	elif _expel().owns(String(p.get("kind", ""))):
 		_expel().answered(world, defs, p, choice)
@@ -88,6 +94,8 @@ static func pending(world) -> Dictionary:
 ## 0.72: why a petition has gone stale ("" while it stands): an ask for help whose need has
 ## passed (Asks.stale). Such a petition lapses by itself with nothing owed either way.
 static func stale(world, defs, p: Dictionary) -> String:
+	if _trip_end().owns(String(p.get("kind", ""))):
+		return _trip_end().stale(world, defs, p)
 	if _asks().owns(String(p.get("kind", ""))):
 		return _asks().stale(world, defs, p)
 	if _rounds().owns(String(p.get("kind", ""))):
@@ -128,6 +136,8 @@ static func options(world, defs, p: Dictionary) -> Array:
 	var place: String = _story()._place_of(world, p)   # 0.50: the place it was brought to
 	var area := Places.area(world, place) if place != "" else Rect2i()
 	var out := []
+	if _trip_end().owns(String(p.get("kind", ""))):
+		return _trip_end().options(world, defs, p)
 	if _asks().owns(String(p.get("kind", ""))):
 		return _asks().options(world, defs, p)
 	if _trouble().owns_headship(String(p.get("kind", ""))):
@@ -235,6 +245,8 @@ static func hour(world, defs) -> void:
 
 ## The petition in words.
 static func words(world, defs, p: Dictionary) -> String:
+	if _trip_end().owns(String(p.get("kind", ""))):
+		return _trip_end().words(world, defs, p)
 	if _asks().owns(String(p.get("kind", ""))):
 		return _asks().words(world, defs, p)
 	if _trouble().owns_headship(String(p.get("kind", ""))):
@@ -278,6 +290,8 @@ static func words(world, defs, p: Dictionary) -> String:
 
 ## 0.78: what leaving it unanswered means ("" for the usual: a refusal).
 static func lapse_words(p: Dictionary) -> String:
+	if _trip_end().owns(String(p.get("kind", ""))):
+		return _trip_end().lapse_words(p)
 	if _trouble().owns_headship(String(p.get("kind", ""))):
 		return _trouble().headship_lapse_words(p)
 	if _welcome().owns(String(p.get("kind", ""))):

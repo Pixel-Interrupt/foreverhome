@@ -470,12 +470,16 @@ static func _after_fight(w, defs, sc: Dictionary) -> void:
 	var t := 0
 	# the plan is laid out at once (so the other's hand on it never comes before it: either may be first to step)
 	Lazy.l("res://sim/core/commands.gd").apply(w, defs, {"type": "place_plan", "who": builder.id, "structure": "campfire", "x": spot.x, "y": spot.y})
-	builder.ai[KEY] = {"i": 0, "keep": {}, "t0": w.time, "do": [
+	# 1.2: cooking is also their `keep`, so one who sits down before the fire is fed tries again while
+	# free (the player's copy steps once per frame the screen runs: at a fine pace its cook came while
+	# the fire stood unfed, was refused, and it sat idle beside a lit fire for the rest of the scene)
+	var cook := {"type": "work", "process": "cook_meat", "repeat": true}
+	builder.ai[KEY] = {"i": 0, "keep": cook.duplicate(), "t0": w.time, "do": [
 			{"at": t, "type": "build"},
 			{"at": t + 2, "type": "feed_fire", "qty": 2},
 			{"at": t + 2, "type": "_sit"},
 			{"at": t + 2, "type": "work", "process": "cook_meat", "repeat": true}]}
-	other.ai[KEY] = {"i": 0, "keep": {}, "t0": w.time, "do": [
+	other.ai[KEY] = {"i": 0, "keep": cook.duplicate(), "t0": w.time, "do": [
 			{"at": t, "type": "walk_to", "x": by.x, "y": by.y},
 			{"at": t + 1, "type": "build"},
 			{"at": t + 2, "type": "_sit"},

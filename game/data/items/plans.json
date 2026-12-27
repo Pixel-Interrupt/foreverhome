@@ -2,7 +2,7 @@
   "schema": 1,
   "items": [
     { "id": "written_plan_well", "label": "Written plan: well", "plural": "Written plans: well", "tags": ["plan"], "weight": 0.1, "stack": 5,
-      "notes": "0.35 (systems/plans.gd): Read it and the well's plan is yours; the writing stays, to keep, give, or sell.",
+      "notes": "0.35 (systems/plans.gd): Read it and the well's plan is yours. Reading it uses it up.",
       "teaches_plan": "well", "icon": "FH_written_plan_well" },
     { "id": "written_plan_stone_house", "label": "Written plan: stone house", "plural": "Written plans: stone house", "tags": ["plan"], "weight": 0.1, "stack": 5,
       "notes": "0.35: Read it and the stone house's plan is yours.",

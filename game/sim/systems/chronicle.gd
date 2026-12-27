@@ -63,6 +63,7 @@ static func run_days(world, defs, days: int, on_day := Callable()) -> void:
 ## A profiler for the tools (never on in the game): PROF[name] += microseconds while
 ## `profiling` is set. tools/prof_day.gd prints it.
 static var profiling := false
+static var tally = null   # tools only (census_industry120): {home id: food (nutrition) gathered by the day step's rounds}
 
 static func _lap_at(name: String, t0: int) -> int:
 	_lap(name, t0)
@@ -489,6 +490,7 @@ static func _day_part(world, defs, d: Day) -> bool:
 				Lazy.l("res://sim/systems/clothes.gd").wake(world, defs, e, true)  # 0.28: anything warmer in the store is put on (0.58: any store at home; 0.79: Clothes.wake, the outfit noted)
 			slots = ctx.slots
 			AI.Carts.day_return(world, defs, e, home)   # 0.65: a cart left in a pack goes back to the store (systems/carts.gd)
+			Lazy.l("res://sim/systems/trip_kit.gd").put_back_away(world, defs, e, home)   # 1.2: and a sumpter pack after its trip
 			if ctx.fuel_days < 3.0 and supply.has("chop_firewood"):
 				hours -= _work(world, defs, e, "chop_firewood", hours, store.storage, slots, supply, taken, home)
 			_lap("m.firewood", t0)
@@ -594,6 +596,7 @@ static func _day_part(world, defs, d: Day) -> bool:
 				hours *= food_t
 			if hours > 0.0 and food_t > 0.0:   # 0.38: every store at home
 				d.slots = slots
+				hours -= Lazy.l("res://sim/systems/selling.gd").member_day(world, defs, d, hours)   # 1.2 (sell_to_eat): making to sell, when it beats the land
 				hours -= food_round(world, defs, d, hours)
 			if food_t > 0.0:
 				hours += food_rest   # (the hours not given to food go on to the rest of the day)
@@ -995,6 +998,8 @@ static func _work(world, defs, e, pid: String, hours: float, into: Array, slots:
 			Inventory.add(into, o.item, n)
 		world.ledger_change(o.item, n)
 		taken[pid] = taken.get(pid, 0) + n
+		if tally != null:
+			tally[hid] = float(tally.get(hid, 0.0)) + n * float(defs.get_def("items", String(o.item)).get("properties", {}).get("nutrition", 0.0))
 	took_rounds(d, pid, rounds, taken)
 	Smithing.Tools.wear_out(world, defs, e, d, rounds)   # 0.91: the day's rounds may break a snare (one draw)
 	Work.finds_abstract(world, defs, e, d, rounds, into)   # 0.46: the rare berries some bushes bear (0.60: a snarer's pelts)

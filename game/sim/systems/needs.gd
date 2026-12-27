@@ -905,7 +905,10 @@ static func _record_stage(world, e, id: String, was: Dictionary, now: Dictionary
 
 ## Death: the need doing the most damage is the cause, unless one is given ("wounds", from
 ## Combat). Recorded in the event log, the homestead's history and the obituaries.
-static func die(world, defs, e, given_cause := "") -> void:
+## 1.2 (wounds_by; the designer: "'Died of wounds' says who or what dealt them"): `by_name`, who dealt
+## the wounds when it was a fight decided by the numbers (a clash's other side), kept on the
+## obituary as a blow's slayer is (Combat._note_slayer, which a real blow's death overwrites it with).
+static func die(world, defs, e, given_cause := "", by_name := "") -> void:
 	if e.kind == "child":
 		return   # 0.84: a child cannot die (sim/systems/children.gd: cosmetic until grown)
 	if not world.dreaming.is_empty():
@@ -938,6 +941,8 @@ static func die(world, defs, e, given_cause := "") -> void:
 	if e.id == world.pc and not world.skipping:
 		Lazy.l("res://sim/systems/camp_band.gd").pc_died(world, defs, e)   # 0.92: the player's band goes on under a new leader
 	world.obituaries.append({"id": e.id, "name": e.name, "born": e.born, "died": world.time, "cause": cause, "stage": stage_id})
+	if by_name != "" and cause == "wounds":
+		world.obituaries[-1]["by_name"] = by_name
 	if not world.skipping and e.kind == "person":   # guard0832: a band whose last one this was ends now, not at midnight (a skip's day does it)
 		var Groups = Lazy.l("res://sim/systems/groups.gd")
 		var b: Dictionary = Groups.bond_of(world, e.id)

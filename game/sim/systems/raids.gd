@@ -705,7 +705,7 @@ static func _away_at_store(world, defs, e, raid: Dictionary) -> bool:
 	for r in rows:
 		r.e.ai.raid["clash"] = "lost" if bool(res.held) else "won"
 		if r.has("dead"):
-			Needs.die(world, defs, r.e, "wounds")
+			Needs.die(world, defs, r.e, "wounds", String(r.get("by", "")))
 		elif bool(res.held) and r.e != e:
 			_turn_back(world, r.e, r.e.ai.raid)   # 0.58: beaten back, the whole party goes home at once, not each when it reaches the store
 	if bool(res.held) and g != null and not g.ai.has("story") and bool(Lazy.l("res://sim/systems/groups.gd").kind_of(defs, g).get("camp", false)):

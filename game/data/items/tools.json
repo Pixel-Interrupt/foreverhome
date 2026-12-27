@@ -8,7 +8,7 @@
       "tags": ["tool", "weapon"],
       "weapon": {"kind": "melee", "damage": "d8", "range": 1, "hands": 2, "bonus": 1},
       "weight": 2,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.03,
       "notes": "A knapped stone head lashed to a pole. Fells timber, slowly: poles and firewood in one go. An axe to fight with at need: d8, both hands.",
       "icon": "FH_stone_axe"
     },
@@ -18,7 +18,7 @@
       "label": "Stone pickaxe",
       "tags": ["tool"],
       "weight": 2.5,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.03,
       "notes": "A pointed stone lashed to a pole. Ore can't be dug out of an outcrop without a pickaxe: this one does it slowly. It also breaks stone off rock a little quicker.",
       "icon": "FH_stone_pickaxe"
     },
@@ -26,7 +26,7 @@
       "id": "pickaxe", "look": {"layer": "hand", "shape": "pick"}, "label": "Iron pickaxe",
       "tags": ["tool"],
       "weight": 3,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.008,
       "notes": "An iron point on a pole. Mines ore at the full pace, and quarries stone quicker.",
       "icon": "FH_pickaxe"
     },
@@ -36,7 +36,7 @@
       "label": "Stone hoe",
       "tags": ["tool"],
       "weight": 1.5,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.03,
       "notes": "A flat stone lashed across a pole. Sowing, tending, and clearing a field go quicker with it.",
       "icon": "FH_stone_hoe"
     },
@@ -44,7 +44,7 @@
       "id": "hoe", "look": {"layer": "hand", "shape": "hoe"}, "label": "Iron hoe",
       "tags": ["tool"],
       "weight": 2,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.008,
       "notes": "An iron blade on a pole. Sowing, tending, and clearing a field go quicker still than with a stone hoe.",
       "icon": "FH_hoe"
     },
@@ -54,7 +54,7 @@
       "label": "Stone sickle",
       "tags": ["tool"],
       "weight": 0.5,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.03,
       "notes": "Flakes of stone set in a curved haft. Harvesting a field and cutting thatch go quicker with it.",
       "icon": "FH_stone_sickle"
     },
@@ -62,7 +62,7 @@
       "id": "sickle", "look": {"layer": "hand", "shape": "sickle"}, "label": "Iron sickle",
       "tags": ["tool"],
       "weight": 0.7,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.008,
       "notes": "A curved iron blade on a haft. Harvesting a field and cutting thatch go quicker still than with a stone sickle.",
       "icon": "FH_sickle"
     },
@@ -72,7 +72,7 @@
       "label": "Stone hammer",
       "tags": ["tool"],
       "weight": 1,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.01,
       "builds": 0.85,
       "notes": "0.85 (playtest: \"Add Hammer as a tool to speed up construction. Stone and iron like everything else\"): a rounded stone lashed to a haft. Raising and mending a building go quicker with it.",
       "icon": "FH_stone_hammer"
@@ -81,7 +81,7 @@
       "id": "hammer", "look": {"layer": "hand", "shape": "maul", "colour": "#7f8a96"}, "label": "Iron hammer",
       "tags": ["tool"],
       "weight": 1,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.003,
       "builds": 0.7,
       "notes": "0.85: an iron head on a haft. Raising and mending a building go quicker still than with a stone hammer.",
       "icon": "FH_hammer"
@@ -137,6 +137,39 @@
       "stack": 1,
       "notes": "A net of knotted cord, weighted at the foot: it brings in more fish than a line.",
       "icon": "FH_net"
+    },
+    {
+      "id": "steel_pickaxe", "look": {"layer": "hand", "shape": "pick", "colour": "#b9c3cc"}, "label": "Steel pickaxe",
+      "tags": ["tool"],
+      "weight": 3,
+      "stack": 1, "breaks_in_use": 0.0027,
+      "notes": "A steel point on a pole. Mines ore and quarries stone quicker than iron, and outlasts it.",
+      "icon": "FH_steel_pickaxe"
+    },
+    {
+      "id": "steel_hoe", "look": {"layer": "hand", "shape": "hoe", "colour": "#b9c3cc"}, "label": "Steel hoe",
+      "tags": ["tool"],
+      "weight": 2,
+      "stack": 1, "breaks_in_use": 0.0027,
+      "notes": "A steel blade on a pole. Sowing, tending, and clearing a field go quicker than with iron, and it outlasts it.",
+      "icon": "FH_steel_hoe"
+    },
+    {
+      "id": "steel_sickle", "look": {"layer": "hand", "shape": "sickle", "colour": "#b9c3cc"}, "label": "Steel sickle",
+      "tags": ["tool"],
+      "weight": 0.7,
+      "stack": 1, "breaks_in_use": 0.0027,
+      "notes": "A curved steel blade on a haft. Harvesting and cutting thatch go quicker than with iron, and it outlasts it.",
+      "icon": "FH_steel_sickle"
+    },
+    {
+      "id": "steel_hammer", "look": {"layer": "hand", "shape": "maul", "colour": "#b9c3cc"}, "label": "Steel hammer",
+      "tags": ["tool"],
+      "weight": 1,
+      "stack": 1, "breaks_in_use": 0.001,
+      "builds": 0.6,
+      "notes": "A steel head on a haft. Raising and mending a building go quicker than with iron, and it outlasts it.",
+      "icon": "FH_steel_hammer"
     }
   ]
 }

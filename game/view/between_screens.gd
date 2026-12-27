@@ -17,6 +17,12 @@ extends Control
 ##     banner of what they live for that turns to another now and then.
 ##  5. One world, for good: joined lands laid out once, square by square; in the village a life
 ##     ends in a grave and the next one walks in, now and then to a fresh start in another land.
+## 1.2 (dream_magic_page, dream_more_page): seven pages now. After needs, **magic and balance**: a figure
+## casts, their need bars drop, and the grass about them browns in a ring that greens again slowly. Second
+## to last, **finding out more**: the moon over the hut (help dreams), the Almanac's book, Help's page, and
+## a thumb held on a button until its card opens. 1.2 (help_dreams): the same screen shows one page at a
+## time after a night's sleep (`open_help`, HELP: the topic's words and the pictures its dream scene floats
+## over a sleeper under the moon), its one button Wake.
 ## Ties and cost: the dream's offer opens it and its end calls DreamView.begin (no new state; nothing
 ## saved: closed half-way, the app just offers the dream again); the offer has already stopped time,
 ## and main's `_fight_auto` holds off while it is up. Drawn from TileArt's people, animals, huts,
@@ -36,6 +42,9 @@ const PAGES := [
 	{"scene": "needs", "title": "Needs drive everything",
 		"body": "Everything here is driven by need: your own, those of the people you choose to spend time with, and those of everyone living across the world. Learning how each need is met is the key to doing better.",
 		"close": ""},
+	{"scene": "magic", "title": "Magic needs balance",
+		"body": "A spell is paid for at once from your own needs: tired, thirsty, or hungry, as the spell takes. It draws on the land around you too, and land that gives too much sours, so spells go awry and crops fail. Spread your casting out, and the land heals.",
+		"close": ""},
 	{"scene": "time", "title": "The world waits for you",
 		"body": "Time only moves while you're doing something. If you're interrupted and put your phone down, whatever you were doing finishes, then the world stands still until you come back.",
 		"close": ""},
@@ -45,10 +54,43 @@ const PAGES := [
 	{"scene": "free", "title": "No classes, no set story",
 		"body": "There are no classes, and no story laid out for you. Learn whatever skills you can, choose a purpose in life, and change it later if you like.",
 		"close": "The world is what you make of it."},
+	{"scene": "more", "title": "Finding out more",
+		"body": "Now and then, after a night's sleep, you'll dream of something you've just met: bands, trading, sickness, the gods, and more. The Almanac keeps everything you've come across, and Help says how things work. Hold a button to read more about it.",
+		"close": "You can turn the dreams off in Settings."},
 	{"scene": "world", "title": "One world, for good",
 		"body": "Your world is made once, the first time you open the game on this phone. When your character dies, of old age, illness, or misfortune, your next one wakes in the same world. It is many lands joined together, across many regions: begin again in the same land to carry on your legacy, or in a new one for a fresh start.",
 		"close": "Either way, the village will outlive you."},
 ]
+
+## 1.2 (help_dreams): a page for each topic HelpDreams reads (sim/systems/help_dreams.gd), the "dream"
+## scene with the topic's pictures ("stat:", or Pictures.of's keys) floating over the sleeper.
+const HELP := {
+	"wolves": {"title": "Wolves", "pics": ["animal:wolf", "stat:intent_aggressive", "item:spear"],
+		"body": "Wolves come in autumn and winter, in packs, and hungry. They won't hunt you inside a village, beside a lit fire, or in company. Out in the woods alone, go armed, and go home before dark."},
+	"sickness": {"title": "Sickness", "pics": ["stat:heal", "stat:warmth", "stat:food"],
+		"body": "Cold, hunger, and the sick nearby all bring sickness on. A healer who sees to it in time can stop it; left alone, it can kill. Rest warm, fed, and in a bed."},
+	"wounds": {"title": "Wounds", "pics": ["stat:hurt", "stat:heal", "stat:rest"],
+		"body": "A hard blow can leave a wound that slows or weakens you. Seen to by a healer soon after, it mends cleanly; left too long, it sets as it is, and some never heal."},
+	"bands": {"title": "Bands", "pics": ["stat:band", "stat:intent_aggressive", "stat:food"],
+		"body": "When food runs short, people leave home and band together under the strongest of them. A hungry band camps out in the wilds and takes food from the villages near it. You can lead a band of your own, too."},
+	"raids": {"title": "Raids", "pics": ["stat:intent_aggressive", "stat:pack", "stat:safety"],
+		"body": "Hungry people take what they can't grow. Raiders come for the fullest stores, mostly by night, and turn back if they're seen. A watch, walls, and people who can fight keep a village's food its own."},
+	"trading": {"title": "Trading", "pics": ["item:coin", "stat:esteem", "stat:pack"],
+		"body": "What a thing is worth depends on who you ask: people give most for what they need now, and for what's scarce where they live. Buy where something is plentiful, and sell where it's wanted."},
+	"magic": {"title": "A spell's price", "pics": ["spell:glimmer", "stat:rest", "stat:light"],
+		"body": "Every spell is paid for from your needs and from the land where it is cast. Cast too much in one place and the land sours: spells go awry, crops fail, and worse. Tending the land heals it."},
+	"farming": {"title": "Fields", "pics": ["item:barley", "stat:time", "stat:food"],
+		"body": "A crop is sown in its season, tended while it grows, and harvested when it's ripe. A well tended field gives more seed back; frost and neglect can ruin it."},
+	"animals": {"title": "Keeping animals", "pics": ["animal:goat", "item:milk", "item:hay"],
+		"body": "Kept animals give milk, eggs, wool, and meat. They graze in the warm months, but in winter they eat from the stores: put hay and grain by, or they starve."},
+	"gods": {"title": "The gods", "pics": ["stat:god_sower", "stat:god_mender", "stat:god_anvil"],
+		"body": "The gods are forces of nature. Follow one and pray, and their favour grows; an offering helps. A god who favours you may answer a prayer, and each has things that anger them."},
+	"ruins": {"title": "Ruins", "pics": ["structure:ruin", "item:coin", "stat:hurt"],
+		"body": "Old ruins hold what their builders left: coin, good gear, writings, and sometimes things best left alone. Each ruin has only so much to give."},
+	"water": {"title": "On the water", "pics": ["structure:raft", "stat:range", "stat:realm"],
+		"body": "A boat carries you over the water and a step up a bank, where it waits for the next. The rivers of every land join, so a boat can take you a long way."},
+}
+const WAKE_WORDS := "Wake"
 
 const NEXT_WORDS := "Next"
 const LAST_WORDS := "Into the dream"
@@ -62,6 +104,9 @@ const SKIN := Color("e0b48a")
 
 var defs = null
 var _page := 0
+var _pages: Array = PAGES   # 1.2: the pages being shown (all of PAGES, or one help dream's)
+var _last_words := LAST_WORDS
+var _pics: Array = []       # 1.2: the help dream's pictures
 var _t := 0.0
 var _world_t := 0.0       # page five's own clock: its lands are laid out once, as it opens
 var _done := Callable()
@@ -143,13 +188,31 @@ func build(insets: Vector2) -> void:
 
 
 ## The first page, with `done` called after the last. `me`: the player's own figure (or null).
-func open(p_defs, me: Texture2D, done: Callable) -> void:
+func open(p_defs, me: Texture2D, done: Callable, pages: Array = PAGES, last_words := LAST_WORDS) -> void:
 	defs = p_defs
 	_me = me
 	_done = done
+	_pages = pages
+	_last_words = last_words
 	_world_t = 0.0
 	show()
 	go(0)
+
+
+## 1.2 (help_dreams): one help dream's page (HELP[topic]), its button Wake, `done` after it.
+func open_help(p_defs, me: Texture2D, topic: String, done: Callable) -> void:
+	var h: Dictionary = HELP.get(topic, {})
+	if h.is_empty():
+		if done.is_valid():
+			done.call()
+		return
+	_pics = h.get("pics", [])
+	open(p_defs, me, done, [{"scene": "dream", "title": String(h.title), "body": String(h.body), "close": "", "topic": topic}], WAKE_WORDS)
+
+
+## 1.2: the help dream on screen ("" for none).
+func topic() -> String:
+	return String(_pages[_page].get("topic", "")) if visible and not _pages.is_empty() else ""
 
 
 static func count() -> int:
@@ -161,14 +224,14 @@ func page() -> int:
 
 
 func go(i: int) -> void:
-	_page = clampi(i, 0, PAGES.size() - 1)
-	var p: Dictionary = PAGES[_page]
+	_page = clampi(i, 0, _pages.size() - 1)
+	var p: Dictionary = _pages[_page]
 	_title.text = String(p.title)
 	_body.text = String(p.body)
 	_close.text = String(p.close)
 	_close.visible = String(p.close) != ""
 	_back.visible = _page > 0
-	_next.text = LAST_WORDS if _page == PAGES.size() - 1 else NEXT_WORDS
+	_next.text = _last_words if _page == _pages.size() - 1 else NEXT_WORDS
 	_t = 0.0
 	if String(p.scene) == "world" and _world_t <= 0.0:
 		_world_t = 0.001
@@ -180,7 +243,7 @@ func go(i: int) -> void:
 func next() -> void:
 	if not visible:
 		return
-	if _page < PAGES.size() - 1:
+	if _page < _pages.size() - 1:
 		go(_page + 1)
 	else:
 		finish()
@@ -214,7 +277,9 @@ func _process(delta: float) -> void:
 # --- drawing ------------------------------------------------------------------------------------
 
 func _draw_dots() -> void:
-	var n := PAGES.size()
+	var n := _pages.size()
+	if n <= 1:
+		return
 	var w := 10.0
 	var gap := 8.0
 	var x0 := (_dots.size.x - (n * w + (n - 1) * gap)) / 2.0
@@ -333,9 +398,15 @@ func _draw_scene() -> void:
 	var s := _scene.size
 	if s.x <= 0.0 or s.y <= 0.0:
 		return
-	match String(PAGES[_page].scene):
+	match String(_pages[_page].scene):
 		"needs":
 			_scene_needs(s)
+		"magic":
+			_scene_magic(s)
+		"more":
+			_scene_more(s)
+		"dream":
+			_scene_dream(s)
 		"time":
 			_scene_time(s)
 		"fight":
@@ -779,3 +850,172 @@ func _scene_world(s: Vector2) -> void:
 	_r(vx - 2, vy + side, side + 4, 2, Color(Palette.BELL, pulse))
 	_r(vx - 2, vy, 2, side, Color(Palette.BELL, pulse))
 	_r(vx + side, vy, 2, side, Color(Palette.BELL, pulse))
+
+
+# --- 1.2 -----------------------------------------------------------------------------------------
+
+## A disc, counted for the checks.
+func _c(x: float, y: float, r: float, c: Color) -> void:
+	if r <= 0.0 or c.a <= 0.0:
+		return
+	_scene.draw_circle(Vector2(x, y), r, c)
+	drawn += 1
+	sig = (sig * 31 + int(x) * 7 + int(y) * 13 + int(r)) & 0x7fffffff
+
+
+## A picture by key: "stat:<id>", "spell:<id>", or Pictures.of's ("item:", "animal:", "structure:").
+func _pic(key: String) -> Texture2D:
+	var kind := key.get_slice(":", 0)
+	var id := key.get_slice(":", 1)
+	if kind == "stat":
+		return Pictures.stat(id)
+	if defs == null:
+		return null
+	if kind == "spell":
+		return Pictures.spell(defs, id) if defs.has("spells", id) else null
+	return Pictures.of(defs, key)
+
+
+# 1.2 (dream_magic_page): a spell cast; the caster's needs drop, and the land about them browns in a
+# ring that slowly greens again.
+func _scene_magic(s: Vector2) -> void:
+	var gy := floorf(s.y * 0.38 / P) * P
+	_sky(s, gy)
+	_ground(s, gy, "meadow")
+	var ph := fmod(_t, 12.0)
+	var cx := s.x * 0.5
+	var feet := gy + (s.y - gy) * 0.55
+	# the land drawn on: a ring of sour ground that spreads as the spell is paid, then heals
+	var sour := 0.0
+	if ph >= 2.4 and ph < 4.4:
+		sour = _ease((ph - 2.4) / 2.0)
+	elif ph >= 4.4:
+		sour = 1.0 - _ease((ph - 4.4) / 7.0)
+	var side := 16.0 * P
+	var cols := int(ceilf(s.x / side))
+	var rows := int(ceilf((s.y - gy) / side))
+	for ry in rows:
+		for rx in cols:
+			var tx := rx * side
+			var ty := gy + ry * side
+			var d := Vector2(tx + side / 2.0 - cx, (ty + side / 2.0 - feet) * 1.6).length() / (side * 3.2)
+			var a := clampf(sour * (1.25 - d), 0.0, 0.6)
+			_r(tx, ty, side, side, Color(0.45, 0.33, 0.18, a))
+	# the caster, and the spell going out of them
+	var casting := ph >= 2.0 and ph < 3.2
+	_tex(_me_tex(), cx - 8.0 * P, feet - 16.0 * P, P)
+	for k in 4:   # the motes of the art about them, always drifting up
+		var p := fmod(_t * 0.5 + k * 0.25, 1.0)
+		_r(cx - 20.0 + k * 13.0 + sin(_t * 2.0 + k) * 4.0, feet - 10.0 - p * 60.0, P, P, Color(Palette.CASTER.lightened(0.4), 1.0 - p))
+	if casting:
+		var k := (ph - 2.0) / 1.2
+		for i in 3:
+			var r := (k * 60.0 + i * 18.0)
+			_c(cx, feet - 8.0 * P, r, Color(Palette.CASTER, maxf(0.0, 0.45 - k * 0.4 - i * 0.1)))
+		_icon(_pic("spell:glimmer"), cx - 12.0, feet - 16.0 * P - 30.0 - k * 50.0, 24.0, Color(1, 1, 1, 1.0 - k * 0.5))
+	# their needs, paid at the cast and coming back slowly
+	var paid := 0.0
+	if ph >= 2.2:
+		paid = _ease((ph - 2.2) / 0.6) * (1.0 - clampf((ph - 4.0) / 8.0, 0.0, 0.7))
+	var needs := [["rest", 0.86 - 0.5 * paid], ["water", 0.78 - 0.3 * paid], ["food", 0.8 - 0.1 * paid]]
+	_r(6, 6, 104, 62, Color(Palette.PANEL, 0.9))
+	for i in needs.size():
+		_icon(_stat(String(needs[i][0])), 10, 10 + i * 19, 16.0)
+		_bar(32, 15 + i * 19, 70, float(needs[i][1]), 6.0)
+	# the land's own bar, beside: drawn down at the cast, healing after
+	_r(s.x - 110, 6, 104, 26, Color(Palette.PANEL, 0.9))
+	_icon(_stat("realm"), s.x - 106, 10, 16.0)
+	_bar(s.x - 84, 15, 70, 0.9 - 0.6 * sour, 6.0)
+
+
+# 1.2 (dream_more_page): where to find out more: the moon over the hut (help dreams), the Almanac,
+# Help, and a thumb held on a button until its card opens.
+func _scene_more(s: Vector2) -> void:
+	_r(0, 0, s.x, s.y, Palette.PANEL)
+	var ph := fmod(_t, 8.0)
+	var lit := int(_t / 2.0) % 3
+	var w := (s.x - 40.0) / 3.0
+	for i in 3:
+		var x := 10.0 + i * (w + 10.0)
+		var glow := (0.5 + 0.5 * sin(_t * 4.0)) if i == lit else 0.0
+		_r(x - 2, 8, w + 4, 104, Color(Palette.HEARTH, 0.35 + 0.5 * glow) if i == lit else Palette.BORDER)
+		_r(x, 10, w, 100, Color("1d2440") if i == 0 else Palette.PANEL_HI)
+		match i:
+			0:   # the moon over the hut: a dream after the night
+				for k in 5:
+					var tw := 0.5 + 0.5 * sin(_t * 2.0 + k * 1.3)
+					_r(x + 8 + fmod(k * 37.0, w - 16.0), 16 + fmod(k * 23.0, 40.0), 2, 2, Color(1, 1, 0.85, tw))
+				_c(x + w * 0.7, 32, 12, Color("f3ecc8"))
+				_c(x + w * 0.7 + 5, 28, 10, Color("1d2440"))
+				if defs != null and defs.has("structures", "hut"):
+					_tex(TileArt.structure(defs.get_def("structures", "hut")), x + w * 0.5 - 16.0, 70, 1.0, false, Color(0.7, 0.72, 0.9))
+			1:
+				_icon(_stat("almanac"), x + w * 0.5 - 28.0, 32, 56.0)
+			2:
+				_icon(_stat("help"), x + w * 0.5 - 28.0, 32, 56.0)
+	# a button, held: its card opens
+	var bx := s.x * 0.18
+	var by := s.y - 96.0
+	var bw := s.x * 0.64
+	var down := ph >= 1.0 and ph < 5.0
+	_r(bx - 2, by - 2, bw + 4, 52, Palette.BUTTON_BORDER)
+	_r(bx, by, bw, 48, Palette.BUTTON.darkened(0.15) if down else Palette.BUTTON)
+	_icon(_stat("tool"), bx + 10, by + 10, 28.0)
+	_r(bx + 48, by + 16, bw * 0.5, 5, INK)
+	_r(bx + 48, by + 28, bw * 0.3, 4, Color(INK, 0.6))
+	_r(bx + bw - 12, by, 12, 12, Palette.BUTTON_BORDER)   # the folded corner: there's more to read
+	if down:
+		var held := clampf((ph - 1.0) / 0.8, 0.0, 1.0)
+		_r(bx, by + 44, bw * held, 4, Palette.PROGRESS)
+	var thumb_y := by + 18.0 - (0.0 if down else 30.0 + 20.0 * clampf(absf(ph - 6.0), 0.0, 1.0) + 4.0 * sin(_t * 3.0))
+	_c(bx + bw * 0.62, thumb_y + 30.0, 16.0, SKIN)
+	_r(bx + bw * 0.62 - 16.0, thumb_y + 30.0, 32, 60, SKIN)
+	# the card, risen over it
+	var open := 0.0
+	if ph >= 1.8 and ph < 6.2:
+		open = _ease((ph - 1.8) / 0.4) * (1.0 - _ease((ph - 5.8) / 0.4))
+	if open > 0.0:
+		var ch := 92.0 * open
+		var cy := by - 14.0 - ch
+		_r(bx - 4, cy - 2, bw + 8, ch + 4, Palette.BUTTON_BORDER)
+		_r(bx - 2, cy, bw + 4, ch, Palette.PANEL_HI)
+		if open > 0.6:
+			for k in 4:
+				_r(bx + 10, cy + 12 + k * 18, (bw - 20) * (1.0 - 0.15 * (k % 3)), 4, Color(Palette.TEXT, 0.7))
+
+
+# 1.2 (help_dreams): asleep under the moon, a dream of what was just met: its pictures float in the
+# dream cloud over the sleeper.
+func _scene_dream(s: Vector2) -> void:
+	var gy := floorf(s.y * 0.7 / P) * P
+	_sky(s, gy, [Color("101633"), Color("2a3466")])
+	for k in 14:
+		var tw := 0.4 + 0.6 * (0.5 + 0.5 * sin(_t * (1.0 + k * 0.17) + k))
+		_r(fmod(k * 53.0 + 11.0, s.x), fmod(k * 31.0 + 7.0, gy - 10.0), 2, 2, Color(1, 1, 0.85, tw))
+	_c(s.x - 52.0, 40.0, 18.0, Color("f3ecc8"))
+	_c(s.x - 45.0, 34.0, 15.0, Color("1f2850"))
+	_ground(s, gy)
+	_r(0, gy, s.x, s.y - gy, Color(0.05, 0.07, 0.2, 0.6))
+	if defs != null and defs.has("structures", "hut"):
+		_tex(TileArt.structure(defs.get_def("structures", "hut")), 10.0, gy - 30.0, 2.0, false, Color(0.6, 0.62, 0.85))
+	# the sleeper, and the z's rising off them
+	var sx := s.x * 0.42
+	_tex(_me_tex(), sx, gy - 16.0 * P + 18.0, P, false, Color(0.7, 0.72, 0.9))
+	for k in 3:
+		var p := fmod(_t * 0.4 + k / 3.0, 1.0)
+		_r(sx + 40.0 + p * 18.0, gy - 40.0 - p * 50.0, 6, 2, Color(1, 1, 1, 0.8 * (1.0 - p)))
+		_r(sx + 44.0 + p * 18.0, gy - 44.0 - p * 50.0, 2, 4, Color(1, 1, 1, 0.8 * (1.0 - p)))
+		_r(sx + 40.0 + p * 18.0, gy - 46.0 - p * 50.0, 6, 2, Color(1, 1, 1, 0.8 * (1.0 - p)))
+	# the dream cloud: what was met, floating
+	var cx := s.x * 0.5
+	var cy := gy * 0.48
+	var breathe := 1.0 + 0.03 * sin(_t * 1.5)
+	for b in [[-70, 0, 46], [-25, -18, 54], [30, -14, 52], [72, 4, 42], [0, 18, 50]]:
+		_c(cx + float(b[0]) * breathe, cy + float(b[1]), float(b[2]) * breathe, Color(0.92, 0.92, 1.0, 0.16))
+	_c(sx + 50.0, gy - 70.0, 6.0, Color(0.92, 0.92, 1.0, 0.2))
+	_c(sx + 64.0, gy - 92.0, 9.0, Color(0.92, 0.92, 1.0, 0.2))
+	var n := _pics.size()
+	for i in n:
+		var px := cx + (float(i) - (n - 1) / 2.0) * 70.0 - 24.0
+		var py := cy - 24.0 + sin(_t * 1.4 + i * 2.1) * 8.0
+		_icon(_pic(String(_pics[i])), px, py, 48.0, Color(1, 1, 1, 0.65 + 0.35 * sin(_t * 0.9 + i)))

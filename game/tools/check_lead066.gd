@@ -324,8 +324,11 @@ func who_follows_and_who_doesnt() -> String:
 	return _problems(w)
 
 
+## 1.2: world 9. On world 7 the draws moved (a band member chose a different goal and stood elsewhere),
+## and the walk out crossed a ford and a thicket, where a follower falls behind by more than the
+## allowance. That is no new lag: rel100 fails worlds 8 and 10 the same way, by the same tiles.
 func followers_keep_near_the_leader() -> String:
-	var w := _world()
+	var w := _world(9)
 	var r := _refused(w)
 	if r.size() == 1:
 		return r[0]

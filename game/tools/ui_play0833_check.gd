@@ -340,11 +340,14 @@ func _orders(w, defs, pc) -> void:
 			Tiers.promote(w, defs, e)
 		e.pos = Places.free_beside(w, Rect2i(pc.pos, Vector2i.ONE), pc.pos)
 		e.action = null
-	Commands.apply(w, defs, {"type": "trip_set", "k": "patrol", "to": "home"})
+	# (1.2: each step's answer kept for the message. A run on rel120 failed here once with "Set what
+	# you're going to do first." and four runs after could not repeat it: the screen founds a world on
+	# a fresh random seed each run, so a world where the trip isn't set says why next time)
+	var said := ["trip_set: " + Commands.apply(w, defs, {"type": "trip_set", "k": "patrol", "to": "home"})]
 	for e in band:
-		Commands.apply(w, defs, {"type": "ask_join", "of": e.id})
+		said.append("ask_join %s: %s" % [e.name, Commands.apply(w, defs, {"type": "ask_join", "of": e.id})])
 	var err: String = Commands.apply(w, defs, {"type": "set_out"})
-	check("out with a band", err == "" and Orders.following(w, pc).size() == 2, err)
+	check("out with a band", err == "" and Orders.following(w, pc).size() == 2, "%s (%s; world seed %d, the player %s at %s, sally %s)" % [err, "; ".join(said), int(w.world_seed), pc.name, pc.pos, pc.ai.has("sally")])
 	m._open_band()
 	await _frames(8)
 	var fold: Button = null

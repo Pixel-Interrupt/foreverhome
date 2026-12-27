@@ -87,6 +87,8 @@ static func _craft(defs, pid: String) -> Array:
 static func is_kept(defs, item: String) -> bool:
 	for c in crafts(defs):
 		if String(c[1]) == item:
+			if bool(defs.get_def("processes", String(c[0])).get("material", false)):
+				return false   # 1.2 (steel): a smith's material, as the smelt's iron is
 			return String(c[4]) == "" and not crafts(defs).any(func(o): return String(o[4]) == String(c[0]))
 	return false
 
@@ -120,6 +122,9 @@ static func want(world, defs, home: Rect2i, people: Array, stacks: Array, out :=
 		var kf := String(defs.get_def("processes", pid).get("kept_for", ""))
 		if kf != "" and not folk.any(func(o): return float(o.skills.get(kf, 0.0)) >= 1.0):
 			continue   # 0.68: a craft kept only where someone practises its skill (paper and ink: a scribe's household)
+		var kat := int(defs.get_def("processes", pid).get("kept_after_trips", 0))
+		if kat > 0 and not Lazy.l("res://sim/systems/trip_kit.gd").sent_lately(world, Places.home_id(world, folk[0]), kat):
+			continue   # 1.2: kept only by a household that sent a band out lately (sumpter packs: TripKit marks it)
 		var ok := true
 		for inp in defs.get_def("processes", pid).inputs:
 			if _count(stacks, folk, String(inp.item)) < int(inp.qty):

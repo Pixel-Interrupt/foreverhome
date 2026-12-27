@@ -1028,6 +1028,7 @@ static func member_day(world, defs, e, home: Rect2i, store, hours: float, board 
 			var slots: int = defs.get_def("structures", to.type).storage.slots if to != null else 1 << 30
 			var made := _harvest(world, defs, e, d, f, into, slots, to, home)
 			world.record("made", [e.id], {"process": pid, "made": made})
+		Work.Tools.wear_out(world, defs, e, d, 1)   # 1.2 (tools_wear): the hoe or sickle wears with the job, as in the bubble (Work._complete); one draw
 		Work.grow_skill(defs, e, d.get("skill", ""), labour)
 		used += labour
 	return used

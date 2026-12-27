@@ -102,7 +102,10 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 				bits.append(defs.count_words(String(k), int(used[k])))
 			return "%s had %s." % [a, _join(bits)]
 		"died":
-			return "%s died of %s." % [a, died_of(defs, ev.data.get("cause", ""))]
+			var dw := ""
+			if String(ev.data.get("cause", "")) == "wounds" and not who.is_empty():   # 1.2 (wounds_by): who dealt them
+				dw = wounds_by(defs, obituary_of(world, int(who[0])))
+			return "%s died of %s%s." % [a, died_of(defs, ev.data.get("cause", "")), dw]
 		"reply":
 			return String(ev.data.get("text", ""))
 		"favour":  # 0.16
@@ -917,6 +920,10 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 						_items_or(defs, found), (", %d hurt" % hurt) if hurt > 0 else "", (" (%d lost)" % lost) if lost > 0 else ""]
 			return "%s's %s to %s is over: %s%s." % [a, _trip_kind(ev.data).trim_prefix("a "), String(ev.data.get("nm", "somewhere")), trip_outcome_words(String(ev.data.get("outcome", "")), String(ev.data.get("k", ""))),
 					(" (%d lost)" % lost) if lost > 0 else ""]
+		"trip_on":   # 1.2 (sim/systems/trip_end.gd): the player chose to stay on or go on
+			if String(ev.data.get("how", "")) == "on":
+				return "%s's band went on to %s." % [a, String(ev.data.get("nm", "somewhere"))]
+			return "%s's band stayed on at %s." % [a, String(ev.data.get("nm", "the place"))]
 		"stand_in":
 			return "%s minds %s for %s." % [a, _place(world, ev.data.get("place", "")), _name(world, who[1]) if who.size() > 1 else "the head"]
 		"stand_in_over":
@@ -1333,11 +1340,11 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 		"work_stopped":
 			return "%s stopped %s after %d: %s" % [a, defs.get_def("processes", ev.data.get("process", "")).get("label", "work").to_lower(), int(ev.data.get("done", 0)), ev.data.get("why", "")]
 		"dropped_for_fight":   # 0.94: Carts.drop_for_fight
-			return "%s let go of the handcart to fight, and piled the load where they stood." % a
+			return "%s let go of the %s to fight, and piled the load where they stood." % [a, _carrier_word(defs, String(Lazy.l("res://sim/systems/carts.gd").carrier_of(defs, ev.data.get("items", {}))))]
 		"took_back":   # 0.95: the player's things taken back up after a fight (Carts.player_minute)
-			return "%s took %s back up." % [a, "the handcart" if int(ev.data.get("cart", 0)) == 1 else "the load"]
+			return "%s took %s back up." % [a, ("the " + _carrier_word(defs, String(Lazy.l("res://sim/systems/carts.gd").carrier_of(defs, ev.data.get("items", {}))))) if int(ev.data.get("cart", 0)) == 1 else "the load"]
 		"dropped_where":   # 0.95
-			return "%s's %s lies on a pile %d tiles %s." % [a, "handcart" if int(ev.data.get("cart", 0)) == 1 else "load", int(ev.data.get("d", 0)), String(ev.data.get("way", ""))]
+			return "%s's %s lies on a pile %d tiles %s." % [a, _carrier_word(defs, String(ev.data.get("c", ""))) if int(ev.data.get("cart", 0)) == 1 else "load", int(ev.data.get("d", 0)), String(ev.data.get("way", ""))]
 		"spilled":   # 0.72.1: a full pack mid-work (Work._spill_over)
 			return "%s's pack was full: the rest of the %s went on a pile." % [a, String(defs.get_def("processes", String(ev.data.get("process", ""))).get("label", "work")).to_lower()]
 		"rotted":
@@ -1847,6 +1854,8 @@ static func petition_arrived(world, ev: Dictionary) -> String:
 			return "%s came from %s to beg food." % [nm, String(ev.data.get("far_name", "far away"))]
 		"fugitive":
 			return "%s, a stranger on the run, came asking for shelter." % nm
+		"trip_end":   # 1.2 (sim/systems/trip_end.gd): the band's errand is done
+			return "%s asks what the band does now." % nm
 		"round":   # 0.88 (sim/systems/rounds.gd): home lacks something a neighbour has
 			return "%s came asking to go and trade for %s." % [nm, _after(String(ev.data.get("need", "")), "what home lacks")]
 		"help":   # 0.50 (sim/systems/asks.gd)
@@ -2418,9 +2427,29 @@ static func obituary_of(world, id: int) -> Dictionary:
 	return {}
 
 
-## A sentence for the death screen.
-static func death_cause(cause: String, defs) -> String:
-	return "Died of %s" % died_of(defs, cause)
+## A sentence for the death screen. 1.2 (wounds_by): with the obituary, wounds say who dealt them.
+static func death_cause(cause: String, defs, ob := {}) -> String:
+	return "Died of %s%s" % [died_of(defs, cause), wounds_by(defs, ob) if cause == "wounds" else ""]
+
+
+## 1.2 (wounds_by; the designer: "'Died of wounds' says who or what dealt them: 'Died of wounds inflicted
+## by a wolf' (a person, a boar, and so on)"): " inflicted by a wolf", " inflicted by Bree", from the
+## obituary's slayer (Combat._note_slayer, or a fight decided by the numbers: Needs.die's `by_name`);
+## "" when nobody is known, or it wasn't wounds.
+static func wounds_by(defs, ob: Dictionary) -> String:
+	if ob.is_empty() or String(ob.get("cause", "")) != "wounds":
+		return ""
+	var by_animal := String(ob.get("by_animal", ""))
+	if by_animal != "":
+		return " inflicted by %s" % _an(animal_label(defs, by_animal).to_lower())
+	var by_name := String(ob.get("by_name", ""))
+	return " inflicted by %s" % by_name if by_name != "" else ""
+
+
+## 1.2 (wounds_by): "wounds inflicted by a wolf" or the plain cause, for a dead entity from the world.
+static func died_of_who(world, defs, e) -> String:
+	var c := String(e.cause)
+	return died_of(defs, c) + (wounds_by(defs, obituary_of(world, int(e.id))) if c == "wounds" else "")
 
 
 ## 1.0: `_items`' words as one list with the serial comma ("12 dried berries, 3 iron, and 4 coin").
@@ -2523,6 +2552,13 @@ static func _trip_kind(d: Dictionary) -> String:
 	return preload("res://sim/systems/trip.gd").kind_words(String(d.get("k", "")))
 
 
+## 1.2: a load-carrier in words, "handcart" or "sumpter pack" (none named: "handcart", as before).
+static func _carrier_word(defs, item: String) -> String:
+	if item == "" or not defs.has("items", item):
+		return "handcart"
+	return String(defs.get_def("items", item).get("label", "handcart")).to_lower()
+
+
 static func _items_or(defs, items) -> String:
 	return "nothing" if not (items is Dictionary) or items.is_empty() else _items(defs, items)
 
@@ -2557,6 +2593,8 @@ static func trip_outcome_words(outcome: String, k := "") -> String:
 		return "back from scouting the land beyond the gate"
 	if outcome == "hunted" and k in ["forage", "fish"]:   # 0.91: a foraging or fishing band's day out
 		return "the foraging is in" if k == "forage" else "the catch is in"
+	if outcome == "hunted" and k == "quarry":   # 1.2: a work party home laden (sim/systems/parties.gd)
+		return "home laden"
 	return {"raided": "they came away with goods", "beaten_off": "driven off, nothing taken", "nothing_there": "nothing there to take",
 			"traded": "goods traded", "traded_far": "back from beyond the gate with what was traded", "turned_back": "turned back at the gate", "at_gate": "at the gate, the land beyond a walk on",
 			"hunted": "the hunt is in", "explored": "the place seen", "quiet": "nobody about", "beaten": "the band beaten",

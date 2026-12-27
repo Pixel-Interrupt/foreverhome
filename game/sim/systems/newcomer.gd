@@ -125,6 +125,8 @@ static func _dress_as_chosen(world, defs, e, pc: Dictionary) -> void:
 		look["hair"] = hair.left(32)
 	if pc.has("skin") and (pc.skin is int or pc.skin is float):
 		look["skin"] = clampi(int(pc.skin), 0, 31)   # 0.99: the tones too (World._apply_pc_opts the same)
+		if (pc.get("skin_over", 0) is int or pc.get("skin_over", 0) is float) and int(pc.get("skin_over", 0)) == 1:   # 1.2.1 (skin_all_peoples)
+			look["skin_over"] = 1
 	var eyes := String(pc.get("eyes", ""))   # 0.99 (npe_eye_colour)
 	if eyes != "":
 		look["eyes"] = eyes.left(16)

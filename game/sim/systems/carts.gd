@@ -2,7 +2,7 @@ extends RefCounted
 ## 0.65: the household's handcart (playtest: "make sure handcarts are craftable and that villagers
 ## use them when moving crops, stone, poles, etc if they need to").
 ##
-## The cart is the item with a `carry_mult` (the handcart: four times the carry, half pace full:
+## The cart is the item with the best `carry_mult` (the handcart: four times the carry, half pace full:
 ## Inventory.carry_limit, pace_mult). A household that hauls a lot wants one, and one is enough:
 ##  - the want (`want`, Priorities' "cart" {u, kind, kg}): no cart in a store at home or in a
 ##    villager's pack, and the hauling before it (a plan's materials still to bring, the
@@ -64,10 +64,12 @@ static func _ix(defs) -> void:
 	_heavy = {}
 	var ids: Array = defs.ids("items").duplicate()
 	ids.sort()
-	for id in ids:
-		if float(defs.get_def("items", id).get("carry_mult", 1.0)) > 1.0:
+	var best := 1.0
+	for id in ids:   # 1.2: the one that carries most (the handcart, not the sumpter pack: a pack is a traveller's, TripKit)
+		var m := float(defs.get_def("items", id).get("carry_mult", 1.0))
+		if m > best:
+			best = m
 			_item = String(id)
-			break
 	if _item == "":
 		return
 	var pids: Array = defs.ids("processes").duplicate()
@@ -815,7 +817,7 @@ static func player_minute(world, defs) -> void:
 		if not pc.ai[DROPPED].has("told"):
 			pc.ai[DROPPED]["told"] = 1
 			var b: String = Places.bearing(Rect2i(pc.pos, Vector2i.ONE), at)
-			world.record("dropped_where", [pc.id], {"x": at.x, "y": at.y, "d": maxi(absi(at.x - pc.pos.x), absi(at.y - pc.pos.y)), "way": b, "cart": int(_has_cart(defs, pc.ai[DROPPED].get("items", {})))}, false)
+			world.record("dropped_where", [pc.id], {"x": at.x, "y": at.y, "d": maxi(absi(at.x - pc.pos.x), absi(at.y - pc.pos.y)), "way": b, "cart": int(_has_cart(defs, pc.ai[DROPPED].get("items", {}))), "c": carrier_of(defs, pc.ai[DROPPED].get("items", {}))}, false)
 		return
 	var took := {}
 	for row in _still_there(defs, pc, s):
@@ -835,3 +837,15 @@ static func _has_cart(defs, items: Dictionary) -> bool:
 		if float(defs.get_def("items", String(k)).get("carry_mult", 1.0)) > 1.0:
 			return true
 	return false
+
+
+## 1.2: the load-carrier among `items` ({item: n}) with the best `carry_mult` ("handcart", "sumpter_pack"), or "".
+static func carrier_of(defs, items: Dictionary) -> String:
+	var best := ""
+	var m := 1.0
+	for k in items:
+		var c := float(defs.get_def("items", String(k)).get("carry_mult", 1.0))
+		if c > m or (c == m and c > 1.0 and String(k) < best):
+			m = c
+			best = String(k)
+	return best

@@ -93,7 +93,7 @@
         "weapon"
       ],
       "weight": 2,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.008,
       "notes": "An iron head on a pole. At work it fells timber, bringing poles and firewood in one go. In a fight: d10, both hands, and it cleaves: each blow carries on into a second foe within reach, for half.",
       "icon": "W_Axe001",
       "weapon": {
@@ -115,7 +115,7 @@
         "weapon"
       ],
       "weight": 0.3,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.008,
       "weapon": {
         "kind": "melee",
         "damage": "d6",
@@ -134,7 +134,7 @@
         "weapon"
       ],
       "weight": 3,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.01,
       "weapon": {
         "kind": "melee",
         "damage": "d10",
@@ -155,6 +155,36 @@
       "armour": 1,
       "notes": "A bowl of hammered iron worn on the head: a point of armour on top of the rest. No warmth in it: iron is cold.",
       "icon": "C_Elm01"
+    },
+    {
+      "id": "steel",
+      "label": "Steel", "mass": true,
+      "tags": ["material", "metal"],
+      "weight": 2,
+      "stack": 10,
+      "notes": "Iron worked hard with charcoal in a hot forge until it takes an edge and holds it. Only a master smith makes it: the best tools and blades there are.",
+      "icon": "FH_steel"
+    },
+    {
+      "id": "steel_axe", "look": {"layer": "hand", "shape": "axe", "colour": "#b9c3cc"}, "label": "Steel axe",
+      "tags": ["tool", "weapon"],
+      "weight": 2,
+      "stack": 1, "breaks_in_use": 0.0027,
+      "notes": "A steel head on a pole: it fells timber quicker than iron and outlasts it. In a fight: d10, both hands, and it cleaves, harder than an iron axe.",
+      "icon": "FH_steel_axe",
+      "weapon": {"kind": "melee", "damage": "d10", "range": 1, "hands": 2, "bonus": 2, "traits": ["cleave"]}
+    },
+    {
+      "id": "steel_knife",
+      "look": {"layer": "hand", "shape": "knife", "colour": "#b9c3cc"},
+      "label": "Steel knife", "plural": "Steel knives",
+      "tags": ["tool", "weapon"],
+      "weight": 0.3,
+      "stack": 1, "breaks_in_use": 0.0027,
+      "weapon": {"kind": "melee", "damage": "d6", "range": 1, "bonus": 1},
+      "dressing": 0.5,
+      "notes": "A hand's length of steel: it dresses game and cuts thatch, and outlasts an iron knife. In a fight: d6, one hand, and keener than iron.",
+      "icon": "FH_steel_knife"
     }
   ]
 }

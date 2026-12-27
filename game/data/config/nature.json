@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "nature": {
-    "notes": "0.54.2: the player's nature, earned (sim/systems/nature.gd). The player, head of his village on 0.54.0, read 'you, who head it, are lazy and timid': the player's two traits had been hashed from their id. Now the player starts with none and earns them: each deed below adds points to a trait (ai.trait_marks, hundredths of a point). A trait is held once its points reach `hold` and beat its opposite's by `margin`; held, it stays while it keeps `keep` and its opposite doesn't overtake it. At most `max_held`, the strongest (a held one counts `stick` more, so two close ones don't trade places daily). Points fade `decay_season` a season (so who you are now counts most) and stop at `cap`. On the Character sheet from `forming` points as 'leaning bold', below that 'a little'.",
+    "notes": "0.54.2: the player's nature, earned (sim/systems/nature.gd). The player, head of their village on 0.54.0, read 'you, who head it, are lazy and timid': the player's two traits had been hashed from their id. Now the player starts with none and earns them: each deed below adds points to a trait (ai.trait_marks, hundredths of a point). A trait is held once its points reach `hold` and beat its opposite's by `margin`; held, it stays while it keeps `keep` and its opposite doesn't overtake it. At most `max_held`, the strongest (a held one counts `stick` more, so two close ones don't trade places daily). Points fade `decay_season` a season (so who you are now counts most) and stop at `cap`. On the Character sheet from `forming` points as 'leaning bold', below that 'a little'.",
     "hold": 15,
     "keep": 10,
     "margin": 5,

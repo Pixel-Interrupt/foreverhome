@@ -661,6 +661,11 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 		"ask_join":   # 0.67: ask someone beside you to join your band (their answer: event trip_asked)
 			var jt = world.entities.get(int(cmd.get("of", -1))) if _is_num(cmd.get("of", -1)) else null
 			return Lazy.l("res://sim/systems/trip.gd").ask(world, defs, pc, jt)
+		"join_party":   # 1.2 (work_parties): join the work party of someone beside you (systems/parties.gd)
+			var jp = world.entities.get(int(cmd.get("of", -1))) if _is_num(cmd.get("of", -1)) else null
+			if jp == null or not jp.alive:
+				return "Nobody there."
+			return Lazy.l("res://sim/systems/parties.gd").join(world, defs, pc, jp)
 		"trip_drop":   # 0.67: let someone of your band go, before setting out
 			var dt = world.entities.get(int(cmd.get("of", -1))) if _is_num(cmd.get("of", -1)) else null
 			return Lazy.l("res://sim/systems/trip.gd").drop(world, defs, pc, dt)

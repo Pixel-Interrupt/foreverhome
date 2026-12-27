@@ -250,7 +250,7 @@ static func _smith_needs(world, defs, pid: String, members: Array, area: Rect2i,
 		return
 	for x in Lazy.l("res://sim/systems/tools.gd").wants(world, defs, pid, members):
 		if String(x.kind) == "missing":
-			out.append({"kind": "smith", "task": "forge", "goods": "tool", "fam": String(x.fam.id), "items": Array(x.fam.order).map(func(i): return String(i)),
+			out.append({"kind": "smith", "task": "forge", "goods": "tool", "fam": Lazy.l("res://sim/systems/tools.gd").plain_head(x.fam), "items": Array(x.fam.order).map(func(i): return String(i)),
 					"want": 1, "u": float(x.u)})
 			return
 

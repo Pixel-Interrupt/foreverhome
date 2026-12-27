@@ -193,6 +193,9 @@ static func casters_against(world, defs, place: String) -> Dictionary:
 static func away_head(world, defs, place: String, e):
 	if e == null or not world.place_ids.has(place):
 		return null
+	var lh = land_away_head(world, place)   # 1.2 (head_kept_away): the head away on another land, someone standing in
+	if lh != null and decider(world, defs, place) == e:
+		return lh
 	var pe = place_entity(world, place)
 	if pe == null or not pe.ai.has("stand_in") or decider(world, defs, place) != e:
 		return null
@@ -208,6 +211,23 @@ static func setting_refusal(world, defs, place: String, e, what: String) -> Stri
 	if h == null:
 		return ""
 	return "%s waits for %s to come back: %s standing in." % [what, h.name, "you're only" if e.id == world.pc else "%s is only" % e.name]
+
+
+## 1.2 (head_kept_away; the designer's world: "the catch-up on coming back handed Isolation to Mabel (the
+## longest settled), who sent a war party and died, and Hulda kept it"): the place's head when they are
+## away on another land (Atlas.is_stub: not dead, their home bond kept), else null. While they are,
+## the longest settled stands in (decider), changing no setting and sending no war party (away_head,
+## Forays.weigh), and the head is theirs again the moment they come back: `ai.head` is never written.
+static func land_away_head(world, place: String):
+	if String(world.cell) == "":
+		return null
+	var pe = place_entity(world, place)
+	if pe == null:
+		return null
+	var h = world.entities.get(int(pe.ai.get("head", -1)))
+	if h == null or h.alive or not Lazy.l("res://sim/systems/atlas.gd").is_stub(h) or Places.home_id(world, h) != place:
+		return null
+	return h
 
 
 static func decider(world, defs, place: String, _depth := 0):
@@ -226,6 +246,8 @@ static func decider(world, defs, place: String, _depth := 0):
 		grown = people
 	var pe = place_entity(world, place)
 	var head = world.entities.get(int(pe.ai.get("head", -1))) if pe != null else null
+	if head != null and not head.alive and land_away_head(world, place) == head:   # 1.2 (head_kept_away): away on another land, not dead: the longest settled stands in
+		return _longest(world, place, grown, null)
 	if head == null or not head in people:   # (a head stays head while they live there; a founder heads it at any age)
 		var dead = head if head != null and not head.alive else null
 		head = _founder(world, place, pe)
@@ -742,20 +764,27 @@ static func clash(world, defs, place: String, raiders: Array, opts := {}) -> Dic
 	for r in raiders:
 		if world.rng.randf() < float(c.raid_death) * (1.0 - x) * (1.4 if out.held else 0.6):
 			r["dead"] = true
+			r["by"] = "%s's defenders" % Places.mid(world, place)   # 1.2 (wounds_by): for the raider's obituary (the caller's Needs.die)
 			out.raid_dead += 1
+	var blows := int(c.get("blows", 0))   # 1.2 (tools_wear): the fight wears the arms of those who stood in it
+	if blows > 0:
+		var T = Lazy.l("res://sim/systems/tools.gd")
+		for v in standing:
+			T.wear_in_fight(world, defs, v, blows)
+		for r in raiders:
+			if r.get("e") != null and not r.get("dead", false):
+				T.wear_in_fight(world, defs, r.e, blows)
 	for id in out.def_hurt:
 		var e = world.entities[id]
 		var inj: String = Injuries.random_new(world, defs, e)
 		if inj != "":
 			Injuries.inflict(world, defs, e, inj)
 		e.hp = mini(int(e.hp), 1)
-	var by := String(opts.get("by", ""))
+	var by := String(opts.get("by_words", opts.get("by", "")))   # 1.2: `by_words` when the name alone reads badly ("a war party from Isolation")
 	for id in out.def_dead:
 		var e = world.entities[id]
 		Lazy.l("res://sim/systems/combat.gd").leave_combat(world, e)
-		Needs.die(world, defs, e, "wounds")
-		if not world.obituaries.is_empty() and int(world.obituaries[-1].get("id", -1)) == int(e.id) and by != "":
-			world.obituaries[-1]["by_name"] = by
+		Needs.die(world, defs, e, "wounds", by)
 	_record(world, place, raiders, out, opts, ds.size() + sent.size())
 	return out
 

@@ -116,9 +116,17 @@ func _run_min(w: World, minutes: int, until := Callable(), also := []) -> bool:
 		Sim.run(w, defs, 60)
 		_keep_well(w, [pc] + also)
 		pc.hp = pc.hp_max
+		_home_together(w)
 		if until.is_valid() and until.call():
 			return true
 	return false
+
+
+## 1.2 (band_disband_told): a band with the player in it asks what next when its errand is done
+## (systems/trip_end.gd); these scenarios take it home together, as it ended before.
+func _home_together(w: World) -> void:
+	if String(w.pc_entity().ai.get("petition", {}).get("kind", "")) == "trip_end":
+		Commands.apply(w, defs, {"type": "petition", "choice": "home"})
 
 
 func _problems(w: World) -> String:
@@ -808,7 +816,7 @@ func a_hunt() -> String:
 		return "setting out should work"
 	var t := Trip.state(_band(w))
 	var to := Vector2i(int(t.x), int(t.y))
-	var ok := _walk(w, to, 400, func(): return not _over(w).is_empty(), hunters)
+	var ok := _walk(w, to, 400 + (Trip.HUNT_HOURS - 4) * 60, func(): return not _over(w).is_empty(), hunters)   # (1.2: a stay of 8 hours, was 4)
 	if not ok:
 		return "the hunt should come to an end (stage %s)" % [Trip.state(_band(w)).get("stage", "?") if _band(w) != null else "-"]
 	var over := _over(w)

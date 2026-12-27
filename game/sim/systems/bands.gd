@@ -421,6 +421,7 @@ static func day(world, defs) -> void:
 	Lazy.l("res://sim/systems/tend.gd").day(world, defs)   # 0.92: a healer goes to a village whose sick nobody sees to
 	Lazy.l("res://sim/systems/seek.gd").day(world, defs)   # 0.96: seeking bands' days at their teachers' villages; a village in need sends a seeker
 	Lazy.l("res://sim/systems/prospect.gd").day(world, defs)   # 0.96: a village wanting ore sends a prospector to a tale of it
+	Lazy.l("res://sim/systems/parties.gd").npc_day(world, defs)   # 1.2 (work_parties): a smithing village short of stone or ore sends a work party
 	Lazy.l("res://sim/systems/mint.gd").day(world, defs)   # 0.97: a village's head who knows the mint works toward coin, rarely
 	Lazy.l("res://sim/systems/expel.gd").day(world, defs)   # 0.97: a head sends away one most of the village dislikes, rarely
 
@@ -615,6 +616,25 @@ static func spend(world, defs, g, people: Array) -> Dictionary:
 		var n: int = mini(ceili(short / float(best_food.nutrition)), budget / price)
 		if n > 0:
 			budget -= _buy(world, defs, people, coin, String(best_food.item), n, price, bought)
+	# 1.2 (tools_wear; the coordinator: "bands want arms too"): an unarmed member buys first from a
+	# smiths' village in reach with arms to spare, coin into its stores (it goes to market with it);
+	# the far places' market after, for whoever is still unarmed
+	for e in people:
+		if budget <= 0:
+			break
+		if not Needs.carried_weapon(defs, e, "melee").is_empty():
+			continue
+		var vw := _village_weapon(world, defs, g)
+		if vw.is_empty() or int(vw.price) > budget:
+			break
+		var t := Inventory.take(e.inventory, coin, int(vw.price))
+		if int(t.qty) < int(vw.price):
+			Inventory.add(e.inventory, coin, int(t.qty))
+			continue
+		Inventory.add(vw.store.storage, coin, int(vw.price))
+		Inventory.move(vw.store.storage, e.inventory, String(vw.item), 1, Inventory.BEST)
+		budget -= int(vw.price)
+		bought[String(vw.item)] = int(bought.get(String(vw.item), 0)) + 1
 	var weapon = _best(defs, market, "weapon")
 	if not weapon.is_empty():
 		for e in people:
@@ -626,6 +646,45 @@ static func spend(world, defs, g, people: Array) -> Dictionary:
 	if not bought.is_empty():
 		world.record("band_bought", [g.id], {"name": g.name, "items": bought})
 	return bought
+
+
+## 1.2: the nearest village within a round's reach of `g`'s camp with a melee weapon in its stores beyond
+## one a head (Rounds' "arms" spare): {item (its cheapest such), price (its worth to the village in
+## whole coin), store} or {}. Never the player's home (they sell by hand).
+static func _village_weapon(world, defs, g) -> Dictionary:
+	var R = Lazy.l("res://sim/systems/rounds.gd")
+	var Trade = Lazy.l(TRADE)
+	var cr: Rect2i = Groups.camp_rect(g)
+	var c := Vector2(cr.get_center()) if cr.size != Vector2i.ZERO else Vector2(-1e6, -1e6)
+	var pc = world.pc_entity()
+	var pc_home := Places.home_id(world, pc) if pc != null else ""
+	var cw: float = maxf(0.01, Trade.base_worth(defs, Lazy.l(FAR)._coin(defs)))
+	var best := {}
+	var bd := INF
+	for pl in world.map.places:
+		var pid := String(pl.id)
+		if pid == pc_home or not world.place_ids.has(pid):
+			continue
+		var area: Rect2i = Places.area(world, pid)
+		var d: float = Vector2(area.get_center()).distance_to(c)
+		if d > R.REACH or d >= bd:
+			continue
+		var folk: Array = Places.members(world, pid)
+		if folk.is_empty() or R.spare_of(world, defs, pid, {"k": "arms"}) < 1.0:
+			continue
+		var pick := {}
+		for st in Places.stores(world, defs, area):
+			for x in st.storage:
+				var wd: Dictionary = defs.get_def("items", String(x.item)).get("weapon", NONE)
+				if wd.is_empty() or String(wd.get("kind", "melee")) != "melee":
+					continue
+				var price: int = maxi(1, ceili(float(Trade.value(world, defs, folk[0], String(x.item))) / cw))
+				if pick.is_empty() or price < int(pick.price):
+					pick = {"item": String(x.item), "price": price, "store": st}
+		if not pick.is_empty():
+			best = pick
+			bd = d
+	return best
 
 
 ## What the far places make, each at the dearest price among those who make it (one market, by day):
@@ -915,7 +974,7 @@ static func raid_now(world, defs, g, place: String, refused := false) -> Diction
 		res = Trouble.clash(world, defs, place, rows, {"warned": warned, "by": String(g.name)})
 		for r in rows:
 			if r.has("dead"):
-				Needs.die(world, defs, r.e, "wounds")
+				Needs.die(world, defs, r.e, "wounds", String(r.get("by", "")))
 	elif warned and world.rng.randf() < float(defs.config.trouble.watch.catch):
 		world.record("raid_foiled", [people[0].id], {"place": place})
 		res = {"held": true}

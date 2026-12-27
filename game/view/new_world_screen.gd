@@ -38,6 +38,7 @@ const Keyboard := preload("res://view/keyboard.gd")   # 0.64: the keyboard's hei
 const Rows := preload("res://view/rows.gd")   # 0.70: a village card's chips
 const Pictures := preload("res://view/pictures.gd")
 const StartCards := preload("res://sim/systems/start_cards.gd")   # 0.70: what each village is like
+const NewLand := preload("res://sim/systems/new_land.gd")   # 1.2.1: the lands a new character may begin on
 const Bent := preload("res://sim/systems/bent.gd")
 const Atlas := preload("res://sim/systems/atlas.gd")   # 0.79: the world is many maps: which one you begin on
 const WorldGrid := preload("res://view/world_grid.gd")
@@ -49,7 +50,8 @@ const Lands := preload("res://sim/systems/lands.gd")   # 0.99: the start land's 
 
 const PAGES := ["world", "you", "look", "aim", "god", "ready"]
 const CHARACTER_PAGES := ["you", "look", "aim", "god", "ready"]   # 0.94: a new character in a world already made
-const TITLES := {"world": "The world", "you": "Who you are", "look": "How you look", "aim": "What you live for", "god": "Your god", "ready": "Ready"}
+const WHERE_PAGES := ["where", "you", "look", "aim", "god", "ready"]   # 1.2.1 (new_land_world_grid): ...picking where first
+const TITLES := {"where": "Where in the world", "world": "The world", "you": "Who you are", "look": "How you look", "aim": "What you live for", "god": "Your god", "ready": "Ready"}
 const TAP_SLOP := 14.0        # a press that moves further than this is a scroll, not a choice
 const PREVIEW_SCALE := 7
 const CANCEL_ARMED_MS := 4000
@@ -64,6 +66,7 @@ var can_cancel := false
 ## main {pc} alone. The same pages, the same choices, the same rules as the first character's.
 var character := false
 var taken: Array = []           # (character mode) the living's names, lower case
+var game_world = null           # 1.2.1 (character mode): the world they begin in, for the "where" page
 var pages: Array = PAGES
 var page := 0
 var choice := {}              # seed, seed_text, village_name, start_place, name, people, tunic, cut, shade, skin, aim, aim_skill
@@ -112,12 +115,13 @@ var _cards_made := {}
 var _card_parent: Control = null
 
 
-func build(insets: Vector2, p_defs, p_can_cancel := false, p_character := false, p_taken := []) -> void:
+func build(insets: Vector2, p_defs, p_can_cancel := false, p_character := false, p_taken := [], p_world = null, p_choice := {}) -> void:
 	defs = p_defs
 	can_cancel = p_can_cancel
 	character = p_character
 	taken = p_taken
-	pages = CHARACTER_PAGES if character else PAGES
+	game_world = p_world if character else null
+	pages = (WHERE_PAGES if game_world != null else CHARACTER_PAGES) if character else PAGES
 	rng.randomize()
 	_base_insets = insets
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -179,6 +183,8 @@ func build(insets: Vector2, p_defs, p_can_cancel := false, p_character := false,
 	nav.add_child(_next)
 	box.add_child(nav)
 	_defaults()
+	if not p_choice.is_empty():   # 1.2.1: back from a new land's picker, the pages as they were left
+		choice = p_choice.duplicate(true)
 	show_page(0)
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.25)
@@ -191,6 +197,9 @@ func _defaults() -> void:
 		choice = {"people": Peoples.default_id(defs), "tunic": String(TileArt.FOLK_PLAYER.tunic), "cut": TileArt.PLAYER_HAIR.get_slice(":", 0),
 			"shade": TileArt.PLAYER_HAIR.get_slice(":", 1), "skin": _default_skin(), "eyes": TileArt.PLAYER_EYE, "aim": "", "aim_skill": "", "god": ""}
 		choice["name"] = suggest_name()
+		if game_world != null:   # 1.2.1: the land they are on, and its likeliest village
+			choice["cell"] = String(game_world.cell)
+			choice["start_place"] = _where_default()
 		return
 	var s := rng.randi()
 	choice = {"seed": s, "seed_text": str(s), "cell": default_cell(s), "start_place": _default_start(), "people": Peoples.default_id(defs),
@@ -203,7 +212,11 @@ func _defaults() -> void:
 ## World.found's opts, from what is chosen (character mode: {pc} alone).
 func opts() -> Dictionary:
 	var pc := {"name": World.clean_name(String(choice.name)), "people": String(choice.people), "colour": "#" + String(choice.tunic),
-		"hair": "%s:%s" % [choice.cut, choice.shade], "skin": int(choice.skin)}
+		"hair": "%s:%s" % [choice.cut, choice.shade]}
+	_skin_into(pc)
+	if game_world != null:   # 1.2.1: where they begin (a village id on the land they're on, else "name:<village>")
+		pc["cell"] = String(choice.get("cell", game_world.cell))
+		pc["start_place"] = String(choice.get("start_place", ""))
 	if String(choice.get("eyes", "")) != "":   # 0.99 (npe_eye_colour)
 		pc["eyes"] = String(choice.eyes)
 	if String(choice.aim) != "":
@@ -241,8 +254,9 @@ func world_atlas() -> Dictionary:
 
 
 ## The look as the entity will carry it (`ai.look`), for the live figure.
-func look() -> Dictionary:
-	var lk := {"tunic": String(choice.tunic), "hair": "%s:%s" % [choice.cut, choice.shade], "skin": int(choice.skin)}
+func look(skin := SKIN_CHOSEN) -> Dictionary:
+	var lk := {"tunic": String(choice.tunic), "hair": "%s:%s" % [choice.cut, choice.shade]}
+	_skin_into(lk, skin)
 	if String(choice.get("eyes", "")) != "":
 		lk["eyes"] = String(choice.eyes)
 	return lk
@@ -453,6 +467,23 @@ func _default_start() -> String:
 	return String(meta.places[0].id) if not meta.get("places", []).is_empty() else ""
 
 
+## 1.2.1 (skin_all_peoples; the designer: "it only works for humans. Add all options to all races"):
+## the skin into a look or World.found's pc. `OWN_SKIN` (a people with its own skin: theirs, the
+## default) writes none; any other choice for such a people writes `skin_over` 1 with it, so the
+## pick is drawn instead of the people's (a look without it, every character made before, keeps
+## the people's skin as it always did). `skin` other than SKIN_CHOSEN draws that one (the pictures).
+const OWN_SKIN := -1
+const SKIN_CHOSEN := -2
+
+func _skin_into(d: Dictionary, skin := SKIN_CHOSEN) -> void:
+	var k := int(choice.skin) if skin == SKIN_CHOSEN else skin
+	if _people_def().has("skin"):
+		if k < 0:
+			return
+		d["skin_over"] = 1
+	d["skin"] = maxi(k, 0) if k >= 0 else _default_skin()
+
+
 func _default_skin() -> int:
 	for i in TileArt.FOLK_BODIES.size():
 		if (TileArt.FOLK_BODIES[i] as Vector2i).y == (TileArt.FOLK_PLAYER.body as Vector2i).y:
@@ -542,6 +573,10 @@ func problem() -> String:
 				return "The world needs a seed: a number or any word."
 			if World.clean_name(String(choice.village_name)) == "":
 				return "Your village needs a name."
+		"where":
+			var why := where_refusal()
+			if why != "":
+				return why
 		"you":
 			var nm := World.clean_name(String(choice.name))
 			if nm == "":
@@ -644,7 +679,7 @@ func _nav() -> void:
 	_problem.add_theme_color_override("font_color", Palette.DANGER)
 	_problem.text = why
 	_next.disabled = why != "" or founding or _busy
-	_next.text = ("Where they begin" if character else "Begin") if page == pages.size() - 1 else "Next"
+	_next.text = ("Where they begin" if character and game_world == null else "Begin") if page == pages.size() - 1 else "Next"
 	if _busy:
 		_anim_step(0.0)
 	if page == pages.size() - 1:
@@ -664,6 +699,146 @@ func _nav() -> void:
 			_next.remove_theme_stylebox_override(st)
 		_next.remove_theme_color_override("font_color")
 		_next.remove_theme_color_override("font_hover_color")
+
+
+## 1.2.1 (new_land_world_grid; the designer: "for new characters, we should re-use the \"Where in the
+## world\" map picker, highlighting maps that have already been generated. Then the same \"Where you
+## start\" list of villages... Then when I click Next I get \"Who you are\""): a new character's first
+## page. No seed (the world is made once and kept). The world grid as a new world's, every land in its
+## ground, the lands already made at full colour and the rest washed pale; the live land blinks, home
+## is ringed. Then where they start: on the land they are on, its villages' cards (StartCards, as the
+## 0.70 picker); on any other land, the villages it is known to have (the atlas's word: their kind
+## and about how many; made, or woken and caught up, as they arrive), and the one picked is where they settle (main.gd:
+## `_open_new_land_picker`, by name; the picker only if it is gone). A land they can't begin on says why.
+func _page_where() -> void:
+	var w = game_world
+	_note("The world is made once and kept. Pick the land your new character begins on: the one you're on, or one your line has never lived on. The lands already made are drawn in full colour.")
+	world_pick = WorldGrid.new()
+	world_pick.pickable = true
+	world_pick.centred = false
+	world_pick.defs = defs
+	world_pick.show_all = true
+	world_pick.mark_start = true
+	world_pick.mark_made = true
+	world_pick.chosen = String(choice.cell)
+	world_pick.custom_minimum_size = Vector2(UI.px(220), 0)
+	world_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	world_pick.picked.connect(pick_where)
+	_body.add_child(world_pick)
+	world_pick.show_atlas(w.atlas, String(w.cell), Atlas.home_key(w))
+	var k := String(choice.cell)
+	var at := Atlas.cell_of(k)
+	var rows := Climate.rows_of(w.atlas)
+	var said := "%s: in the %s; %s." % [Atlas.map_name(w.atlas, k), OldMap.row_words(at.y, rows), OldMap.climate_words(at.y, rows)]
+	if k == String(w.cell):
+		said += " You are here."
+	elif Atlas.built(w.atlas, k):
+		said += " Your line has been here: it is caught up to now as you arrive."
+	else:
+		said += " Nobody of your line has been here: it is made as you arrive, a minute or two's wait, once."
+	_land_words = UI.label(said, 15, Palette.TEXT)
+	_land_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.add_child(_land_words)
+	_heading("Where you start")
+	_starts_box = VBoxContainer.new()
+	_starts_box.add_theme_constant_override("separation", 10)
+	_body.add_child(_starts_box)
+	_card_parent = _starts_box
+	var why := _land_refusal(k)
+	if why != "":
+		_starts_box.add_child(UI.label(why, 14, Palette.MUTED))
+	for st in where_starts():
+		var sid := String(st.id)
+		_card("start", sid, String(st.label), String(st.text), func():
+			choice.start_place = sid
+			_marks()
+			_nav(), st.chips)
+	_card_parent = null
+
+
+## A land tapped on the grid: picked, with its likeliest village.
+func pick_where(k: String) -> void:
+	if game_world == null or not game_world.atlas.get("maps", {}).has(k):
+		return
+	choice.cell = k
+	choice.start_place = _where_default()
+	show_page(page, true)
+
+
+## Why a new character can't begin on land `k`, or "": the land they're on is always open.
+func _land_refusal(k: String) -> String:
+	if game_world == null or k == String(game_world.cell):
+		return ""
+	return NewLand.refusal(game_world, k)
+
+
+## The where page's villages: [{id, label, text, chips, n}]. The land they're on: each start place's
+## card (as the 0.70 picker's rows). A land never lived on: its known villages, id "name:<name>".
+func where_starts() -> Array:
+	var out := []
+	if game_world == null:
+		return out
+	var k := String(choice.get("cell", game_world.cell))
+	if _land_refusal(k) != "":
+		return out
+	if k == String(game_world.cell):
+		for c in StartCards.cards(game_world, defs):
+			var lines := PackedStringArray()
+			var chips := [{"id": "belonging", "text": str(int(c.n))}]
+			if int(c.days) >= 0:
+				chips.append({"id": "food", "text": "%dd" % mini(999, int(c.days))})
+			chips.append({"icon": Pictures.of(defs, "item:tent"), "text": "tent"} if String(c.bed) == "tent" else {"id": "rest", "text": "bed"})
+			if bool(c.empty):
+				lines.append("Nobody lives here: it is yours to settle.")
+			elif not c.names.is_empty():
+				var more: int = int(c.n) - (c.names as Array).size()
+				lines.append("%s%s." % [Words.and_list(c.names), (" and %d more" % more) if more > 0 else ""])
+			if String(c.bent) != "":
+				lines.append(_cap(String(c.bent)) + ".")
+			if not c.dangers.is_empty():
+				lines.append("Dangers: " + Words.and_list(c.dangers) + ".")
+			out.append({"id": String(c.id), "label": String(c.name), "text": "\n".join(lines), "chips": chips, "n": int(c.n)})
+		return out
+	for v in game_world.atlas.get("maps", {}).get(k, {}).get("villages", []):
+		if int(v.get("gone", 0)) == 1 or String(v.get("name", "")) == "":
+			continue
+		var kind := String(v.get("kind", ""))
+		var n := int(v.get("people", 0))
+		var text := ("%s, about %d people." % [_cap(kind), n]) if kind != "" else ("About %d people." % n)
+		out.append({"id": "name:" + String(v.name), "label": String(v.name), "text": text + " What it has, and who lives there now, you'll see as you arrive.",
+			"chips": [{"id": "belonging", "text": str(n)}], "n": n})
+	return out
+
+
+## The village picked by default: the land's with the most people (the first on a tie).
+func _where_default() -> String:
+	var best := ""
+	var most := -1
+	for st in where_starts():
+		if int(st.n) > most:
+			most = int(st.n)
+			best = String(st.id)
+	return best
+
+
+## Why the where page can't be left yet, or "".
+func where_refusal() -> String:
+	var why := _land_refusal(String(choice.get("cell", "")))
+	if why != "":
+		return why
+	if not where_starts().any(func(st): return String(st.id) == String(choice.get("start_place", ""))):
+		return "Pick a village to start in."
+	return ""
+
+
+## The Ready page's line: "Brackenford, in Eastmoor."
+func where_words() -> String:
+	var sp := String(choice.get("start_place", ""))
+	var label := sp.trim_prefix("name:")
+	for st in where_starts():
+		if String(st.id) == sp:
+			label = String(st.label)
+	return "%s, in %s." % [label, Atlas.map_name(game_world.atlas, String(choice.cell))]
 
 
 func _page_world() -> void:
@@ -923,6 +1098,10 @@ func _page_you() -> void:
 			choice.people = pid
 			if was != pid:
 				choice.shade = _shades()[0][0] if not _shade_ok() else choice.shade
+				if _people_def().has("skin"):   # 1.2.1: a people with its own skin begins with it
+					choice.skin = OWN_SKIN
+				elif int(choice.skin) < 0:
+					choice.skin = _default_skin()
 			_marks()
 			_redraw_figure()
 			_nav())
@@ -968,16 +1147,20 @@ func _page_look() -> void:
 			_marks()
 			_redraw_figure()
 			_redraw_pictures()))
-	if not _people_def().has("skin"):   # a people's own skin (an elf's, an orc's) is theirs
-		_heading("Skin")
-		var skins := _flow()
-		for i in TileArt.skin_count():   # 0.99 (npe_skin_colour): the sheet's three, then greys, purples, greens, and blues
-			var k := i
-			skins.add_child(_picture("skin", str(k), "", func(): return _figure({"skin": k}), func():
-				choice.skin = k
-				_marks()
-				_redraw_figure()
-				_redraw_pictures()))
+	# 1.2.1 (skin_all_peoples): every people may choose; one with its own skin (an elf's, an orc's)
+	# has it first, as the default
+	_heading("Skin")
+	var skins := _flow()
+	var firsts := [OWN_SKIN] if _people_def().has("skin") else []
+	for i in TileArt.skin_count():   # 0.99 (npe_skin_colour): the sheet's three, then greys, purples, greens, and blues
+		firsts.append(i)
+	for i in firsts:
+		var k: int = i
+		skins.add_child(_picture("skin", str(k), "", func(): return _figure({"skin": k}), func():
+			choice.skin = k
+			_marks()
+			_redraw_figure()
+			_redraw_pictures()))
 
 
 func _page_aim() -> void:
@@ -1100,6 +1283,8 @@ func _page_ready() -> void:
 		var vname := World.clean_name(String(choice.village_name))
 		var world_words := ("%s. Your village: %s." % [seed_words, vname]) if bool(start.get("unnamed", false)) or start.is_empty() else ("%s. %s, starting at %s." % [seed_words, vname, at])   # 0.97: the place you start in, by its name
 		_card("goto", "world", "The world", world_words, func(): show_page(pages.find("world")))
+	if game_world != null:   # 1.2.1
+		_card("goto", "where", "Where they begin", where_words(), func(): show_page(pages.find("where")))
 	_card("goto", "you", World.clean_name(String(choice.name)), "%s." % _cap(String(people.get("one", "someone"))), func(): show_page(pages.find("you")))
 	var cut_words := ""
 	for c in TileArt.PLAYER_CUTS:
@@ -1213,10 +1398,12 @@ func _swatch(group: String, value: String, colour: Color, act: Callable) -> Cont
 
 
 ## A little figure to choose by (a hair cut, a shade, a skin), redrawn as the rest changes.
+const LABEL_H := 36   # 1.2.1: room for two lines of a picture's words
+
 func _picture(group: String, value: String, words: String, draw: Callable, act: Callable) -> Control:
 	var p := Panel.new()
 	p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	p.custom_minimum_size = Vector2(64, 64 + (18 if words != "" else 0))
+	p.custom_minimum_size = Vector2(64, 64 + (LABEL_H if words != "" else 0))
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	p.set_meta("fill", Palette.PANEL_HI)
 	var tr := TextureRect.new()
@@ -1231,11 +1418,15 @@ func _picture(group: String, value: String, words: String, draw: Callable, act: 
 	tr.add_to_group("nw_picture")
 	p.add_child(tr)
 	if words != "":
+		# 1.2.1 (hair_label_fits; the designer: "\"Dark brown\" text in hair colour picker runs off the
+		# edge of the cell"): the words wrap onto a second line inside the cell, never past its edge
 		var l := UI.label(words, 11, Palette.TEXT)
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.position = Vector2(0, 58)
-		l.size = Vector2(64, 18)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		l.position = Vector2(0, 56)
+		l.size = Vector2(64, LABEL_H)
+		l.custom_minimum_size = Vector2(64, 0)
 		l.clip_text = true
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(l)
@@ -1266,9 +1457,10 @@ func _figure_row() -> void:
 
 
 func _figure(over := {}) -> Texture2D:
-	var lk := look()
+	var lk := look(int(over.skin) if over.has("skin") else SKIN_CHOSEN)
 	for k in over:
-		lk[k] = over[k]
+		if k != "skin":
+			lk[k] = over[k]
 	return TileArt.player(_people_def(), lk)
 
 

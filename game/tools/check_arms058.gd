@@ -396,8 +396,8 @@ func only_writing_teaches_it() -> String:
 		return "carve_staff offered without the lore"
 	_magic(w, pc, ["firebolt"])
 	why = Commands.apply(w, defs, {"type": "read", "item": "staff_writing"})
-	if why != "" or not Casting.knows(pc, "staffcraft") or Inventory.count(pc.inventory, "staff_writing") != 1:
-		return "read with magic: the lore, the writing kept (%s)" % why
+	if why != "" or not Casting.knows(pc, "staffcraft") or Inventory.count(pc.inventory, "staff_writing") != 0:
+		return "read with magic: the lore, the writing used up (1.2) (%s)" % why
 	var chk: Dictionary = Work.check(w, defs, pc, "carve_staff")
 	if String(chk.why).contains("doesn't know"):
 		return "the lore known, carve_staff still wants it: %s" % chk.why

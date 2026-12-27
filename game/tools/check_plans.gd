@@ -100,7 +100,7 @@ func orrin_teaches_a_plan() -> String:
 		return "Orrin knows the map's plans: %s" % [Plans.known(orrin)]
 	if Plans.knows(pc, "well"):
 		return "the player starts without them"
-	if Plans.teachable(orrin, pc) != ["armoury", "forge", "quarry", "stone_house", "training_yard", "well"]:   # 0.46: and the forge (a learned plan now); 0.52: the training yard; 0.54: the quarry works; 0.58: the armoury
+	if Plans.teachable(orrin, pc) != ["armoury", "forge", "quarry", "smelter", "stone_house", "training_yard", "well"]:   # 0.46: and the forge (a learned plan now); 0.52: the training yard; 0.54: the quarry works; 0.58: the armoury; 1.2: the smelter
 		return "what he could teach: %s" % [Plans.teachable(orrin, pc)]
 	var learned := false
 	for i in 20:
@@ -152,8 +152,8 @@ func read_a_written_plan() -> String:
 		return "a carried written plan can be read: %s" % [Plans.readable(w, defs, pc)]
 	if Commands.apply(w, defs, {"type": "read", "item": "written_plan_stone_house"}) != "":
 		return "reading works"
-	if not Plans.knows(pc, "stone_house") or Inventory.count(pc.inventory, "written_plan_stone_house") != 1:
-		return "read, the plan is known and the writing kept"
+	if not Plans.knows(pc, "stone_house") or Inventory.count(pc.inventory, "written_plan_stone_house") != 0:
+		return "read, the plan is known and the writing used up (1.2)"
 	if not Plans.readable(w, defs, pc).is_empty():
 		return "nothing more to read in it"
 	return _problems(w)

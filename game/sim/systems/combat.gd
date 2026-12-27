@@ -2674,6 +2674,7 @@ static func attack(world, defs, attacker, target, riposte := false) -> Dictionar
 	_riposting = riposte
 	var out := _strike(world, defs, attacker, target, rolled, method, weapon, false, edge)
 	_riposting = false
+	_weapon_wear(world, defs, attacker, weapon)   # 1.2 (tools_wear): a blow landed wears the weapon
 	if coated and int(out.damage) > 0:
 		Poison.struck(world, defs, attacker, target)
 	if attacker.kind == "person":
@@ -2769,6 +2770,18 @@ static func _shield_wear(world, defs, e, item: String) -> void:
 	Inventory.take(e.inventory, item, 1)
 	world.ledger_change(item, -1)
 	world.record("tool_broke", [e.id], {"item": item, "process": "", "shot": 1})
+
+
+## 1.2 (tools_wear; the designer: "weapons wear out: stone soonest, then iron, steel last"): a blow
+## landed wears the weapon in hand, as a round wears a tool (Tools.wear: its `breaks_in_use`, one draw,
+## only for a weapon that wears; event `tool_broke`, the player's a red toast). Not in the Arena (a
+## sandbox: its fights are tuning, not wear), and never a spell.
+static func _weapon_wear(world, defs, e, weapon: Dictionary) -> void:
+	if e.kind != "person" or not world.arena.is_empty() or String(weapon.get("kind", "")) == "magic":
+		return
+	var held := String(Arms.hand(defs, e, String(weapon.get("kind", "melee"))).get("item", ""))
+	if held != "":
+		Lazy.l("res://sim/systems/tools.gd").wear(world, defs, e, held)
 
 
 ## The armour someone has against a blow now: worn by slot, and a shield while the method

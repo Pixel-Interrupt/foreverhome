@@ -101,3 +101,89 @@ static func find(world, defs, pc, kind: String) -> Array:
 			var db: int = 1 << 30 if b.at == null else maxi(absi(b.at.x - pc.pos.x), absi(b.at.y - pc.pos.y))
 			return da < db if da != db else int(a.id) < int(b.id))
 	return out.slice(0, MOST)
+
+
+# --- 1.2: Trading, finding goods ---------------------------------------------------------------
+
+## 1.2 (trading_search; the designer: "News, Traders: renamed Trading, with a way to search or filter for
+## particular goods: 'if I need linen (which I do) where can I find it, and where is it cheap'"). The
+## goods whose name holds `query`, in the stores of the villages the household has word of (not home:
+## those are yours) and in the packs of the traders `find` lists. Each {item, place (its label), where
+## ("at the hermitage", "on the road"), qty,
+## price (coin each to the people there: Trade.value over Trade.coin_worth, as the Prices tab does), at,
+## trader (an id, or -1)}; an item's places cheapest first, the items by their cheapest, at most
+## GOODS_ITEMS items and GOODS_MOST rows. A look at the stores as they stand when the filter asks
+## (descoped from heard prices: the Prices tab keeps to word heard, for its few staples). Nothing here
+## draws on the rng or changes anything. Cost: a pass over the known villages' stores, on a keystroke.
+const GOODS_MOST := 12
+const GOODS_ITEMS := 4
+const QUERY_LEAST := 2   # letters before anything is looked for
+
+## The item ids whose name (label, one, plural) holds `query` (lower case), in the data's order; not coin.
+static func matching(defs, query: String) -> Array:
+	var q := query.strip_edges().to_lower()
+	var out := []
+	if q.length() < QUERY_LEAST:
+		return out
+	for id in defs.ids("items"):
+		if String(id) == "coin":
+			continue
+		var d: Dictionary = defs.get_def("items", id)
+		for k in ["label", "one", "plural"]:
+			if String(d.get(k, "")).to_lower().contains(q):
+				out.append(String(id))
+				break
+	return out
+
+
+static func goods(world, defs, pc, query: String) -> Array:
+	var items := matching(defs, query)
+	if items.is_empty():
+		return []
+	var Trade = Lazy.l("res://sim/systems/trade.gd")
+	var Inventory = Lazy.l("res://sim/systems/inventory.gd")
+	var coin: float = maxf(0.01, Trade.coin_worth(world, defs))
+	var home: String = Places.home_id(world, pc)
+	var by_item := {}
+	for pid in places_known(world, pc):
+		if pid == home:
+			continue
+		var people := Places.members(world, pid).filter(func(m): return m != null and m.alive and m.id != world.pc)
+		if people.is_empty():
+			continue
+		var stock: Array = Places.stock(world, defs, Places.area(world, pid))
+		for item in items:
+			var n: int = Inventory.count(stock, item)
+			if n > 0:
+				_add_good(by_item, item, {"place": Places.label(world, pid), "where": "at " + Places.mid(world, pid), "qty": n, "price": Trade.value(world, defs, people[0], item) / coin,
+						"at": Places.area(world, pid).get_center(), "trader": -1})
+	for r in find(world, defs, pc, "traders"):
+		var t = world.entities.get(int(r.id))
+		if t == null or not t.alive or String(r.what) != "a trader":
+			continue
+		var here := String(world.map.place_at(t.pos).get("id", "")) if t.pos != null else ""
+		for item in items:
+			var n: int = Inventory.count(t.inventory, item)
+			if n > 0:
+				_add_good(by_item, item, {"place": String(r.place), "where": ("at " + Places.mid(world, here)) if here != "" else "on the road", "qty": n, "price": Trade.value(world, defs, t, item) / coin, "at": t.pos,
+						"trader": int(t.id), "name": String(t.name)})
+	var order := []
+	for item in by_item:
+		var rows: Array = by_item[item]
+		rows.sort_custom(func(a, b): return float(a.price) < float(b.price) if not is_equal_approx(float(a.price), float(b.price)) else String(a.place) < String(b.place))
+		order.append([float(rows[0].price), String(item)])
+	order.sort_custom(func(a, b): return a[0] < b[0] if not is_equal_approx(a[0], b[0]) else a[1] < b[1])
+	var out := []
+	for o in order.slice(0, GOODS_ITEMS):
+		for r in by_item[o[1]]:
+			if out.size() >= GOODS_MOST:
+				return out
+			out.append(r)
+	return out
+
+
+static func _add_good(by_item: Dictionary, item: String, row: Dictionary) -> void:
+	row["item"] = item
+	if not by_item.has(item):
+		by_item[item] = []
+	by_item[item].append(row)

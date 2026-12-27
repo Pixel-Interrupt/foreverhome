@@ -511,6 +511,7 @@ func the_day_step_shares_the_store() -> String:
 	var home := Places.area(w, "brackenford")
 	var store = Places.store(w, defs, orrin, home)
 	_stock(w, store, "iron", 4)
+	_stock(w, store, "dried_berries", 200)   # (1.2, food first: a household under six days of food a head forges only a tool its work can't be done without; Brackenford starts on four or five)
 	var Skip = load("res://sim/systems/skip.gd")
 	var Chronicle = load("res://sim/systems/chronicle.gd")
 	Skip.begin(w, defs)

@@ -59,14 +59,17 @@ const AI := "res://sim/systems/ai.gd"
 const NEEDS := "res://sim/systems/needs.gd"
 const DEFEND := "res://sim/systems/defend.gd"   # 0.69: a band sent to stand with a pact partner (kind "defend": not one you set in Talk)
 
-const KINDS := ["raid", "trade", "hunt", "forage", "fish", "patrol", "explore", "tend", "seek", "prospect"]   # vocabulary: each one's doing is `arrive`, `_there` and `resolve_away` (0.92: explore in systems/explore_trip.gd, tend in systems/tend.gd; 0.96: seek, a teacher sought, in systems/seek.gd; prospect, an ore tale looked into, in systems/prospect.gd)
+const KINDS := ["raid", "trade", "hunt", "forage", "fish", "patrol", "explore", "tend", "seek", "prospect", "quarry"]   # (1.2: quarry, a work party, systems/parties.gd) vocabulary: each one's doing is `arrive`, `_there` and `resolve_away` (0.92: explore in systems/explore_trip.gd, tend in systems/tend.gd; 0.96: seek, a teacher sought, in systems/seek.gd; prospect, an ore tale looked into, in systems/prospect.gd)
 const SEEK := "res://sim/systems/seek.gd"   # 0.96: the band that seeks a teacher for its leader
 const PROSPECT := "res://sim/systems/prospect.gd"   # 0.96: an ore tale looked into
 const EXPLORE_TRIP := "res://sim/systems/explore_trip.gd"   # 0.92: the exploring band (ruins searched, a land beyond a gate scouted)
 const TRIP_KIT := "res://sim/systems/trip_kit.gd"           # 0.92: members draw kit for the trip as it sets out
+const TRIP_END := "res://sim/systems/trip_end.gd"           # 1.2: the player's band never ends unseen (their word first)
 ## 0.91 (the designer: "Split out Foraging and Fishing band types. Hunting is deer, rabbits and
 ## snares only"): the gathering trips and the processes each is, in the order they're tried.
-const GATHERS := {"hunt": ["hunt_small_game"], "forage": ["forage_berries", "forage_mushrooms", "dig_roots"], "fish": ["catch_fish"]}
+const GATHERS := {"hunt": ["hunt_small_game"], "forage": ["forage_berries", "forage_mushrooms", "dig_roots"], "fish": ["catch_fish"],
+		"quarry": ["mine_silver", "mine_ore", "quarry_stone"]}   # (1.2: a work party digs, silver first: systems/parties.gd)
+const PARTIES := "res://sim/systems/parties.gd"
 const GAME := ["deer", "rabbit"]   # what a hunting band goes after (no boar at bay, no wolves, no ferals)
 ## 0.91 (the designer: Hale, in a hunting band, "seemed to forage instead of following"): one of a
 ## gathering band works within this many tiles of the leader; further, they come back to them.
@@ -84,6 +87,7 @@ const NATURE := {
 	"tend": {"caring": 1.0, "steady": 0.4, "curious": 0.3, "lazy": -0.6},
 	"seek": {"curious": 1.0, "caring": 0.4, "steady": 0.4, "lazy": -0.8},   # 0.96: days of work for another village
 	"prospect": {"curious": 1.0, "ambitious": 0.8, "bold": 0.3, "lazy": -0.8},   # 0.96: ore to be had, maybe
+	"quarry": {"steady": 0.8, "ambitious": 0.6, "lazy": -1.0},   # 1.2: days of hard digging (systems/parties.gd)
 }
 const TEND := "res://sim/systems/tend.gd"           # 0.92: a healer's trip
 const CAMP_BAND := "res://sim/systems/camp_band.gd"  # 0.92: a permanent band's trips (the band stays when the trip ends)
@@ -91,17 +95,17 @@ const BAR := 1.0               # the will it takes to say yes
 const KEEN := 0.8              # ...and this much more to come and offer unasked
 const REGARD_PER := 25.0       # regard for the leader counts as regard / this
 const ASK_REST := Clock.DAY    # a no stands this long
-const SET_DAYS := 3            # a band gathered and never led out breaks up after this
+const SET_DAYS := 5            # a band gathered and never led out breaks up after this (1.2: 3 -> 5, band_disband_told: bands last longer)
 const MUSTER_NEAR := 8         # tiles: members gather this near the leader before setting out
 const MUSTER_SCORE := 0.45     # by day: above the wants, below pressing needs
 const CALL_REACH := 24         # tiles: who sets out with the leader (Sally.CALL_REACH)
-const ARRIVE := {"raid": 12, "trade": 3, "hunt": 4, "forage": 4, "fish": 4, "patrol": 5, "defend": 8, "explore": 4, "tend": 3, "seek": 4, "prospect": 3}   # tiles from the target: there
+const ARRIVE := {"raid": 12, "trade": 3, "hunt": 4, "forage": 4, "fish": 4, "patrol": 5, "defend": 8, "explore": 4, "tend": 3, "seek": 4, "prospect": 3, "quarry": 4}   # tiles from the target: there
 const GATE_NEAR := 2           # tiles from a gate: through it
-const HUNT_HOURS := 4          # at the hunting ground
+const HUNT_HOURS := 8          # at the hunting ground (1.2: 4 -> 8, a working day there)
 const HUNT_SIGHT := 8          # tiles: game a hunter goes for
-const PATROL_HOURS := 2        # at a spot with nobody to fight
+const PATROL_HOURS := 3        # at a spot with nobody to fight (1.2: 2 -> 3)
 const RAID_HOURS := 4          # raiders given this long
-const MOST_DAYS := 4           # out on the map longer than this: over
+const MOST_DAYS := 6           # out on the map longer than this: over (1.2: 4 -> 6; TripKit.MOST_DAYS)
 const STAY_DAYS := 1           # a caravan's stay at a far place
 const ROAD_FOOD_DAYS := 2.0    # a carrier keeps this much food for the road
 const LOAD_NEAR := 12          # tiles round home a carrier packs from its stores
@@ -213,7 +217,12 @@ static func out_with_band(world, e) -> bool:
 
 ## Words for a trip's kind: "a raid", "a caravan"...
 static func kind_words(k: String) -> String:
-	return {"raid": "a raid", "trade": "a caravan", "hunt": "a hunt", "forage": "a foraging trip", "fish": "a fishing trip", "patrol": "a patrol", "defend": "a call to arms", "explore": "an exploring trip", "tend": "a healer's round", "seek": "a search for a teacher", "prospect": "a search for ore"}.get(k, "a trip")
+	return {"raid": "a raid", "trade": "a caravan", "hunt": "a hunt", "forage": "a foraging trip", "fish": "a fishing trip", "patrol": "a patrol", "defend": "a call to arms", "explore": "an exploring trip", "tend": "a healer's round", "seek": "a search for a teacher", "prospect": "a search for ore", "quarry": "a work party"}.get(k, "a trip")
+
+
+## 1.2: the hours a gathering trip works its ground: a work party camps a day and a night.
+static func stay_hours(k: String) -> int:
+	return int(Lazy.l(PARTIES).STAY_HOURS) if k == "quarry" else HUNT_HOURS
 
 
 ## 0.91: whether `k` is a gathering trip (hunt, forage, fish).
@@ -306,6 +315,8 @@ static func targets(world, defs, e, k: String) -> Array:
 			out = Lazy.l(SEEK).targets(world, defs, e)
 		"prospect":   # 0.96: an ore tale a row, its spot (systems/prospect.gd)
 			out = Lazy.l(PROSPECT).targets(world, defs, e)
+		"quarry":   # 1.2: far stone, known ore, a silver vein (systems/parties.gd)
+			out = Lazy.l(PARTIES).targets(world, defs, e)
 	out.sort_custom(func(a, b): return int(a.d) < int(b.d) if int(a.d) != int(b.d) else String(a.to) < String(b.to))
 	return out
 
@@ -423,9 +434,10 @@ static func _seek_fields(tr: Dictionary, t: Dictionary) -> void:
 		tr["tch"] = int(t.tch)
 
 
-## How long a trip may be out: MOST_DAYS, a seeking band Seek.SEEK_DAYS (0.96).
+## How long a trip may be out: MOST_DAYS, a seeking band Seek.SEEK_DAYS (0.96); 1.2: and a day more
+## for each time the player chose to stay on or go on (`ext`, TripEnd).
 static func most_days(tr: Dictionary) -> int:
-	return Lazy.l(SEEK).SEEK_DAYS if String(tr.get("k", "")) == "seek" else MOST_DAYS
+	return (Lazy.l(SEEK).SEEK_DAYS if String(tr.get("k", "")) == "seek" else MOST_DAYS) + int(tr.get("ext", 0))
 
 
 # --- who comes --------------------------------------------------------------------------------------
@@ -527,6 +539,8 @@ static func _fit(world, defs, e, k: String) -> float:
 			return minf(1.5, float(e.skills.get("foraging", 0.0)) / 4.0 + float(e.skills.get("construction", 0.0)) / 8.0)
 		"prospect":   # 0.96: someone who knows rock and the wilds
 			return minf(1.5, float(e.skills.get("smithing", 0.0)) / 3.0 + float(e.skills.get("foraging", 0.0)) / 6.0)
+		"quarry":   # 1.2: a strong back that knows rock
+			return minf(1.5, float(e.skills.get("construction", 0.0)) / 4.0 + float(e.skills.get("smithing", 0.0)) / 4.0)
 	return 0.0
 
 
@@ -552,7 +566,7 @@ static func _nature_words(t: String, k: String, w: float) -> String:
 static func _fit_words(k: String, fit: float) -> String:
 	if fit <= 0.2:
 		return "no use at it"
-	return {"raid": "a fighter", "patrol": "a fighter", "trade": "good at a bargain", "hunt": "a hunter", "forage": "a forager", "fish": "good with a line", "explore": "at home in the wilds", "seek": "a willing worker", "prospect": "knows rock"}.get(k, "good at it")
+	return {"raid": "a fighter", "patrol": "a fighter", "trade": "good at a bargain", "hunt": "a hunter", "forage": "a forager", "fish": "good with a line", "explore": "at home in the wilds", "seek": "a willing worker", "prospect": "knows rock", "quarry": "a strong back"}.get(k, "good at it")
 
 
 ## Why `leader` can't ask `e` now ("" if they can).
@@ -892,7 +906,7 @@ static func check(world, defs, leader) -> bool:
 	var C = Lazy.l(COMBAT)
 	match String(tr.get("stage", "")):
 		"out":
-			if world.time - int(tr.get("out", world.time)) > most_days(tr) * Clock.DAY:
+			if world.time - int(tr.get("out", world.time)) > most_days(tr) * Clock.DAY and not tr.has(Lazy.l(TRIP_END).KEY):
 				finish(world, defs, g, "long", {"sk": String(tr.to)} if String(tr.k) == "seek" else {})
 				return false
 			var at := Vector2i(int(tr.x), int(tr.y))
@@ -973,7 +987,7 @@ static func arrive(world, defs, g, leader) -> void:
 			world.record("caravan_dealt", [leader.id] + fs.map(func(f): return int(f.id)), {"place": String(tr.to), "nm": String(tr.nm), "sold": sold, "bought": bought},
 					leader.id == world.pc)
 			finish(world, defs, g, "traded", {"sold": sold, "bought": bought})
-		"hunt", "forage", "fish", "tend":
+		"hunt", "forage", "fish", "tend", "quarry":
 			world.record("trip_there", [leader.id] + fs.map(func(f): return int(f.id)), {"k": k, "nm": String(tr.nm), "n": fs.size()}, leader.id == world.pc)
 		"explore":   # 0.92: a ruin searched (systems/explore_trip.gd), or on through the gate to scout the land beyond
 			if tr.has("far"):
@@ -1021,6 +1035,8 @@ static func _let_go(world, f) -> void:
 ## The doing there, a minute at a time. True while it goes on.
 static func _there(world, defs, g, leader) -> bool:
 	var tr := state(g)
+	if tr.has(Lazy.l(TRIP_END).KEY):
+		return true   # 1.2: done, waiting on the player's word (systems/trip_end.gd): nothing more to work out
 	var since: int = world.time - int(tr.get("at", world.time))
 	match String(tr.k):
 		"raid":
@@ -1035,8 +1051,8 @@ static func _there(world, defs, g, leader) -> bool:
 			if (not going and not tr.get("raiders", NO_LIST).is_empty()) or left_alone or since > RAID_HOURS * Clock.HOUR:
 				_raid_done(world, defs, g, leader)
 				return false
-		"hunt", "forage", "fish":
-			if since >= HUNT_HOURS * Clock.HOUR:
+		"hunt", "forage", "fish", "quarry":
+			if since >= stay_hours(String(tr.k)) * Clock.HOUR:
 				finish(world, defs, g, "hunted", {"got": _hunted(world, g, int(tr.at))})
 				return false
 		"explore":   # 0.92
@@ -1225,7 +1241,7 @@ static func load_goods(world, defs, e) -> void:
 		var d: Dictionary = defs.get_def("items", item)
 		var props: Dictionary = d.get("properties", NONE)
 		var tags: Array = d.get("tags", NO_LIST)
-		if item == "handcart" or "seed" in tags or item.ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0:
+		if float(d.get("carry_mult", 1.0)) > 1.0 or "seed" in tags or item.ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0:
 			continue
 		if float(props.get("hydration", 0.0)) > 0.0 and float(props.get("nutrition", 0.0)) <= 0.0:
 			continue   # 0.88 (the trade measure: a village's round to buy food "sold only water"): water is drawn from any stream, not carried to market
@@ -1674,6 +1690,8 @@ static func _leader_hour(world, defs, e) -> bool:
 ## doing at once. The band's people are its leader and those following.
 static func resolve_away(world, defs, g, now := false) -> void:
 	var tr := state(g)
+	if now:
+		tr[Lazy.l(TRIP_END).GO] = 1   # 1.2: settled at once (a skip) asks nobody (systems/trip_end.gd)
 	var l = leader(world, g)
 	if l == null:
 		finish(world, defs, g, "fell")
@@ -1693,7 +1711,7 @@ static func resolve_away(world, defs, g, now := false) -> void:
 			for r in rows:
 				if r.has("dead") and r.e.alive:
 					Lazy.l(COMBAT).leave_combat(world, r.e)
-					Needs.die(world, defs, r.e, "wounds")
+					Needs.die(world, defs, r.e, "wounds", String(r.get("by", "")))
 			var taken := {}
 			if not bool(res.held):
 				for m in band:
@@ -1733,7 +1751,7 @@ static func resolve_away(world, defs, g, now := false) -> void:
 				_add_to(sold, res.get("sold", NONE))
 				_add_to(bought, res.get("bought", NONE))
 			finish(world, defs, g, "traded", {"sold": sold, "bought": bought, "away": 1})
-		"hunt", "forage", "fish":
+		"hunt", "forage", "fish", "quarry":
 			var spot := Vector2i(int(tr.x), int(tr.y))
 			var Tiers = Lazy.l("res://sim/systems/tiers.gd")
 			for m in band:
@@ -1741,13 +1759,13 @@ static func resolve_away(world, defs, g, now := false) -> void:
 					continue
 				var pid := ""
 				for p in GATHERS[String(tr.k)]:   # 0.91: the first of the trip's that they could do (a snare carried for a hunt)
-					if defs.has("processes", p) and Lazy.l(AI).could_do(world, defs, m, p):
+					if defs.has("processes", p) and Lazy.l(AI).could_do(world, defs, m, p) and (String(tr.k) != "quarry" or Lazy.l(PARTIES)._can_at(world, defs, m, p, spot)):   # (1.2: a work party's ground is silver, ore, or rock: what is there)
 						pid = p
 						break
 				if pid != "":
 					var was = m.pos
-					for h in HUNT_HOURS:
-						Tiers._work_hour(world, defs, m, pid, spot)
+					for h in stay_hours(String(tr.k)):
+						Tiers._work_hour(world, defs, m, pid, spot, String(tr.k) != "quarry")   # (1.2: a work party camps at its ground: no walk from home an hour)
 					m.pos = was
 					m.t2.erase("work")
 					m.t2.erase("spot")
@@ -1802,6 +1820,8 @@ static func resolve_away(world, defs, g, now := false) -> void:
 static func finish(world, defs, g, outcome: String, data := {}) -> void:
 	if not is_trip(g) or not g.alive:
 		return
+	if Lazy.l(TRIP_END).hold(world, defs, g, outcome, data):
+		return   # 1.2 (band_disband_told): the player's band waits for their word (systems/trip_end.gd)
 	var tr := state(g)
 	tr["outcome"] = outcome
 	tr["data"] = data.duplicate(true)
@@ -1845,7 +1865,7 @@ static func on_end(world, defs, g, why: String) -> void:
 		Lazy.l(DEFEND).trip_over(world, g)   # 0.69: they no longer stand there
 	if l != null:
 		_end_stand_in(world, g, l)
-	world.record("trip_over", who, data, mine or (l != null and Places.home_id(world, l) == Places.home_id(world, world.pc_entity()) and String(tr.get("stage", "")) != "set"))
+	world.record("trip_over", who, data, true)   # 1.2 (band_disband_told): a line in the history for every band of the player's village, theirs or not (History.AT_HOME keeps it by `place`)
 	_index(world, g, false)
 	for m in people(world, g):
 		m.ai.erase("trip_goods")
@@ -1919,6 +1939,9 @@ static func hour(world, defs) -> void:
 	for g in trips(world):
 		var tr := state(g)
 		var l = leader(world, g)
+		if tr.has(Lazy.l(TRIP_END).KEY) and l != null and l.alive:
+			Lazy.l(TRIP_END).hour(world, defs, g)   # 1.2: a band waiting on the player's word: asked when no other petition waits; let go if they've left it
+			continue
 		if l == null or not l.alive:
 			if l != null and l.ai.has("sally"):
 				Lazy.l(SALLY).end(world, defs, l, "fell")
@@ -1957,8 +1980,13 @@ static func _report(world, defs, pc) -> void:
 ## Skip.begin: every trip at once (a band gathering breaks up; one out is settled by the numbers; a
 ## caravan beyond the gate comes back with its dealings).
 static func settle_all(world, defs) -> void:
+	var TE = Lazy.l(TRIP_END)
 	for g in trips(world):
 		var tr := state(g)
+		if tr.has(TE.KEY):   # 1.2: waiting on the player's word: a skip ends it as it would have (systems/trip_end.gd)
+			TE.release(world, defs, g)
+			continue
+		tr[TE.GO] = 1   # (a skip asks nobody)
 		match String(tr.get("stage", "")):
 			"set":
 				finish(world, defs, g, "never_out")

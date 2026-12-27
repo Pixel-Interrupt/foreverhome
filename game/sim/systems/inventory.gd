@@ -287,9 +287,17 @@ static func carry_mult(defs, stacks: Array) -> float:
 ## carrying, being able to zip around carrying 125 kilos seems wrong"): how full the cart
 ## is, 0 (nothing but the cart) to 1 (all it lets you carry), or -1 with no cart. The cart's
 ## own weight is not its load. One pass over the pack (walking asks every tick).
+## 1.2: the cart is the load-carrier with the best `carry_mult` (a handcart before a sumpter pack:
+## only one counts, `carrier`).
 static func cart_load(defs, e) -> float:
+	return _load(defs, e)[0]
+
+
+## [how full the best load-carrier is (-1 none), how much a full one slows (its `load_slows`)].
+static func _load(defs, e) -> Array:
 	var mult := 1.0
 	var cart_w := 0.0
+	var slows := 1.0
 	var total := 0.0
 	for st in e.inventory:
 		var d: Dictionary = defs.get_def("items", st.item)
@@ -299,22 +307,37 @@ static func cart_load(defs, e) -> float:
 		if m > mult:
 			mult = m
 			cart_w = w
+			slows = float(d.get("load_slows", 1.0))
 	if mult <= 1.0:
-		return -1.0
+		return [-1.0, 1.0]
 	var limit: float = float(defs.config.person.carry_weight) * float(e.attributes.get("strength", 10)) / 10.0 * mult
 	var room := limit - cart_w
 	if room <= 0.0:
-		return 1.0
-	return clampf((total - cart_w) / room, 0.0, 1.0)
+		return [1.0, slows]
+	return [clampf((total - cart_w) / room, 0.0, 1.0), slows]
+
+
+## 1.2: the load-carrier that counts among `stacks` (the best `carry_mult`, ties by id): "handcart",
+## "sumpter_pack", or "" with none.
+static func carrier(defs, stacks: Array) -> String:
+	var best := ""
+	var m := 1.0
+	for st in stacks:
+		var c := float(defs.get_def("items", st.item).get("carry_mult", 1.0))
+		if c > m or (c == m and c > 1.0 and String(st.item) < best):
+			m = c
+			best = String(st.item)
+	return best
 
 
 ## How many times as long a step takes for the cart: 1 + its load, so an empty cart is full
 ## pace and a full one half pace; 1 without a cart (what you carry on your back doesn't
 ## slow you: that limit is the carry limit itself). Everyone who walks: Movement, a fight's
 ## steps, and the hour-at-a-time roads away from the player (`Movement.tiles_an_hour`).
+## 1.2: x the carrier's `load_slows` (a sumpter pack, 0.25: x1.25 full; a handcart 1).
 static func pace_mult(defs, e) -> float:
-	var share := cart_load(defs, e)
-	return 1.0 if share < 0.0 else 1.0 + share
+	var l := _load(defs, e)
+	return 1.0 if float(l[0]) < 0.0 else 1.0 + float(l[0]) * float(l[1])
 
 
 ## How many of an item a person can add before reaching their limit. 0.45 (playtest: "Pack

@@ -45,7 +45,8 @@
       "wall_most": 0.6,
       "aura_armour": 0.2,
       "aura_covers": 4,
-      "aura_nerve": 0.06
+      "aura_nerve": 0.06,
+      "blows": 4
     },
     "secure": { "from": 6, "span": 20, "most": 0.6 },
     "watch": { "from_hour": 21, "until_hour": 5, "least": 1, "per_people": 8, "most": 4, "catch": 0.7, "days": 2 },

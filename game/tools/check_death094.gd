@@ -62,7 +62,7 @@ func _initialize() -> void:
 	out_dir = ProjectSettings.globalize_path("user://check_death094")
 	Atlas.build_days = 3
 	Atlas.catch_up_most = 5
-	var names := ["a_named_newcomer_in_a_village_here", "names_are_cleaned", "a_newcomer_as_made", "the_lands_offered",
+	var names := ["a_named_newcomer_in_a_village_here", "names_are_cleaned", "a_newcomer_as_made", "the_lands_offered", "a_made_land_can_be_begun_on",
 			"a_world_of_one_map_has_none", "a_new_land_after_a_death", "a_reload_is_identical",
 			"back_across_the_player_is_the_newcomer", "a_living_character_lives_on",
 			"a_failed_experiments_point_comes_back", "an_old_failures_point_comes_back_by_its_record", "the_designers_world"]
@@ -213,8 +213,10 @@ func the_lands_offered() -> String:
 	if absi(first.x - 0) + absi(first.y - 1) != 1 and not (first.x == Atlas.COLS - 1 and first.y == 1):
 		return "the nearest isn't first: %s" % ls[0]
 	w.atlas.maps["1,1"]["state"] = "built"
-	if "1,1" in NewLand.lands(w) or NewLand.refusal(w, "1,1") == "":
-		return "a land the line has been to offered"
+	if not "1,1" in NewLand.lands(w) or NewLand.refusal(w, "1,1") != "":   # 1.2.1 (the designer: "Yes, any made land")
+		return "a land the line has made isn't offered"
+	if NewLand.refusal(w, String(w.cell)) == "":
+		return "the live land offered as a new land"
 	return ""
 
 
@@ -390,6 +392,58 @@ func a_living_character_lives_on() -> String:
 	return inv(r.world)
 
 
+## 1.2.1 (the designer, 2026-12-25: "Yes, any made land"): a new character begins on a land the line
+## has made: the first character lives on there and the land left (made just now) is begun on again by
+## a third, who is woken into it as a crossing wakes it (Atlas.thaw), settles in a village, and finds
+## the first still alive at home; the second lives on at home on the land left, the newcomer's stub beside.
+func a_made_land_can_be_begun_on() -> String:
+	var st := store("made")
+	var a := fresh()
+	var first := a.pc_entity()
+	var first_id := int(first.id)
+	var home := Places.home_id(a, first)
+	st.save(a, defs, V)
+	var from := String(a.cell)
+	var k := String(NewLand.lands(a)[0])
+	var r := NewLand.begin(st, a, defs, k, "Brannoc", V, Callable(), _digest)
+	if r.get("world") == null:
+		return "the first begin: %s" % r.get("error", "")
+	var why := NewLand.settle(r.world, defs, r.pending)
+	if why != "":
+		return "the first settle: %s" % why
+	var w1: World = r.world
+	st.save(w1, defs, V)
+	if not Atlas.built(w1.atlas, from):
+		return "the land left isn't made"
+	if NewLand.refusal(w1, from) != "" or not NewLand.lands(w1).has(from):
+		return "the made land isn't offered: %s" % NewLand.refusal(w1, from)
+	var second_id := int(w1.pc)
+	var r2 := NewLand.begin(st, w1, defs, from, "Mairead", V, Callable(), _digest)
+	if r2.get("world") == null:
+		return "the begin on the made land: %s" % r2.get("error", "")
+	var w2: World = r2.world
+	if String(w2.cell) != from:
+		return "begun on %s, not %s" % [w2.cell, from]
+	why = NewLand.settle(w2, defs, r2.pending)
+	if why != "":
+		return "the settle on the made land: %s" % why
+	var me := w2.pc_entity()
+	if me.name != "Mairead" or not me.alive or Places.home_id(w2, me) == "":
+		return "the newcomer isn't at home on the made land"
+	var o = w2.entities.get(first_id)
+	if o == null or not o.alive or Places.home_id(w2, o) != home:
+		return "the first character doesn't live on at home there"
+	st.save(w2, defs, V)
+	var left: World = st.load_map(k, defs).world
+	var s2 = left.entities.get(second_id)
+	if s2 == null or not s2.alive or Places.home_id(left, s2) == "":
+		return "the second character doesn't live on at home on the land left"
+	var stub = left.entities.get(int(me.id))
+	if stub == null or not Atlas.is_stub(stub):
+		return "the newcomer isn't the player's stub on the land left"
+	return inv(w2)
+
+
 # --- the designer's world -----------------------------------------------------------------------------
 
 ## 0.94 (the designer, 2026-12-19): a failed attempt's attribute point comes back after the season,
@@ -498,8 +552,8 @@ func the_designers_world() -> String:
 		if e.kind == "person" and e.ai.has("mourned"):
 			return "%s is marked mourned" % e.name
 	print("  (the player %s (%d); lands to begin on: %s)" % [pc.name, pc.id, ", ".join(NewLand.lands(w).map(func(k): return "%s %s" % [k, Atlas.map_name(w.atlas, k)]))])
-	if NewLand.lands(w).any(func(k): return Atlas.built(w.atlas, k) or k == w.cell):
-		return "a land lived on offered"
+	if NewLand.lands(w).any(func(k): return k == w.cell):
+		return "the live land offered"
 	Sim.run(w, defs, Clock.HOUR)
 	var bad := inv(w)
 	if bad != "" and not bad.contains("workshop"):

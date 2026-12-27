@@ -8,6 +8,7 @@ extends SceneTree
 const Places := preload("res://sim/systems/places.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
 const Buildings := preload("res://sim/systems/buildings.gd")
+const Chest := preload("res://sim/systems/chest.gd")
 
 var m
 var n := 0
@@ -109,10 +110,48 @@ func _process(_delta: float) -> bool:
 			t = _sheet_text()
 			check("the forge's sheet lists what's in it", "in it" in t.to_lower() and "Iron ore" in t, t.substr(0, 300))
 			m.sheet.close()
+		12:
+			# 1.2.2 (pack_tabs_fit; the designer, a phone screenshot at a stone house: "the sheet is running
+			# off the side of the screen, buttons are obscured"): beside a stone house's store and a chest
+			# of your own, the Pack sheet has four tabs (Pack, Stone house, Chest, and Storage); their words
+			# must not widen the sheet past the screen
+			var pc = w.pc_entity()
+			var sh = w.add_structure(defs, "stone_house", _free_spot(w, defs, "stone_house"))
+			pc.pos = Places.beside(w, defs, sh, pc.pos)
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var at: Vector2i = pc.pos + d
+				if w.map.walkable(at) and w.structure_at(at) == null:
+					var c = w.add_structure(defs, Chest.kind(defs), at)
+					c["owner"] = int(pc.id)
+					break
+			Inventory.add(sh.storage, "firewood", 3)
+			w.ledger_change("firewood", 3)
+			m._pack_tab = "store"
+			m._open_pack()
+		13:
+			var t := _sheet_text()
+			var wide: float = m.get_viewport().get_visible_rect().size.x
+			var tabs_ok: bool = _button("Pack (") != null and _button("Stone house (") != null and _button("Chest") != null and _button("Storage") != null
+			check("beside a stone house and a chest the tabs are Pack, Stone house, Chest, and Storage", tabs_ok, t.substr(0, 300))
+			var sheet_end: float = m.sheet.get_global_rect().end.x
+			var take = _button("Take")
+			if OS.get_environment("FH_SHOTS") != "":   # (a picture of it, for a look)
+				m.get_viewport().get_texture().get_image().save_png(OS.get_environment("FH_SHOTS").path_join("pack_tabs_fit.png"))
+			print("   the screen %d wide, the sheet ends at %d, the tabs want %d" % [wide, sheet_end, _tabs_min()])
+			check("...and the sheet stays on the screen", sheet_end <= wide + 1.0, "the sheet ends at %d of %d" % [sheet_end, wide])
+			check("...with its Take buttons in full on it", take != null and take.get_global_rect().end.x <= wide + 1.0,
+					("Take ends at %d of %d" % [take.get_global_rect().end.x, wide]) if take != null else t.substr(0, 300))
+			m.sheet.close()
 		14:
 			print("ALL PASS" if failed == 0 else "FAILED %d" % failed)
 			quit(0 if failed == 0 else 1)
 	return false
+
+
+## How wide the Pack sheet's tab row would have it (the row's least width).
+func _tabs_min() -> float:
+	var b = _button("Pack (")
+	return b.get_parent().get_combined_minimum_size().x if b != null else -1.0
 
 
 func _button(prefix: String):

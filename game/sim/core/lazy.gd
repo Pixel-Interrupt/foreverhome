@@ -20,6 +20,13 @@ static func l(path: String):
 ## purpose, traits...), and those came as hitches in the first minutes of play.
 ## tests/test_snap047.py holds that every Lazy.l path in sim/ is listed here.
 const WARM := [
+	"res://sim/systems/help_dreams.gd",   # 1.2: help dreams on waking (systems/help_dreams.gd)
+	"res://sim/systems/kill_share.gd",   # 1.1: big game brought home (systems/kill_share.gd); missed from the list in 1.1
+	"res://sim/systems/parties.gd",   # 1.2: work parties (systems/parties.gd)
+	"res://sim/systems/seams.gd",   # 1.2: new seams (systems/seams.gd)
+	"res://sim/systems/selling.gd",   # 1.2: making to sell (systems/selling.gd)
+	"res://sim/systems/spoil.gd",   # 1.2: ground dug out (systems/spoil.gd)
+	"res://sim/systems/trip_end.gd",   # 1.2: the player's band never ends unseen (systems/trip_end.gd)
 	"res://sim/systems/surplus.gd",   # 1.0: villages beyond subsisting (systems/surplus.gd)
 	"res://sim/systems/projects.gd",   # 1.0: a village's project (systems/projects.gd)
 	"res://sim/systems/apprentice.gd",   # 0.99: apprenticeships

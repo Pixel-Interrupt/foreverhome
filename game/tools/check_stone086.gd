@@ -435,7 +435,7 @@ func a_village_short_of_stone_sends_a_buyer() -> String:
 	# another market with stone in store
 	var other := ""
 	for x in ms:
-		if String(x.id) != HOME:
+		if String(x.id) != HOME and not x.get("lone", false):   # (1.2: a village of one is a market that sends but is never sent to)
 			other = String(x.id)
 			var st = load("res://sim/systems/raids.gd").store_in(w, Places.area(w, other))
 			Inventory.add(st.storage, "stone", 40)

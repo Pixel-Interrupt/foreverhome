@@ -6,7 +6,8 @@ extends RefCounted
 ## the forge work asks `requires.taught`). This file is what the AI, the settlement tier
 ## and the day step share: whether a settlement's smith should make its axe, and the day
 ## step's smithing. The axe's point is `fell_timber` (poles and firewood in one go), which
-## needs it. Tools don't wear (out of scope), so one axe serves a settlement.
+## needs it. Tools wear (1.2: Tools.wear), so a settlement wants another when one breaks; short of food
+## (Smithing.food_short: under SHORT_DAYS a head), its own forging waits but for a tool its work needs.
 
 const Clock := preload("res://sim/core/clock.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
@@ -18,6 +19,7 @@ const Quality := preload("res://sim/systems/quality.gd")
 const Arms := preload("res://sim/systems/arms.gd")   # 0.42: the household's iron gear (arms_job)
 const Tools := preload("res://sim/systems/tools.gd")   # 0.54.2: tools in tiers; the household's (Tools.job)
 const Lazy := preload("res://sim/core/lazy.gd")   # 0.60
+const HCraft := preload("res://sim/systems/home_crafts.gd")   # 1.2: the smith's smelting waits while food is short
 
 const SKILL := "smithing"
 const STATION := "forge"
@@ -165,7 +167,7 @@ static func _has_heavy(defs, stacks: Array) -> bool:
 
 
 ## 0.58: the iron weapons a smith forges for the household, in the order a tie goes.
-const FORGED_ARMS := ["axe", "iron_spear", "greatsword", "pike", "maul"]
+const FORGED_ARMS := ["axe", "iron_spear", "greatsword", "pike", "maul", "steel_axe"]   # (1.2: the steel axe, a master smith's)
 
 
 ## The forged weapon `o`'s grip values most (with the shield they'd have) of those `makes` can
@@ -298,6 +300,18 @@ static func member_day(world, defs, e, home: Rect2i, store, hours: float, supply
 	var known = null
 	if e.id != world.pc and hid != "" and not Places.is_group_home(hid):
 		known = Tools.wants(world, defs, hid, mem if mem != null else Lazy.l("res://sim/systems/priorities.gd").members(world, hid))
+	# 1.2 (sell_to_eat; found by the industry census: a smiths' village of three smelted and forged
+	# spears every day on 2-4 days of food a head, until its people left it for food): short of food,
+	# the household's own smithing waits for a fed day. Only a tool its work can't be done without is
+	# made, and the fuel felled; the hours go to food, where making to sell is weighed against the land.
+	if e.id != world.pc and food_short(world, defs, hid, ctx):
+		if HCraft.smiths(defs, Lazy.l("res://sim/systems/priorities.gd").of(world, defs, e)):
+			ctx["hcraft_idle"] = true   # (the smelting too: the home crafts' turn later in the day passes)
+		var npid := Tools.job(world, defs, e, home, store, "needed", mem, known)
+		if npid != "":
+			used += _forge_day(world, defs, e, home, store, npid, hours, supply, taken)
+			Tools.put_by(world, defs, e, String(defs.get_def("processes", npid).outputs[0].item))
+		return used + _fell_day(world, defs, e, home, store, hours - used, supply, taken, ctx)
 	# (the speed-ups, a hoe or a sickle, wait for a gear day below: a once-a-week errand, as the
 	# bubble weighs them below the day's food, not ahead of every member's day)
 	# 0.96: the household's ore smelted first (and the charcoal burned for it), the smith's own
@@ -333,17 +347,52 @@ static func member_day(world, defs, e, home: Rect2i, store, hours: float, supply
 			if bpid != "":
 				used += _forge_day(world, defs, e, home, store, bpid, hours - used, supply, taken)
 				Tools.put_by(world, defs, e, String(defs.get_def("processes", bpid).outputs[0].item))
+	return used + _fell_day(world, defs, e, home, store, hours - used, supply, taken, ctx)
+
+
+## 1.2: a gathering that yields `item` with a tool `e` carries or fetches from the stores (Tools.fetch),
+## in the day's supply and in season, or "".
+static func _gather_with_tool(world, defs, e, item: String, supply: Dictionary) -> String:
+	for gpid in Lazy.l("res://sim/systems/selling.gd")._gatherers(defs, item):
+		var gd: Dictionary = defs.get_def("processes", gpid)
+		if not supply.has(gpid) or not _in_season(world, defs, gpid):
+			continue
+		if Tools.refusal(defs, e, gd) != "":
+			Tools.fetch(world, defs, e, gd)
+		if Tools.refusal(defs, e, gd) == "":
+			return gpid
+	return ""
+
+
+## Carrying an axe, timber felled into the store while its fuel is short. The hours used.
+static func _fell_day(world, defs, e, home: Rect2i, store, hours: float, supply: Dictionary, taken: Dictionary, ctx: Dictionary) -> float:
 	var fd: Dictionary = defs.get_def("processes", FELL)
-	if hours - used > 0.0 and float(ctx.get("fuel_days", 1e9)) < FUEL_DAYS_SHORT and supply.has(FELL) and _in_season(world, defs, FELL):
-		if Tools.refusal(defs, e, fd) != "":
-			Tools.fetch(world, defs, e, fd)   # 0.54.2: the household's axe, from the store
-		if Tools.refusal(defs, e, fd) == "":
-			used += _rounds(world, defs, e, FELL, hours - used, store.storage, int(ctx.get("slots", 0)), supply, taken, true, home)
-	return used
+	if hours <= 0.0 or float(ctx.get("fuel_days", 1e9)) >= FUEL_DAYS_SHORT or not supply.has(FELL) or not _in_season(world, defs, FELL):
+		return 0.0
+	if Tools.refusal(defs, e, fd) != "":
+		Tools.fetch(world, defs, e, fd)   # 0.54.2: the household's axe, from the store
+	if Tools.refusal(defs, e, fd) != "":
+		return 0.0
+	return _rounds(world, defs, e, FELL, hours, store.storage, int(ctx.get("slots", 0)), supply, taken, true, home)
+
+
+## 1.2 (sell_to_eat): whether the household at `hid` holds under SHORT_DAYS of food a head (Rounds'
+## "short"), read once for the household's day (kept on its `ctx`).
+const SHORT_DAYS := 6.0
+
+static func food_short(world, defs, hid: String, ctx: Dictionary) -> bool:
+	if hid == "" or Places.is_group_home(hid):
+		return false
+	if ctx.has("food_short"):
+		return bool(ctx.food_short)
+	var per: float = Lazy.l("res://sim/systems/raids.gd").per_day_food(defs)
+	var v: bool = float(Places.food_days(world, defs, hid, per).days) < SHORT_DAYS
+	ctx["food_short"] = v
+	return v
 
 
 ## 0.54.2: also a tool by hand (no station: no forge lit).
-static func _forge_day(world, defs, e, home: Rect2i, store, pid: String, hours: float, supply: Dictionary, taken: Dictionary) -> float:
+static func _forge_day(world, defs, e, home: Rect2i, store, pid: String, hours: float, supply: Dictionary, taken: Dictionary, tools_ok := false) -> float:
 	var d: Dictionary = defs.get_def("processes", pid)
 	var at_forge := String(d.get("requires", {}).get("station", "")) == STATION
 	var used := 0.0
@@ -357,6 +406,8 @@ static func _forge_day(world, defs, e, home: Rect2i, store, pid: String, hours: 
 				short -= got.qty
 		if short > 0 and used < hours:  # then the land, as a hut's materials are gathered
 			var gpid := gather_for(defs, i.item)
+			if gpid == "" and tools_ok:
+				gpid = _gather_with_tool(world, defs, e, String(i.item), supply)   # 1.2 (sell_to_eat): ore dug with the household's pickaxe
 			if gpid != "" and supply.has(gpid) and _in_season(world, defs, gpid):
 				var sub := supply.duplicate()
 				sub[gpid] = mini(supply.get(gpid, 1 << 30), taken.get(gpid, 0) + short)
@@ -413,6 +464,7 @@ static func _rounds(world, defs, e, pid: String, hours: float, into: Array, slot
 		world.ledger_change(o.item, n)
 		taken[pid] = taken.get(pid, 0) + n
 		made[o.item] = n
+	Tools.wear_out(world, defs, e, d, rounds)   # 1.2 (tools_wear): the axe wears with the day's felling
 	Work.grow_skill(defs, e, d.get("skill", ""), per_round * rounds)
 	if record and not made.is_empty():
 		world.record("made", [e.id], {"process": pid, "made": made})

@@ -69,6 +69,8 @@ Clint Bellanger's "Tiny Creatures" (CC0), no longer carried.
   their original names; each item's definition names its icon (`"icon"` in
   `game/data/items/*.json`). Shown in the pack, storage and trade lists.
 - `game/art/icons/FH_dried_mushrooms.png`: the pack's mushroom, recoloured.
+- `game/art/icons/FH_steel.png`, `FH_steel_axe.png`, and `FH_steel_knife.png`: the pack's iron
+  bar, axe, and dagger, their metal recoloured a blue-grey steel by `game/tools/make_item_icons.gd`.
 
 The other `game/art/icons/FH_*.png` (the crops, seeds, foods, tools, clothes, weapons,
 staffs, idols, written plans, and the rest the pack has no icon for) are original pixel art

@@ -222,7 +222,11 @@ func _toasts() -> void:
 	check("...all five kept for the bell", hud.history.map(func(h): return String(h.text)) == said, str(hud.history.map(func(h): return h.text)))
 	var r: Rect2 = hud._toast_panel.get_global_rect()
 	var sr: Rect2 = hud.history_button.get_global_rect()
-	check("the two sit just over the status line, the bell beside it", r.end.y <= sr.position.y + 0.5 and r.end.y >= sr.position.y - 30.0 and hud.history_button.is_visible_in_tree(), "%s / %s" % [r, sr])
+	# 1.2: this check plays the shared world (user://world), and other checks leave it as they find it:
+	# on rel120 the player was leading a band on a raid, so the band's orders row (0.79) stood between
+	# the toasts and the status line, as it is meant to. The toasts sit just over whichever is on top.
+	var under: Rect2 = hud.orders_row.get_global_rect() if hud.orders_row.is_visible_in_tree() else sr
+	check("the two sit just over the status line (or the band's orders over it), the bell beside it", r.end.y <= under.position.y + 0.5 and r.end.y >= under.position.y - 30.0 and hud.history_button.is_visible_in_tree(), "%s / %s / %s" % [r, under, sr])
 	await _shot("toasts_two")
 	hud.toast(said[4], Palette.TEXT, 30.0)   # the same words again at once: one entry
 	check("the same words again at once are one entry", hud.history.size() == 5, str(hud.history.size()))

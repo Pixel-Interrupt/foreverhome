@@ -252,6 +252,12 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 			if where == "close by":
 				return "There's %s close by. Nobody has been through it in years." % what
 			return "There's %s, %s %s. Nobody has been through it in years." % [what, walk(world, defs, hearer, spot), where]
+		"seam":   # 1.2: a new seam of silver struck in the hills (sim/systems/seams.gd)
+			var spot := News.where(world, it)
+			var where := bearing(world, hearer, spot)
+			if where == "close by":
+				return "A new seam of silver has turned up in the rock close by."
+			return "A new seam of silver has turned up in the rock, %s %s." % [walk(world, defs, hearer, spot), where]
 		"ore":   # 0.96: a tale of ore to be had (sim/systems/tales.gd), true or not
 			var spot := News.where(world, it)
 			var where := bearing(world, hearer, spot)

@@ -278,8 +278,20 @@ func _run() -> void:
 		print("ALL PASS" if failed == 0 else "FAILED %d" % failed)
 		quit(0 if failed == 0 else 1)
 		return
+	# 1.2: the page read without the letter to copy on it. The letter is drawn at random, and a level
+	# stroke along the grid's top row lies on the third rule's row (it failed on rel120 at 0.17 and
+	# 0.22 with no ruling drawn); the grid's pricked points are stepped over for the same reason.
+	var sign_was: Array = board._sign
+	board._sign = []
+	board.queue_redraw()
+	await _frames(3)
 	var img: Image = board.get_viewport().get_texture().get_image()
+	board._sign = sign_was
+	board.queue_redraw()
 	var r: Rect2 = board.get_global_rect()
+	var cols := []
+	for gi in board._grid:
+		cols.append(r.position.x + board._point(gi).x)
 	# where the ruling ran (every 34 px from 40 down the sheet): no line darker than the rows beside it
 	var worst := 0.0
 	for k in 4:
@@ -288,6 +300,8 @@ func _run() -> void:
 		var off := 0.0
 		var count := 0
 		for x in range(int(r.position.x + 60.0), int(r.position.x + r.size.x * 0.6), 3):
+			if cols.any(func(cx): return absf(float(x) - cx) <= 14.0):
+				continue
 			on += img.get_pixel(x, y).get_luminance()
 			off += (img.get_pixel(x, y - 3).get_luminance() + img.get_pixel(x, y + 3).get_luminance()) * 0.5
 			count += 1

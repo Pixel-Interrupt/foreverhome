@@ -19,9 +19,9 @@
       "storage": { "slots": 6, "spoilage_mult": 1.0 },
       "raft": { "move_cost": 0.6, "reach": 1, "crew": 3, "steers": true } },
     { "id": "coracle", "label": "Coracle",
-      "notes": "A round basket of bent poles with hides stretched over it, paddled by one. Cheap and quick to make, a little slower than a raft, but it holds a heading as a longship does (1.1, coracle_heading).",
+      "notes": "A round basket of bent poles lashed with rope, hides stretched over it, paddled by one. A little slower than a raft, but it holds a heading as a longship does.",
       "footprint": [1, 1],
-      "build": { "inputs": [ { "item": "hide", "qty": 2 }, { "item": "poles", "qty": 3 } ], "labour_hours": 2, "skill": "construction" },
+      "build": { "inputs": [ { "item": "poles", "qty": 10 }, { "item": "hide", "qty": 3 }, { "item": "rope", "qty": 2 } ], "labour_hours": 4, "skill": "construction" },
       "raft": { "move_cost": 0.9, "reach": 1, "steers": true } }
   ]
 }

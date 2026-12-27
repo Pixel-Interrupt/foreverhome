@@ -720,6 +720,10 @@ static func want(world, defs, home_id: String, home: Rect2i, people: Array, warn
 		var mw: Dictionary = pick.call(["mint"])   # 0.97: silver at home and a die (or a smith to cut one): a mint, for its head to strike at
 		if not mw.is_empty():
 			return mw
+	if known.has("smelter") and not have.has("smelter") and _wants_smelter(world, defs, home_id, home, people, stacks):
+		var sw: Dictionary = pick.call(["smelter"])   # 1.2: a forge, a smith, and ore to smelt: two blooms a round
+		if not sw.is_empty():
+			return sw
 	var themed: Dictionary = Bent.building_want(world, defs, home_id, people, known, have)
 	_pb = Prof.lap("bw bent", _pb)
 	if not themed.is_empty():
@@ -728,6 +732,28 @@ static func want(world, defs, home_id: String, home: Rect2i, people: Array, warn
 	var bridge: Dictionary = Lazy.l("res://sim/systems/bridges.gd").want(world, defs, home, known, WANT_U)
 	Prof.lap("bw bridge", _pb)
 	return {} if not bridge.is_empty() and Bent.against(world, defs, home_id, String(bridge.get("type", ""))) else bridge
+
+
+## 1.2 (smelter; the designer: industrial villages "make a lot"): a household raises a smelter when it
+## has a forge, a smith (smithing taught, SMELTER_SMITH or more), and ore: SMELTER_ORE at home, or ore
+## in the day's reach of home. Never the player's (their stores, their call).
+const SMELTER_SMITH := 5.0
+const SMELTER_ORE := 4
+
+static func _wants_smelter(world, defs, home_id: String, home: Rect2i, people: Array, stacks: Array) -> bool:
+	if world.pc_entity() != null and people.has(world.pc_entity()):
+		return false
+	if Places.station_in(world, defs, home, "forge") == null:
+		return false
+	var W = Lazy.l("res://sim/systems/work.gd")
+	if not people.any(func(o): return W.knows_skill(defs, o, "smithing") and float(o.skills.get("smithing", 0.0)) >= SMELTER_SMITH):
+		return false
+	if Inventory.count(stacks, "iron_ore") >= SMELTER_ORE:
+		return true
+	for p in world.map.places:
+		if String(p.id) == home_id:
+			return int(Lazy.l("res://sim/systems/chronicle.gd")._supply_for(world, defs, p).get("mine_ore", 0)) > 0
+	return false
 
 
 ## 0.54 (systems/bent.gd): a gathering of a terrain tag that a building at the worker's home

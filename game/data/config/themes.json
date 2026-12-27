@@ -63,7 +63,7 @@
                    "less": ["thinks it's too wet about", "think it's too wet about", "say it's all marsh"],
                    "love_more": ["loves the water about here", "love the water about here", "love their water"],
                    "love_less": ["likes the dry ground", "like the dry ground", "like it dry"],
-                   "theme_more": "", "theme_less": "" }
+                   "theme_more": "fishing", "theme_less": "" }
       }
     },
     "sayings": {
@@ -179,7 +179,48 @@
         "grumble": { "more": ["wishes they kept a day of prayer here", "wish they kept a day of prayer here", "say nobody here keeps the faith"],
                      "less": ["is tired of all the praying", "are tired of all the praying", "say it's all prayers and no work"] },
         "content": { "more": ["is glad of the day of prayer", "are glad of the day of prayer", "keep the faith together"],
-                     "less": ["is glad nobody preaches at them here", "are glad nobody preaches at them", "leave each other to their own prayers"] } }
+                     "less": ["is glad nobody preaches at them here", "are glad nobody preaches at them", "leave each other to their own prayers"] } },
+      { "id": "fishing", "label": "The water", "folk": "fishers", "ways": "the water and the catch",
+        "notes": "1.2 (kind_themes; the designer: \"Let's address this in 1.2\"): fishers' ways of their own, so a fishing village leans to its water instead of folding into the woods. Fishing is hunting's skill, so the view leans on the water about home (land, env) and the patient traits more than on skills; its crafts are cooking (drying, smoking, and salting the catch).",
+        "traits": { "steady": 0.6, "curious": 0.3, "timid": 0.2 },
+        "skills": { "cooking": 0.4, "hunting": 0.3 },
+        "land": { "water": 1.0, "reeds": 0.3 },
+        "env": { "water": 1.0, "stone": -0.3 },
+        "effects": { "store": 0.2, "frugal": 0.05, "craft_levels": 2, "craft_pace": 0.1, "host": 0.2 },
+        "crafts": ["cooking"],
+        "buildings": ["drying_rack", "smokehouse"],
+        "goods": { "items": ["raw_fish", "cooked_fish", "dried_fish", "smoked_fish", "salted_fish", "net", "fish_trap"] },
+        "grumble": { "more": ["misses the water", "miss the water", "say nobody fishes any more"],
+                     "less": ["is sick of the smell of fish", "are sick of the smell of fish", "say it's fish at every meal"] },
+        "content": { "more": ["loves the water here", "love the water here", "are fine fishers"],
+                     "less": ["is glad to be away from the water", "are glad to be away from the water", "keep off the water"] } },
+      { "id": "herding", "label": "The herds", "folk": "herders", "ways": "keeping herds",
+        "notes": "1.2 (kind_themes): herders' ways of their own, so a herding village leans to its beasts instead of folding into farming. Animal handling is now this way's skill (farming keeps it as a second); open grazing suits it.",
+        "traits": { "caring": 0.6, "steady": 0.4, "bold": 0.2 },
+        "skills": { "animal_handling": 1.0, "farming": 0.2 },
+        "land": { "meadow": 0.6 },
+        "env": { "open": 1.0, "woods": -0.3 },
+        "effects": { "store": 0.3, "fields": 0.1, "host": 0.2 },
+        "buildings": ["pen", "nest"],
+        "goods": { "items": ["milk", "cheese", "butter", "wool", "hide", "leather", "egg"] },
+        "grumble": { "more": ["misses the herds", "miss the herds", "say nobody keeps beasts any more"],
+                     "less": ["is tired of beasts underfoot", "are tired of beasts underfoot", "say it's all dung and bleating"] },
+        "content": { "more": ["loves the herds here", "love the herds here", "keep fine herds"],
+                     "less": ["is glad of a life without beasts", "are glad of a life without beasts", "keep few beasts"] } },
+      { "id": "weaving", "label": "The loom", "folk": "weavers", "ways": "spinning and weaving",
+        "notes": "1.2 (kind_themes): weavers' ways of their own, so a weaving village leans to its looms instead of folding into trade. Crafting is now this way's skill (trade keeps it as a second); its crafts are made finer and quicker, and reeds and water about home suit it.",
+        "traits": { "steady": 0.5, "ambitious": 0.3, "caring": 0.2 },
+        "skills": { "crafting": 1.0, "social": 0.2 },
+        "land": { "reeds": 0.6 },
+        "env": { "water": 0.3, "open": 0.3 },
+        "effects": { "trade": 0.06, "craft_levels": 2, "craft_pace": 0.1, "host": 0.3 },
+        "crafts": ["crafting"],
+        "buildings": ["loom", "workshop"],
+        "goods": { "items": ["yarn", "linen_thread", "wool_cloth", "linen", "peasant_clothes", "wool_cloak", "wool_tunic", "wool_cape", "reed_cape", "rope"] },
+        "grumble": { "more": ["misses the loom", "miss the loom", "say nobody weaves any more"],
+                     "less": ["is sick of spinning and weaving", "are sick of spinning and weaving", "say it's all thread and no bread"] },
+        "content": { "more": ["is proud of the cloth here", "are proud of the cloth here", "weave fine cloth"],
+                     "less": ["is glad not to be tied to the loom", "are glad not to be tied to the loom", "weave little"] } }
     ]
   }
 }

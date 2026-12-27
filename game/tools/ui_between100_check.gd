@@ -130,7 +130,8 @@ func _run() -> void:
 	var vh: float = root.get_visible_rect().size.y
 	check("Dream first: the in-between screens come up first", b != null and b.visible and b.page() == 0, "")
 	check("...before anything of the dream", m.world == real and not m._in_dream() and not Dreaming.active(m.world), str(m.world.map_id))
-	check("there are five", Between.count() == 5 and b._dots != null, str(Between.count()))
+	check("there are seven (1.2: magic and balance, and finding out more)", Between.count() == 7 and b._dots != null, str(Between.count()))
+	check("magic comes before the dream, finding out more second to last", String(Between.PAGES[1].scene) == "magic" and String(Between.PAGES[Between.count() - 2].scene) == "more", "")
 	check("they cover the screen", b.get_global_rect().size.x >= vw - 1.0 and b.get_global_rect().size.y >= vh - 1.0, str(b.get_global_rect()))
 	var t0: int = m.world.time
 
@@ -166,7 +167,7 @@ func _run() -> void:
 		if shots != "":   # (to look at: the scene at other moments of its loop)
 			for at in [3.5, 6.0, 8.0]:
 				b._t = at
-				if i == 4:
+				if i == Between.count() - 1:
 					b._world_t = 4.0 + at * 2.0
 				await _shot("between100_%d_at%d" % [i + 1, int(at * 10)])
 		if i == 1:   # Back, then on again
@@ -185,7 +186,7 @@ func _run() -> void:
 			b._next.pressed.emit()
 			await _frames(3)
 			check("%d: Next moves on" % (i + 1), b.page() == i + 1, str(b.page()))
-	check("five different headings", titles.size() == 5 and titles.duplicate().filter(func(x): return titles.count(x) == 1).size() == 5, str(titles))
+	check("seven different headings", titles.size() == 7 and titles.duplicate().filter(func(x): return titles.count(x) == 1).size() == 7, str(titles))
 	check("time doesn't run while they show", m.world == real and m.world.time == t0 and not m._world_may_change(), "%d -> %d" % [t0, m.world.time])
 	check("...nor is the dream begun", not m._in_dream(), "")
 

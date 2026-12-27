@@ -31,4 +31,6 @@ def test_between100_markup():
     assert "m._between().open(m.defs" in dream and "func(): begin())" in dream
     view = (ROOT / "game" / "view" / "between_screens.gd").read_text()
     assert "Ties and cost" in view
-    assert view.count('"scene": ') == 5
+    pages = view.split("const PAGES", 1)[1].split("\n]", 1)[0]
+    assert pages.count('"scene": ') == 7   # (1.2: magic second, finding out more second to last)
+    assert '"scene": "dream"' in view   # (1.2: the help dream's one page)

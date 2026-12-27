@@ -665,8 +665,8 @@ func poison_is_hidden_and_hard_to_learn() -> String:
 		return "the notes mean nothing below Medicine 5"
 	pc2.skills["medicine"] = 5.0
 	why = _go(w2, {"type": "read", "item": "poisoners_notes"})
-	if why != "" or not Poison.knows(pc2) or Inventory.count(pc2.inventory, "poisoners_notes") != 1:
-		return "read at Medicine 5, the notes kept: %s" % why
+	if why != "" or not Poison.knows(pc2) or Inventory.count(pc2.inventory, "poisoners_notes") != 0:
+		return "read at Medicine 5, the notes used up (1.2): %s" % why
 	_at_fire(w2, pc2)
 	_give(w2, pc2, "deathcap", 2)
 	_give(w2, pc2, "water", 1)

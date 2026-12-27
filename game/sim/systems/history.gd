@@ -39,6 +39,7 @@ const AT_HOME := {
 	"shrine_wronged": true,   # 0.86: a god's shrine of the village taken down or burned (sim/systems/gods.gd)
 	"plan_dropped": true,   # 0.86: a plan its materials could not be had for, given up (sim/systems/supply.gd)
 	"coin_struck": true,   # 0.97: the village's first coin struck (sim/systems/mint.gd: only the first is marked for history)
+	"trip_over": true,   # 1.2 (band_disband_told): a band of the village home (sim/systems/trip.gd), the player's or not
 }
 const PLACE_KEYS := ["place", "to", "from"]
 

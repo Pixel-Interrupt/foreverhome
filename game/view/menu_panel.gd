@@ -243,6 +243,17 @@ func build(insets: Vector2, debug: bool) -> void:
 	hb.set_meta("hide_helmet", true)
 	helmet_button = hb
 	how_box.add_child(hb)
+	# 1.2 (help_dreams; the designer: "a setting, on by default")
+	var db := UI.button(words.call("Help dreams", ScreenSettings.is_help_dreams_on()), Callable())
+	db.pressed.connect(func():
+		ScreenSettings.set_help_dreams(not ScreenSettings.is_help_dreams_on())
+		db.text = words.call("Help dreams", ScreenSettings.is_help_dreams_on()))
+	db.clip_text = true
+	db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pic(db, "help")
+	db.set_meta("help_dreams", true)
+	help_dreams_button = db
+	how_box.add_child(db)
 	# 0.79 (designer: "turn off the profiler, add it as a toggle in the main menu")
 	var pb := UI.button(words.call("Performance log", PerfLog.is_on()), Callable())
 	pb.pressed.connect(func():
@@ -291,6 +302,7 @@ var _main_page: VBoxContainer
 var _settings_page: VBoxContainer
 var settings_button: Button   # 0.91
 var pc_green_button: Button   # 0.91
+var help_dreams_button: Button   # 1.2
 var helmet_button: Button   # 0.99
 
 
@@ -340,6 +352,10 @@ const ICON_PX := 22
 ## (to `SMALLEST_PX`), as "Leave home" in a three-wide card needs. Meta "menu_pic": the picture.
 const SMALLEST_PX := 11
 const PIC_GAP := 5
+## 1.2 (menu_icons_right; the designer: "the main menu's icons sit slightly further right"): the picture
+## this far in past the button's own left margin (the words keep clear of it as before). Mockups at 0,
+## 4, 8, and 12 px; the middle one built. A var so the mockup check can draw the others.
+static var icon_inset := 8
 
 static func pic(b: Button, id: String) -> Button:
 	var tex := Pictures.stat(id)
@@ -379,8 +395,8 @@ static func _lay_out(b: Button) -> void:
 	var m0: Vector2 = b.get_meta("menu_m0")
 	var l0: float = m0.x
 	var r0: float = m0.y
-	tr.position = Vector2(l0, roundf((b.size.y - ICON_PX) * 0.5))
-	var clear: float = l0 + ICON_PX + PIC_GAP   # where words may begin
+	tr.position = Vector2(l0 + icon_inset, roundf((b.size.y - ICON_PX) * 0.5))
+	var clear: float = l0 + icon_inset + ICON_PX + PIC_GAP   # where words may begin
 	var font: Font = b.get_theme_font("font")
 	var px := UI.px(14)
 	var tw: float = font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x

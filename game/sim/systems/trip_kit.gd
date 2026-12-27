@@ -5,7 +5,7 @@ extends RefCounted
 ## villager of it at home draws kit from the stores there by what the trip is (`pack`):
 ##  - **Food for the days out**, every kind: the walk there and back at their own pace plus the time
 ##    there (`STAY_HOURS`), a day's eating a day (Raids.per_day_food), less the food they carry; never
-##    more than `MOST_DAYS` (Trip.MOST_DAYS). A trip under `FOOD_FROM_HOURS` takes none. Beyond a gate
+##    more than `MOST_DAYS` (Trip.MOST_DAYS). Beyond a gate
 ##    only the road to it (abroad the far place puts them up). What keeps longest is taken first.
 ##  - **Fighting trips** (raid, patrol): what they'd fight with from the stores (Arms.want, from the
 ##    store only: a better weapon, a shield, a cap; two pieces at most), as the weekly gear look does.
@@ -24,6 +24,17 @@ extends RefCounted
 ## What each drew is kept on them as `ai.trip_kit` {item: n} (whole numbers; Band Status shows it),
 ## gone with the trip (Trip.on_end). The goods are a move, the ledger untouched; they come home in
 ## the pack and are put away as anything is, or are eaten, broken or lost on the way.
+## 1.2 (the designer's 1.1 playtest: "Bands are a bit of a pain at the moment, can't take much with
+## us"; asks travel_pack, band_provisions):
+##  - **Provisions**: everyone sets out with at least a day's food (`LEAST_FOOD_DAYS`, whatever the
+##    trip's length: FOOD_FROM_HOURS is gone) and a day's water (`WATER_DAYS`: drink items, the
+##    water need's day; a day a head left at home for those staying), by the same caps. A sally
+##    (Sally.start: a fight near home) draws the same through `provision`.
+##  - **The sumpter pack** (data/items/carts.json, carry_mult 2): anyone carrying no load-carrier
+##    takes one from home's stores (`PACK`, one each at most) on any trip but those that only fight
+##    or tend (`NO_PACK`), first, so the food and the goods after it have the room it gives. The place
+##    entity is marked (`ai.trip_at`, the time) so its household keeps two packs made for a month
+##    (HomeCrafts' `kept_after_trips`).
 ## Cost: once per member as the band sets out (a read of the home's stores). No world.rng.
 
 const Lazy := preload("res://sim/core/lazy.gd")
@@ -32,9 +43,13 @@ const Places := preload("res://sim/systems/places.gd")
 
 const KEY := "trip_kit"
 const KEEP_DAYS := 7.0            # food left at home a head for those staying
-const MOST_DAYS := 4.0            # never packs for longer than a trip may be out (Trip.MOST_DAYS)
-const FOOD_FROM_HOURS := 6.0      # a trip shorter than this takes no food
-const STAY_HOURS := {"raid": 4.0, "trade": 2.0, "hunt": 4.0, "forage": 4.0, "fish": 4.0, "patrol": 2.0, "explore": 3.0, "prospect": 3.0}
+const MOST_DAYS := 6.0            # never packs for longer than a trip may be out (Trip.MOST_DAYS; 1.2: 4 -> 6)
+const LEAST_FOOD_DAYS := 1.0      # 1.2 (band_provisions): at least a day's food, however short the trip
+const WATER_DAYS := 1.0           # 1.2: and a day's water (the water need's day)
+const WATER_KEEP_DAYS := 1.0      # ...leaving a day's a head at home for those staying
+const PACK := "sumpter_pack"      # 1.2 (travel_pack): a load-carrier for the road, one each
+const NO_PACK := ["patrol", "defend", "tend"]   # trips that only fight or tend: nothing to bring home
+const STAY_HOURS := {"raid": 4.0, "trade": 2.0, "hunt": 8.0, "forage": 8.0, "fish": 8.0, "patrol": 3.0, "explore": 8.0, "prospect": 3.0, "quarry": 20.0}   # (1.2: the longer stays, Trip.HUNT_HOURS, ExploreTrip.HOURS)
 const FIGHTS := ["raid", "patrol"]
 const OVERNIGHT_HOURS := 12.0     # 0.94: a trip this long (or beyond a gate) sleeps out: a tent from home
 const NO_TENT := ["raid", "defend"]   # those press on through the night (Orders.NPC_PRESS_ON)
@@ -63,6 +78,7 @@ static func pack(world, defs, tr: Dictionary, people: Array) -> void:
 	for e in people:
 		if e == null or e.id == world.pc:
 			continue
+		_mark_home(world, e)
 		var got := draw(world, defs, tr, e, going)
 		if not got.is_empty():
 			e.ai[KEY] = got
@@ -86,7 +102,13 @@ static func draw(world, defs, tr: Dictionary, e, going: Dictionary) -> Dictionar
 	for o in Places.members(world, home):
 		if not going.has(int(o.id)):
 			staying += 1
+	if k == "quarry":   # 1.2: the household's handcart if one stands at home, to bring the haul back (systems/parties.gd); first, for the room it gives
+		if defs.has("items", "handcart") and Inventory.count(e.inventory, "handcart") == 0 and Places.count_at(world, defs, area, "handcart") > 0:
+			_take(world, defs, e, area, "handcart", 1, got)
+	if not k in NO_PACK:
+		_pack(world, defs, e, area, got)
 	_food(world, defs, e, area, staying, hours_out(world, defs, e, k, at, tr.has("far")), got)
+	_water(world, defs, e, area, staying, got)
 	if k in FIGHTS:
 		_arms(world, defs, e, area, staying, got)
 	var Trip = Lazy.l("res://sim/systems/trip.gd")
@@ -97,6 +119,8 @@ static func draw(world, defs, tr: Dictionary, e, going: Dictionary) -> Dictionar
 	if k == "explore":
 		_light(world, defs, e, area, got)
 	if k == "prospect":   # 0.96: a pickaxe, to dig at a find (systems/prospect.gd)
+		_tools(world, defs, e, area, ["mine_ore"], got, true)
+	if k == "quarry":   # 1.2: a pickaxe (the handcart is drawn first, above)
 		_tools(world, defs, e, area, ["mine_ore"], got, true)
 	_tent(world, defs, e, area, k, hours_out(world, defs, e, k, at, tr.has("far")), tr.has("far"), got)
 	return got
@@ -151,6 +175,7 @@ static func take(world, defs, e) -> String:
 	var why := refusal(world, defs, e)
 	if why != "":
 		return why
+	_mark_home(world, e)
 	var got := _draw_for(world, defs, e)
 	if got.is_empty():
 		return "Home has nothing to spare for the trip."
@@ -183,12 +208,11 @@ static func _take(world, defs, e, area: Rect2i, item: String, n: int, got: Dicti
 	return t
 
 
-## Food for the days out, the longest-keeping first, never below KEEP_DAYS a head for those staying.
+## Food for the days out (1.2: at least LEAST_FOOD_DAYS), the longest-keeping first, never below
+## KEEP_DAYS a head for those staying.
 static func _food(world, defs, e, area: Rect2i, staying: int, hours: float, got: Dictionary) -> void:
-	if hours < FOOD_FROM_HOURS:
-		return
 	var per_day: float = Lazy.l("res://sim/systems/raids.gd").per_day_food(defs)
-	var need: float = per_day * minf(MOST_DAYS, hours / 24.0)
+	var need: float = per_day * clampf(hours / 24.0, LEAST_FOOD_DAYS, MOST_DAYS)
 	for st in e.inventory:
 		need -= float(defs.get_def("items", String(st.item)).get("properties", NONE).get("nutrition", 0.0)) * int(st.qty)
 	if need <= 0.0:
@@ -311,3 +335,117 @@ static func _tent(world, defs, e, area: Rect2i, k: String, hours: float, far: bo
 	if Inventory.count(e.inventory, TENT) > 0:
 		return
 	_take(world, defs, e, area, TENT, 1, got)
+
+
+# --- 1.2: provisions and the sumpter pack -----------------------------------------------------------
+
+## The water need's day, in hydration (100 over its empty_after_hours, a day of it: 40 with the data's 60 h).
+static func per_day_water(defs) -> float:
+	for id in defs.ids("needs"):
+		var d: Dictionary = defs.get_def("needs", id)
+		if String(d.get("satisfied_by", "")) == "hydration" and String(d.get("change", NONE).get("driver", "")) == "constant":
+			return 100.0 / float(d.change.empty_after_hours) * 24.0
+	return 40.0
+
+
+## Whether `item` is a drink to carry: it slakes thirst and is not a food (water, not milk or a stew).
+static func _drink(defs, item: String) -> bool:
+	var p: Dictionary = defs.get_def("items", item).get("properties", NONE)
+	return float(p.get("hydration", 0.0)) > 0.0 and float(p.get("nutrition", 0.0)) <= 0.0
+
+
+## A day's water (WATER_DAYS) less what they carry, from home's stores, leaving WATER_KEEP_DAYS a head
+## for those staying.
+static func _water(world, defs, e, area: Rect2i, staying: int, got: Dictionary) -> void:
+	var per_day := per_day_water(defs)
+	var need: float = per_day * WATER_DAYS
+	for st in e.inventory:
+		if _drink(defs, String(st.item)):
+			need -= float(defs.get_def("items", String(st.item)).properties.hydration) * int(st.qty)
+	if need <= 0.0:
+		return
+	var have := 0.0
+	var drinks := []
+	for st in Places.stock(world, defs, area):
+		if _drink(defs, String(st.item)):
+			have += float(defs.get_def("items", String(st.item)).properties.hydration) * int(st.qty)
+			if not String(st.item) in drinks:
+				drinks.append(String(st.item))
+	var spare: float = have - float(staying) * per_day * WATER_KEEP_DAYS
+	drinks.sort()
+	for item in drinks:
+		if need <= 0.0 or spare <= 0.0:
+			break
+		var hyd := float(defs.get_def("items", item).properties.hydration)
+		var t := _take(world, defs, e, area, item, int(ceil(minf(need, spare) / hyd)), got)
+		need -= t * hyd
+		spare -= t * hyd
+
+
+## A sumpter pack from home's stores for one carrying no load-carrier (a handcart counts: one carrier
+## counts, the best, Inventory.carrier).
+static func _pack(world, defs, e, area: Rect2i, got: Dictionary) -> void:
+	if not defs.has("items", PACK) or Inventory.carrier(defs, e.inventory) != "":
+		return
+	if Places.count_at(world, defs, area, PACK) > 0:
+		_take(world, defs, e, area, PACK, 1, got)
+
+
+## `e`'s household sent a band out now (`_mark`), if they have a village home. Not in `draw`: the
+## player's offer (`offer`) runs it as a preview and must leave the world as it was.
+static func _mark_home(world, e) -> void:
+	var home: String = Places.home_id(world, e)
+	if home != "" and not Places.is_group_home(home):
+		_mark(world, home)
+
+
+## The place entity of `home` marked: a band set out from it now (`ai.trip_at`), for HomeCrafts'
+## `kept_after_trips` (the household keeps sumpter packs made while it sends bands out).
+static func _mark(world, home: String) -> void:
+	var pe = Lazy.l("res://sim/systems/trouble.gd").place_entity(world, home)
+	if pe != null:
+		pe.ai["trip_at"] = int(world.time)
+
+
+## Whether `home` sent a band out within `days` days (`_mark`).
+static func sent_lately(world, home: String, days: int) -> bool:
+	var pe = Lazy.l("res://sim/systems/trouble.gd").place_entity(world, home)
+	return pe != null and pe.ai.has("trip_at") and world.time - int(pe.ai.trip_at) <= days * 86400
+
+
+## 1.2 (band_provisions): a sally (Sally.start: out to a fight near home) draws a day's food and water
+## each from home, by the same caps; never for the player (theirs to fill). A move, the ledger untouched.
+static func provision(world, defs, people: Array) -> void:
+	var going := {}
+	for m in people:
+		if m != null:
+			going[int(m.id)] = true
+	for e in people:
+		if e == null or e.id == world.pc or not e.alive or e.kind != "person" or not world.arena.is_empty():
+			continue
+		var home: String = Places.home_id(world, e)
+		if home == "" or Places.is_group_home(home):
+			continue
+		var area: Rect2i = Places.area(world, home)
+		if e.pos == null or not Places.on_outskirts(world, area, e.pos):
+			continue
+		var staying := 0
+		for o in Places.members(world, home):
+			if not going.has(int(o.id)):
+				staying += 1
+		var got := {}
+		_food(world, defs, e, area, staying, 0.0, got)
+		_water(world, defs, e, area, staying, got)
+
+
+## 1.2: a sumpter pack back on the shelf once its trip is over, away from the player (the hourly tier,
+## the day step, tier 3): carried with no trip drawing it (`ai.trip_kit` gone with the trip), it goes into
+## the store at home it belongs in. Its own path: Tiers._deposit leaves every carry_mult item to Carts.hour,
+## which knows only the handcart. In the bubble AI._to_put_away puts it back (`_is_kit` is false then).
+static func put_back_away(world, defs, e, home: Rect2i) -> void:
+	if e.id == world.pc or e.ai.has("trader") or home.size == Vector2i.ZERO:
+		return
+	var n := Inventory.count(e.inventory, PACK)
+	if n <= 0 or int(e.ai.get(KEY, NONE).get(PACK, 0)) > 0:
+		return
+	Places.put_away_from(world, defs, e, home, e.inventory, PACK, n, Inventory.BEST)

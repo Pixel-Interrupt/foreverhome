@@ -229,7 +229,7 @@ static func _go_after(world, defs, a, t, b: Dictionary) -> void:
 		var res: Dictionary = Trouble.clash(world, defs, tp, rows, {"by": a.name})
 		for r in rows:
 			if r.has("dead"):
-				Needs.die(world, defs, r.e, "wounds")
+				Needs.die(world, defs, r.e, "wounds", String(r.get("by", "")))
 		if bool(res.held):
 			return
 	elif Trouble.keeps_watch(world, tp) and world.rng.randf() < float(defs.config.trouble.watch.catch):

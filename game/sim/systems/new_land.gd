@@ -1,7 +1,7 @@
 extends RefCounted
 ## 0.94 (the designer, after Yara's death: "I don't currently have the option of starting on a new
 ## map"): a new character may begin on another land of the world's atlas, one the player's line has
-## never lived on. One world forever: the land is another cell of the same cylinder (systems/atlas.gd),
+## never lived on (1.2.1: or one it has, woken as a crossing wakes it). One world forever: the land is another cell of the same cylinder (systems/atlas.gd),
 ## made from its summary exactly as a land first crossed into is (`Atlas.thaw` → `Atlas.build`, then
 ## caught up), and the land left behind is frozen as it is at any crossing: the dead character and
 ## everyone there go on (caught up when someone of the line next comes).
@@ -37,8 +37,8 @@ static func possible(world) -> bool:
 	return Atlas.on(world) and not lands(world).is_empty()
 
 
-## The lands of the atlas the line has never lived on (never built, no explored map of the line's,
-## not the live one), the nearest to the live land first (east-west wraps), at most `most`.
+## The lands of the atlas a new character may begin on (any but the live one: 1.2.1, made ones too),
+## the nearest to the live land first (east-west wraps), at most `most`.
 static func lands(world, most := MOST) -> Array:
 	var out := []
 	if not Atlas.on(world):
@@ -66,11 +66,8 @@ static func refusal(world, k: String) -> String:
 		return "There's no such land."
 	if k == String(world.cell):
 		return "That's this land."
-	if Atlas.built(world.atlas, k):
-		return "Your line has been there."
-	var ln = world.atlas.get("line")
-	if ln is Dictionary and ln.get("seen", {}) is Dictionary and (ln.seen as Dictionary).has(k):
-		return "Your line has been there."
+	# 1.2.1 (the designer, 2026-12-25: "Yes, any made land"): a land the line has made or been to is
+	# open too (woken as a crossing wakes it, Atlas.thaw); before, only lands never lived on were
 	return ""
 
 

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "animals": [
-    { "id": "wolf", "label": "Wolf", "hp": 6, "strength": 12, "dexterity": 12, "willpower": 10,
+    { "id": "wolf", "label": "Wolf", "plural": "wolves", "hp": 6, "strength": 12, "dexterity": 12, "willpower": 10,
       "damage": "d4", "armour": 0, "walk_seconds": 20, "sight": 10, "evade": 0.1, "hostile": true, "pack": [1, 3],
       "food_need_hours": 96, "hunts_when_hungry_below": 60,
       "drops": [ { "item": "raw_meat", "qty": 3 }, { "item": "hide", "qty": 1 } ],

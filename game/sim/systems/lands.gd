@@ -69,6 +69,7 @@ static func leave(world) -> void:
 	if home == null:
 		return
 	merge_book(ln.almanac, home.ai.get("almanac", {}))
+	_carry_dreams(ln, home, true)
 	var s := String(home.ai.get("seen", ""))
 	if s != "":
 		ln.seen[String(world.cell)] = s
@@ -88,6 +89,7 @@ static func enter(world, defs, first: bool) -> void:
 	merge_book(book, ln.almanac)
 	if not book.is_empty():
 		home.ai["almanac"] = book
+	_carry_dreams(ln, home, false)
 	var k := String(world.cell)
 	if ln.seen.has(k):
 		home.ai["seen"] = String(ln.seen[k])
@@ -100,6 +102,23 @@ static func enter(world, defs, first: bool) -> void:
 	home.ai.erase("seen_at")   # (where they last looked was on another map: look again where they stand)
 	if not thumbs(world).has(k):
 		thumbs(world)[k] = thumb(world.map)   # 0.92.1: the first visit (or the first since this): its real ground
+
+
+## 1.2 (help_dreams): the help pages shown go with the line as the almanac does (HelpDreams.merge):
+## onto it as a map is left (`out`), and laid down on the map arrived at.
+static func _carry_dreams(ln: Dictionary, home, out: bool) -> void:
+	var HelpDreams = Lazy.l("res://sim/systems/help_dreams.gd")
+	var mine = home.ai.get(HelpDreams.KEY)
+	if out:
+		if mine is Dictionary:
+			var got: Dictionary = ln.get(HelpDreams.KEY, {})
+			HelpDreams.merge(got, mine)
+			ln[HelpDreams.KEY] = got
+	elif ln.get(HelpDreams.KEY) is Dictionary:
+		var st: Dictionary = (mine as Dictionary).duplicate(true) if mine is Dictionary else {}
+		HelpDreams.merge(st, ln[HelpDreams.KEY])
+		if not st.is_empty():
+			home.ai[HelpDreams.KEY] = st
 
 
 # --- 0.92.1: the lands drawn small from their real ground -------------------------------------------

@@ -224,7 +224,10 @@ func a_grade_is_damage_warmth_and_worth() -> String:
 	_give(w, pc.inventory, "club", 1, 2)
 	if Needs.carried_weapon(defs, pc, "melee").id != "club" or int(Combat.weapon_of(defs, pc, "melee").get("bonus", 0)) != 2:
 		return "a fine club is a better weapon than a plain spear: %s" % Needs.carried_weapon(defs, pc, "melee").id
-	# The blows themselves: a wolf's worth of rounds with each, same seed.
+	# The blows themselves: a wolf's worth of rounds with each, same seed. (1.2, tools_wear: a blow
+	# landed wears the weapon, and a spear breaks one blow in a hundred, so over 200 it is put back in
+	# hand as it was whenever it breaks: this measures the grade, not the wear. The wear's draw comes
+	# with every blow either way, so both runs roll the same dice.)
 	var dealt := []
 	for q in [0, 2]:
 		var x := _world(3, true)
@@ -237,6 +240,8 @@ func a_grade_is_damage_warmth_and_worth() -> String:
 		for i in 200:
 			b.hp = 1000
 			b.hp_max = 1000
+			if Inventory.count(a.inventory, "spear") == 0:
+				_give(x, a.inventory, "spear", 1, q)
 			sum += int(Combat.attack(x, defs, a, b).damage)
 		dealt.append(sum)
 	if dealt[1] - dealt[0] < 380 or dealt[1] - dealt[0] > 400:

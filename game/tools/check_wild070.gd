@@ -558,18 +558,20 @@ func the_wolves_weigh_the_herd_away() -> String:
 	var lone_lost := 0
 	var big_lost := 0
 	var trials := 40
+	var full := int(d.livestock.feral.herd[1])
 	for t in trials:
 		var w2 := _world(100 + t, false)
 		_season(w2, 2, 0, 1)
 		var hs: Dictionary = Feral.herds(w2).get("goat", {})
 		var ids: Array = hs.keys()
 		ids.sort()
-		# one herd cut to one, another brought up to five
+		# one herd cut to one, another brought up to the most a herd begins with (1.2, feral_wolves: past
+		# that it is crowded, and draws the wolves)
 		var a: Array = hs[ids[0]]
 		var b: Array = hs[ids[1]]
 		while a.size() > 1:
 			Animals.remove(w2, a.pop_back())
-		while b.size() < 5:
+		while b.size() < full:
 			var kid = Feral._feral_at(w2, defs, "goat", _open_near(w2, b[0].pos, 1), Feral.centre(b[0]), int(b[0].ai.herd))
 			kid.tier = 2
 			b.append(kid)
@@ -588,9 +590,11 @@ func the_wolves_weigh_the_herd_away() -> String:
 				left += 1
 		if left < bn:
 			big_lost += 1
-	print("  over an autumn away: a lone goat lost %d of %d, a herd of five lost one or more %d of %d" % [lone_lost, trials, big_lost, trials])
+	print("  over an autumn away: a lone goat lost %d of %d, a herd of %d lost one or more %d of %d" % [lone_lost, trials, full, big_lost, trials])
 	if lone_lost <= big_lost:
-		return "a lone goat should be lost oftener than a herd of five loses one (%d against %d)" % [lone_lost, big_lost]
+		return "a lone goat should be lost oftener than a full herd loses one (%d against %d)" % [lone_lost, big_lost]
+	if Herds.wolf_mult(w, defs, big, full) <= Herds.wolf_mult(w, defs, big.slice(0, full), full):
+		return "a herd grown past the most it began with is crowded: the wolves come for it"
 	return ""
 
 

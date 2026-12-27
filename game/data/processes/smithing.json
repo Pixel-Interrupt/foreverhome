@@ -13,7 +13,7 @@
         "terrain_tag": "rock"
       },
       "tools": {
-        "pickaxe": 0.75,
+        "steel_pickaxe": 0.64, "pickaxe": 0.75,
         "stone_pickaxe": 0.9
       },
       "inputs": [],
@@ -39,7 +39,7 @@
         "terrain_tag": "rubble"
       },
       "tools": {
-        "pickaxe": 0.75,
+        "steel_pickaxe": 0.64, "pickaxe": 0.75,
         "stone_pickaxe": 0.9
       },
       "inputs": [],
@@ -64,7 +64,7 @@
       "requires": {
         "terrain_tag": "ore",
         "tool_any": {
-          "pickaxe": 1.0,
+          "steel_pickaxe": 0.85, "pickaxe": 1.0,
           "stone_pickaxe": 2.0
         }
       },
@@ -90,7 +90,7 @@
       "requires": {
         "terrain_tag": "silver",
         "tool_any": {
-          "pickaxe": 1.0
+          "steel_pickaxe": 0.85, "pickaxe": 1.0
         }
       },
       "inputs": [],
@@ -351,7 +351,7 @@
         "terrain_tag": "ford"
       },
       "tools": {
-        "pickaxe": 0.6,
+        "steel_pickaxe": 0.51, "pickaxe": 0.6,
         "maul": 0.7,
         "stone_pickaxe": 0.85
       },
@@ -376,7 +376,7 @@
       "requires": {
         "terrain_tag": "forest",
         "tool_any": {
-          "axe": 1.0,
+          "steel_axe": 0.85, "axe": 1.0,
           "stone_axe": 1.4
         }
       },
@@ -502,6 +502,99 @@
           "qty": 10
         }
       ]
+    },
+    {
+      "id": "make_steel",
+      "label": "Make steel",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 240,
+      "notes": "Iron worked hard with charcoal at a lit forge, four hours of it: one bar of steel. Only a smith of twenty or more can.",
+      "villagers_keep": 2,
+      "not_pc_home": true,
+      "keep_score": 0.3,
+      "material": true,
+      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "inputs": [
+        { "item": "iron", "qty": 2 },
+        { "item": "charcoal", "qty": 2 }
+      ],
+      "outputs": [
+        { "item": "steel", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_steel_axe",
+      "label": "Forge a steel axe",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 150,
+      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "inputs": [
+        { "item": "steel", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "steel_axe", "qty": 1 }
+      ]
+    },
+    {
+      "id": "forge_steel_knife",
+      "label": "Forge a steel knife",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 90,
+      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "inputs": [
+        { "item": "steel", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "steel_knife", "qty": 1 }
+      ]
+    },
+    {
+      "id": "smelt_blooms",
+      "label": "Smelt two blooms",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "smithing",
+      "labour_minutes": 180,
+      "notes": "Ore and charcoal fed into a lit smelter, three hours at its bellows: two blooms of iron, where a forge gives one.",
+      "villagers_keep": 2,
+      "keep_a_head": 2,
+      "not_pc_home": true,
+      "keep_score": 0.3,
+      "requires": { "station": "smelter", "taught": true },
+      "inputs": [
+        { "item": "iron_ore", "qty": 4 },
+        { "item": "charcoal", "qty": 4 }
+      ],
+      "outputs": [
+        { "item": "iron", "qty": 2 }
+      ]
+    },
+    {
+      "id": "dig_out_ground",
+      "label": "Dig the ground out",
+      "kind": "take",
+      "skill": "construction",
+      "labour_minutes": 480,
+      "piles_when_full": true,
+      "wrecks": true,
+      "notes": "A day's hard digging for the stone under grass, meadow, or rock: far more than quarrying gives, and now and then ore. The ground is left as spoil, where nothing grows or stands for decades, and the land about it is strained by it.",
+      "requires": { "terrain_tag": "dig" },
+      "tools": { "steel_pickaxe": 0.64, "pickaxe": 0.75, "stone_pickaxe": 0.9 },
+      "inputs": [],
+      "outputs": [
+        { "item": "stone", "qty": 14 }
+      ],
+      "finds": [
+        { "item": "iron_ore", "share": 0.25, "chance": 0.6, "qty": [2, 4], "beside": { "tag": "ore", "share": 0.9 } }
+      ],
+      "clears_to": "spoil"
     }
   ]
 }

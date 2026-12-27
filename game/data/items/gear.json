@@ -10,7 +10,7 @@
         "weapon"
       ],
       "weight": 2,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.03,
       "weapon": {
         "kind": "melee",
         "damage": "d6",
@@ -31,7 +31,7 @@
         "weapon"
       ],
       "weight": 2.5,
-      "stack": 1,
+      "stack": 1, "breaks_in_use": 0.03,
       "weapon": {
         "kind": "melee",
         "damage": "d8",

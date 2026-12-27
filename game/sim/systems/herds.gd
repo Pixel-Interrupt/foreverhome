@@ -59,6 +59,10 @@ const BIG_HERD := 5
 const BIG_HERD_MULT := 0.7
 const STANDS_LOSS_MULT := 0.4
 const HARD_SKY_LOSS_MULT := 1.25   # snow or a storm: the hunters hungrier, the herd weaker
+## 1.2 (feral_wolves; the designer: "Some feral herds are getting pretty big: see that wolves hunt them"):
+## a herd grown past the most it began with draws the wolves, this much more a head past it (and the
+## big herd's safety in numbers no longer holds for it): so herds sit below their most.
+const CROWD_MULT := 1.5
 const NONE := {}
 const NO_LIST := []
 
@@ -300,14 +304,17 @@ static func huddle_away(world, defs, herd: Array, tag: String, ground: Vector2i,
 			k += 1
 
 
-## Feral.day: the wolves' daily take from a herd out of sight x this.
-static func wolf_mult(world, defs, herd: Array) -> float:
+## Feral.day: the wolves' daily take from a herd out of sight x this. `began` is the most a herd of
+## its kind begins with (1.2: past it, CROWD_MULT a head).
+static func wolf_mult(world, defs, herd: Array, began := 0) -> float:
 	var n := herd.size()
 	var m := 1.0
 	if n <= 1:
 		m = LONE_MULT
 	elif n == 2:
 		m = PAIR_MULT
+	elif began > 0 and n > began:
+		m = 1.0 + CROWD_MULT * (n - began)
 	elif n >= BIG_HERD:
 		m = BIG_HERD_MULT
 	var grown_standing := herd.filter(func(a): return stands(world, defs, a))

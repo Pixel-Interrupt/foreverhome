@@ -66,6 +66,7 @@ const KEEP_DAYS := {
 	"trader": 3, "far_hard": 20, "far_empty": 12, "far_abandoned": 30,
 	"greedy": 4, "pursuers": 4, "tribute": 3, "plea": 4, "outbreak": 10,   # 0.39: the storyteller (story.gd)
 	"ore": 30,   # 0.96: word of ore to be had (tales.gd), not always true
+	"seam": 40,   # 1.2: a new seam of silver struck in the hills (systems/seams.gd)
 	"site": 30,   # 0.40: a site in the wilds (explore.gd), told of while it stands unsearched
 	"sighted": 2,   # 0.40: from the watchtower (story.gd, systems/buildings.gd)
 	"strained": 10, "restless": 8,   # 0.50: the land worn by casting, and the dead walking (systems/strain.gd)
@@ -91,13 +92,13 @@ static var off := false   # benchmarks only: a world with no news at all
 
 ## Standing conditions: one piece per place, kept current (a fresher reading replaces the
 ## old one quietly, and is news only the first time).
-const STANDING := ["master", "prices", "store_empty", "far_hard", "far_empty", "far_abandoned", "site", "strained", "year", "ways", "repute", "old_ways", "ore"]   # (0.96: ore; 0.86: old_ways; 0.40: site; 0.50: strained, year; 0.54: ways; 0.59: repute)
+const STANDING := ["master", "prices", "store_empty", "far_hard", "far_empty", "far_abandoned", "site", "strained", "year", "ways", "repute", "old_ways", "ore", "seam"]   # (1.2: seam; 0.96: ore; 0.86: old_ways; 0.40: site; 0.50: strained, year; 0.54: ways; 0.59: repute)
 
 
 static func key(it: Dictionary) -> String:
 	if it.has("id"):
 		return it.id   # worked out once, when it was first learned
-	if String(it.k) == "site" or String(it.k) == "ore":   # 0.40: one piece a site (explore.gd), whoever tells it (0.96: a tale of ore likewise)
+	if String(it.k) == "site" or String(it.k) == "ore" or String(it.k) == "seam":   # 0.40: one piece a site (explore.gd), whoever tells it (0.96: a tale of ore likewise)
 		return "%s|%d|%d" % [String(it.k), int(it.get("x", -1)), int(it.get("y", -1))]
 	if String(it.k) == "repute":   # 0.59: one piece a person and kind of deed (repute.gd), wherever it was done
 		return "repute|%d|%s" % [int(it.get("a", -1)), String(it.get("s", ""))]
@@ -406,7 +407,7 @@ static func matters(world, defs, pc, it: Dictionary) -> bool:
 	var k := String(it.k)
 	if k in STORY_KINDS:   # 0.39: what the storyteller sends is always worth saying
 		return true
-	if k == "site" or k == "ore":   # 0.40: a site the household hasn't seen yet is worth saying aloud (0.96: and ore)
+	if k == "site" or k == "ore" or k == "seam":   # 0.40: a site the household hasn't seen yet is worth saying aloud (0.96: and ore)
 		return not Lazy.l("res://sim/systems/explore.gd").seen(world, defs, where(world, it))
 	var home := Places.home_id(world, pc)
 	if k == "ways":   # 0.54: worth saying aloud to a caster, of somewhere turned against magic

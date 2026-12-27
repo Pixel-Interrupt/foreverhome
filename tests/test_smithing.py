@@ -36,8 +36,8 @@ def _defs(kind, name):
 
 def test_smithing_data():
     processes = _defs("processes", "smithing.json")
-    # 0.54.2: either axe, the stone one slower (tools in tiers)
-    assert processes["fell_timber"]["requires"] == {"terrain_tag": "forest", "tool_any": {"axe": 1.0, "stone_axe": 1.4}}
+    # 0.54.2: either axe, the stone one slower (tools in tiers); 1.2: steel quicker than iron
+    assert processes["fell_timber"]["requires"] == {"terrain_tag": "forest", "tool_any": {"steel_axe": 0.85, "axe": 1.0, "stone_axe": 1.4}}
     for pid in ("smelt_iron", "forge_axe", "forge_knife", "forge_spear"):
         assert processes[pid]["requires"] == {"station": "forge", "taught": True}, pid
         assert processes[pid]["skill"] == "smithing", pid
@@ -47,7 +47,8 @@ def test_smithing_data():
     smithing = _defs("skills", "starter.json")["smithing"]
     assert smithing["taught_gated"] and smithing["teaching_hours_to_unlock"] == 24
     terrain = _defs("terrain", "slice.json")
-    assert not terrain["rock"]["walkable"] and terrain["rock"]["tags"] == ["rock"]
+    # 1.2 (ground_wreck): rock may be dug out to spoil, so it carries `dig` too
+    assert not terrain["rock"]["walkable"] and terrain["rock"]["tags"] == ["rock", "dig"]
     assert terrain["ore_outcrop"]["walkable"] and terrain["ore_outcrop"]["move_cost"] == 2
     assert terrain["ore_outcrop"]["tags"] == ["rock", "ore"]
     items = _defs("items", "metal.json")

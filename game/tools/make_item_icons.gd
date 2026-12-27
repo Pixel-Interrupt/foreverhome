@@ -16,6 +16,9 @@ func _initialize() -> void:
 	var only := OS.get_cmdline_user_args()
 	if only.size() > 1 and only[0] == "--only":
 		for name in only.slice(1):
+			if STEEL.has(name):   # 1.2: a steel recolour alone
+				_steel(name)
+				continue
 			if String(name).begins_with("written_plan_") and String(name).trim_prefix("written_plan_") in PLANS:   # 0.97: a building's plan alone
 				_make(name, _plan_of.bind(String(name).trim_prefix("written_plan_")))
 				continue
@@ -55,7 +58,8 @@ func _initialize() -> void:
 			"lantern_staff",   # 0.98: Oaksinging's lantern-staff, sung from a living tree
 			"chest",   # 0.99: a personal chest, carried (sim/systems/chest.gd)
 			"fur_hood", "pelt_cloak", "hazelnuts",   # 1.1: Hunting & Foraging (rabbit fur for winter; nuts that keep)
-			"net", "fish_trap"]:   # 1.1: a fishing net; a fish trap of withies
+			"net", "fish_trap",   # 1.1: a fishing net; a fish trap of withies
+			"sumpter_pack"]:   # 1.2: a travel pack of poles and hide
 		_make(name, Callable(self, "_" + name))
 	for spell: String in SPELLS:   # 0.62.1: a staff and an idol for each spell, its colour and its sign
 		_make("staff_" + spell, _staff_of.bind(spell))
@@ -100,7 +104,44 @@ func _initialize() -> void:
 				var g := c.get_luminance()
 				cap.set_pixel(x, y, Color(0.55 + 0.42 * g, 0.62 + 0.4 * g, 0.5 + 0.36 * g, c.a))
 	cap.save_png(ProjectSettings.globalize_path("res://art/icons/FH_deathcap.png"))
+	for name: String in STEEL:   # 1.2: steel, each its iron one recoloured
+		_steel(name)
 	quit(0)
+
+
+## 1.2: steel and its tools and blades, each the iron one's picture with its metal turned a cooler
+## blue-grey steel (the pack's pale lavender iron darkened toward it, our own blue-grey iron
+## brightened and polished): the same thing a step up, told apart at a glance. Item: [the iron
+## icon, how far the metal's brightness moves].
+const STEEL := {
+	"steel": ["I_SilverBar", -0.14],
+	"steel_axe": ["W_Axe001", -0.14],
+	"steel_knife": ["W_Dagger001", -0.22],
+	"steel_pickaxe": ["FH_pickaxe", 0.2],
+	"steel_hoe": ["FH_hoe", 0.2],
+	"steel_sickle": ["FH_sickle", 0.2],
+	"steel_hammer": ["FH_hammer", 0.2],
+}
+
+
+func _steel(name: String) -> void:
+	var src: String = STEEL[name][0]
+	var lift: float = STEEL[name][1]
+	var im := Image.load_from_file(ProjectSettings.globalize_path("res://art/icons/%s.png" % src))
+	im.convert(Image.FORMAT_RGBA8)
+	for y in im.get_height():
+		for x in im.get_width():
+			var c := im.get_pixel(x, y)
+			# the metal: greys and whites, or the blue-to-lavender of the pack's blades; not the
+			# outline (dark), nor a haft or binding (warm browns and golds)
+			var metal := c.a > 0.0 and c.v > 0.25 and (c.s < 0.14 or (c.h > 0.5 and c.h < 0.8))
+			if not metal:
+				continue
+			if c.v > 0.93 and c.s < 0.1:   # a glint stays a glint, just cooler
+				im.set_pixel(x, y, Color.from_hsv(0.58, 0.08, minf(1.0, c.v + maxf(lift, 0.0)), c.a))
+			else:
+				im.set_pixel(x, y, Color.from_hsv(0.59, 0.3, clampf(c.v + lift, 0.2, 1.0), c.a))
+	im.save_png(ProjectSettings.globalize_path("res://art/icons/FH_%s.png" % name))
 
 
 func _make(name: String, draw: Callable) -> void:
@@ -445,6 +486,25 @@ func _chest() -> void:
 	_box(23, 10, 2, 18, iron)
 	_box(15, 15, 4, 5, Color("d8b04a"))   # the clasp
 	_box(16, 17, 2, 2, dark)
+
+
+## 1.2: a sumpter pack: two poles lashed into a frame, crossbars, a hide bundle strapped on, shoulder straps.
+func _sumpter_pack() -> void:
+	var pole := Color("8a6a48")
+	var dark := Color("5e4630")
+	var hide := Color("b58a5a")
+	var hide_lit := Color("d0a676")
+	var strap := Color("6b4523")
+	_line(9, 31, 12, 3, pole, 2)        # the two poles of the frame
+	_line(25, 31, 22, 3, pole, 2)
+	_box(10, 6, 14, 2, dark)            # the crossbars, lashed
+	_box(9, 27, 16, 2, dark)
+	_ell(17, 17, 8.5, 8.0, hide)        # the hide bundle
+	_ell(15.5, 14.5, 4.5, 3.5, hide_lit)
+	_box(9, 12, 16, 2, strap)           # its straps
+	_box(9, 20, 16, 2, strap)
+	_line(13, 4, 11, 10, strap)         # shoulder loops over the top
+	_line(21, 4, 23, 10, strap)
 
 
 func _handcart() -> void:

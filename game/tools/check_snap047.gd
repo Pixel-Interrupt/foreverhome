@@ -94,11 +94,12 @@ const World := preload("res://sim/state/world.gd")
 ## Re-recorded: 1.1: camps and makeshift things grow no ground, shut hearths, no lessons in the player's sleep, partners gather under one roof, a chat is a Social lesson's practice, lessons paced to one or two levels, villagers befriend strays, and young trees on forest repaired; the same in two runs ("fresh_loop")
 ## Re-recorded: 1.1 Hunting & Foraging: reach by the living land, tracks, traps, nets, pelts, nuts, Thornwall, the dog aboard ("fresh_loop")
 ## Re-recorded: 1.1: final, after the regression fixes (ford piles, sapling stamp) ("fresh_loop")
+## Re-recorded: 1.2 Steel and Spoil: tools wear, steel, the smelter, ground dug out, new seams, making to sell, caravans, work parties, help dreams, the sumpter pack, bands provisioned and asked; the same in two runs ("fresh_loop")
 const DIGESTS := {   # (re-recorded for 0.47 after deliberate fixes: waking opens the bubble, a fight that only holds ends, a first spell can be worked out; and wear and ruin. Re-recorded for 0.48 wild048: feral herds on load and at founding, rabbits, boar and more deer, a cap a side, the herd fed from every store at home)
 	"playtest_loop": "988566a6e2c79cfe11fcc0027d48fdd694e2cb947ef73e0db3a60d64e41c8521",
 	"playtest_brackenford": "f33871bb59d8ac24b1cb4a52df2cd1a593b86c0a49d9ff2d60af9d749fa35336",
 	"playtest_reloaded": "11744885f38aeafa635afda27c54999edee7c860a651c630afb985185b9eed00",
-	"fresh_loop": "666a1c96c93d8e45b76d24dcb3531e4f94400513b96552b9072a261c162bd597",
+	"fresh_loop": "e7960a4ccf6f0b0dd1893b5a1b986ae5322509c483f769acd0437b9626e5c1e3",
 	"playtest_night": "aa5444fb2c31828531d35a2858e9e9f29f9ecc7dd910f8a986fcc57415ebb59f",
 }
 

@@ -25,7 +25,8 @@ def test_tools0542_screen(tmp_path):
 def test_tools0542_data():
     items = {d["id"]: d for d in json.loads((GAME / "data" / "items" / "tools.json").read_text())["items"]}
     assert set(items) == {"stone_axe", "stone_pickaxe", "pickaxe", "stone_hoe", "hoe", "stone_sickle", "sickle",
-                          "stone_rod", "iron_rod", "stone_hammer", "hammer", "snare", "fish_trap", "net"}   # 0.64: the fishing rods; 0.85: hammers; 0.91: the snare; 1.1: the fish trap and the net
+                          "stone_rod", "iron_rod", "stone_hammer", "hammer", "snare", "fish_trap", "net",
+                          "steel_pickaxe", "steel_hoe", "steel_sickle", "steel_hammer"}   # 0.64: the fishing rods; 0.85: hammers; 0.91: the snare; 1.1: the fish trap and the net; 1.2: steel
     for it in items.values():
         if it["id"] == "stone_axe":   # 0.93 (playtest: "can't equip stone axe as weapon"): a tool you can also fight with
             assert it["tags"] == ["tool", "weapon"] and "weapon" in it, it["id"]
@@ -33,7 +34,7 @@ def test_tools0542_data():
             assert it["tags"] == ["tool"] and "weapon" not in it, it["id"]
         assert (GAME / "art" / "icons" / (it["icon"] + ".png")).exists(), it["id"]
     smithing = {d["id"]: d for d in json.loads((GAME / "data" / "processes" / "smithing.json").read_text())["processes"]}
-    assert smithing["mine_ore"]["requires"]["tool_any"] == {"pickaxe": 1.0, "stone_pickaxe": 2.0}
+    assert smithing["mine_ore"]["requires"]["tool_any"] == {"steel_pickaxe": 0.85, "pickaxe": 1.0, "stone_pickaxe": 2.0}   # 1.2: steel, quicker than iron
     assert "tool_any" not in smithing["quarry_stone"].get("requires", {}), "stone stays bootstrappable"
     made = {d["id"]: d for d in json.loads((GAME / "data" / "processes" / "tools.json").read_text())["processes"]}
     for pid, d in made.items():
@@ -44,5 +45,7 @@ def test_tools0542_data():
         elif pid.startswith("make_stone_"):
             line = {"rope"} if pid == "make_stone_rod" else set()   # 0.64: a rod wants a line (0.87: reed rope, not linen thread)
             assert "requires" not in d and {i["item"] for i in d["inputs"]} <= {"stone", "poles"} | line, pid
+        elif pid.startswith("forge_steel_"):   # 1.2: steel only from a master smith
+            assert d["requires"] == {"station": "forge", "taught": True, "skill_level": 20}, pid
         else:
             assert d["requires"] == {"station": "forge", "taught": True}, pid

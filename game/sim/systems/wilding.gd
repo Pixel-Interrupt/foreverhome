@@ -142,6 +142,8 @@ static func _in_any(rects: Array, p: Vector2i) -> bool:
 
 ## The day's turn (after Saplings.day): the day's squares looked over, the bare fields counted.
 static func day(world, defs) -> void:
+	Lazy.l("res://sim/systems/spoil.gd").day(world, defs)   # 1.2 (ground_wreck): spoil heals and strains, villages dig
+	Lazy.l("res://sim/systems/seams.gd").day(world, defs)   # 1.2 (new_seams): a season's roll for a new seam of ore or silver
 	if not ready(world, defs):
 		return
 	var m = world.map

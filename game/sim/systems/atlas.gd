@@ -515,7 +515,7 @@ static func spare_goods(world, defs, pid: String, heads: int) -> Dictionary:
 		var d: Dictionary = defs.get_def("items", item)
 		var props: Dictionary = d.get("properties", {})
 		var tags: Array = d.get("tags", [])
-		if item in [Far._coin(defs), Far.PLAN, Far.SCROLL, "handcart"] or "seed" in tags or item.ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0:
+		if item in [Far._coin(defs), Far.PLAN, Far.SCROLL] or float(d.get("carry_mult", 1.0)) > 1.0 or "seed" in tags or item.ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0:
 			continue
 		var n := 0
 		var nut := float(props.get("nutrition", 0.0))
@@ -835,10 +835,29 @@ static func _stub(world, e, to: String) -> void:
 	e.died = world.time
 	e.cause = "away"
 	e.alive = false
+	world._stubs = null   # 1.2: looked for again
 
 
 static func is_stub(e) -> bool:
 	return e != null and not e.alive and e.ai.get("away") is Dictionary
+
+
+## 1.2 (head_kept_away, chest_kept_away; the designer: "the catch-up on coming back handed Isolation to
+## Mabel"; "counted the player as dead (not on the map), so Isolation's chest passed to Brida"): the
+## stubs on this map, the people away on another land, who are not dead. Found once a load (a pass
+## over the entities) and again only when someone leaves or comes back (`_stub`, `_take_in`). Read by
+## what would otherwise pass on as at a death: the headship (Trouble.decider), a chest (Chest.day),
+## and a bed (Places.roster keeps it theirs).
+static func stubs(world) -> Array:
+	if world._stubs == null:
+		var out := []
+		if String(world.cell) != "":
+			for id in world.entity_ids():
+				var e = world.entities[id]
+				if e.kind == "person" and is_stub(e):
+					out.append(e)
+		world._stubs = out
+	return world._stubs
 
 
 ## The party arrives on this (just made live) map: each entity takes its stub's place (or is new),
@@ -867,6 +886,7 @@ static func arrive(world, defs, bundle: Dictionary, first := false) -> void:
 ## whose keeper's place is elsewhere]}. Positions are the caller's to set.
 static func _take_in(world, defs, bundle: Dictionary) -> Dictionary:
 	take_ids(world, world.atlas)
+	world._stubs = null   # 1.2: a stub here comes back to life
 	var inset := {}
 	for d in bundle.ents:
 		inset[int(d.id)] = true

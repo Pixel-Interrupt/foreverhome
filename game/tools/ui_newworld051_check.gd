@@ -161,10 +161,12 @@ func _process(_delta: float) -> bool:
 			check("the cut changes the figure", _img(nw._preview.texture) != after, "unchanged")
 			var hair0 := String(m.defs.get_def("peoples", "elf").hair[0])
 			check("an elf's hair comes in an elf's colours", nw._choices.has("shade:" + hair0) and not nw._choices.has("shade:red"), str(nw._choices.keys()))
-			check("an elf's skin is an elf's", not nw._choices.has("skin:0"), "")
+			# 1.2.1 (skin_all_peoples): an elf's own skin first, and chosen, then every other skin too
+			check("an elf's skin is theirs first, and every skin is offered", nw._choices.has("skin:%d" % nw.OWN_SKIN) and int(nw.choice.skin) == nw.OWN_SKIN
+				and nw._choices.has("skin:0") and nw._choices.has("skin:%d" % (TileArt.skin_count() - 1)), "%s %s" % [nw.choice.skin, nw._choices.keys()])
 			nw.tap("shade:" + String(m.defs.get_def("peoples", "elf").hair[1]))
 			nw.tap("shade:" + hair0)
-			check("the figure is the map's", _img(nw._preview.texture) == _img(TileArt.player(m.defs.get_def("peoples", "elf"), {"tunic": "8a4f4a", "hair": "braids:" + hair0, "skin": int(nw.choice.skin), "eyes": String(nw.choice.eyes)})), "differs")
+			check("the figure is the map's", _img(nw._preview.texture) == _img(TileArt.player(m.defs.get_def("peoples", "elf"), {"tunic": "8a4f4a", "hair": "braids:" + hair0, "eyes": String(nw.choice.eyes)})), "differs")   # (1.2.1: the elf's own skin writes none)
 			nw.next()
 		7:
 			var t := _text(nw)

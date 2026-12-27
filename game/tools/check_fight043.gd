@@ -194,7 +194,11 @@ func the_switch_is_said_once_a_switch() -> String:
 			if String(ev.data.why) == "pressed":
 				pressed += 1
 				var text := EventText.sentence(ev, w, defs)
-				if not text.contains("draws the club") or not text.contains("arm's length"):
+				# 1.2 (tools_wear): a club breaks one blow landed in a hundred, so one broken earlier in
+				# the fight leaves bare hands, and the words say so
+				var broke := _events(w, "tool_broke", v.id).any(func(b): return String(b.data.get("item", "")) == "club" and int(b.t) <= int(ev.t))
+				var drawn := "fights with bare hands" if broke and String(ev.data.get("item", "")) == "" else "draws the club"
+				if not text.contains(drawn) or not text.contains("arm's length"):
 					return "the words: %s" % text
 			if String(ev.data.why) == "clear":
 				cleared += 1
@@ -467,10 +471,10 @@ func the_axe_points_to_felling() -> String:
 	_clear(w, pc)
 	for pid in ["cut_poles", "chop_firewood"]:
 		var t := ToolWords.words(defs, pc, pid, "")
-		if not t.contains("Fell timber, with an iron axe"):
+		if not t.contains("With a steel axe, an iron axe, or a stone axe, Fell timber brings"):   # (1.2: steel, the best first)
 			return "%s without an axe says what one would do: %s" % [pid, t]
 	var fell := ToolWords.words(defs, pc, "fell_timber", "Needs an axe.")
-	if not fell.contains("With an iron axe") or not fell.contains("poles") or not fell.contains("firewood"):
+	if not fell.contains("With a steel axe, an iron axe, or a stone axe") or not fell.contains("poles") or not fell.contains("firewood"):
 		return "Fell timber without an axe: %s" % fell
 	_give(w, pc, ["axe"])
 	for pid in ["cut_poles", "chop_firewood"]:

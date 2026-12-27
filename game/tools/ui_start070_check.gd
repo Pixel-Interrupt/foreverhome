@@ -141,13 +141,18 @@ func _run() -> void:
 	check("a village is chosen", String(nw.choice.start_place) == pick, String(nw.choice.start_place))
 	nw.next()
 	var nf: LineEdit = nw.fields.name   # a name nobody on the map has (the suggested one may be taken)
-	nf.text = "Ysolde"
-	nf.text_changed.emit("Ysolde")
+	var free_name := "Ysolde"   # (1.2: a random world had a Ysolde of its own, so the page refused it)
+	for cand in ["Ysolde", "Wynflaed", "Aelfgifu", "Osgyth", "Merewen", "Eadburh"]:
+		if not (String(cand).to_lower() in nw._cast_names()):
+			free_name = cand
+			break
+	nf.text = free_name
+	nf.text_changed.emit(free_name)
 	nw.next()
 	nw.next()
 	nw.next()
 	nw.next()   # (0.96: the god's page)
-	check("ready to begin", nw.page == 5, str(nw.page))
+	check("ready to begin", nw.page == 5, "page %d: %s" % [nw.page, nw.problem()])   # (why a page wouldn't be left, when it wouldn't)
 	nw.next()   # Begin
 	for i in 3600:
 		if m.new_world == null:
@@ -162,15 +167,9 @@ func _run() -> void:
 	await _frames(3)
 	check("Begin again offers Make a new character", m.sheet.visible and _button(m.sheet, "Make a new character") != null, _text(m.sheet).substr(0, 300))
 	m._begin_pc = {"name": "Talorc"}   # (as the creation pages hand it over: ui_death094_check goes through them)
-	m._open_where()
-	await _frames(3)
-	var arrive = null
-	for b in m.sheet.find_children("*", "Button", true, false):
-		if b.is_visible_in_tree() and String(b.text).begins_with("Arrive in a village"):
-			arrive = b
-	check("Arrive in a village", arrive != null, _text(m.sheet).substr(0, 300))
-	if arrive != null:
-		arrive.pressed.emit()
+	# 1.2.1: a world of atlas lands picks where on the pages (ui_death094_check); the picker stays for a
+	# world of one land and a new land whose village is gone, opened as main opens it there
+	m._open_start_picker("Where do you start?", "Talorc arrives as a newcomer.", func(place: String): m._new_character(place, m._begin_pc), false, m._open_begin_again)
 	await _frames(3)
 	var st: String = _text(m.sheet)
 	var starts: Array = Newcomer.start_places(m.world, m.defs)

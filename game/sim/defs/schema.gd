@@ -83,6 +83,7 @@ const KINDS := {
 		"?breaks_in_use": "number:0..1",                                                # 0.91 (Tools.wear_out): a tool a process can't be done without breaks with this chance each round (a snare); 0.95: a shield, each shot it blocks (Combat._shield_wear)
 		"?builds": "number:0.1..1",                                                     # 0.85 (systems/tools.gd): a hammer: held, labour on a building plan (raising, mending) takes x this
 		"?carry_mult": "number:>0",                                                     # 0.35: carried, it multiplies what its carrier can carry (a handcart: the best one counts)                                            # 0.35: a written plan: reading it teaches that building's plan
+		"?load_slows": "number:0..1",                                                   # 1.2 (Inventory.pace_mult): how much a full load slows its carrier, of a carry_mult item: 1 half pace (the handcart, and any without it), 0.25 a sumpter pack
 		"?pouch": "int:1..",                                                            # 0.68 (systems/pouch.gd): a coin pouch (slot "pouch"): how much coin it holds, kept from putting away
 		"?belt": "int:1..",                                                             # 0.92 (systems/belt.gd): a potion belt (slot "belt"): how many potions it holds, drunk in a fight without losing the round
 		"?look": {"layer": "enum:LOOK_LAYERS", "?shape": "id", "?colour": "colour", "?trim": "colour"},   # 0.73 (view/gear_art.gd, view only): how it shows on whoever wears or holds it: where, an art shape (unknown: the layer's own), its colour and a trim (a staff's stone, a cloak's collar)
@@ -264,8 +265,11 @@ const KINDS := {
 		"?villagers_keep": "int:1..",        # 0.61 (systems/home_crafts.gd): a household makes it from its stores while they hold its inputs and fewer than this many of its first output (four pelts into a hide)
 		"?kept_for": "ref:skills",           # 0.68 (systems/home_crafts.gd): villagers_keep only in a household where one of them practises this skill (ink and paper: a scribe's)
 		"?keep_a_head": "number:0..",        # 0.96 (systems/home_crafts.gd): the keep grows with the household: this many of the output a head, when more than villagers_keep (iron bars)
+		"?kept_after_trips": "int:1..",      # 1.2 (systems/home_crafts.gd): villagers_keep only in a household that sent a band out within this many days (the sumpter pack; TripKit marks the place entity's `ai.trip_at`)
 		"?keep_score": "number:0..1",        # 0.96 (systems/home_crafts.gd): the AI's score for it in place of HomeCrafts.SCORE (a smith's smelting: a trade, as a scribe's)
 		"?not_pc_home": "bool",              # 0.96 (systems/home_crafts.gd): never in the player's household (its ore and charcoal are the player's to spend, as Smithing.arms_job's iron)
+		"?wrecks": "bool",                   # 1.2 (ground_wreck, systems/spoil.gd): the ground dug out for good: the source tile is spoil (`clears_to`), never under a path, a plan, or a grave
+		"?material": "bool",                 # 1.2 (steel, systems/home_crafts.gd): its output is a smith's material, not a kept-at-home thing (HomeCrafts.is_kept): carried to the forge, never sent to be put away
 		"?feeds": "ref:processes",           # 0.96 (systems/home_crafts.gd): kept only for that home craft: while it would run but for this output (charcoal for a smelt)
 	},
 	"goals": {                               # 0.31+ life goals (systems/purpose.gd; design 4.3 tier 5)
@@ -1075,7 +1079,7 @@ const CONFIG := {
 		"clash": {"roused": "number:0..1", "forewarned": "number:0..1", "lead": "number:0..", "ward_armour": "number:0..",
 				"ward_covers": "int:0..", "def_death": "number:0..1", "def_hurt": "number:0..1", "raid_death": "number:0..1",
 				"take_most": "number:0..1", "take_per_raider": "number:0..", "wall_most": "number:0..",
-				"?aura_armour": "number:0..", "?aura_covers": "int:0..", "?aura_nerve": "number:0.."},   # 0.64: auras the defenders could hold (Trouble._with_auras)
+				"?aura_armour": "number:0..", "?aura_covers": "int:0..", "?aura_nerve": "number:0..", "?blows": "int:0.."},   # 0.64: auras the defenders could hold (Trouble._with_auras); 1.2: blows a fighter lands and takes in a clash by the numbers (Tools.wear_in_fight)
 		"secure": {"from": "number:0..", "span": "number:>0", "most": "number:0..1"},   # a store's `security` keeps this share from a raider
 		"watch": {"from_hour": "int:0..23", "until_hour": "int:0..23", "least": "int:0..", "per_people": "int:1..", "most": "int:0..",
 				"catch": "number:0..1", "days": "int:1.."},

@@ -355,7 +355,18 @@ func a_warded_shield() -> String:
 	return ""
 
 
+## 1.2 (tools_wear): a blow wears the club (breaks_in_use 0.03), so 200 blows broke it before the
+## spell could be laid ("not laid"): the club holds here, as the board does in check_combat095.
 func flame_edge_goes_through_armour() -> String:
+	var cd: Dictionary = defs.get_def("items", "club")
+	var br = cd.get("breaks_in_use", 0.0)
+	cd["breaks_in_use"] = 0.0
+	var msg := _flame_edge_goes_through_armour()
+	cd["breaks_in_use"] = br
+	return msg
+
+
+func _flame_edge_goes_through_armour() -> String:
 	var w := _world()
 	var pc = _mage(w)
 	_strip(w, pc)

@@ -38,7 +38,7 @@
        "build": ["forge", "quarry", "well", "field", "drying_rack"],
        "skills": {"smithing": 6, "construction": 6, "crafting": 3},
        "attributes": {"strength": 13},
-       "traits": ["steady", "ambitious"], "plans": ["armoury", "forge", "quarry", "stone_house", "well"],
+       "traits": ["steady", "ambitious"], "plans": ["armoury", "forge", "quarry", "smelter", "stone_house", "well"],
        "kit": [{"item": "pickaxe", "qty": 1}],
        "stores": [{"item": "iron", "qty": 4}, {"item": "iron_ore", "qty": 6}, {"item": "charcoal", "qty": 6}, {"item": "stone", "qty": 10}, {"item": "coin", "qty": 14}, {"item": "barley_seed", "qty": 6}]},
       {"id": "weavers", "weight": 2, "site": {"look": "paths", "wants": {"reeds": 2.0, "water": 1.0, "meadow": 0.3}, "near": {"reeds": 12}, "words": "a weaving village", "why": "reed beds"},

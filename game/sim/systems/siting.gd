@@ -40,7 +40,8 @@ const RARE_TIE := 0.01     # the hint: a tie-break toward the rarer kind (over i
 const NEED_SHORT := 0.4    # a spot short of a need (`near`, `least`) fits only this share of what its wants make it
 ## A founder's bent toward a kind (Bent's themes): what they'd make of a village of their own.
 const THEME_KIND := {"farming": "farmers", "mercantile": "traders", "warlike": "guards", "magic": "wisefolk",
-		"hearth": "healers", "mining": "smiths", "hunting": "hunters"}
+		"hearth": "healers", "mining": "smiths", "hunting": "hunters",
+		"fishing": "fishers", "herding": "herders", "weaving": "weavers"}   # 1.2 (kind_themes): their own ways
 const THEME_WEIGHT := 6.0  # a whole view on one theme counts as this many skill levels toward its kind
 const NONE := {}
 

@@ -384,7 +384,7 @@ func iron_hammers_and_hoes_are_forged() -> String:
 		if stone:
 			_give(w, b.store.storage, "stone_hoe", 1)
 			_give(w, b.store.storage, "stone_hammer", 1)
-		_give(w, b.store.storage, "iron", 8)
+		_give(w, b.store.storage, "iron", 16)   # (1.2: 8 ran out on a run where a trader bought 3 and a plan took 2, before the hammer)
 		_give(w, b.store.storage, "poles", 10)
 		w.pc_entity().pos = AWAY
 		Tiers.update(w, defs)

@@ -953,7 +953,7 @@ func the_village_leans_to_what_it_says() -> String:
 	_strip(w, "brackenford", 12)
 	_folk(w, "brackenford", 5, ["bold", "curious"], "hunt", "Woodsman")
 	Bent.day(w, defs)
-	_set_bent(w, "brackenford", {"mining": 0.2})
+	_set_bent(w, "brackenford", {"mining": 1.8 / Bent.ids(defs).size()})   # (1.2: a strength of 0.8 however many ways there are; was a share of 0.2 of nine)
 	var push := Bent.push_of(w, "brackenford")
 	if float(push.get("hunting", 0.0)) <= 0.0 and float(push.get("mining", 0.0)) >= 0.0:
 		return "the woodsmen's grumbles push its work toward the woods, away from clearing: %s" % [push]

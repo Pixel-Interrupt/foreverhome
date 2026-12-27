@@ -72,9 +72,10 @@ func _world(p_seed := 5) -> World:
 	w.checks = true
 	w._defs = defs
 	a = ""
-	var ms: Array = Rounds.markets(w, defs)
-	if not ms.is_empty():
-		a = String(ms[0].id)
+	for x in Rounds.markets(w, defs):
+		if not x.get("lone", false):   # (1.2: villages of one are markets too; these checks want a household of two)
+			a = String(x.id)
+			break
 	return w
 
 
@@ -226,13 +227,18 @@ func a_village_with_no_healer_keeps_doses_for_winter() -> String:
 	if Remedies.short_for_winter(w, defs, m) or Remedies.winter_short(w, defs, a, Places.stock(w, defs, Places.area(w, a))) != 0:
 		return "with %d doses laid by, still short" % Remedies.WINTER_DOSES
 	_bare(w, a)
-	# the round's lack: other lacks met (firewood, seed, everyone armed), autumn sends for remedies
+	# the round's lack: other lacks met (firewood, seed, everyone armed, tools), autumn sends for remedies
 	_put(w, a, "firewood", 400)
 	for st in defs.ids("items"):
 		if "seed" in defs.get_def("items", st).get("tags", []) or String(st).ends_with("_seed"):
 			_put(w, a, String(st), 20)
 	for o in Places.members(w, a):
 		_give(w, o, "spear", 1)
+	for i in 8:   # (1.2: and the tools its work wants that nobody at home can make, Rounds.tool_want)
+		var tw: String = Rounds.tool_want(w, defs, a)
+		if tw == "":
+			break
+		_put(w, a, tw, 1)
 	var mk := {}
 	for x in Rounds.markets(w, defs):
 		if String(x.id) == a:

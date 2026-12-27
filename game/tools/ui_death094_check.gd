@@ -8,15 +8,17 @@ extends SceneTree
 ##  3. Begin again: Make a new character first (an icon), the lives to take up (heirs) after it; Menu
 ##     leaves it with the death panel behind; Back from the creation's first page comes back to it;
 ##  4. Make a new character (2026-12-19: "When I created Yara I picked name, appearance, race etc"):
-##     the first character's pages: a name of a naming culture, another each Suggest another, then
-##     typed; another people; a shirt and a haircut; an aim; Ready, then where they begin: Arrive in
-##     a village and Begin on a new land, each with an icon; the picker, Back, a village chosen: the
-##     newcomer is the player there, named, of the people, dressed, and living for what was chosen;
-##     Menu → New character opens Begin again for a living character (Not now);
-##  5. a second death, through the pages and the title again, to Begin on a new land: the lands
-##     listed, one chosen and confirmed, the crossing screen, then the new land's villages on the same
-##     picker (nothing saved yet; Back reads the land back and lists the lands again), one picked: the
-##     newcomer as made is the player on that land, at home in the village picked, saved there.
+##     1.2.1: where first, on the world grid (no seed; the lands not yet made washed pale), the land
+##     they're on and one of its villages; then the first character's pages: a name of a naming
+##     culture, another each Suggest another, then typed; another people; a shirt and a haircut; an
+##     aim; Ready (with where they begin), Begin: the newcomer is the player there, named, of the
+##     people, dressed, and living for what was chosen; Menu → New character opens Begin again for a
+##     living character (Not now);
+##  5. a second death, through the pages and the title again, to a land not yet made picked on the
+##     grid and a village of it: the crossing screen; the village made out to be gone, the new land's
+##     villages on the 0.94 picker (nothing saved yet; Back reads the land back and brings the pages
+##     back as left); Begin again, and the newcomer as made is the player on that land, at home in the
+##     village picked on the pages, saved there.
 ##  6. (2026-12-19) a failed experiment's attribute point, owed back, comes back at the day's turn
 ##     after the season: the toast says so, and Help says it.
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/ui_death094_check.gd -- --world-dir /abs/dir --no-new-world --made-map
@@ -171,7 +173,9 @@ func _death_and_pages(tag: String) -> void:
 ## The creation pages (the new-world screen in character mode) as a player would go through them:
 ## the name suggested and suggested again, then typed; another people; another shirt and hair; an
 ## aim; Ready. Returns what was chosen.
-func _create(tag: String, nm: String) -> Dictionary:
+## 1.2.1 (new_land_world_grid): the pages begin with where: land `cell` on the world grid ("" the
+## live one), then the village `place` ("" the first listed), then who they are and the rest.
+func _create(tag: String, nm: String, cell := "", place := "", want_hook := Callable()) -> Dictionary:
 	var made := {}
 	var b := _button("Make a new character")
 	check(tag + ": Make a new character, first, with an icon", b != null and b.icon != null and _first_action() == b, _sheet_text())
@@ -180,9 +184,23 @@ func _create(tag: String, nm: String) -> Dictionary:
 	b.pressed.emit()
 	await _frames(12)
 	var c = m._creating
-	check(tag + ": the creation pages are up", is_instance_valid(c) and c.character and c.pages == c.CHARACTER_PAGES and c.pages[c.page] == "you", "")
+	check(tag + ": the creation pages are up, where first", is_instance_valid(c) and c.character and c.pages == c.WHERE_PAGES and c.pages[c.page] == "where", "")
 	if not is_instance_valid(c):
 		return made
+	check(tag + ": no seed to set, the world grid there", not c.fields.has("seed") and c.world_pick != null and c.world_pick.mark_made and c.world_pick.show_all, "")
+	check(tag + ": the land they're on picked first", String(c.choice.cell) == String(m.world.cell), String(c.choice.cell))
+	check(tag + ": only the lands not yet made washed", c.world_pick.washed.all(func(k): return not Atlas.built(m.world.atlas, k)) and not c.world_pick.washed.has(String(m.world.cell)), str(c.world_pick.washed))
+	if cell != "":
+		c.pick_where(cell)
+		await _frames(3)
+		check(tag + ": %s picked on the grid" % cell, String(c.choice.cell) == cell and c.pages[c.page] == "where", String(c.choice.cell))
+	var starts: Array = c.where_starts()
+	check(tag + ": where they start: the land's villages", not starts.is_empty() and starts.all(func(st): return c._cards.has("start:" + String(st.id))), str(starts.map(func(st): return st.id)))
+	var at := place if place != "" else (String(starts[0].id) if not starts.is_empty() else "")
+	check(tag + ": a village tapped", c.tap("start:" + at) and String(c.choice.start_place) == at, at)
+	c.next()
+	await _frames(4)
+	check(tag + ": then who they are", c.pages[c.page] == "you", c.pages[c.page])
 	var names := _all_names()
 	var seen := {String(c.choice.name): true}
 	check(tag + ": a name suggested from a naming culture", names.has(String(c.choice.name)), String(c.choice.name))
@@ -228,11 +246,13 @@ func _create(tag: String, nm: String) -> Dictionary:
 	await _frames(2)
 	c.next()
 	await _frames(4)
-	check(tag + ": ready", c.pages[c.page] == "ready" and String(c._next.text).begins_with("Where they begin"), c._next.text)
-	made = {"name": nm, "people": other, "tunic": tunic, "cut": cut, "aim": aim}
+	check(tag + ": ready, with where they begin, and Begin", c.pages[c.page] == "ready" and c._cards.has("goto:where") and String(c._next.text) == "Begin", c._next.text)
+	made = {"name": nm, "people": other, "tunic": tunic, "cut": cut, "aim": aim, "cell": String(c.choice.cell), "place": at}
 	c.next()
+	if want_hook.is_valid():
+		want_hook.call()
 	await _frames(10)
-	check(tag + ": then where they begin", not is_instance_valid(m._creating) and m.sheet.visible and m.sheet._name == "Where %s begins" % nm, _sheet_text())
+	check(tag + ": the pages gone", not is_instance_valid(m._creating), "")
 	return made
 
 
@@ -278,32 +298,11 @@ func _arrive_here() -> void:
 	var made := await _create("4", "Ysella")   # (0.99: not a name anyone on the maps has: the page refuses one that lives here)
 	if made.is_empty():
 		return
-	var here := _button("Arrive in a village")
-	var land := _button("Begin on a new land")
-	check("4: Arrive in a village, with an icon", here != null and here.icon != null, _sheet_text())
-	check("4: Begin on a new land, with an icon", land != null and land.icon != null, _sheet_text())
-	if here == null:
-		return
-	here.pressed.emit()
-	await _frames(6)
-	check("4: the village picker", m.sheet._name == "Where do you start?", _sheet_text())
-	m.sheet.dismiss()   # Back
-	await _frames(6)
-	check("4: Back to where they begin", m.sheet._name == "Where Ysella begins", _sheet_text())
-	_button("Arrive in a village").pressed.emit()
-	await _frames(6)
-	var place: String = m.StartCards.cards(m.world, m.defs)[0].id
+	var place := String(made.place)
 	var label := Places.label(m.world, place)
-	var row := _button(label)
-	check("4: a row for %s" % label, row != null, _sheet_text())
-	if row == null:
-		return
-	var old_id: int = m.world.pc
-	row.pressed.emit()
-	await _frames(10)
-	check("4: someone new", m.world.pc != old_id, "")
+	check("4: someone new", m.world.pc_entity().name == "Ysella", m.world.pc_entity().name)
 	_as_made("4", made)
-	check("4: at home in %s" % label, Places.home_id(m.world, m.world.pc_entity()) == place, Places.home_id(m.world, m.world.pc_entity()))
+	check("4: at home in %s, as picked on the page" % label, Places.home_id(m.world, m.world.pc_entity()) == place, Places.home_id(m.world, m.world.pc_entity()))
 	check("4: the death panel gone", not m.hud._death.visible, "")
 	check("4: \"Dream first?\" offered the newcomer", m.sheet.visible and m.sheet._name == "Dream first?", m.sheet._name)
 	m.sheet.close()
@@ -320,35 +319,25 @@ func _alive_menu() -> void:
 
 
 func _new_land() -> void:
-	var made := await _create("5", "Corran")
+	# 1.2.1 (new_land_world_grid): the land and the village picked on the pages' first; the first time
+	# the village is made out to be gone (the 0.94 picker then, and its Back), the second it stands
+	var k := ""
+	for kk in m.NewLand.lands(m.world):
+		if k == "" and not Atlas.built(m.world.atlas, String(kk)):
+			k = String(kk)
+	var land := Atlas.map_name(m.world.atlas, k)
+	var wanted := ""
+	for v in m.world.atlas.maps[k].get("villages", []):
+		if wanted == "" and int(v.get("gone", 0)) == 0:
+			wanted = String(v.name)
+	var from := String(m.world.cell)
+	var made := await _create("5", "Corran", k, "name:" + wanted, func(): m._land_want = "no such village")
 	if made.is_empty():
 		return
-	var b := _button("Begin on a new land")
-	if b == null:
-		check("5: Begin on a new land", false, _sheet_text())
-		return
-	b.pressed.emit()
-	await _frames(6)
-	check("5: the lands listed", m.sheet._name == "A new land", _sheet_text())
-	var k := String(m.NewLand.lands(m.world)[0])
-	var land := Atlas.map_name(m.world.atlas, k)
-	var row := _button(land)
-	check("5: a row for %s" % land, row != null, _sheet_text())
-	if row == null:
-		return
-	row.pressed.emit()
-	await _frames(6)
-	var yes := _button("Begin there")
-	check("5: asked first", yes != null, _sheet_text())
-	if yes == null:
-		return
-	yes.pressed.emit()
-	await _frames(4)
 	check("5: the crossing screen", m.crossing_screen.visible and m._cross.has("new"), "")
-	var from := String(m.world.cell)
 	if not await _to_the_pick():
 		return
-	# 0.94 (the designer, 2026-12-19): the same village picker, of the new land's villages; no auto-pick
+	# 0.94 (the designer, 2026-12-19): the same village picker, of the new land's villages, when the one picked isn't there
 	var nw = m._cross.pick.world
 	var cards: Array = m.StartCards.cards(nw, m.defs)
 	check("5: the new land's villages to pick from", m.sheet._name == "Where in %s" % land and cards.size() >= 2
@@ -359,32 +348,28 @@ func _new_land() -> void:
 	check("5: nothing saved while picking (closed now, the game comes back as before)", saved.world != null and String(saved.world.cell) == from
 		and not saved.world.pc_entity().alive, str(saved.world.cell) if saved.world != null else "")
 	m.sheet.dismiss()   # Back
-	await _frames(8)
-	check("5: Back: the lands again, the land as it was", m._cross.is_empty() and m.sheet._name == "A new land" and String(m.world.cell) == from
-		and not m.world.pc_entity().alive and m.NewLand.lands(m.world).has(k) and not m.crossing_screen.visible, "%s %s" % [m.sheet._name, m.world.cell])
-	_button(land).pressed.emit()
-	await _frames(6)
-	_button("Begin there").pressed.emit()
+	await _frames(12)
+	var c = m._creating
+	check("5: Back: the pages again, as they were left, the land as it was", is_instance_valid(c) and c.pages[c.page] == "where" and String(c.choice.cell) == k
+		and String(c.choice.name) == "Corran" and String(c.choice.start_place) == "name:" + wanted and m._cross.is_empty() and String(m.world.cell) == from
+		and not m.world.pc_entity().alive and not m.crossing_screen.visible, "%s %s" % [m.world.cell, c.choice if is_instance_valid(c) else {}])
+	if not is_instance_valid(c):
+		return
+	for i in c.pages.size() - 1:
+		c.next()
+		await _frames(3)
+	c.next()   # Begin
 	await _frames(4)
-	if not await _to_the_pick():
-		return
-	nw = m._cross.pick.world
-	cards = m.StartCards.cards(nw, m.defs)
-	var pick := String(cards[-1].id)   # (not the land's largest, the old auto-pick)
-	for c in cards:
-		if String(c.id) != m.NewLand.start_place(nw, m.defs):
-			pick = String(c.id)
-	var vname := Places.label(nw, pick)
-	var prow := _button(vname)
-	check("5: a row for %s" % vname, prow != null, _sheet_text())
-	if prow == null:
-		return
-	prow.pressed.emit()
+	for i in 60000:
+		if m._cross.is_empty():
+			break
+		await process_frame
 	await _frames(10)
 	var pc = m.world.pc_entity()
 	check("5: on %s" % land, String(m.world.cell) == k and m._cross.is_empty(), String(m.world.cell))
 	_as_made("5", made)
-	check("5: at home in %s, picked" % vname, Places.home_id(m.world, pc) == pick and Atlas.home_key(m.world) == k, Places.home_id(m.world, pc))
+	var home := Places.home_id(m.world, pc)
+	check("5: at home in %s, picked on the pages" % wanted, home != "" and m.Villages.name_of(m.world, home) == wanted and Atlas.home_key(m.world) == k, home)
 	check("5: the crossing screen gone, the map back", not m.crossing_screen.visible and m.map_view.visible, "")
 	saved = m.store.load_world(m.defs)
 	check("5: saved there", saved.world != null and String(saved.world.cell) == k and saved.world.pc == pc.id, "")

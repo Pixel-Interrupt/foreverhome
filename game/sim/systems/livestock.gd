@@ -37,6 +37,7 @@ const Entity := preload("res://sim/state/entity.gd")
 const Animals := preload("res://sim/systems/animals.gd")
 const Combat := preload("res://sim/systems/combat.gd")
 const Places := preload("res://sim/systems/places.gd")
+const Why := preload("res://sim/core/why.gd")   # 1.3 (report_parity): the debug tally of work done
 const Inventory := preload("res://sim/systems/inventory.gd")
 const Work := preload("res://sim/systems/work.gd")
 const Pathing := preload("res://sim/systems/pathing.gd")
@@ -941,6 +942,9 @@ static func _feed_itself(world, defs, e) -> void:
 			e.ai.erase("starving_since")
 			if bool(block(defs, e).get("self_feeds", false)):
 				world.record("fed_itself", [e.id], {"animal": e.animal, "process": fpid})
+			if Why.on:   # 1.3 (report_parity, debug builds only): a village's herd fed this way (not the player's)
+				var pc = world.pc_entity()
+				Why.done(fpid, pc == null or int(world.place_ids.get(Places.home_id(world, pc), -1)) != int(e.owner))
 			return
 
 
@@ -2196,6 +2200,48 @@ static func _lead_away(world, a, place_id: String, defs = null) -> String:
 	if not ld.is_empty() and not a.ai.has("named"):   # 0.48: a feral one is "Feral goat" while it's wild; a goat (or a kid) now
 		a.name = String(ld.get("young_label", "")) if young(world, a) and ld.has("young_label") else String(defs.get_def("animals", a.animal).label)
 	return from
+
+
+## 1.3 (tame_stray_stay; the designer: "they walk around while I'm taming them, and I get to the end
+## of the action and it says no stray goat without a keeper nearby because it walked off"): a try was
+## only for whichever stray stood beside the tamer at its end, and the stray kept its own minute
+## meanwhile (a feral one wandered its ground, a goat of an emptied village made for home), so a
+## two-hour try ended "Stopped: No goat without a keeper within reach." Now the try is for one animal
+## from its start (`hold_for`, from Work.start: the one tapped, else the nearest stray within reach,
+## set as the action's `target`), and that animal is held (`ai.held_by`, the tamer's id): its minute
+## is a still one (Animals._think) while `held` says the tamer is still at that try beside it. The
+## try over, broken off, or the tamer gone or moved off, the first look lets it go. Everyone's, through
+## Work.start and the one minute: the player and villagers alike.
+## Ties and cost: needs and intents (an animal's minute, a person's work), bonds (the tamed animal is
+## the household's); one dictionary look a minute for an animal held, nothing for any other.
+const HELD := "held_by"
+
+
+static func hold_for(world, defs, e, pid: String) -> void:
+	var d: Dictionary = defs.get_def("processes", pid)
+	if e.action == null or String(d.get("animal_work", NONE).get("work", "")) != "tame":
+		return
+	var a = world.entities.get(int(e.action.get("target", -1)))
+	if a == null or a.kind != "animal" or not a.alive:
+		var strays := strays_near(world, defs, e, String(d.animal_work.animal))
+		if strays.is_empty():
+			return
+		a = Combat._nearest(e, strays)
+		e.action["target"] = int(a.id)
+	a.ai[HELD] = int(e.id)
+
+
+## Whether the animal is held still for a taming now (see `hold_for`); a hold that no longer stands
+## is let go here.
+static func held(world, defs, a) -> bool:
+	var t = world.entities.get(int(a.ai.get(HELD, -1)))
+	if t != null and t.alive and t.action != null and String(t.action.get("type", "")) == "work" \
+			and int(t.action.get("target", -1)) == int(a.id) and a.pos != null and t.pos != null \
+			and String(defs.get_def("processes", String(t.action.get("process", ""))).get("animal_work", NONE).get("work", "")) == "tame" \
+			and _reachable(world, defs, t, a):
+		return true
+	a.ai.erase(HELD)
+	return false
 
 
 ## The words under a try (the Do sheet, the animal's sheet): the chance, the time, the lure.

@@ -1,5 +1,5 @@
 extends SceneTree
-## 1.2's smaller fixes (branch w120b), sim side: a writing read is used up (writings_used_up), a coracle
+## 1.2's smaller fixes, sim side: a writing read is used up (writings_used_up), a coracle
 ## costs more than three poles (coracle_cost), wounds say who or what dealt them (wounds_by), wolves keep
 ## feral herds down (feral_wolves), and fishers, herders, and weavers have ways of their own
 ## (kind_themes). tests/test_fixes120.py runs it.

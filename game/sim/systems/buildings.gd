@@ -465,7 +465,7 @@ static func far_words(world, defs, e, far: Dictionary) -> String:
 		for item in far[sid]:
 			names.append(defs.item_words(String(item), 2))
 			all.append(defs.item_words(String(item), 2))
-		var shown := ", ".join(names.slice(0, 3)) + ((" and %d more" % (names.size() - 3)) if names.size() > 3 else "")
+		var shown := Words.and_more(names.slice(0, 3), names.size() - 3)   # 1.3 (and_more_oxford)
 		var at := Vector2i(int(s.pos[0]), int(s.pos[1]))
 		var way := Places.bearing(Rect2i(e.pos, Vector2i.ONE), at)
 		# 0.83.3 (playtest: "Went 'store all' and it told me to put poles in the workshop, there isn't
@@ -503,7 +503,7 @@ static func no_room_words(world, defs, e) -> String:
 				names.append(w)
 	if names.is_empty():
 		return ""
-	var shown := ", ".join(names.slice(0, 3)) + ((" and %d more" % (names.size() - 3)) if names.size() > 3 else "")
+	var shown := Words.and_more(names.slice(0, 3), names.size() - 3)   # 1.3 (and_more_oxford)
 	return "No store at home has room for %s: %s in your pack." % [shown, "it stays" if names.size() == 1 else "they stay"]   # 0.91: they stay, not "they stays"
 
 
@@ -532,9 +532,7 @@ static func kept_where(world, defs, home: Rect2i) -> Array:
 		ids.sort_custom(func(a, b): return int(by[a]) > int(by[b]) or (int(by[a]) == int(by[b]) and String(a) < String(b)))
 		for id in ids.slice(0, KEPT_NAMES):
 			names.append("%s %d" % [String(defs.get_def("items", id).label).to_lower(), int(by[id])])
-		var words := ", ".join(names)
-		if ids.size() > KEPT_NAMES:
-			words += " and %d more" % (ids.size() - KEPT_NAMES)
+		var words := Words.and_more(names, ids.size() - KEPT_NAMES)   # 1.3 (and_more_oxford)
 		if ids.is_empty():
 			words = "nothing yet" + ((": it keeps " + keeps_words(defs, String(s.type))) if not Places.keeps(defs, String(s.type)).is_empty() else "")
 		out.append([s, words])
@@ -571,6 +569,9 @@ static func keeps_line(defs, s: Dictionary) -> String:
 	var label := String(d.label)
 	var kw := keeps_words(defs, String(s.type))
 	var only := only_words(defs, Places.only_tags(defs, s))
+	if Places.keeps_fuel_for_fire(defs, s):   # 1.3 (fuel_store)
+		var what := kw if kw != "" else only
+		return "%s keeps %s: the household puts them here before anywhere else. Firewood for its fire can be stored here too." % [label, what]
 	if kw != "" and only != "":
 		return "%s keeps %s, and %s: the household puts them here before anywhere else." % [label, only, kw]
 	if kw != "":
@@ -801,6 +802,31 @@ static func _works_types(defs) -> Dictionary:
 ## elsewhere."): whether a building that `works_on` ground stands on some of it (one tile of its
 ## footprint of a tag it works: rock, an ore outcrop, rubble). Building.placement_problem holds new
 ## ones to it; one raised before, elsewhere, stands but gives nothing (its sheet says so).
+## 1.3 (pit_head; the designer: "a reward/incentive for building one quarry building next to a pit,
+## mainly because it'll add to the industrial aesthetic"): a quarry works standing with a tile over dug
+## ground (its `works_on` has "spoil", as it stands over a rock face) is a pit head: its windlass and
+## cart track haul the spoil out. Digging the ground out within PIT_HEAD_REACH tiles of its footprint
+## goes x its `works` quicker (Work.labour_seconds), for anyone, and a village with one by its ground
+## digs more often (Spoil.digs_today). Returns that `works` (1.0 with none near). A walk over the
+## map's structures, only for a process that wrecks the ground.
+const PIT_HEAD_REACH := 12
+const PIT := "spoil"
+
+static func pit_head_by(world, defs, r: Rect2i) -> float:
+	var m := 1.0
+	for s in world.structures:
+		if not _works_types(defs).has(String(s.type)) or not PIT in defs.get_def("structures", s.type).get("works_on", []):
+			continue
+		var fp := _rect(defs, s)
+		if not fp.grow(PIT_HEAD_REACH).intersects(r):
+			continue
+		for y in range(fp.position.y, fp.end.y):
+			for x in range(fp.position.x, fp.end.x):
+				if world.map.in_bounds(Vector2i(x, y)) and world.map.has_tag(Vector2i(x, y), PIT):
+					m = maxf(m, effect(defs, String(s.type), "works"))
+	return m
+
+
 static func works_ground(world, defs, s: Dictionary) -> bool:
 	var tags: Array = defs.get_def("structures", s.type).get("works_on", [])
 	if tags.is_empty():

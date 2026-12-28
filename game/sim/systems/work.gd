@@ -97,10 +97,13 @@ static func check(world, defs, e, pid: String) -> Dictionary:
 		var found := false
 		var unlit := false
 		var shut = null
+		var charring = null
 		for s in world.structures:
 			var sd: Dictionary = defs.get_def("structures", s.type)
-			if req.station in sd.get("station_tags", []) and Fire.touches(defs, s, e.pos):
-				if shut_hearth(world, defs, s, sd, e):
+			if at_station(req, sd.get("station_tags", NO_LIST)) and Fire.touches(defs, s, e.pos):
+				if s.has("char") and not s.char.has("idle"):   # (1.3.2: a switch waiting for wood is no charring)
+					charring = s   # 1.3 (charcoal_unattended): a smelter charring by itself is worked at by nobody
+				elif shut_hearth(world, defs, s, sd, e):
 					shut = s   # 1.1: a hearth behind a door shut to them is not theirs to work at
 				elif sd.has("burns") and not Fire.lit(s):
 					unlit = true
@@ -111,7 +114,9 @@ static func check(world, defs, e, pid: String) -> Dictionary:
 			found = true   # 0.90: cooked on the caster's own witchfyre (its warmth after the round: tick)
 			out["fyre"] = true
 		if not found:
-			if shut != null and not unlit:
+			if charring != null and not unlit and shut == null:
+				out.why = "The %s is charring firewood: nothing else is done at it till that's done or stopped." % String(defs.get_def("structures", charring.type).get("label", "smelter")).to_lower()
+			elif shut != null and not unlit:
 				out.why = "Not your hearth: that's %s." % Lazy.l(DOORS).whose_words(world, defs, shut)
 			else:
 				out.why = "The fire is out: feed it first." if unlit else "Needs %s next to you." % _a(_station_words(defs, req.station))
@@ -428,10 +433,12 @@ static func start(world, defs, e, pid: String, repeat: bool, target := -1) -> St
 		e.action.repeat = repeat
 		if target >= 0:
 			e.action["target"] = target
+		Livestock.hold_for(world, defs, e, pid)
 		return ""
 	e.action = {"type": "work", "process": pid, "progress": 0, "repeat": repeat, "done": 0}
 	if target >= 0:
 		e.action["target"] = target
+	Livestock.hold_for(world, defs, e, pid)   # 1.3 (tame_stray_stay): the stray a try is for holds still for it
 	var held: Dictionary = e.ai.get(HELD, NONE_D)
 	if not held.is_empty():   # 0.69.1: a round stopped when its fire went out goes on where it stopped
 		e.ai.erase(HELD)
@@ -498,12 +505,12 @@ static func fire_out(world, defs, s: Dictionary) -> void:
 		if e.action == null or String(e.action.get("type", "")) != "work" or not e.alive:
 			continue
 		var req: Dictionary = defs.get_def("processes", String(e.action.process)).get("requires", NONE_D)
-		if not req.has("station") or not tags.has(req.station) or not Fire.touches(defs, s, e.pos):
+		if not req.has("station") or not at_station(req, tags) or not Fire.touches(defs, s, e.pos):
 			continue
 		var served := false
 		for o in world.structures:
 			var od: Dictionary = defs.get_def("structures", o.type)
-			if req.station in od.get("station_tags", NO_LIST) and Fire.touches(defs, o, e.pos) and (not od.has("burns") or Fire.lit(o)) and not shut_hearth(world, defs, o, od, e):
+			if at_station(req, od.get("station_tags", NO_LIST)) and Fire.touches(defs, o, e.pos) and (not od.has("burns") or Fire.lit(o)) and not shut_hearth(world, defs, o, od, e):
 				served = true
 				break
 		if served or (e.ai.has(FYRE) and Lazy.l(MAGIC).cooks_on_fyre(world, defs, e, String(e.action.process))):
@@ -521,6 +528,8 @@ static func labour_seconds(defs, e, pid: String, world = null) -> int:
 	var pace: float = Needs.work_capacity(defs, e) * Body.speed(defs, e, String(d.get("skill", ""))) * Aims.pace_mult(e, String(d.get("skill", "")))   # 0.31: the skill's attribute (0.76: a path's pace boon)
 	if world != null:
 		pace *= workshop_pace(world, defs, e, d)   # 0.40: a workshop beside them
+		if bool(d.get("wrecks", false)):   # 1.3 (pit_head): a quarry works at a pit near by
+			pace *= Lazy.l("res://sim/systems/buildings.gd").pit_head_by(world, defs, Rect2i(e.pos, Vector2i.ONE))
 	return maxi(1, roundi(d.labour_minutes * 60.0 * aided(defs, e, d, "labour_mult") / maxf(pace, 0.05)))
 
 
@@ -684,7 +693,9 @@ static func tick(world, defs, e, seconds: int) -> void:
 		Lazy.l(MAGIC).fyre_cooked(world, defs, e)   # 0.90: cooked on witchfyre: its warmth
 	a.done += 1
 	a.progress = 0
-	if not a.repeat or bool(defs.get_def("processes", a.process).get("tracks", false)):   # (1.1: a look for tracks is one round)
+	var just: Dictionary = defs.get_def("processes", a.process)
+	if not a.repeat or bool(just.get("tracks", false)) \
+			or (e.id == world.pc and bool(just.get("wrecks", false)) and c.source == e.pos):   # (1.1: a look for tracks is one round; 1.3.2, dig_underfoot: so is the player's dig under their own feet, never on into the ground beside it)
 		e.action = null
 		return
 	_spill = int(e.id)
@@ -707,16 +718,23 @@ static func tick(world, defs, e, seconds: int) -> void:
 ## to full burn until the next look (RECHECK), and a little over. Only station work looks: the tiles
 ## about them, no scan of the structures.
 static func _stoke(world, defs, e, pid: String) -> void:
-	var st := String(defs.get_def("processes", pid).get("requires", NONE_D).get("station", ""))
-	if st == "" or e.pos == null:
+	var req: Dictionary = defs.get_def("processes", pid).get("requires", NONE_D)
+	if not req.has("station") or e.pos == null:
 		return
 	for off in AROUND:
 		var s = world.structure_at(e.pos + off)
 		if s != null and s.has("fuel") and float(s.fuel) > 0.0:
 			var sd: Dictionary = defs.get_def("structures", s.type)
-			if sd.get("burns", NONE_D).has("banked_per_hour") and st in sd.get("station_tags", NO_LIST):
+			if sd.get("burns", NONE_D).has("banked_per_hour") and at_station(req, sd.get("station_tags", NO_LIST)):
 				Fire.stoke(world, defs, s, RECHECK + Fire.STOKE_SECONDS)
 				return
+
+
+## 1.3 (smelter_charcoal): whether a structure with these station tags serves a process's
+## `requires`: its own station, or `also_station` (charcoal is made at a lit smelter as at any fire).
+## Every station test of the work goes through here (check, placed, fire_out, _stoke).
+static func at_station(req: Dictionary, tags: Array) -> bool:
+	return tags.has(req.get("station", "")) or (req.has("also_station") and tags.has(req.also_station))
 
 
 static func _stop(world, e, why: String) -> void:
@@ -737,6 +755,8 @@ static func _complete(world, defs, e, pid: String, source, k := 0) -> void:
 					Inventory.move(sh.storage, e.inventory, inp.item, short)
 	Lazy.l("res://sim/systems/covenant.gd").on_work(world, defs, e, pid)   # 0.84: a round that breaks a village's covenant, seen
 	Tools.wear_out(world, defs, e, d)   # 0.91: a snare may break in use (after the round: it was there for it)
+	var over: String = Quality.made_over(defs, d)
+	var over_q: int = Quality.over_grade(defs, d, e.inventory) if over != "" else 0   # 1.3.2: a tunic dyed is no plainer for it
 	var saved := Quality.spend_inputs(world, defs, e, d, e.inventory)  # 0.30: skill sometimes saves a unit of the materials
 	if d.has("sung"):
 		Lazy.l(OAK).paid(world, defs, e, d)   # 0.95: a song's rest, and the land's strain
@@ -787,11 +807,17 @@ static func _complete(world, defs, e, pid: String, source, k := 0) -> void:
 		var n := yield_of(world, defs, e, d, float(o.qty) * lm, 1 if lm >= 1.0 else 0) if wild else yield_of(world, defs, e, d, float(o.qty))
 		if wild:
 			Land.stat("live", pid, 1.0, n, lm)
-		var q := Quality.add_made(world, defs, e, d, e.inventory, o.item, n, mix)  # 0.30: gear comes out plain, good or fine
+		var q := Quality.add_made(world, defs, e, d, e.inventory, o.item, n, mix, over_q)  # 0.30: gear comes out plain, good or fine
 		if q > 0:
 			grades[o.item] = q
 		world.ledger_change(o.item, n)
-		made[o.item] = n
+		if n > 0:   # 1.3 (zero_harvest): nothing of it, nothing said of it (never "+0 poles")
+			made[o.item] = n
+	if over != "" and e.ai.get("wear") is Dictionary and Inventory.count(e.inventory, over) <= 0:   # 1.3.2: chosen to wear, it is worn still, made over
+		var ws: String = String(defs.get_def("items", over).get("slot", ""))
+		var worn = e.ai.wear.get(ws)
+		if worn is Array and String(worn[0]) == over and not d.outputs.is_empty() and String(defs.get_def("items", String(d.outputs[0].item)).get("slot", "")) == ws:
+			e.ai.wear[ws] = [String(d.outputs[0].item), int(grades.get(String(d.outputs[0].item), 0))]
 	finds(world, defs, e, d, source, e.inventory, made)   # 0.46: now and then something rarer (a bush that bears emberberries)
 	if shelf != null:   # 0.32+: what won't fit in the pack goes on the shelf
 		var limit: float = Inventory.carry_limit(defs, e)
@@ -820,7 +846,15 @@ static func _complete(world, defs, e, pid: String, source, k := 0) -> void:
 	if not d.has("drill"):   # (0.52: drilling is for oneself, not the household's work)
 		Share.credit(world, defs, e, d.labour_minutes / 60.0 * aided(defs, e, d, "labour_mult"))   # 0.50: work for the household (systems/share.gd)
 	grow_skill(defs, e, d.get("skill", ""), d.labour_minutes / 60.0)
-	if not made.is_empty() or not (Farming.is_crop_work(d) or d.has("animal_work") or d.get("buries", false) or d.get("buries_body", false) or d.has("drill") or d.get("tends_planting", false) or d.get("sings_stump", false) or d.has("sings_wall") or d.has("sward") or d.get("opens_cairn", false) or d.has("snare") or d.get("tracks", false)):  # (1.1: tracks record theirs; 0.96: the snares record theirs; 0.95: a cairn records `cache_found`; 0.68: sowing a pen records `sowed_sward`; 0.58: tending the land is a spell now, tend_land; 0.50.3: a burial `buried_animal`) sowing, tending and feeding make nothing: they record their own events
+	# 1.3 (zero_harvest; the designer: "0 poles 0 firewood harvested, that seems a bit off, rounding
+	# error?"): on land worked hard (Land's floor, a tenth of untouched ground's) or hollowed, a round's
+	# share of a pole is a fraction, rounded up or down at random by `yield_of` (fair: nothing is lost
+	# over many rounds), so a round may give none of either; the event then listed each output at 0 and
+	# the toast read "+0 poles, +0 firewood". Now a nothing is left out of `made`, and a round of the
+	# land that gave nothing at all records `made_nothing` {process}: the toast says so plainly.
+	if made.is_empty() and wild:
+		world.record("made_nothing", [e.id], {"process": pid})
+	elif not made.is_empty() or not (Farming.is_crop_work(d) or d.has("animal_work") or d.get("buries", false) or d.get("buries_body", false) or d.has("drill") or d.get("tends_planting", false) or d.get("sings_stump", false) or d.has("sings_wall") or d.has("sward") or d.get("opens_cairn", false) or d.has("snare") or d.get("tracks", false)):  # (1.1: tracks record theirs; 0.96: the snares record theirs; 0.95: a cairn records `cache_found`; 0.68: sowing a pen records `sowed_sward`; 0.58: tending the land is a spell now, tend_land; 0.50.3: a burial `buried_animal`) sowing, tending and feeding make nothing: they record their own events
 		var md := made_data(pid, made, grades, saved, mix)
 		if tree != null:
 			md["tree"] = [tree.x, tree.y]   # 0.95: where the tree was sung (EventText: a sapling to tend now)
@@ -886,6 +920,17 @@ static func finds(world, defs, e, d: Dictionary, source, into: Array, made: Dict
 		made[String(f.item)] = int(made.get(String(f.item), 0)) + n
 
 
+## 1.3 (charcoal_seams): the words told after a find of `item` by process `pid` ("from a seam of
+## coal": the charcoal digging turns up), or "" when its find says none (or it is no find).
+static func find_told(defs, pid: String, item: String) -> String:
+	if pid == "" or not defs.has("processes", pid):
+		return ""
+	for f in defs.get_def("processes", pid).get("finds", NO_LIST):
+		if String(f.item) == item:
+			return String(f.get("told", ""))
+	return ""
+
+
 ## The same for `rounds` rounds with no one spot (the day step's gathering): the expected
 ## number, the fraction by one draw, only for a process that has finds in season.
 static func finds_abstract(world, defs, e, d: Dictionary, rounds: int, into: Array) -> void:
@@ -929,6 +974,8 @@ static func _yield(world, defs, e, d: Dictionary, qty: int) -> int:
 ## (0.50: `least` 0 for a round on worked-out ground, which may find nothing: systems/land.gd.)
 ## 0.60: a gathering with a curve (skill_mult) reads it; anything else the old line.
 static func yield_of(world, defs, e, d: Dictionary, qty: float, least := 1) -> int:
+	if Quality.made_over(defs, d) != "":
+		return int(qty)   # 1.3.2 (playtest: "dyeing my tunic created two new tunics"): one made over is one
 	var x: float = qty * skill_mult(defs, d, float(e.skills.get(d.get("skill", ""), 0.0))) * aided(defs, e, d, "yield_mult")   # 0.43: a knife dresses snared game
 	x *= Lazy.l("res://sim/systems/buildings.gd").works_mult(world, defs, e, d)   # 0.54: a quarry works at home (stone, ore)
 	x *= Aims.yield_mult(e, String(d.get("skill", "")))   # 0.76: a life's path's boons, and luck
@@ -1283,10 +1330,10 @@ static func placed(world, defs, e, pid: String, here = null) -> bool:
 	if req.has("station"):
 		var near := false
 		if here != null:
-			near = here.has(req.station)
+			near = here.has(req.station) or (req.has("also_station") and here.has(req.also_station))
 		else:
 			for s in world.structures:
-				if req.station in defs.get_def("structures", s.type).get("station_tags", []) and Fire.touches(defs, s, e.pos):
+				if at_station(req, defs.get_def("structures", s.type).get("station_tags", NO_LIST)) and Fire.touches(defs, s, e.pos):
 					near = true
 					break
 		if not near and not (e.ai.has(FYRE) and Lazy.l(MAGIC).cooks_on_fyre(world, defs, e, pid)):   # 0.90: witchfyre cooks anywhere

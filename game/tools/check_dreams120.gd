@@ -190,7 +190,7 @@ func every_topic_has_its_page() -> String:
 			if body.contains(d):
 				return "%s's words have a number" % th
 	for th in BetweenScreens.HELP:
-		if not th in HelpDreams.TOPICS:
+		if not th in HelpDreams.TOPICS and not th in BetweenScreens.ALWAYS:   # (1.3: first_day, shown once by the game, is in no rotation)
 			return "a page with no topic: %s" % th
 	return ""
 

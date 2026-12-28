@@ -109,7 +109,7 @@ func _process(_delta: float) -> bool:
 			check("the fight runs the clock by itself", hud.hold_button.button_pressed and m.holding, "pressed %s holding %s" % [hud.hold_button.button_pressed, m.holding])
 			check("a toast says who fights whom", "is fighting" in hud._toast.text and h.name in hud._toast.text and not "Tap Fight" in hud._toast.text, hud._toast.text)
 			check("the player joins it by itself, on the raider", int(pc.combat.get("target", -1)) == r.id, "%s" % pc.combat)
-			check("the fight's screen shows, the toggle says Pause (0.80: Fight/Pause)", hud.in_fight_mode() and hud.hold_button.text == "Pause", hud.hold_button.text)
+			check("the fight's screen shows, the toggle says Pause (0.80: Fight/Pause)", hud.in_fight_mode() and hud.hold_button.text == "Tap to pause", hud.hold_button.text)
 			t0 = w.time
 		19:
 			var dt: int = w.time - t0
@@ -123,7 +123,7 @@ func _process(_delta: float) -> bool:
 			check("tapped off, the fight waits for the player", not hud.hold_button.button_pressed and w.time == t0 and m._fight_paused, "pressed %s, %d s on" % [hud.hold_button.button_pressed, w.time - t0])
 			hud.hold_button.button_pressed = true   # the tap that goes on
 		24:
-			check("tapped on, it goes on", hud.hold_button.text == "Pause" and m.holding, hud.hold_button.text)
+			check("tapped on, it goes on", hud.hold_button.text == "Tap to pause" and m.holding, hud.hold_button.text)
 			# the fight near ends: the raider gone off, out of it
 			Combat.leave_combat(w, r)
 			Combat.leave_combat(w, h)

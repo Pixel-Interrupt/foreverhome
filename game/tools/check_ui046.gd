@@ -556,16 +556,19 @@ func _live(nodes: Array) -> Array:
 
 func _in_live_tree(c: Node) -> bool:
 	var p := c
-	while p != null and p != m.sheet._rows:
+	while p != null and p != m.sheet:   # (1.3, talk_sheet_redo: the pinned header and the foot are the sheet's too)
 		if p.is_queued_for_deletion():
 			return false
 		p = p.get_parent()
 	return p != null
 
 
-func _texts() -> Array:
-	return _live(m.sheet._rows.find_children("*", "Label", true, false)).map(func(l): return l.text) \
-			+ _live(m.sheet._rows.find_children("*", "Button", true, false)).map(func(b): return b.text)
+func _texts() -> Array:   # (1.3: the list, the pinned header, and the rows under the list)
+	var out := []
+	for part in [m.sheet._pinned, m.sheet._rows, m.sheet._foot]:
+		out += _live(part.find_children("*", "Label", true, false)).map(func(l): return l.text) \
+				+ _live(part.find_children("*", "Button", true, false)).map(func(b): return b.text)
+	return out
 
 
 func _tap(c: Control) -> void:
@@ -608,7 +611,7 @@ func _process(_d: float) -> bool:
 		"talk":
 			var texts := _texts()
 			check("talk: no 'know them better' words", not texts.any(func(t): return t.contains("Know them better") or t.contains("know them well enough")), str(texts))
-			var bars := _live(m.sheet._rows.find_children("*", "", true, false)).filter(func(c): return c is Sheet.Balance)
+			var bars := _live(m.sheet._pinned.find_children("*", "", true, false) + m.sheet._rows.find_children("*", "", true, false)).filter(func(c): return c is Sheet.Balance)   # (1.3: the regard bar is in the pinned header)
 			check("talk: a regard bar", bars.size() == 1, "%d bars" % bars.size())
 			if bars.size() == 1:
 				var row: Control = bars[0].get_parent().get_parent()

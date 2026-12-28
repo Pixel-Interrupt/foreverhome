@@ -26,8 +26,8 @@ func _structure(type: String) -> Dictionary:
 	return m.world.structures.filter(func(s): return s.type == type)[0]
 
 
-func _sheet_buttons() -> Array:
-	return m.sheet._rows.find_children("*", "Button", true, false)
+func _sheet_buttons() -> Array:   # (1.3: the tab bar at the sheet's foot, first as the tabs were, then the rows)
+	return m.sheet.tab_buttons() + m.sheet._rows.find_children("*", "Button", true, false)
 
 
 func _sheet_has(text: String) -> bool:
@@ -83,7 +83,7 @@ func _process(_delta: float) -> bool:
 			t0 = Inventory.count(pc.inventory, "berries")
 			m.hud.hold_button.button_pressed = true  # the toggle: time runs
 		400:
-			check("the status says what's being done", m.hud._status.text.begins_with("Forage berries") and m.hud.hold_button.text == "Pause", "%s / %s" % [m.hud._status.text, m.hud.hold_button.text])
+			check("the status says what's being done", m.hud._status.text.begins_with("Forage berries") and m.hud.hold_button.text == "Tap to pause", "%s / %s" % [m.hud._status.text, m.hud.hold_button.text])
 		800:  # 795 frames = 13.25 real s = 66 game minutes: one round
 			m.hud.hold_button.button_pressed = false
 			check("holding works the process", Inventory.count(pc.inventory, "berries") > t0, "berries %d -> %d" % [t0, Inventory.count(pc.inventory, "berries")])

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "crops": [
+    {
+      "id": "woad",
+      "label": "Woad",
+      "notes": "1.3 (sim/systems/dyes.gd): a dye crop, not food. A household keeps it to one field, and sows it only while it is short of it.",
+      "seed": "woad_seed",
+      "grow_days": 16,
+      "yields": [
+        {
+          "item": "woad",
+          "qty": 20
+        },
+        {
+          "item": "woad_seed",
+          "qty": 6
+        }
+      ],
+      "frost_below_c": -3,
+      "needs_tending_every_days": 5,
+      "rots_after_days": 10,
+      "max_fields": 1,
+      "soil_draw": 70,
+      "soil_hunger": 0.6
+    },
+    {
+      "id": "madder",
+      "label": "Madder",
+      "notes": "1.3 (sim/systems/dyes.gd): a dye crop, not food. A household keeps it to one field, and sows it only while it is short of it.",
+      "seed": "madder_seed",
+      "grow_days": 24,
+      "yields": [
+        {
+          "item": "madder",
+          "qty": 16
+        },
+        {
+          "item": "madder_seed",
+          "qty": 6
+        }
+      ],
+      "frost_below_c": -3,
+      "needs_tending_every_days": 5,
+      "rots_after_days": 10,
+      "max_fields": 1,
+      "soil_draw": 70,
+      "soil_hunger": 0.6
+    },
+    {
+      "id": "weld",
+      "label": "Weld",
+      "notes": "1.3 (sim/systems/dyes.gd): a dye crop, not food. A household keeps it to one field, and sows it only while it is short of it.",
+      "seed": "weld_seed",
+      "grow_days": 16,
+      "yields": [
+        {
+          "item": "weld",
+          "qty": 20
+        },
+        {
+          "item": "weld_seed",
+          "qty": 6
+        }
+      ],
+      "frost_below_c": -3,
+      "needs_tending_every_days": 5,
+      "rots_after_days": 10,
+      "max_fields": 1,
+      "soil_draw": 70,
+      "soil_hunger": 0.6
+    }
+  ]
+}

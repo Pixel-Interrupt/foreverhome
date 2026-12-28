@@ -188,6 +188,7 @@ func setup(p_world, p_defs) -> void:
 	_pc_label = _name_label(world.pc_entity().name)   # 0.59: shown only while someone stands on the player
 	_pc_label.visible = false
 	_pc.add_child(_pc_label)
+	_centre_name(_pc_label)
 	_after_people()
 
 
@@ -229,6 +230,7 @@ func _sync_people() -> void:
 		_label_on[id] = _shows_name(e)  # a penful of "Hen Hen Hen" is noise: hold one to see what it is
 		name.visible = _label_on[id]
 		spr.add_child(name)
+		_centre_name(name)
 		spr.visible = shown_on_map(e)
 		_people_root.add_child(spr)
 		_people[id] = spr
@@ -909,18 +911,23 @@ func _refresh_spent() -> void:
 	if sig != _spent_sig:
 		_spent_sig = sig
 		_spent.queue_redraw()
-		# 0.29: and the season's own look (no berries on the bushes in winter).
-		var off := []
-		for lid in TileArt.SHOWS:
-			if not Farming.in_season(world, defs, String(TileArt.SHOWS[lid].by)):
-				off.append(String(TileArt.SHOWS[lid].by))
-		_hollow_band = Hollow.view_band(world, defs, pc)   # 0.86: the land's grey, by how near the player is to tainted land
-		_hollow_dim = Hollow.light_mult(defs, _hollow_band)
-		var season: String = _land_season()   # 0.31+: the land in its season (0.86: and its grey)
-		if str(off) + season != _dressed:
-			_dressed = str(off) + season
-			TileArt.dress(_tile_set, defs, off, season, "" if DisplayServer.get_name() == "headless" else ATLAS_CACHE)   # 0.42: kept between starts
-			draw_built()   # roofs under snow, or not
+		_dress_land()
+
+
+## 0.29: the land in the season's own look (no berries on the bushes in winter), if it isn't already.
+func _dress_land() -> void:
+	var pc: Vector2i = world.pc_entity().pos
+	var off := []
+	for lid in TileArt.SHOWS:
+		if not Farming.in_season(world, defs, String(TileArt.SHOWS[lid].by)):
+			off.append(String(TileArt.SHOWS[lid].by))
+	_hollow_band = Hollow.view_band(world, defs, pc)   # 0.86: the land's grey, by how near the player is to tainted land
+	_hollow_dim = Hollow.light_mult(defs, _hollow_band)
+	var season: String = _land_season()   # 0.31+: the land in its season (0.86: and its grey)
+	if str(off) + season != _dressed:
+		_dressed = str(off) + season
+		TileArt.dress(_tile_set, defs, off, season, "" if DisplayServer.get_name() == "headless" else ATLAS_CACHE)   # 0.42: kept between starts
+		draw_built()   # roofs under snow, or not
 
 
 ## 0.79 (costs079): the layer's drawing, timed for the profiler (Prof: tools, and the phone's PERF view line).
@@ -959,6 +966,71 @@ func _draw_spent() -> void:
 			var tex := TileArt.bare(lid, p, _land_season())
 			if tex != null:
 				_spent.draw_texture(tex, Vector2(p * T))
+	for w in wild_shown():   # 1.3.2 (dye_plants_seen)
+		_spent.draw_texture(TileArt.drawn_texture(String(w[1])), Vector2((w[0] as Vector2i) * T))
+
+
+## 1.3.2 (dye_plants_seen): the wild dye plants showing within SPENT_REACH of the player: [[tile, its look
+## (TileArt.DRAWN), the gathering]]. Worked out with the spent ground (when something was picked, the hour
+## turned, or the player has walked eight tiles). What a block of ground could show is the map's alone, so
+## it is looked at once (`_wild`): walking on, only the blocks newly in reach are; nothing out of every season.
+var _wild := {}        # block -> [tile, the number to choose by, [an index into TileArt.WILD, ...]], or null for none
+var _wild_of := []
+
+func wild_shown() -> Array:
+	var out := []
+	var on := []   # by index into TileArt.WILD: what was picked where, or null when it isn't to be had now
+	for k in TileArt.WILD:
+		on.append(world.depleted.get(String(k.by), {}) if defs.has("processes", String(k.by)) and Farming.in_season(world, defs, String(k.by)) else null)
+	if on.all(func(x): return x == null):
+		return out
+	if _wild_of != [world.map, world.map.worked_sig]:
+		_wild_of = [world.map, world.map.worked_sig]
+		_wild = {}
+	var pc: Vector2i = world.pc_entity().pos
+	var size: int = TileArt.WILD_BLOCK
+	var from := Vector2i(floori(float(pc.x - SPENT_REACH) / size), floori(float(pc.y - SPENT_REACH) / size))
+	var n := 2 * SPENT_REACH / size + 1
+	for by in range(from.y, from.y + n):
+		for bx in range(from.x, from.x + n):
+			var b := Vector2i(bx, by)
+			if not _wild.has(b):
+				_wild[b] = _wild_block(b)
+			var w = _wild[b]
+			if w == null:
+				continue
+			var here := []
+			for i in w[2]:
+				if on[i] != null:
+					here.append(i)
+			if here.is_empty():
+				continue
+			var i: int = here[int(w[1]) % here.size()]
+			if int(on[i].get(w[0], 0)) > world.time or world.structure_at(w[0]) != null:
+				continue
+			out.append([w[0], String(TileArt.WILD[i].look), String(TileArt.WILD[i].by)])
+	return out
+
+
+func _wild_block(b: Vector2i):
+	var spot := TileArt.wild_spot(b)
+	var p: Vector2i = spot[0]
+	if not world.map.in_bounds(p):
+		return null
+	var could := []
+	for i in TileArt.WILD.size():
+		var k: Dictionary = TileArt.WILD[i]
+		var tag := String(defs.get_def("processes", String(k.by)).get("requires", {}).get("terrain_tag", ""))
+		if world.map.has_tag(p, tag) and (not bool(k.edge) or _wood_edge(p, tag)):
+			could.append(i)
+	return [p, spot[1], could] if not could.is_empty() else null
+
+
+func _wood_edge(p: Vector2i, tag: String) -> bool:
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if world.map.in_bounds(p + d) and not world.map.has_tag(p + d, tag):
+			return true
+	return false
 
 
 # --- 0.72: the villages' ground (playtest: "'The homestead' as an area defined on the map would be --
@@ -1444,6 +1516,8 @@ func repaint_tile(p: Vector2i) -> void:
 ## list: the last word on a tile a terrain some `clear` process of the woods or the thicket leaves,
 ## and that tile that terrain still), drawn as the wood's floor (TileArt.CLEARED). Read when the
 ## terrain is planned and when a tile is worked out; nothing a frame.
+const NOT_WOOD := ["spoil", "path"]   # 1.3.2: ground that turns to grass with no trees grubbed out of it
+
 func _cleared_tiles() -> Array:
 	var out := []
 	var home = world.entities.get(world.homestead)
@@ -1456,7 +1530,8 @@ func _cleared_tiles() -> Array:
 	for w in home.ai.get("worked", []):
 		var bits := String(w).split(",")
 		if bits.size() == 3:
-			last[Vector2i(int(bits[0]), int(bits[1]))] = bits[2]
+			var q := Vector2i(int(bits[0]), int(bits[1]))
+			last[q] = "" if bits[2] == "grass" and String(last.get(q, "")) in NOT_WOOD else bits[2]   # 1.3.2: a pit healed, or an old road taken up, was never a wood
 	for q in last:
 		if into.has(String(last[q])) and world.map.in_bounds(q) and world.map.terrain_at(q) == String(last[q]):
 			out.append(q)
@@ -1472,6 +1547,12 @@ func _is_cleared(p: Vector2i) -> bool:
 	for i in range(list.size() - 1, -1, -1):
 		if String(list[i]).begins_with(key):
 			var to := String(list[i]).substr(key.length())
+			if to == "grass":   # 1.3.2 (old_road)
+				for j in range(i - 1, -1, -1):
+					if String(list[j]).begins_with(key):
+						if String(list[j]).substr(key.length()) in NOT_WOOD:
+							return false
+						break
 			return _clears_into().has(to) and world.map.terrain_at(p) == to
 	return false
 
@@ -1511,6 +1592,7 @@ func _repaint_banked(p: Vector2i) -> void:
 		for k in _chunks:
 			_chunks[k].tile_set = _tile_set
 		_dressed = "[]"
+		_dress_land()   # 1.3.2 (summer_flash): now, not at the next look: the whole land showed in summer for a frame
 	var coords: PackedInt32Array = _paint_plan.coords
 	for q in cells:
 		if not world.map.in_bounds(q):
@@ -3054,7 +3136,22 @@ func _name_label(text: String) -> Label:
 	name.position = Vector2(-30, LABEL_TOP)  # a box wide enough for any name, centred on the sprite (0.11)
 	name.size = Vector2(60, LABEL_H)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.grow_horizontal = Control.GROW_DIRECTION_BOTH   # 1.3 (name_centred): a box the letters widen grows both ways
 	return name
+
+
+## 1.3 (name_centred; playtest: a name "isn't centred over their head"): a name wider than
+## its 60 px box (or measured before the game's font was on it) grew to the right only, so it sat off
+## to one side. The box is fitted to the letters, no narrower than 60, and centred on the sprite,
+## once it is on the map and whenever its words change.
+const NAME_BOX := 60.0
+
+static func _centre_name(l: Label) -> void:
+	l.size = Vector2(0.0, LABEL_H)   # (a Label is never smaller than its letters: this is their width)
+	var w: float = maxf(NAME_BOX, l.size.x)
+	if l.size.x != w:
+		l.size = Vector2(w, l.size.y)
+	l.position.x = -w * 0.5
 
 
 func _base_name(e) -> String:
@@ -3071,6 +3168,7 @@ func _set_label_text(id: int) -> void:
 	var t := _base_name(e) + ((" +%d" % more) if more > 0 else "")
 	if l.text != t:
 		l.text = t
+		_centre_name(l)
 	_layout_key = -1
 
 
@@ -3466,11 +3564,12 @@ const GOAL_WORDS := {
 	"remedy": "Seeing to the sick", "take_apart": "Taking something apart",   # 0.46
 	"sally": "Leading them out", "follow": "Going out together", "go_home": "Heading home",   # 0.66 (systems/sally.gd)
 	"hunt_game": "Off after the game",   # 0.86 (systems/hunt_chore.gd)
-	"camp": "Making camp", "camp_watch": "On watch", "forage": "Foraging for the road", "wait": "Waiting here", "strike_camp": "Striking the tent", "board": "Waiting for the boat",   # 0.79 (systems/orders.gd; 0.84 board)
+	"camp": "Making camp", "camp_watch": "On watch", "forage": "Foraging for the road", "wait": "Waiting here", "strike_camp": "Striking the tent", "board": "Waiting for the boat", "raze": "Setting fires",   # 0.79 (systems/orders.gd; 0.84 board)
 	"muster": "Joining the band",   # 0.67 (systems/trip.gd)
 	"tithe": "Carrying the tithe",   # 0.69 (systems/pacts.gd)
 	"round": "Off to trade",   # 0.85 (systems/rounds.gd)
 	"write_plan": "Writing a plan", "ret_hemp": "Retting hemp",   # 0.68 (systems/calligraphy.gd, hemp.gd)
+	"gather_dye": "Gathering dye plants", "cartographer": "Off mapping",   # 1.3 (systems/dyes.gd, cartography.gd)
 	"tidy_piles": "Tidying up",   # 0.72 (systems/piles.gd)
 	"pick_up": "Taking up their things",   # 0.95: what they put down for a fight (systems/carts.gd)
 	"idle": "Taking it easy",

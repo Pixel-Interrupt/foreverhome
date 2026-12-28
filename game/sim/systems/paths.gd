@@ -126,7 +126,7 @@ static func rank(defs, kind: String) -> int:
 
 ## The ground's own cost, path or no.
 static func ground_cost(world, p: Vector2i) -> float:
-	return float(world.map.cost_by_terrain()[world.map.cells[p.y * world.map.width + p.x]])
+	return world.map.ground_cost(p)   # 1.3: a pit's edge counted (Map._edge)
 
 
 ## Ground a path can be on: walkable earth, not water (a ford, reeds), not a bridge's deck.
@@ -786,12 +786,19 @@ static func next_plan(world, defs, e, home: String, skip := 0) -> Vector2i:
 
 # --- taking up ---------------------------------------------------------------------------
 
+## 1.3.2 (old_road; the designer, having paved a road in stone and taken one stone up: "under it looks
+## like dirt path but isn't... like a weird dead tile"): bare road of the land's own, taken up like a
+## laid path, for nothing back: grass again.
+static func old_road(world, p: Vector2i) -> bool:
+	return at(world, p) == "" and world.map.terrain_at(p) == "path"
+
+
 static func take_up_refusal(world, defs, e, p: Vector2i) -> String:
 	var kind := at(world, p)
-	if kind == "":
+	if kind == "" and not old_road(world, p):
 		return "There's no path here."
-	var d: Dictionary = defs.get_def("paths", kind)
-	if not d.has("lay"):
+	if kind != "" and not defs.get_def("paths", kind).has("lay"):
+		var d: Dictionary = defs.get_def("paths", kind)
 		return "A %s isn't taken up: left alone, the grass takes it back." % String(d.label).to_lower()
 	var place: Dictionary = world.map.place_at(p)
 	if not place.is_empty() and String(place.id) != Places.home_id(world, e):
@@ -808,6 +815,16 @@ static func take_up(world, defs, e) -> String:
 	if why != "":
 		return why
 	var kind := at(world, e.pos)
+	if kind == "":   # (old_road)
+		var p: Vector2i = e.pos
+		var home = world.entities.get(world.homestead)
+		if home != null:   # (what it was, before what it is: the view draws ground cleared of trees otherwise, MapView._cleared_tiles)
+			var list: Array = home.ai.get("worked", [])
+			list.append("%d,%d,path" % [p.x, p.y])
+			home.ai["worked"] = list
+		Lazy.l("res://sim/systems/work.gd").work_out(world, defs, p, "grass")
+		world.record("took_up_path", [e.id], {"path": "", "x": p.x, "y": p.y, "back": {}})
+		return ""
 	var back := {}
 	for inp in defs.get_def("paths", kind).lay.inputs:
 		var n := int(ceil(float(inp.qty) * 0.5))   # (0.53.1: a stone path's one flag comes back)
@@ -1207,6 +1224,10 @@ static func _route_network(world, defs, area: Rect2i, here: Array, kinds: Dictio
 				g.fill_solid_region(Rect2i(x0, y, x - x0, 1), true)
 			elif float(tc[t]) != 1.0:
 				g.fill_weight_scale_region(Rect2i(x0, y, x - x0, 1), float(tc[t]))
+	for i: int in m.edge_costs():   # 1.3 (pit_slow): a pit's edge
+		var ep := Vector2i(i % mw, i / mw)
+		if box.has_point(ep):
+			g.set_point_weight_scale(ep, float(m.edge_costs()[i]))
 	for bp: Vector2i in bridged:
 		if box.has_point(bp) and not walk[cells[bp.y * mw + bp.x]]:
 			g.set_point_solid(bp, false)

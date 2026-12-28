@@ -3,7 +3,7 @@ extends SceneTree
 ## empty one a greyed outline whose card says what goes there and how it is made; a coin pouch is
 ## a row of its own with the coin it holds, the rest of the coin under Carried; a villager's sheet
 ## shows the empty places too; several toasts at once all stay up (a level-up no longer hides
-## "learned a spell"); the fire's rows say "Add charcoal" (0.85: and "Add firewood") with their pictures; holding a craft
+## "learned a spell"); the fire's row says "Add firewood" (1.3: charcoal is no fire's fuel) with their pictures; holding a craft
 ## row names the tool and its pace; a plan's materials go green when carried.
 ##   xvfb-run -a godot --path game --rendering-driver opengl3 --resolution 411x888 --fixed-fps 60 \
 ##     --script res://tools/ui_gear068_check.gd -- --world-dir /abs/dir [--shots /abs/dir]
@@ -165,7 +165,7 @@ func _carried() -> Array:
 	var all := _labels()
 	var i := -1
 	for k in all.size():
-		if String(all[k]).to_upper() == "CARRIED":
+		if String(all[k]) == "Carried" or String(all[k]).begins_with("Carried ("):   # (1.3.2: with the count)
 			i = k
 	return all.slice(i + 1) if i >= 0 else []
 
@@ -311,7 +311,7 @@ func _run() -> void:
 			hale = e
 			break
 	if hale != null:
-		m._open_talk(hale)
+		m._open_talk(hale, "about")   # (1.3, talk_sheet_redo: their gear is on the About tab)
 		await _frames(3)
 		var ghosts := _thumbs().filter(func(t): return t.thing.has("empty"))
 		check("%s's sheet shows their empty places (%d)" % [hale.name, ghosts.size()], not ghosts.is_empty() and ghosts.any(func(t): return String(t.thing.empty) == "pouch"), str(ghosts.map(func(t): return t.thing.get("empty"))))
@@ -329,10 +329,11 @@ func _run() -> void:
 	var up: Array = m.hud.toasts_up()
 	var all_up := " / ".join(up)
 	# 0.72 (playtest: "it now takes up a lot of real estate. Maybe just show the most recent 2 and do
-	# a notification history button"): the two newest up; every one is in the bell's list
+	# a notification history button"): the two newest up; every one is in the bell's list (1.3,
+	# personal_news_first: the player's own levels stay up before the world's weather)
 	var kept := " / ".join(m.hud.history.map(func(h): return String(h.text)))
 	check("the two newest toasts stay up, every one kept for the bell (%d lines: %s)" % [up.size(), all_up.replace("\n", " + ")],
-			up.size() == 2 and all_up.contains("snow") and all_up.contains("Stored 3 roots") and kept.contains("learned Firebolt") and kept.contains("Foraging: level 12") and kept.contains("Hunting: level 4"), all_up)
+			up.size() == 2 and all_up.contains("Hunting: level 4") and not all_up.contains("snow") and all_up.contains("Stored 3 roots") and kept.contains("learned Firebolt") and kept.contains("Foraging: level 12") and kept.contains("Hunting: level 4"), all_up)
 	m.hud.toast("")
 	m.hud.toast("Foraging: level 12.", Palette.GOOD, 30.0, "level")
 	m.hud.toast("Hunting: level 4.", Palette.GOOD, 30.0, "level")
@@ -361,9 +362,9 @@ func _run() -> void:
 		_give("firewood", 3)
 		m._open_do()
 		await _frames(3)
-		var add := _button("Add charcoal")   # 0.85: a row for each fuel, firewood first (ui_realm085_check)
-		check("the fire's row names the fuel it takes: '%s'" % (add.text if add != null else ""), add != null and _button("Add firewood") != null, str(_buttons().map(func(b): return b.text)))
-		await _shot("gear068_add_charcoal")
+		var add := _button("Add firewood")   # 1.3: firewood is a fire's one fuel (ui_realm085_check)
+		check("the fire's row names the fuel it takes: '%s'" % (add.text if add != null else ""), add != null and _button("Add charcoal") == null, str(_buttons().map(func(b): return b.text)))
+		await _shot("gear068_add_firewood")
 		m.sheet.close()
 		await _frames(2)
 	else:

@@ -1,9 +1,9 @@
 # Credits
 
 Foreverhome is designed and playtested by its designer and built with Claude Code (Anthropic).
-The art on the title and credits screens, the map's tiles, its people and creatures, and
-the typeface are third-party work under open licences, listed here and in the game
-(Menu → Credits). Everything else on screen is drawn by the game's own code.
+The art on the title and credits screens and between the lands, the map's tiles, its people,
+some of the item icons, and the typefaces are third-party work under open licences, listed here
+and in the game (Menu → Credits). Everything else on screen is drawn by the game's own code.
 
 ## Inspired by
 
@@ -58,8 +58,10 @@ licence file says CC-BY 3.0, so it is credited here and in the game either way)
 - `game/art/tiles/people.png` (licence beside it, `LICENSE-people.txt`): every person on
   the map since 0.24, put together from its bodies, trousers, shirts and hair
   (`view/tile_art.gd`, `_folk`); the shirt is recoloured to each person's own colour.
+  Much of what people wear and hold on the map is cut from the same sheet and recoloured, and the
+  rest is original pixel art in its manner (`game/view/gear_art.gd`).
 
-The animals on the map (wolf, deer, goat, hen) are original pixel art, drawn a pixel a letter
+The animals on the map (wolf, deer, boar, rabbit, dog, cat, goat, hen, sheep, cow, and pig) are original pixel art, drawn a pixel a letter
 in `game/view/tile_art.gd` (`ANIMALS`). Until 0.26 they, and until 0.24 the people, came from
 Clint Bellanger's "Tiny Creatures" (CC0), no longer carried.
 
@@ -68,7 +70,8 @@ Clint Bellanger's "Tiny Creatures" (CC0), no longer carried.
 - `game/art/icons/*.png` (every file not named `FH_*`): one icon per item, verbatim with
   their original names; each item's definition names its icon (`"icon"` in
   `game/data/items/*.json`). Shown in the pack, storage and trade lists.
-- `game/art/icons/FH_dried_mushrooms.png`: the pack's mushroom, recoloured.
+- `game/art/icons/FH_dried_mushrooms.png` and `FH_deathcap.png`: the pack's mushroom, recoloured;
+  `FH_emberberry.png`: its cherry, recoloured; and `FH_moonberry.png`: its grapes, recoloured.
 - `game/art/icons/FH_steel.png`, `FH_steel_axe.png`, and `FH_steel_knife.png`: the pack's iron
   bar, axe, and dagger, their metal recoloured a blue-grey steel by `game/tools/make_item_icons.gd`.
 

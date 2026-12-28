@@ -1267,7 +1267,7 @@ static func watch(world, defs, e, threats: Array) -> void:
 			if not near.has(o):
 				near.append(o)
 	if near.is_empty():
-		if String(e.stance.get("intent", "defensive")) == "defensive" and not e.in_break and (e.id == world.pc or int(e.ai.get("no_fight_until", 0)) <= world.time):
+		if _aids(e) and not e.in_break and (e.id == world.pc or int(e.ai.get("no_fight_until", 0)) <= world.time):
 			_defensive_engage(world, defs, e, near, threats)   # 0.83.2: a friend set upon near by, though no foe of theirs is
 		return
 	if not e.hostile:
@@ -1389,6 +1389,14 @@ static func defensive_foe(world, defs, e, near: Array):
 			best = o
 			best_d = d
 	return best
+
+
+## 0.83.2: Defensive goes to the help of a friend set upon within AID_REACH. 1.3 (protect_aids; the
+## designer: "let's make the cheap optional extension about protect"): Protect does too (a beast that
+## turned on a friend out in the woods, where no foe of their own is near: before, only Defensive went).
+static func _aids(e) -> bool:
+	var intent := String(e.stance.get("intent", "defensive"))
+	return intent == "defensive" or intent == "protect"
 
 
 ## watch's Defensive: a friend's attacker within AID_REACH engaged (`aid`), else a foe in reach. True
@@ -2758,18 +2766,12 @@ static func _blocked(world, defs, attacker, target, method: String, weapon: Dict
 	return {"damage": 0, "to_hp": 0, "to_str": 0, "critical": false, "injury": "", "killed": false, "stunned": false, "missed": true, "blocked": true}
 
 
-## 0.95: a shot blocked wears the board, as a snare wears in use (Tools.wear_out's rule): the
-## shield's `breaks_in_use` is the chance this block cracks it (one draw, only for a shield that has
-## one). It leaves the pack and the ledger; event `tool_broke` (the player's: a red toast).
+## 0.95: a shot blocked wears the board, as a snare wears in use (Tools.wear_out's rule): a use of
+## the shield's life (1.3: counted, Tools.wear; it was the chance this block cracked it). It leaves the pack and the ledger; event `tool_broke` (the player's: a red toast).
 static func _shield_wear(world, defs, e, item: String) -> void:
 	if item == "":
 		return
-	var p := float(defs.get_def("items", item).get("breaks_in_use", 0.0))
-	if p <= 0.0 or world.rng.randf() >= p:
-		return
-	Inventory.take(e.inventory, item, 1)
-	world.ledger_change(item, -1)
-	world.record("tool_broke", [e.id], {"item": item, "process": "", "shot": 1})
+	Lazy.l("res://sim/systems/tools.gd").wear(world, defs, e, item, 1, "", {"shot": 1})   # 1.3 (wear_on_card): worn through, counted, as a tool is
 
 
 ## 1.2 (tools_wear; the designer: "weapons wear out: stone soonest, then iron, steel last"): a blow

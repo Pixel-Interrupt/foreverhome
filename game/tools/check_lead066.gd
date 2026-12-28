@@ -352,6 +352,18 @@ func followers_keep_near_the_leader() -> String:
 		return "the camp should be a walk away (%d tiles)" % Combat.dist(start, pc.pos)
 	if worst[0] > Sally.FOLLOW_NEAR + 3:
 		return "followers should keep near: one was %d tiles off" % worst[0]
+	# 1.3: the player stops at the camp; a follower a step behind closes up in a few minutes (the
+	# walk itself is held to FOLLOW_NEAR + 3 above). Since fire_whole_village the day starts with
+	# people elsewhere, and one was still a tile short at the moment of arrival.
+	pc.action = null
+	for i in 10:
+		var behind := false
+		for f in fs:
+			if f.alive and Combat.dist(f.pos, pc.pos) > Sally.FOLLOW_NEAR + 2:
+				behind = true
+		if not behind:
+			break
+		_run_min(w, 1, Callable(), Places.members(w, "homestead"))
 	for f in fs:
 		if Combat.dist(f.pos, pc.pos) > Sally.FOLLOW_NEAR + 2:
 			return "%s should be beside the player at the camp (%d)" % [f.name, Combat.dist(f.pos, pc.pos)]

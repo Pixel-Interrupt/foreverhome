@@ -521,10 +521,14 @@ static func going(e) -> bool:
 
 static func _think(world, defs, e) -> void:
 	var d: Dictionary = defs.get_def("animals", e.animal)
+	var held: bool = e.ai.has(Livestock.HELD) and Livestock.held(world, defs, e)   # 1.3 (tame_stray_stay): held still for a taming
 	if int(e.owner) < 0 and e.persistent and e.ai.has("range"):   # 0.48: feral livestock (Feral.is_feral): its own minute, its food by the day
-		Lazy.l("res://sim/systems/feral.gd").ai_tick(world, defs, e)
+		if not held:
+			Lazy.l("res://sim/systems/feral.gd").ai_tick(world, defs, e)
 		return
 	e.needs["food"] = maxf(0.0, float(e.needs.get("food", 100.0)) - 100.0 / float(d.food_need_hours) / 60.0)
+	if held:
+		return
 	if Livestock.is_kept(e):  # livestock (slice 5): grazes, keeps to its pen or its people; never hunts or bolts
 		Livestock.ai_tick(world, defs, e)
 		return
@@ -572,9 +576,15 @@ static func _think(world, defs, e) -> void:
 	if threat != null and Companion.trusts(world, defs, e, threat):
 		threat = null
 	if threat != null:
-		e.ai.erase(WILD_BROWSE)   # 0.94: a browser startled off its planting: spared (Wildlife.browsers_hour)
-		_run_from(world, e, threat.pos, tiles)
-		return
+		# 1.3 (tame_stray_flee): a stray being tamed backs off only a short way, and slowly (Companion.shy_reach)
+		var shy: int = Companion.shy_reach(world, defs, e, threat) if d.has("tames") else -1
+		if shy < 0 or Combat.dist(threat.pos, e.pos) <= shy:
+			e.ai.erase(WILD_BROWSE)   # 0.94: a browser startled off its planting: spared (Wildlife.browsers_hour)
+			if shy < 0:
+				_run_from(world, e, threat.pos, tiles)
+			else:
+				_back_off(world, e, threat.pos, mini(tiles, Companion.SHY_TILES))
+			return
 	var hunter = Lazy.l(HERDS).hunter_near(world, defs, e, sight)   # 0.70: and from a hunting beast it sees
 	if hunter != null:
 		e.ai.erase(WILD_BROWSE)
@@ -686,6 +696,28 @@ static func _run_from(world, e, from: Vector2i, tiles: int) -> void:
 		if next.x < 0:
 			return
 		go(e, next)
+
+
+## 1.3 (tame_stray_flee): a few steps straight away from `from` (each the way that most widens the gap,
+## as the reach counts it, then as the crow flies), as far as the ground allows: a stray backing off.
+static func _back_off(world, e, from: Vector2i, tiles: int) -> void:
+	for i in tiles:
+		var best: Vector2i = e.pos
+		var best_d := Combat.dist(e.pos, from)
+		var best_f := (Vector2(e.pos) - Vector2(from)).length()
+		for s in Combat.WAYS:
+			var p: Vector2i = e.pos + s
+			if not world.map.walkable(p) or world.structure_at(p) != null:
+				continue
+			var dd := Combat.dist(p, from)
+			var ff := (Vector2(p) - Vector2(from)).length()
+			if dd > best_d or (dd == best_d and ff > best_f + 1e-6):
+				best = p
+				best_d = dd
+				best_f = ff
+		if best == e.pos:
+			return
+		go(e, best)
 
 
 ## Now and then a few steps in a random direction, as far as the ground allows.

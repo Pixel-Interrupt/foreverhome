@@ -176,16 +176,8 @@ func _going(c: Node) -> bool:
 	return false
 
 
-func _tab_texts() -> Array:
-	var out := []
-	for c in m.sheet._rows.get_children():
-		if c is HBoxContainer and not c.is_queued_for_deletion():
-			for b in c.get_children():
-				if b is Button and b.toggle_mode:
-					out.append([b.text, b.button_pressed])
-			if not out.is_empty():
-				return out
-	return out
+func _tab_texts() -> Array:   # 1.3 (do_tab_icons): the bar at the sheet's foot, greyed tabs left out
+	return m.sheet.tab_buttons().filter(func(b): return not b.has_meta("tab_greyed")).map(func(b): return [b.text, b.button_pressed])
 
 
 func _rows_of() -> Array:   # [text, enabled] of each action row (not the tabs, not fold buttons)
@@ -202,12 +194,10 @@ func _folds() -> Array:
 
 
 func _press_tab(text: String) -> void:
-	for c in m.sheet._rows.get_children():
-		if c is HBoxContainer and not c.is_queued_for_deletion():
-			for b in c.get_children():
-				if b is Button and b.toggle_mode and b.text == text:
-					b.pressed.emit()
-					return
+	for b in m.sheet.tab_buttons():
+		if b.text == text:
+			b.pressed.emit()
+			return
 
 
 func _now_checks() -> void:

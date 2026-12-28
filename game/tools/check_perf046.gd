@@ -101,13 +101,19 @@ const YEARS := 10
 ## Re-recorded: 1.1 Hunting & Foraging: reach by the living land, tracks, traps, nets, pelts, nuts, Thornwall, the dog aboard (3, 11, RELOADED)
 ## Re-recorded: 1.1: final, after the regression fixes (ford piles, sapling stamp) (3, 11, RELOADED)
 ## Re-recorded: 1.2 Steel and Spoil: tools wear, steel, the smelter, ground dug out, new seams, making to sell, caravans, work parties, help dreams, the sumpter pack, bands provisioned and asked; the same in two runs (3, 11, RELOADED)
+## Re-recorded: 1.3 Mercantile on Godot 4.8: market day, the carrying trade, trading partners, warehouses, goods left to sell, dyes, hangings, the cartographer, tower maps, the 1.1 notes; the same in two runs (3, 11, RELOADED)
+## Re-recorded: 1.3: warehouse, villages dig their fields while the player is away, first-day page (3, 11, RELOADED)
+## Re-recorded: 1.3: the pits (edge and floor costs), the handaxe, taming, fire stores, smelter charcoal (3, 11, RELOADED)
+## Re-recorded: 1.3: Market Day, and the century's strain (3, 11, RELOADED)
+## Re-recorded: 1.3.2: markets draw neighbours by what they have to trade, a lack nobody can meet keeps nobody home, the rounds' rolls even and apart (3, 11, RELOADED)
+## Re-recorded: 1.3.2: whoever is freezing looks for warmth, a thing dyed or lined is made over once, one offer at a time, the net and spear kept (3, 11, RELOADED)
 const DIGESTS := {
-	3: "c7cf23c189be428b646f7fba066355f02e89e70f87586017bdde75597e7290ea",
-	11: "2162cfb5670c4356fd20becf90b9b1f5213c61b0f8b8678bc96376fe49934c69",
+	3: "aac448d037d699ecd5c8544e080cad003c66f05cf065e6b43128b086d8c45075",
+	11: "e44ee928917a82381d8eeffc3be36c4d21b839a6731210fe90bf17e48ddb021b",
 }   # (re-recorded for 0.46 as merged: upgrades, crafting, learning and the years' economy change what a skip does, on purpose; 0.47 decay: buildings wear, households mend, the empty fall to ruin; 0.48 wild048: feral herds placed at founding and living through the day step, the herd fed from every store at home)
 
 ## The same, for a skip of seed 7 saved and loaded after 3 years and run on to 6 (see below).
-const RELOADED := ["6f314c40045fd37f1e34c32ea9a460d556854af69593b78ff9f85af2d36eff54", "96dac9eab9ea3acc92df28a4957738931c71a01fa7c0d455ca4cbea2ff6aca74"]   # (0.47 decay, recorded on word after the speed work and fixes merged; re-recorded for 0.48 wild048: feral herds, feeding from every store; and again with graves048 merged)
+const RELOADED := ["3a19a36d8fd0259de7dde2b19b488dc25d80753ce33ff69e52caebfb9104c840", "7a5844a64fb28cb798e1cd2a3cc4c79e116593e2716277406d056d9ea2844af5"]   # (0.47 decay, recorded on word after the speed work and fixes merged; re-recorded for 0.48 wild048: feral herds, feeding from every store; and again with graves048 merged)
 
 var defs: Defs
 

@@ -77,7 +77,7 @@ static func _learn(defs) -> void:
 	var game := _game(defs)
 	for item in defs.ids("items"):
 		var idf: Dictionary = defs.get_def("items", item)
-		if not bool(idf.get("fine", false)) or not "clothing" in idf.get("tags", NO_LIST) or String(idf.get("slot", "")) == "":
+		if not bool(idf.get("fine", false)) or not "clothing" in idf.get("tags", NO_LIST) or String(idf.get("slot", "")) == "" or idf.has("dye"):   # (1.3: dyed clothes are dyed at the vat and sold, not sewn for warmth: systems/dyes.gd)
 			continue
 		if not (Tex._reaches_fibre(defs, item, 0) or _reaches_game(defs, item, game, 0)) or _touches(defs, item, reserved, 0):
 			continue

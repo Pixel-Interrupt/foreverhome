@@ -36,9 +36,20 @@ func _person(name: String):
 	return null
 
 
+## The list's rows, a grid's cells counted as rows (1.3, talk_sheet_redo: Talk's asks two to a line).
+func _row_items() -> Array:
+	var out := []
+	for c in m.sheet._rows.get_children():
+		if c is GridContainer:
+			out.append_array(c.get_children())
+		else:
+			out.append(c)
+	return out
+
+
 func _sheet_text() -> String:
 	var out := PackedStringArray()
-	for c in m.sheet._rows.get_children():
+	for c in _row_items():
 		if c is Label or c is Button:
 			out.append(c.text)
 		else:
@@ -49,7 +60,7 @@ func _sheet_text() -> String:
 
 
 func _button(text_start: String) -> Button:
-	for c in m.sheet._rows.get_children():
+	for c in _row_items():
 		if c is Button and c.text.begins_with(text_start):
 			return c
 	return null

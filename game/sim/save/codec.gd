@@ -128,7 +128,7 @@ static func opinion_rows(opinions: Dictionary) -> Array:
 ## set later, `condition` or `kept`, would otherwise land after the others).
 const STRUCTURE_KEYS := ["id", "type", "pos", "fuel", "storage", "crop", "seeded", "kept", "missing", "alms_at",
 		"keep_until", "searched", "brood", "hen", "cold", "rumoured", "axis", "span", "guests", "share_food",
-		"share_water", "of", "raised", "poisoned", "condition", "left", "was", "mice", "grew", "grew_run", "before", "soil", "planted", "by", "tended", "watered", "neglect", "pitched_by", "pitched", "laid", "fire", "burned", "god", "face", "owner", "taken_from", "stoked", "wild", "bare", "opened", "sprung", "snared", "place"]
+		"share_water", "of", "raised", "poisoned", "condition", "left", "was", "mice", "grew", "grew_run", "before", "soil", "planted", "by", "tended", "watered", "neglect", "pitched_by", "pitched", "laid", "fire", "burned", "god", "face", "owner", "taken_from", "stoked", "wild", "bare", "opened", "sprung", "snared", "place", "hung", "maps", "char"]
 
 static func _in_order(s: Dictionary) -> Dictionary:
 	var out := {}
@@ -294,6 +294,16 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 					st[k] = int(s[k])
 			if s.has("place"):   # 0.96 (systems/graves.gd): whose burial ground a marker marks
 				st["place"] = String(s.place)
+			if s.has("hung"):   # 1.3 (systems/dyes.gd): wall hangings on a dwelling's wall
+				st["hung"] = int(s.hung)
+			if s.has("maps"):   # 1.3 (systems/cartography.gd): the maps posted on a watchtower (one map key)
+				st["maps"] = String(s.maps)
+			if s.has("char") and s.char is Dictionary:   # 1.3 (systems/charring.gd): a smelter charring: seconds into its round, made so far, who set it going
+				st["char"] = {"t": int(s.char.get("t", 0)), "n": int(s.char.get("n", 0)), "by": int(s.char.get("by", -1))}
+				if s.char.has("on") or int(s.char.get("by", -1)) == int(d.get("pc", -2)):   # 1.3.2: the player's switch, which stays on (one they set going before then too)
+					st["char"]["on"] = 1
+				if s.char.has("idle"):   # 1.3.2: on, and waiting for wood
+					st["char"]["idle"] = 1
 			w.structures.append(st)
 		w.index_structures(defs)
 	for pl in d.plans:
@@ -457,6 +467,11 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 		Lazy.l("res://sim/systems/tools.gd").give_snares(w, defs)   # 0.91: who has hunted small game keeps on with a snare
 	Lazy.l("res://sim/systems/calligraphy.gd").convert_old(w, defs)  # 0.68: the old per-building writings are plans in ink (used up when read)
 	Lazy.l("res://sim/systems/calligraphy.gd").populate(w, defs, false)  # 0.68: a few villages leaning to trade, magic or faith have a scribe, once
+	Lazy.l("res://sim/systems/dyes.gd").populate(w, defs, false)  # 1.3: the weaving villages learn the dye vat and the dyeing, and get dye seed, once
+	if gv.get_slice(".", 0).is_valid_int() and (_older_than(gv, 1, 3) or gv == "1.3.0"):   # (as snare091: a land's world saved before 1.3.1, once)
+		for got in Lazy.l("res://sim/systems/knowledge.gd").give_handaxe(w, defs):   # 1.3.1: a smith in each village knows the handaxe, new in 1.3
+			print("recipes: %s of %s knows how to forge a handaxe" % got)
+	Lazy.l("res://sim/systems/mercantile.gd").populate(w, defs, false)  # 1.3 (warehouse_upgrade): the traders learn the warehouse's plan, once
 	var sown: Array = Lazy.l("res://sim/systems/soil.gd").populate(w, defs, false)  # 0.70: every village's store gets the new crops' seed, once
 	if not sown.is_empty():
 		print("soil: the new crops' seed given out (%d stacks)" % sown.size())
@@ -571,7 +586,7 @@ static func _stacks(list: Array, defs, problems: Array) -> Array:
 		if item == "":
 			problems.append("%d %s in storage no longer exist" % [int(s.qty), s.item])
 			continue
-		var stack := {"item": item, "qty": int(s.qty), "spoil": float(s.spoil) if defs.get_def("items", item).has("spoilage") else 0.0}   # 0.89: what keeps (remedies, since) carries no spoil: an older stack's is set to 0
+		var stack := {"item": item, "qty": int(s.qty), "spoil": float(s.spoil) if defs.get_def("items", item).has("spoilage") or float(defs.get_def("items", item).get("breaks_in_use", 0.0)) > 0.0 else 0.0}   # 0.89: what keeps (remedies, since) carries no spoil: an older stack's is set to 0 (1.3 wear_on_card: a tool's is its wear)
 		if int(s.get("q", 0)) > 0:  # format 13: a grade on made gear (absent = plain)
 			stack["q"] = int(s.q)
 		var en: Dictionary = Inventory_.en_form(s.get("en"), defs)   # format 16: an enchantment on it (systems/enchant.gd)

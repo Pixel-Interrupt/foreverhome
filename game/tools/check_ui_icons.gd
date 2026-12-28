@@ -63,7 +63,7 @@ func _text() -> String:
 
 ## Pictures at the start of lines (Sheet.note with an icon): TextureRects in the sheet.
 func _pictures() -> int:
-	return m.sheet._rows.find_children("*", "TextureRect", true, false).size()
+	return (m.sheet._pinned.find_children("*", "TextureRect", true, false) + m.sheet._rows.find_children("*", "TextureRect", true, false)).size()   # (1.3: Talk's portrait is in the pinned header)
 
 
 ## Every icon inside the sheet's panel, at least thumb-sized (44 dp, design 3).
@@ -134,7 +134,7 @@ func _process(_delta: float) -> bool:
 			check("the cast is here", hale != null)
 			pc.pos = hale.pos + Vector2i(1, 0) if w.map.walkable(hale.pos + Vector2i(1, 0)) else hale.pos + Vector2i(-1, 0)
 			hale.action = null
-			m._open_talk(hale)
+			m._open_talk(hale, "about")   # (1.3, talk_sheet_redo: what they hold and wear is on the About tab)
 		11:
 			var text := _text()
 			var club = _thumb("Club")
@@ -198,7 +198,7 @@ func _process(_delta: float) -> bool:
 
 ## The titles of the compact rows ("stat") or chips ("chip") on the sheet.
 func _metas(kind: String) -> Array:
-	return m.sheet._rows.find_children("*", "Control", true, false).filter(func(c): return c.has_meta(kind) and not c.is_queued_for_deletion() and not c.get_parent().is_queued_for_deletion() and not c.get_parent().get_parent().is_queued_for_deletion()).map(func(c): return String(c.get_meta(kind)))
+	return (m.sheet._pinned.find_children("*", "Control", true, false) + m.sheet._rows.find_children("*", "Control", true, false)).filter(func(c): return c.has_meta(kind) and not c.is_queued_for_deletion() and not c.get_parent().is_queued_for_deletion() and not c.get_parent().get_parent().is_queued_for_deletion()).map(func(c): return String(c.get_meta(kind)))
 
 
 ## A finger down and up on a control (Sheet._tap_to): true when the card opens.
@@ -214,7 +214,7 @@ func _press_on(c: Control) -> bool:
 
 
 func _tap_meta(kind: String, title: String) -> bool:
-	for c in m.sheet._rows.find_children("*", "Control", true, false):
+	for c in m.sheet._pinned.find_children("*", "Control", true, false) + m.sheet._rows.find_children("*", "Control", true, false):
 		if c.has_meta(kind) and String(c.get_meta(kind)) == title:
 			return _press_on(c)
 	return false

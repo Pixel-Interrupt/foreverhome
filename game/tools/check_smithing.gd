@@ -263,8 +263,8 @@ func quarrying_and_mining_yield() -> String:
 func charcoal_at_a_fire() -> String:
 	var w := _world()
 	var pc := w.pc_entity()
-	if float(defs.get_def("items", "charcoal").properties.fuel) <= float(defs.get_def("items", "firewood").properties.fuel):
-		return "charcoal should burn longer than a log"
+	if float(defs.get_def("items", "charcoal").get("properties", {}).get("fuel", 0.0)) > 0.0:
+		return "charcoal is no fire's fuel since 1.3 (charcoal_unattended): it's for smelting and lanterns"
 	var fire = _structure(w, "campfire")
 	pc.pos = Places.beside(w, defs, fire, pc.pos)
 	_give(w, pc, "firewood", 6)
@@ -291,7 +291,8 @@ func smelting_needs_the_forge_and_the_skill() -> String:
 	var w := _world()
 	var pc := w.pc_entity()
 	_give(w, pc, "iron_ore", 2)
-	_give(w, pc, "charcoal", 3)
+	_give(w, pc, "charcoal", 2)
+	_give(w, pc, "firewood", 1)   # (1.3: the forge burns firewood; the charcoal is the smelt's)
 	var fire = _structure(w, "campfire")
 	pc.pos = Places.beside(w, defs, fire, pc.pos)
 	var why: String = Work.check(w, defs, pc, "smelt_iron").why
@@ -330,9 +331,9 @@ func the_axe_unlocks_felling() -> String:
 		return "no forest near the homestead"
 	pc.pos = spot
 	var why: String = Work.check(w, defs, pc, "fell_timber").why
-	if why != "Needs a steel axe, an iron axe, or a stone axe.":   # 0.54.2: either axe (tools in tiers); 1.2: steel, the best first
+	if why != "Needs a steel axe, an iron axe, a stone axe, or a handaxe.":   # 0.54.2: either axe (tools in tiers); 1.2: steel, the best first
 		return "felling without an axe: \"%s\"" % why
-	if not Work.options(w, defs, pc).any(func(o): return o[0] == "fell_timber" and o[1] == "Needs a steel axe, an iron axe, or a stone axe."):
+	if not Work.options(w, defs, pc).any(func(o): return o[0] == "fell_timber" and o[1] == "Needs a steel axe, an iron axe, a stone axe, or a handaxe."):
 		return "felling should be offered in the woods, with the reason"
 	_give(w, pc, "axe", 1)
 	why = Work.check(w, defs, pc, "fell_timber").why

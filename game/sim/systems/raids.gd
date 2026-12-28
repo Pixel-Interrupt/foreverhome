@@ -359,6 +359,8 @@ static func _home_spot(world, e) -> Vector2i:
 static func act(world, defs, e) -> void:
 	var raid: Dictionary = e.ai.raid
 	_up(world, e)
+	if raid.has("trip") and String(raid.stage) == "going" and Lazy.l("res://sim/systems/orders.gd").raider_razes(world, defs, e, raid):
+		return   # 1.3 (band_raze): the band's leader ordered the village razed: a building alight first
 	if raid.has("sea") and String(raid.stage) == "going" and Lazy.l(SEA).act(world, defs, e, raid):
 		return   # 0.77 sea: to the longship, aboard (the voyage itself is the helm's: Rafts.ai_tick)
 	var spot := Vector2i(raid.spot[0], raid.spot[1])

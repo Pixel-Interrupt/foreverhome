@@ -599,6 +599,14 @@ static func grow_up(world, defs, e) -> void:
 ## at its bed at home; a child plays a step every STEP_MINUTES near home by day and lies in bed by
 ## night. Homes are taken a household at a time (Children.of_home's lists), so a child costs a few
 ## comparisons a minute. No draw on world.rng.
+## 1.3 (fire_kids_safe; the designer: "when someone sets a building alight with children in it, the
+## children get out and go and stand somewhere safe"): while anything burns (`world.fires`, empty almost
+## always), a child within SAFE_GAP of a burning building, or whose bed is in one, makes for the nearest
+## open ground SAFE_GAP clear of every fire (`ai.safe` [x, y]), a step a minute (a baby too: carried out,
+## drawn as a step), and stands there until those fires are out or down; away from the player it is set
+## down there at once. Ties and cost: bonds (a household's children kept out of harm, by the same burning
+## its grown-ups fight); one empty-list check a minute otherwise.
+const SAFE_GAP := 3
 const SHOWN_WITHIN := 24
 const STEP_MINUTES := 2
 
@@ -616,6 +624,7 @@ static func minute(world, defs) -> void:
 	var baby_from: int = world.time - int(float(c.baby_years) * float(year_s))     # born after this: a baby
 	var youth_from: int = world.time - int(float(c.youth_years) * float(year_s))   # born before this: a youth
 	var pp: Vector2i = pc.pos
+	var fires := _fire_rects(world, defs)   # 1.3 (fire_kids_safe): [] almost always
 	for home in _by_home:
 		var kids: Array = _by_home[home]
 		var a := Places.area(world, home) if home != "" else Rect2i()
@@ -628,6 +637,9 @@ static func minute(world, defs) -> void:
 					e.ai.erase("step_from")
 					if a.size != Vector2i.ZERO:
 						e.pos = _rest_spot(world, e, home, a)
+				if not fires.is_empty() or e.ai.has("safe"):
+					if _flee_fire(world, e, e.pos, fires):
+						e.pos = Vector2i(int(e.ai.safe[0]), int(e.ai.safe[1]))   # (away: set down there at once)
 			continue
 		# The household's once: where a bedless child lies (a bed of the household's: in its dwelling).
 		var lie := Vector2i(-1, -1)
@@ -647,11 +659,95 @@ static func minute(world, defs) -> void:
 			if e.tier != 1:
 				e.tier = 1
 			var spot: Vector2i = e.bed if e.bed != null else lie
+			if (not fires.is_empty() or e.ai.has("safe")) and _flee_fire(world, e, spot, fires):
+				_step_to(world, e, Vector2i(int(e.ai.safe[0]), int(e.ai.safe[1])))   # 1.3: out of the fire, a step a minute
+				continue
 			var born := int(e.born)
 			if born > baby_from:
 				_stay(e, spot)
 			elif step or abed:
 				_play(world, e, spot, abed, YOUTH_ROAM if born <= youth_from else ROAM)
+
+
+## 1.3 (fire_kids_safe): the burning buildings' rectangles ([] while nothing burns).
+static func _fire_rects(world, defs) -> Array:
+	var out := []
+	if world.fires.is_empty():
+		return out
+	var Burning = Lazy.l("res://sim/systems/burning.gd")
+	for s in world.fires:
+		if s.has("fire"):
+			out.append(Burning._rect(defs, s))
+	return out
+
+
+static func _gap(r: Rect2i, p: Vector2i) -> int:
+	var dx := maxi(r.position.x - p.x, maxi(0, p.x - (r.end.x - 1)))
+	var dy := maxi(r.position.y - p.y, maxi(0, p.y - (r.end.y - 1)))
+	return maxi(dx, dy)
+
+
+static func _clear_of(fires: Array, p: Vector2i) -> bool:
+	for r in fires:
+		if _gap(r, p) < SAFE_GAP:
+			return false
+	return true
+
+
+## Whether child `e` (its bed or play spot `spot`) is to keep out of the fires now: within SAFE_GAP of
+## one, or its spot in one; then `ai.safe` holds where it stands (found once, the nearest open ground
+## clear of every fire, ring by ring). Once nothing burns near, `ai.safe` goes and it carries on. True
+## while it keeps out.
+static func _flee_fire(world, e, spot: Vector2i, fires: Array) -> bool:
+	if e.pos == null:
+		return false
+	var danger := not _clear_of(fires, e.pos)
+	for r in fires:
+		if r.has_point(spot):
+			danger = true
+	if not danger and (not e.ai.has("safe") or _clear_of(fires, spot)):
+		e.ai.erase("safe")
+		return false
+	var at = e.ai.get("safe")
+	if at is Array and _clear_of(fires, Vector2i(int(at[0]), int(at[1]))):
+		return true
+	var to := _safe_spot(world, fires, e.pos)
+	e.ai["safe"] = [to.x, to.y]
+	return true
+
+
+static func _safe_spot(world, fires: Array, from: Vector2i) -> Vector2i:
+	for r in range(1, SHOWN_WITHIN + 1):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var p := from + Vector2i(dx, dy)
+				if world.map.in_bounds(p) and world.map.walkable(p) and not world.map.walled(p) and world.structure_at(p) == null and _clear_of(fires, p):
+					return p
+	return from
+
+
+## A step toward `to` (as play steps: four ways, never over a wall); set down there if no step gets nearer.
+static func _step_to(world, e, to: Vector2i) -> void:
+	if e.pos == to:
+		return
+	var best: Vector2i = e.pos
+	var best_d := maxi(absi(to.x - e.pos.x), absi(to.y - e.pos.y)) * 4 + absi(to.x - e.pos.x) + absi(to.y - e.pos.y)
+	for d in STEPS:
+		var q: Vector2i = e.pos + d
+		var dd := maxi(absi(to.x - q.x), absi(to.y - q.y)) * 4 + absi(to.x - q.x) + absi(to.y - q.y)
+		if dd < best_d and world.map.walkable(q) and not world.map.walled(q):
+			best = q
+			best_d = dd
+	if best == e.pos:
+		e.pos = to
+		e.ai.erase("step_from")
+		return
+	e.ai["step_from"] = [e.pos.x, e.pos.y]
+	e.ai["step_at"] = world.time
+	e.ai["step_pace"] = Clock.MINUTE
+	e.pos = best
 
 
 ## A baby stays at home, at its bed (else the household's), day and night.

@@ -60,8 +60,10 @@ const KNOWLEDGE := "res://sim/systems/knowledge.gd"
 const KIND := "seek"
 const SEEK_DAYS := 20          # out this long at most (the designer: "a time limit, e.g. 20 days")
 const ARRIVE := 4              # tiles from the spot at the village: there
-const ACQUAINTED := 10.0       # regard either way: they know what the other does (main.KNOW_ACQUAINTED)
-const TEACH_AT := 30.0         # an NPC leader is taught once the teacher thinks this of them (Requests.FRIEND_OPINION)
+const ACQUAINTED := 10.0       # regard either way: they know what the other does (main.KNOW_ACQUAINTED), for a seeker of Social 0
+const ACQUAINTED_BEST := 4.0   # 1.3 (social_information): ...falling evenly to this for a seeker of the best Social (Social.knack 1): they ask around well, so word of a teacher reaches them from people who barely know the teacher
+const TEACH_AT := 30.0         # an NPC leader is taught once the teacher thinks this of them (Requests.FRIEND_OPINION), at Social 0
+const TEACH_AT_BEST := 20.0    # 1.3: ...falling evenly to this at the best Social: a teacher takes them on sooner
 const REFUSE_AT := -30.0       # the teacher thinking this little of the leader: refused for good
 const LESSON_HOURS := 6.0      # an NPC leader's lessons a day (an evening's and a morning's)
 const WORK := ["forage_berries", "forage_mushrooms", "dig_roots", "chop_firewood"]   # the band's work for the host, in the order tried
@@ -160,16 +162,30 @@ static func teachers(world, defs, sk: String, but := "") -> Array:
 	return out
 
 
+## 1.3 (social_information; the designer: "similar adjustments to other information gathering stuff -
+## finding teachers"): the regard either way at which someone has heard what a teacher does, for
+## `asker`'s asking: ACQUAINTED at Social 0, falling evenly to ACQUAINTED_BEST at the best.
+static func acquainted_at(defs, asker) -> float:
+	return lerpf(ACQUAINTED, ACQUAINTED_BEST, Social.knack(defs, asker))
+
+
+## 1.3: the regard at which a teacher takes `l` (an NPC leader) on: TEACH_AT, falling evenly to
+## TEACH_AT_BEST with their Social. (The player is taken on by Requests' teach: Requests.teach_chance.)
+static func teach_at(defs, l) -> float:
+	return lerpf(TEACH_AT, TEACH_AT_BEST, Social.knack(defs, l))
+
+
 ## Whether anyone of `folk` has heard that `t` knows their craft: a bond, regard enough to know what
-## they do, or a name for a deed that says it.
-static func heard(world, defs, folk: Array, t, sk: String) -> bool:
+## they do (less with `asker`'s Social: acquainted_at), or a name for a deed that says it.
+static func heard(world, defs, folk: Array, t, sk: String, asker = null) -> bool:
 	var ops: Dictionary = world.opinions
 	var deed := String(DEEDS.get(sk, ""))
+	var known := acquainted_at(defs, asker)
 	for f in folk:
 		if f == null or f == t:
 			continue
 		var k := Vector2i(f.id, t.id)
-		if ops.has(k) and absf(float(ops[k])) >= ACQUAINTED:
+		if ops.has(k) and absf(float(ops[k])) >= known:
 			return true
 		if not Social.bonds_between(world, f.id, t.id).is_empty():
 			return true
@@ -180,9 +196,9 @@ static func heard(world, defs, folk: Array, t, sk: String) -> bool:
 	return false
 
 
-## The nearest village to `from` with a teacher of `sk` that `folk` have heard of, not in `skip`
-## (place ids) nor `but`: {pl, tch} or {}.
-static func told_of(world, defs, folk: Array, sk: String, from: Vector2i, skip: Dictionary, but := "") -> Dictionary:
+## The nearest village to `from` with a teacher of `sk` that `folk` have heard of (asked by `asker`,
+## the seeker: heard), not in `skip` (place ids) nor `but`: {pl, tch} or {}.
+static func told_of(world, defs, folk: Array, sk: String, from: Vector2i, skip: Dictionary, but := "", asker = null) -> Dictionary:
 	var best := {}
 	var bd := 1 << 30
 	for t in teachers(world, defs, sk, but):
@@ -192,7 +208,7 @@ static func told_of(world, defs, folk: Array, sk: String, from: Vector2i, skip: 
 		var d: int = Lazy.l(COMBAT).dist(from, Places.area(world, pl).get_center())
 		if d > bd or (d == bd and not best.is_empty() and int(best.tch) < t.id):
 			continue
-		if heard(world, defs, folk, t, sk):
+		if heard(world, defs, folk, t, sk, asker):
 			best = {"pl": pl, "tch": t.id}
 			bd = d
 	return best
@@ -284,7 +300,7 @@ static func target_for(world, defs, e, sk: String, folk := []) -> Dictionary:
 	if folk.is_empty():
 		folk = home_folk(world, e)
 	var home := Places.home_id(world, e)
-	var t := told_of(world, defs, folk, sk, e.pos, NONE, home)
+	var t := told_of(world, defs, folk, sk, e.pos, NONE, home, e)
 	var pl := String(t.get("pl", ""))
 	if pl == "":
 		pl = nearest_unasked(world, e.pos, NONE, home)
@@ -334,7 +350,7 @@ static func go_on(world, defs, g, leader, pl: String) -> void:
 	var home := String(tr.get("p", ""))
 	var from: Vector2i = leader.pos if leader.pos != null else Places.area(world, pl).get_center()
 	var folk: Array = Places.members(world, pl) if pl != "" else []
-	var t := told_of(world, defs, folk, sk, from, skip, home) if not folk.is_empty() else {}
+	var t := told_of(world, defs, folk, sk, from, skip, home, leader) if not folk.is_empty() else {}
 	var how := "sent"
 	var nxt := String(t.get("pl", ""))
 	if nxt == "":
@@ -516,7 +532,7 @@ static func _thanks(world, defs, g, l) -> void:
 static func _lesson(world, defs, g, l) -> void:
 	var tr: Dictionary = Lazy.l(TRIP).state(g)
 	var t = world.entities.get(int(tr.get("tch", -1)))
-	if t == null or l.id == world.pc or Social.opinion(world, t.id, l.id) < TEACH_AT:
+	if t == null or l.id == world.pc or Social.opinion(world, t.id, l.id) < teach_at(defs, l):
 		return
 	if defs.has("bonds", "friend") and Social.bonds_between(world, t.id, l.id, "friend").is_empty():
 		Social.form(world, "friend", t.id, l.id)
@@ -685,7 +701,7 @@ static func reckon(world, defs, l, sk: String, workers: int, from_pl := "") -> D
 	var tiles: int = 0
 	var pace: float = maxf(1.0, float(Lazy.l("res://sim/systems/movement.gd").tiles_an_hour(defs, l)))
 	var skip := {}
-	var t := told_of(world, defs, home_folk(world, l), sk, from, skip, home)
+	var t := told_of(world, defs, home_folk(world, l), sk, from, skip, home, l)
 	var at := from_pl   # (a village already headed for is asked first)
 	var hops := 0
 	while t.is_empty() and hops < 12:
@@ -700,7 +716,7 @@ static func reckon(world, defs, l, sk: String, workers: int, from_pl := "") -> D
 		if here != null:
 			t = {"pl": nxt, "tch": here.id}
 			break
-		t = told_of(world, defs, Places.members(world, nxt), sk, from, skip, home)
+		t = told_of(world, defs, Places.members(world, nxt), sk, from, skip, home, l)
 		hops += 1
 	if t.is_empty():
 		return {"ok": false, "why": "not_found", "days": ceili(float(tiles) / pace / 10.0)}
@@ -713,10 +729,11 @@ static func reckon(world, defs, l, sk: String, workers: int, from_pl := "") -> D
 		return {"ok": false, "why": "refused", "pl": pl, "tch": tch.id, "days": road}
 	var per := minf(WARM_MOST, WARM_PER * float(workers + 1))   # (the leader's own talk too, as `_thanks`)
 	var warm_days := 0
-	if regard < TEACH_AT:
+	var at_ := teach_at(defs, l)
+	if regard < at_:
 		if per <= 0.0:
 			return {"ok": false, "why": "refused", "pl": pl, "tch": tch.id, "days": road + SEEK_DAYS}
-		warm_days = ceili((TEACH_AT - regard) / per)
+		warm_days = ceili((at_ - regard) / per)
 	var lesson_days := ceili(need_hours(world, defs, l, sk) / LESSON_HOURS)
 	var days: int = road + warm_days + lesson_days
 	return {"ok": days <= SEEK_DAYS, "why": "learned" if days <= SEEK_DAYS else "long", "pl": pl, "tch": tch.id, "days": mini(days, SEEK_DAYS),

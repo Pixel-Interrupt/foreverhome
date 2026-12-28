@@ -179,7 +179,7 @@ func _run() -> void:
 	Explore.reveal(w, defs, Places.area(w, seen).get_center(), 12)
 	var hn := Places.label(w, heard)
 	var sn := Places.label(w, seen)
-	m._open_realm()
+	m._open_realm("elsewhere")   # (1.3 realm_tabs: the villages heard of are elsewhere)
 	await _frames(4)
 	var t := _labels()
 	check("Realm: the villages heard of", t.to_lower().contains("villages: what you've heard"), t.substr(0, 600))

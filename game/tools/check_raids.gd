@@ -138,6 +138,9 @@ func word_of_an_empty_store() -> String:
 			orrin = w.entities[id]
 	if orrin == null or not orrin.ai.get("news", []).any(func(it): return it.k == "store_empty"):
 		return "Brackenford's people know their store is empty"
+	# 1.3 (social_information): a stranger tells a player of Social 0 only one thing, so Orrin is
+	# one who thinks well of them and tells all of it: this is about the word reaching them
+	w.opinions[Vector2i(orrin.id, w.pc)] = News.TELL_ALL_AT
 	News.ask(w, defs, w.pc_entity(), orrin)
 	var r := _events(w, "heard").filter(func(e): return e.data.k == "store_empty")
 	if r.is_empty() or r[0].data.p != "brackenford":

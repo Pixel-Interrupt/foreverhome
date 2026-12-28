@@ -350,6 +350,26 @@ static func _moodlet_value(e, why: String) -> float:
 	return 0.0
 
 
+## 1.3 (social_information; the designer: "Make ask what's new more effective with higher social level
+## and less effective with lower... at the moment social is a pretty boring skill"): how good someone is
+## at finding things out, 0 to 1, from their effective Social level (Work.effective_level): nothing at
+## Social 0, rising evenly to all of it at KNACK_FULL. One reading for everyone, player or villager:
+## what a stranger tells when asked what's new and how soon someone opens up fully (News.ask), what a
+## chat draws out (News.chatted), how often someone by you mentions something (News._mention), hearing
+## of a teacher and being taken on (Seek.acquainted_at, Seek.teach_at, Requests.teach_chance), and
+## seeing through a tall tale (Tales.sees_through). Cost: two dictionary reads, and a pow only past
+## the soft cap.
+const KNACK_FULL := 25.0   # effective Social at which finding things out is as good as it gets (about level 26: past the soft cap, so it keeps rising there, slowly)
+
+static func knack(defs, e) -> float:
+	if e == null or defs == null:
+		return 0.0
+	var lv := float(e.skills.get("social", 0.0))
+	if lv <= 0.0:
+		return 0.0
+	return clampf(Lazy.l("res://sim/systems/work.gd").effective_level(defs, lv) / KNACK_FULL, 0.0, 1.0)
+
+
 ## 0.29: dealing with people is how the Social skill grows (it used to grow only by being
 ## taught, so nothing could ask for it): a chat, a favour, a gift. `hours` as for any skill.
 const CHAT_PRACTICE := 2.0

@@ -464,7 +464,7 @@ func the_fuel_row_names_the_fuel() -> String:
 	_set_pack(w, pc, [])
 	var c := Fire.next_fuel(defs, pc)
 	print("  charcoal and firewood: %s; firewood: %s; none: '%s'" % [a, b, c])
-	if a != "charcoal" or b != "firewood" or c != "":
+	if a != "firewood" or b != "firewood" or c != "":   # (1.3: charcoal is no fire's fuel)
 		return "the fuel taken next"
 	# and it is the one feed_fire burns
 	_set_pack(w, pc, [["charcoal", 3], ["firewood", 2]])
@@ -475,7 +475,7 @@ func the_fuel_row_names_the_fuel() -> String:
 			break
 	pc.pos = Places.free_beside(w, Rect2i(Vector2i(int(f.pos[0]), int(f.pos[1])), Vector2i.ONE), Vector2i(int(f.pos[0]), int(f.pos[1])))
 	Commands.apply(w, defs, {"type": "feed_fire", "qty": 1, "fire": int(f.id)})
-	if Inventory.count(pc.inventory, "charcoal") != 2 or Inventory.count(pc.inventory, "firewood") != 2:
+	if Inventory.count(pc.inventory, "charcoal") != 3 or Inventory.count(pc.inventory, "firewood") != 1:
 		return "feed_fire burned something else first"
 	return ""
 

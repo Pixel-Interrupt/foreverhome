@@ -287,7 +287,7 @@ func wait_button_next() -> void:
 	hud.hold_button.set_pressed_no_signal(true)
 	m._refresh_hud()
 	await _frames(4)
-	check("running: Pause, legibly (%s)" % _seen(word, b), b.text == "Pause" and _legible(word, b), _seen(word, b))
+	check("running: Pause, legibly (%s)" % _seen(word, b), b.text == "Tap to pause" and _legible(word, b), _seen(word, b))
 	check("...with the pause picture", String(b.get_meta("hold_icon", "")) == "pause", String(b.get_meta("hold_icon", "")))
 	await _shot("play120_pause")
 	hud.hold_button.set_pressed_no_signal(false)

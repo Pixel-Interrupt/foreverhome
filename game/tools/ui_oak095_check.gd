@@ -2,7 +2,7 @@ extends SceneTree
 ## 0.95 on the real screen, headless: Oaksinging's songs are rows under Do → Cast for one who knows
 ## it (no magic needed): "Sing the stump green" beside a stump, each sung work with its rest as a red
 ## chip; what can't be sung now waits in the red fold at the foot; none of them is under Here or
-## Craft. Without the skill there is no Cast tab and no song anywhere. A song pressed runs like work.
+## Craft. Without the skill the Cast tab is greyed (1.3) and no song is anywhere. A song pressed runs like work.
 ## The Oaksung longbow, its song learned, is a row at Oaksinging 4 (its rest a red chip) while the
 ## Oaksung Glaive waits in the fold; each has its own icon, and on a figure the glaive is drawn as a
 ## pole with a curved blade standing above the head, the longbow in the glaive's colours.
@@ -59,7 +59,8 @@ func _process(_delta: float) -> bool:
 	var p := _stump(w, pc.pos)
 	pc.pos = p
 	m._open_do()
-	check("without Oaksinging there is no Cast tab", _button("Cast") == null, _sheet_text().substr(0, 300))
+	# 1.3 (do_tab_icons): the tab keeps its slot, greyed, and a tap says why
+	check("without Oaksinging the Cast tab is greyed", _button("Cast") != null and _button("Cast").has_meta("tab_greyed"), _sheet_text().substr(0, 300))
 	check("nor any song in Do", not "Sing" in _sheet_text(), _sheet_text().substr(0, 300))
 	m.sheet.close()
 	pc.skills[Oaksong.SKILL] = 2.0
@@ -67,7 +68,7 @@ func _process(_delta: float) -> bool:
 		pc.needs[k] = 100.0
 	m._open_magic()
 	var t := _sheet_text()
-	check("knowing Oaksinging, the Cast tab shows", _button("Cast") != null, t.substr(0, 300))
+	check("knowing Oaksinging, the Cast tab shows", _button("Cast") != null and not _button("Cast").has_meta("tab_greyed"), t.substr(0, 300))
 	check("under an Oaksinging heading", "Oaksinging" in t, t.substr(0, 500))
 	check("with no 'no spells learned' card for one without magic", not "No spells learned yet" in t, t.substr(0, 300))
 	var st = _button("Sing the stump green")

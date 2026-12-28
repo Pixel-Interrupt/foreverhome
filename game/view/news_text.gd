@@ -213,6 +213,8 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 			return "%s, beyond %s: %s." % [nm, road(world, defs, s), EventText.far_word(defs, "abandoned")]
 		"prices":
 			return "What things cost at %s: %s" % [at, short_prices(defs, it)]
+		"market":   # 1.3: a village's next market day (sim/systems/mercantile.gd)
+			return market_words(world, it)
 		"year":   # 0.50: the signs for the coming season (sim/systems/years.gd)
 			return year_words(s, nm)
 		# 0.39: the storyteller's word (sim/systems/story.gd)
@@ -286,6 +288,52 @@ static func source(world, it: Dictionary) -> String:
 		return "You saw it yourself." if int(it.get("h", 0)) == 0 else ""
 	var h := int(it.get("h", 1))
 	return "%s told you%s." % [EventText._name(world, by), "" if h <= 1 else "; it had passed through %s" % ("one other" if h == 2 else "%d others" % (h - 1))]
+
+
+## 1.3: "Market day at Sedgeham, in two days." (tomorrow, today; a day gone by: every fifth day).
+static func market_words(world, it: Dictionary) -> String:
+	var at := place(world, String(it.get("p", "")))
+	var cap := at.substr(0, 1).to_upper() + at.substr(1)
+	var dd: int = int(it.get("d", 0)) - Clock.day(world.time)
+	match dd:
+		0:
+			return "Market day at %s, today: anyone there will trade with you." % at
+		1:
+			return "Market day at %s, tomorrow." % at
+	if dd > 1:
+		return "Market day at %s, in %s days." % [at, ["", "", "two", "three", "four"][dd] if dd <= 4 else str(dd)]
+	return "%s holds a market every fifth day." % cap
+
+
+## 1.3 (carrying_trade): the gaps the price pieces `books` show: for each staple heard of at two
+## places or more, where it is cheapest and where dearest, when the dear end fetches at least GAP_AT x
+## the cheap. [label, cheap place, coin, dear place, coin], the widest first.
+const GAP_AT := 1.3
+
+static func gaps(world, defs, books: Array, cv := 0.0) -> Array:
+	var coin := cv if cv > 0.0 else float(defs.config.trade.coin_value)
+	var lo := {}
+	var hi := {}
+	for it in books:
+		var w: Dictionary = it.get("w", {})
+		for item in w:
+			var v := float(w[item]) / 10.0
+			if v <= 0.0:
+				continue
+			if not lo.has(item) or v < float(lo[item][1]):
+				lo[item] = [String(it.p), v]
+			if not hi.has(item) or v > float(hi[item][1]):
+				hi[item] = [String(it.p), v]
+	var rows := []
+	for item in defs.config.get("news", {}).get("price_items", []):
+		if not lo.has(item) or lo[item][0] == hi[item][0] or float(hi[item][1]) < float(lo[item][1]) * GAP_AT:
+			continue
+		if not Lazy.l("res://sim/systems/mercantile.gd").carriable(defs, String(item)):
+			continue
+		rows.append([String(defs.get_def("items", item).get("label", item)), place(world, String(lo[item][0])), float(lo[item][1]) / coin,
+				place(world, String(hi[item][0])), float(hi[item][1]) / coin, float(hi[item][1]) / float(lo[item][1]), String(item)])
+	rows.sort_custom(func(a, b): return float(a[5]) > float(b[5]))
+	return rows
 
 
 ## A price against plenty, in words.

@@ -92,13 +92,41 @@ static var NO_HAND := []   # (the catch between the line and the stores: always 
 ## home, made like the line's snares; the player's sprung ones are seen to on the morning round.
 ## Every rule below takes the kind from the structure's type (`kind_of`); the snare's numbers are
 ## as they were. Saved as the snares are (`sprung` "fish" or "otter", `snared`): no format change.
+## 1.3 (fish_trap_water; the designer: "a fish trap set from land goes into the nearest free water tile
+## beside you"): set from the bank, the trap goes into the water beside it (`water_spot`: the four sides
+## first, then the corners; a tile that leaves boats a way past first: three or more of its four sides
+## open water), and a trap in the water works the water about it and its own tile (`ground`). Villagers'
+## traps go in the same way, but only where boats still get past. A trap standing on a bank from an old
+## save works as it did.
 ## Ties and cost: everything the snares tie to, the water's Land pressure; the day pass gains the
 ## traps (a hash roll each) and, for a household short of its traps, a bank search only where the
 ## land about home has fish (`Tools._supply`, cached per place).
 const FISH := "fish_trap"
-const W_WATER := 0.25          # each open-water tile about a fish trap's bank
-const TRAPS_EACH := 1          # fish traps a fisher keeps
-const TRAPS_MOST := 2          # ...a household at most
+const W_WATER := 0.25          # each open-water tile about a fish trap's bank (1.3: its own tile too, set in the water)
+const SIDES := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]   # 1.3: the four sides first
+const WAY_PAST := 3            # 1.3: open water on this many of a tile's four sides leaves boats a way past a trap there
+const NO_TILE := Vector2i(-1, -1)
+const TRAPS_EACH := 1          # fish traps a fisher keeps (before 1.3's lines that pay: unused now)
+const TRAPS_MOST := 2          # ...a household at most (likewise)
+## 1.3 (villager_efficiency; the designer: "Do villagers make snares and fish traps to free up their
+## time, like they do with fields? ... not only meeting needs but also doing so efficiently"; of three:
+## "Lines that pay"): a household's line is as long as its traps are worth their checking. A trap is
+## worth a day what it is likely to catch there (`worth`: its day's chance on that ground and that
+## land's game, times the catch's nutrition); its checking costs CHECK_MINUTES a day, priced at what
+## those minutes would gather instead (`gather_rate`: the richest food gathering in season, at the
+## year's abundance). Short of food the bar comes down (`bar`: HUNGRY_BAR of it with none at home,
+## all of it from PAYS_FULL_DAYS a head), so a hungry household sets more; on hunted-out ground a
+## trap's worth falls, and one set that is worth under TAKE_UP of the bar is taken up into the store.
+## One more a day where the best free site pays, to MOST_EACH a hunter and MOST a household (a
+## ceiling for the land's sake, seldom reached: the game thins under a dense line first).
+## Ties and cost: Land's game (`game_at`), Years, Places' food days, the day pass's line as it was;
+## a pure read of each set trap's worth once a day, and the site search only on a day one may go up.
+const CHECK_MINUTES := {"snare_trap": 20.0, "fish_trap": 25.0}
+const PAYS_FULL_DAYS := 10.0
+const HUNGRY_BAR := 0.5
+const TAKE_UP := 0.6
+const MOST_EACH := {"snare_trap": 4, "fish_trap": 2}
+const MOST := {"snare_trap": 8, "fish_trap": 4}
 const KINDS := {
 	"snare_trap": {"item": "snare", "pid": "hunt_small_game", "catch": "raw_meat", "n": 2, "holds": "rabbit", "thief": "fox", "chance": 0.4, "poles": 1},
 	"fish_trap": {"item": "fish_trap", "pid": "catch_fish", "catch": "raw_fish", "n": 3, "holds": "fish", "thief": "otter", "chance": 0.35, "poles": 2},
@@ -217,6 +245,8 @@ static func stumped(world, p: Vector2i) -> bool:
 ## it, where the ground is woodland or meadow.
 static func ground(world, p: Vector2i, t := TYPE) -> float:
 	if t == FISH:   # 1.1: the open water about the bank
+		if _open(world, p):   # 1.3: a trap in the water: its own tile and the open water about it
+			return clampf(W_WATER * (1 + _bank(world, p)), 0.0, 1.0)
 		return clampf(W_WATER * _bank(world, p), 0.0, 1.0) if ground_ok(world, p, t) else 0.0
 	var g := 0.0
 	for dy in range(-1, 2):
@@ -224,6 +254,31 @@ static func ground(world, p: Vector2i, t := TYPE) -> float:
 			if ground_ok(world, p + Vector2i(dx, dy)):
 				g += W_CENTRE if dx == 0 and dy == 0 else W_ROUND
 	return g
+
+
+## 1.3: open water at `p` (water no one walks on: stream, mere).
+static func _open(world, p: Vector2i) -> bool:
+	return world.map.in_bounds(p) and world.map.has_tag(p, "water") and not world.map.walkable(p)
+
+
+## 1.3 (fish_trap_water): the free open-water tile beside `p` a fish trap set from there goes into: the
+## four sides first, then the corners, nothing standing on it; one that leaves boats a way past first
+## (WAY_PAST), else (unless `way_past_only`, the villagers' rule) any. (-1, -1) for none.
+static func water_spot(world, p: Vector2i, way_past_only := false) -> Vector2i:
+	var other := NO_TILE
+	for d in SIDES:
+		var q: Vector2i = p + d
+		if not _open(world, q) or world.structure_at(q) != null or world.bridge_at(q):
+			continue
+		var n := 0
+		for k in 4:
+			if _open(world, q + SIDES[k]):
+				n += 1
+		if n >= WAY_PAST:
+			return q
+		if other.x < 0:
+			other = q
+	return NO_TILE if way_past_only else other
 
 
 ## 1.1: open-water tiles (water no one walks on: stream, mere) among the eight about `p`; 0 on a ford.
@@ -307,8 +362,11 @@ static func refusal(world, defs, e, kind: String, t := TYPE) -> String:
 			if Inventory.count(e.inventory, item) <= 0:
 				return "Needs a fish trap in the pack." if fish else "Needs a snare in the pack (Craft: a pole and a rope)."
 			if e.pos == null or not ground_ok(world, e.pos, t):
-				return "Set it on the bank, beside open water." if fish else "Set it on woodland or meadow: stand where the game runs."
-			if world.structure_at(e.pos) != null:
+				return "Set it from the bank, beside open water." if fish else "Set it on woodland or meadow: stand where the game runs."
+			if fish:   # 1.3: it goes into the water beside you
+				if water_spot(world, e.pos).x < 0:
+					return "There's no free water beside you to set it in."
+			elif world.structure_at(e.pos) != null:
 				return "Something stands here already: set it on open ground beside."
 		"collect":
 			if beside(world, e, "collect", t) == null:
@@ -338,9 +396,12 @@ static func work(world, defs, e, kind: String, t := TYPE) -> void:
 	var tag := {"trap": t} if t != TYPE else NONE
 	match kind:
 		"set":
-			var s := put(world, defs, e, e.pos, t)
+			var at: Vector2i = e.pos if t != FISH else water_spot(world, e.pos)   # 1.3: a fish trap into the water beside them
+			if at.x < 0:
+				return
+			var s := put(world, defs, e, at, t)
 			if not s.is_empty():
-				world.record("snare_set", [e.id], _with({"x": e.pos.x, "y": e.pos.y}, tag))
+				world.record("snare_set", [e.id], _with({"x": at.x, "y": at.y}, tag))
 		"collect":
 			var s = beside(world, e, "collect", t)
 			if s == null:
@@ -523,9 +584,24 @@ static func _lines(world, defs) -> void:
 		var keeper = hunters[0] if not hunters.is_empty() else null
 		var store = _store(world, defs, keeper, area, h)
 		var changed := _see_to_players(world, defs, players.get(h, NO_LIST), keeper, area, store)
+		var bars := {}
 		for s in line.duplicate():
 			var st := state(s)
 			if st == "set" and season_ok and keeper != null:
+				var t0 := String(s.type)
+				if not bars.has(t0):
+					bars[t0] = bar(world, defs, h, t0)
+				if store == null or worth(world, defs, pos_of(s), t0) >= float(bars[t0]) * TAKE_UP:
+					continue
+				var into0 = _taker(world, defs, keeper, area, store, String(kind_of(s).item))   # 1.3 (villager_efficiency): no longer worth its checking: taken up
+				if into0 == null:
+					continue
+				Inventory.add(into0.storage, String(kind_of(s).item), 1)
+				world.ledger_change(String(kind_of(s).item), 1)
+				world.structures.erase(s)
+				line.erase(s)
+				changed = true
+				_bump("taken_up", 1, t0)
 				continue
 			if keeper == null or store == null:
 				continue   # (nobody to see to it: it lies as it is)
@@ -549,9 +625,44 @@ static func _lines(world, defs) -> void:
 			world.index_structures(defs)
 		if not season_ok or keeper == null or store == null:
 			continue
-		_make_up(world, defs, h, hunters, keeper, area, store, line, TYPE, mini(LINE_MOST, LINE_EACH * hunters.size()))
-		if defs.has("structures", FISH):   # 1.1: and a fish trap or two where there is water about home
-			_make_up(world, defs, h, hunters, keeper, area, store, line, FISH, mini(TRAPS_MOST, TRAPS_EACH * hunters.size()))
+		_make_up(world, defs, h, hunters, keeper, area, store, line, TYPE, mini(int(MOST[TYPE]), int(MOST_EACH[TYPE]) * hunters.size()))   # 1.3: as long as it pays
+		if defs.has("structures", FISH):   # 1.1: and fish traps where there is water about home
+			_make_up(world, defs, h, hunters, keeper, area, store, line, FISH, mini(int(MOST[FISH]), int(MOST_EACH[FISH]) * hunters.size()))
+
+
+## 1.3 (villager_efficiency): what a trap of type `t` set at `p` is likely to catch a day, in
+## nutrition (0 out of season).
+static func worth(world, defs, p: Vector2i, t := TYPE) -> float:
+	if p.x < 0 or not Clock.season(world.time, defs.config.calendar) in SEASONS:
+		return 0.0
+	var k: Dictionary = KINDS.get(t, KINDS[TYPE])
+	var n := float(defs.get_def("items", String(k.catch)).get("properties", NONE).get("nutrition", 0.0)) * float(k.n)
+	return float(k.chance) * ground(world, p, t) * game_at(world, defs, p, t) * n
+
+
+## 1.3: the nutrition a minute's gathering of food brings now: the richest food gathering
+## in season (its outputs' nutrition over its labour), at the year's abundance.
+static func gather_rate(world, defs) -> float:
+	var season: String = Clock.season(world.time, defs.config.calendar)
+	var AI = Lazy.l("res://sim/systems/ai.gd")
+	var best := 0.0
+	for pid in AI.food_processes(world, defs):
+		var d: Dictionary = defs.get_def("processes", pid)
+		var ss: Array = d.get("requires", NONE).get("season", NO_LIST)
+		if not ss.is_empty() and not season in ss:
+			continue
+		best = maxf(best, AI._food_rate(defs, pid))
+	return best * Land.Years.land_mult(world, defs)
+
+
+## 1.3: what a trap of type `t` must be worth a day to household `h` to repay its checking: the
+## checking's minutes at the gathering rate, less when the household is short of food.
+static func bar(world, defs, h: String, t := TYPE) -> float:
+	var Places = Lazy.l("res://sim/systems/places.gd")
+	var per_day: float = Lazy.l("res://sim/systems/priorities.gd")._per_day(defs, "nutrition")
+	var days := float(Places.food_days(world, defs, h, per_day).days)
+	var m := lerpf(HUNGRY_BAR, 1.0, clampf(days / PAYS_FULL_DAYS, 0.0, 1.0))
+	return float(CHECK_MINUTES.get(t, 20.0)) * gather_rate(world, defs) * m
 
 
 ## One more trap of type `t` for household `h`'s line, if it has fewer than `want` of them: a site
@@ -567,8 +678,12 @@ static func _make_up(world, defs, h: String, hunters: Array, keeper, area: Rect2
 	var site := _site(world, defs, h, area, mine, t)
 	if site.x < 0:
 		return
+	if worth(world, defs, water_spot(world, site, true) if t == FISH else site, t) < bar(world, defs, h, t):
+		return   # 1.3 (villager_efficiency): the best free site wouldn't repay its checking
 	if not _snare_for(world, defs, hunters, area, store, t):
 		return
+	if t == FISH:
+		site = water_spot(world, site, true)   # 1.3: into the water off the bank, where boats still get past
 	_raise(world, defs, site, int(keeper.id), h, t)
 	_bump("set", 1, t)
 
@@ -717,6 +832,8 @@ static func _site(world, defs, hid: String, area: Rect2i, line: Array, t := TYPE
 			var p := Vector2i(x, y)
 			if area.has_point(p) or not ground_ok(world, p, t) or world.structure_at(p) != null or not world.map.place_at(p).is_empty():
 				continue
+			if t == FISH and water_spot(world, p, true).x < 0:
+				continue   # 1.3: no water off this bank a trap could go into and leave boats a way past
 			var near := false
 			for s in line:
 				var q := pos_of(s)

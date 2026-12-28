@@ -593,8 +593,9 @@ const WALL_TYPE := "thornwall"
 const GATE_TYPE := "thorn_gate"
 const WALKING := "thorn_walk"
 const GAP_MOST := 3
-const WALL_WHY := "Stand under a standing tree: a thornwall is sung only from a tree that grows there already."
-const GATE_WHY := "Stand under a standing tree, or beside a thornwall."
+const WALL_WHY := "Stand under a standing tree or in a bush: a thornwall is sung only from one that grows there already."
+const GATE_WHY := "Stand under a standing tree or in a bush, or beside a thornwall."
+const BUSH := "berry_thicket"   # 1.3 (thornwall_bushes): the bushes a thornwall is sung from as well as trees
 const LINE := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 
@@ -602,12 +603,29 @@ static func is_thornwall(s) -> bool:
 	return s != null and String(s.type) == WALL_TYPE
 
 
+## 1.3 (thornwall_bushes; the designer: "Thornwall needs to work on bushes and trees, not just trees"):
+## what a thornwall is sung from: a standing tree (`tree_ok`), or a bush (a berry thicket with nothing
+## built on it and not cut back). The other songs still want a tree.
+static func wall_ok(world, defs, p: Vector2i) -> bool:
+	if tree_ok(world, defs, p):
+		return true
+	if not world.map.in_bounds(p) or world.map.terrain_at(p) != BUSH or not defs.has("terrain", BUSH):
+		return false
+	if world.structure_at(p) != null or world.built_over(p):
+		return false
+	var W = Lazy.l("res://sim/systems/work.gd")
+	for pid in FELLING:
+		if W.depleted(world, p, pid):
+			return false
+	return true
+
+
 ## Work.check for a `sings_wall` process: {why, source}: the standing tree underfoot, or, for a gate,
 ## a thornwall touching `e` (the four sides first).
 static func wall_source(world, defs, e, d: Dictionary) -> Dictionary:
 	if e.pos == null:
 		return {"why": WALL_WHY, "source": null}
-	if tree_ok(world, defs, e.pos):
+	if wall_ok(world, defs, e.pos):   # (1.3: a bush too)
 		return {"why": "", "source": e.pos}
 	if bool(defs.get_def("structures", String(d.get("sings_wall", ""))).get("gate", false)):
 		for off in LINE + [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
@@ -627,13 +645,14 @@ static func raise_wall(world, defs, e, p: Vector2i, to: String) -> Dictionary:
 		if not (is_thornwall(old) and bool(defs.get_def("structures", to).get("gate", false))):
 			return NONE
 		world.structures.erase(old)
-	elif not tree_ok(world, defs, p):
+	elif not wall_ok(world, defs, p):
 		return NONE
 	else:
+		var bush: bool = world.map.terrain_at(p) == BUSH   # 1.3: a bush sung into thorn leaves grass under it, not forest floor
 		for pid in FELLING:
 			if world.depleted.has(pid):
 				world.depleted[pid].erase(p)
-		Lazy.l("res://sim/systems/work.gd").work_out(world, defs, p, FLOOR if defs.has("terrain", FLOOR) else "grass")
+		Lazy.l("res://sim/systems/work.gd").work_out(world, defs, p, "grass" if bush or not defs.has("terrain", FLOOR) else FLOOR)
 	var s: Dictionary = world.add_structure(defs, to, p)
 	s["by"] = int(e.id)
 	var data := {"structure": int(s.id), "x": p.x, "y": p.y}
@@ -689,7 +708,7 @@ static func _drop_owed(e) -> void:
 ## song is owed before the next step (`thorn`, `thorn_left`); anything else is walked on. Can't sing it
 ## now (too worn, out of season): singing as you walk stops (event `singing_stopped`).
 static func walk_arrive(world, defs, e, a: Dictionary) -> void:
-	if not tree_ok(world, defs, e.pos):
+	if not wall_ok(world, defs, e.pos):   # (1.3: a bush too)
 		return
 	var why := walk_refusal(world, defs, e)
 	if why != "":
@@ -773,7 +792,7 @@ static func thorn_gap(world, defs, home: String) -> Vector2i:
 				if _closes(world, defs, p):
 					closed = true
 					break
-				if not tree_ok(world, defs, p):
+				if not wall_ok(world, defs, p):   # (1.3: a bush too)
 					break
 				run.append(p)
 			if closed and not run.is_empty() and run.size() <= GAP_MOST:

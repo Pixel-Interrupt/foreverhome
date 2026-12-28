@@ -38,7 +38,7 @@ const WANTS := {
 	"pen": ["Another pen: the animals want room", ["plan_build", "build"]],   # 0.57 (systems/pens.gd)
 	"plan": ["Materials for the building planned", ["supply_plan", "build"]],
 	"keep": ["Keep cast on the store (food starting to go off)", ["keep_store"]],
-	"arms": ["Arming before the wolves (a spear, a sling, a shield)", ["arm"]],   # 0.59: it is more than spears since 0.42
+	"arms": ["Arming before the wolves", ["arm"]],   # (1.3.2, arming_words: no list; what they take is whatever suits them best)
 	"building": ["A building to raise", ["plan_build", "build", "supply_plan"]],
 	"clothes": ["Clothes to make: spinning, weaving, sewing", ["textiles"]],   # 0.54 (systems/textiles.gd)
 	"garments": ["Better clothes to make", ["tailor"]],   # 0.74 (systems/tailoring.gd): the words say which (`want_words`)
@@ -46,6 +46,8 @@ const WANTS := {
 	"cart": ["A handcart for the hauling", ["make_cart"]],   # 0.65 (systems/carts.gd): to make, or to buy (`want_words`)
 	"hemp": ["Hemp to lay in the water, or lift out", ["ret_hemp"]],   # 0.68 (systems/hemp.gd)
 	"write": ["A plan for the scribe to write", ["write_plan"]],   # 0.68 (systems/calligraphy.gd): the scribe's alone
+	"dyes": ["Woad, madder, and weld for the dye vat", ["gather_dye"]],   # 1.3 (systems/dyes.gd)
+	"maps": ["Maps to write and post on the watchtower", ["cartographer"]],   # 1.3 (systems/cartography.gd): the cartographer's alone
 	"sward": ["Fescue to sow in the pen, for the winter's hay", ["sow_sward"]],   # 0.68 (systems/sward.gd)
 	"game": ["Game loose at home, to hunt", ["hunt_game"]],   # 0.86 (systems/hunt_chore.gd): the words name the beast (`wants`)
 }
@@ -126,7 +128,44 @@ static func now(world, defs, place_id: String) -> Array:
 	_animals_now(world, defs, place_id, area, out)
 	_fields_now(world, defs, area, out)
 	_plantings_now(world, defs, place_id, out)   # 0.54.1: the young trees and bushes of home that want a hand
+	_char_now(world, defs, place_id, area, out)   # 1.3: the smelter loaded with the spare firewood to char
 	return out
+
+
+## 1.3 (charcoal_unattended; the designer: "a chore or a project I can give to villagers so they do it
+## for me"): "Make charcoal: load the smelter with the 12 firewood to spare." While a smelter of the
+## player's household stands free and the stores hold a round's firewood past what the hearths want.
+## Only the player's own household: a villager household chars by its own want (HomeCrafts), which
+## the player's never has (make_charcoal is not_pc_home). Asked of a housemate, it is theirs to do
+## (option_for "char": HomeCrafts' oven job, the very loading a villager household does); done once
+## the smelter is charring. No keys: the player loads it with a tap themselves.
+static func _char_now(world, defs, place_id: String, area: Rect2i, out: Array) -> void:
+	var pc = world.pc_entity() if world.entities.has(int(world.pc)) else null
+	if pc == null or Places.home_id(world, pc) != place_id:
+		return
+	var put_in := char_load(world, defs, place_id, area)
+	if put_in.is_empty():
+		return
+	var oven: Dictionary = put_in.oven
+	out.append({"id": "char", "text": "Make charcoal: load the %s with the %s to spare." % [String(defs.get_def("structures", oven.type).label).to_lower(), defs.count_words(String(put_in.item), int(put_in.n))],
+			"pic": "item:charcoal", "keys": [], "goals": ["home_craft"], "tone": "now"})
+
+
+## 1.3: {oven, pid, item (the input), n (what could go in, counting what it holds), load (from the
+## stores)} for the household's first free smelter with a round's firewood to spare, else {}.
+static func char_load(world, defs, place_id: String, area: Rect2i, e = null) -> Dictionary:
+	var Ch = Lazy.l("res://sim/systems/charring.gd")
+	var who = e if e != null else _someone(world, place_id)
+	for oven in Ch.ovens(world, defs, area):
+		var pid: String = Ch.process_of(defs, String(oven.type))
+		if Ch.charring(oven) or Ch.worker_at(world, defs, oven) != null:
+			continue
+		var r: Array = Ch.round_of(defs, pid)
+		var have := Inventory.count(oven.storage, String(r[0]))
+		var put_in: int = Ch.load_for(world, defs, who, area, oven, 1 << 20) if who != null else 0
+		if have + put_in >= int(r[1]):
+			return {"oven": oven, "pid": pid, "item": String(r[0]), "n": have + put_in, "load": put_in}
+	return {}
 
 
 ## 0.54.1 (systems/saplings.gd): "Tend the young plantings: 3 want a hand. 1 untended: it may
@@ -547,6 +586,11 @@ static func option_for(world, defs, e, cid: String, options: Array, home: Rect2i
 				return {"name": "build", "plan": int(pl.id), "score": 0.29, "claim": "plan:%d" % int(pl.id)}
 		"tend_plantings":   # 0.54.1 (systems/saplings.gd)
 			return Lazy.l("res://sim/systems/saplings.gd").tend_chore(world, defs, e)
+		"char":   # 1.3 (charcoal_unattended): the smelter loaded with the spare firewood and set charring
+			var cl := char_load(world, defs, Places.home_id(world, e), home, e)
+			if not cl.is_empty():
+				var r: Array = Lazy.l("res://sim/systems/charring.gd").round_of(defs, String(cl.pid))
+				return {"name": "home_craft", "job": {"pid": String(cl.pid), "item": String(r[2]), "oven": int(cl.oven.id), "load": int(cl.load)}, "score": 0.3}
 		"fire":
 			var fire = Places.fire(world, defs, home)
 			if fire != null and Lazy.l("res://sim/systems/fire.gd").hours_left(defs, fire) < _ai().FIRE_LOW_HOURS:
@@ -620,6 +664,12 @@ static func _can_want(world, defs, e, k: String) -> String:
 		"write":   # 0.68: the scribe whose want it is
 			if Lazy.l("res://sim/systems/calligraphy.gd").job(world, defs, e, P.of(world, defs, e)).is_empty():
 				return "Only the household's scribe writes plans: %s has no hand for it, or nothing to write on." % e.name
+		"dyes":   # 1.3: anyone of the household, in season
+			if Lazy.l("res://sim/systems/dyes.gd").job(world, defs, e, P.of(world, defs, e)).is_empty():
+				return "%s can't see to it just now." % e.name
+		"maps":   # 1.3: the cartographer whose want it is
+			if Lazy.l("res://sim/systems/cartography.gd").job(world, defs, e, P.of(world, defs, e)).is_empty():
+				return "Only the household's cartographer writes and posts its maps."
 		"clothes":   # 0.54: a step of the chain they could take (the skill, the loom, the wool or flax to hand)
 			if Lazy.l("res://sim/systems/textiles.gd").job(world, defs, e, P.of(world, defs, e)).is_empty():
 				return "%s can't do anything toward that just now: not the skill, the loom, or the wool or flax for it." % e.name

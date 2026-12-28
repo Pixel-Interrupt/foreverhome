@@ -31,7 +31,10 @@ const STATS := ["melee", "ranged", "damage", "two_handed", "armour", "warmth", "
 		# Stance button's picture (the designer's pick, "Knight in the hawk")
 		"pace", "stance",
 		# 0.91: the menu's Settings (sound, the name drawn green, the performance log)
-		"settings"]
+		"settings",
+		# 1.3 (do_tab_icons): the tab bar's pictures no existing one fitted: the Pack's Store tab (a
+		# barrel, hooped) and the Stance sheet's Formations tab (three shields in a wedge)
+		"store", "formation"]
 ## Every spell picture: the spells in the data, then those 0.64 is likely to add (ids not final).
 const SPELL_ICONS := ["firebolt", "frost_shard", "stone_fist", "thunderbolt", "hearthglow", "mend", "knit", "keep", "glimmer",
 		"ward", "quicken", "calm", "far_sight", "tend_land", "dark_art", "raise_thrall",
@@ -604,6 +607,33 @@ func _stat_settings() -> void:   # 0.91: a cog, iron, eight teeth round a hub wi
 		for x in S:
 			if Vector2(x + 0.5 - 17, y + 0.5 - 17).length() <= 3.4:
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
+
+
+func _stat_store() -> void:   # 1.3: a barrel stood upright, its staves and two iron hoops (a store)
+	_ell(17, 17, 12, 18, WOOD_DARK)
+	_ell(17, 17, 10.6, 16.8, WOOD)
+	img.fill_rect(Rect2i(0, 0, S, 3), Color(0, 0, 0, 0))
+	img.fill_rect(Rect2i(0, 31, S, 3), Color(0, 0, 0, 0))
+	_pattern(WOOD, WOOD_DARK, func(x, y): return x == 11 or x == 17 or x == 23)
+	_pattern(WOOD, WOOD_LIT, func(x, y): return x == 9 or x == 14 or x == 20)
+	for y0 in [8, 24]:
+		_pattern(WOOD, IRON, func(x, y): return y == y0 or y == y0 + 1)
+		_pattern(WOOD_LIT, IRON_LIT, func(x, y): return y == y0 or y == y0 + 1)
+		_pattern(WOOD_DARK, IRON_DARK, func(x, y): return y == y0 or y == y0 + 1)
+	_ell(17, 3.8, 9.5, 2.2, WOOD_LIT)
+	_ell(17, 3.8, 7.5, 1.3, WOOD)
+
+
+func _stat_formation() -> void:   # 1.3: three round shields in a wedge, its point ahead (a formation)
+	for p in [[17, 8.5], [7.5, 25], [26.5, 25]]:
+		var cx: float = p[0]
+		var cy: float = p[1]
+		_ell(cx, cy, 7, 7, RED_DARK)
+		_ell(cx, cy, 5.8, 5.8, RED)
+		_arc(cx, cy, 5.8, 1.2, 180, 270, RED_LIT)
+		_ell(cx, cy, 2.4, 2.4, BRASS_DARK)
+		_ell(cx, cy, 1.6, 1.6, BRASS)
+		_px(int(cx) - 1, int(cy) - 1, BRASS_LIT)
 
 
 func _stat_mood() -> void:   # a smiling face

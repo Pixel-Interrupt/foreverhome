@@ -117,8 +117,8 @@ func a_stranger_tells_a_little_a_friend_all_of_it() -> String:
 	w.opinions[Vector2i(orrin.id, pc.id)] = 5.0
 	News.ask(w, defs, pc, orrin)
 	var joined: int = pc.ai.get("news", []).filter(func(x): return x.k == "joined").size()
-	if joined != News.STRANGER_TELLS:
-		return "a stranger tells %d, not %d" % [News.STRANGER_TELLS, joined]
+	if joined != News.stranger_tells(defs, pc):   # 1.3 (social_information): by the asker's Social
+		return "a stranger tells %d, not %d" % [joined, News.stranger_tells(defs, pc)]
 	if not _knows_kind(pc, "prices"):
 		return "anyone says what things cost where they live"
 	w.opinions[Vector2i(orrin.id, pc.id)] = 40.0

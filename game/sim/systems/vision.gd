@@ -465,6 +465,23 @@ static func _after_fight(w, defs, sc: Dictionary) -> void:
 		e.action = null
 	var builder = pair[1] if pair[0].id == w.pc else pair[0]   # the friend lays it out
 	var other = pair[0] if builder == pair[1] else pair[1]
+	var cook0 := {"type": "work", "process": "cook_meat", "repeat": true}
+	var lit = sc.get("fire_at")
+	if lit is Array and w.structure_at(Vector2i(int(lit[0]), int(lit[1]))) != null:   # 1.3: back to the camp's own fire, fed, and the meat on
+		var f := Vector2i(int(lit[0]), int(lit[1]))
+		var s1 := _camp_spot(w, f, builder.pos)
+		var s2 := _camp_spot(w, f, other.pos, s1)
+		builder.ai[KEY] = {"i": 0, "keep": cook0.duplicate(), "t0": w.time, "do": [
+				{"at": 0, "type": "walk_to", "x": s1.x, "y": s1.y},
+				{"at": 1, "type": "feed_fire", "qty": 2},
+				{"at": 1, "type": "_sit"},
+				{"at": 1, "type": "work", "process": "cook_meat", "repeat": true}]}
+		other.ai[KEY] = {"i": 0, "keep": cook0.duplicate(), "t0": w.time, "do": [
+				{"at": 0, "type": "walk_to", "x": s2.x, "y": s2.y},
+				{"at": 1, "type": "_sit"},
+				{"at": 1, "type": "work", "process": "cook_meat", "repeat": true}]}
+		sc["camp"] = f
+		return
 	var spot := _camp_spot(w, builder.pos, other.pos)
 	var by := _camp_spot(w, spot, other.pos, builder.pos)
 	var t := 0
@@ -543,10 +560,56 @@ static func _wizard(defs, real, p_seed: int, utc: String) -> Dictionary:
 				f.inventory.append({"item": String(k[0]), "qty": int(k[1]), "spoil": 0.0})
 				a.ledger_change(String(k[0]), int(k[1]))
 	var sc := _fight_scene(a, "wizard")
+	var fire_at := _wizard_camp(a, defs, w_copy.pos)   # 1.3 (vision_wizard_camp): a band camping in the woods
+	if fire_at.x >= 0:
+		sc["fire_at"] = [fire_at.x, fire_at.y]
 	sc["after"] = AFTER_CAMP
 	sc["after_rate"] = CAMP_RATE
 	sc["minutes"] = 40 + AFTER_CAMP / 60
 	return sc
+
+
+## 1.3 (vision_wizard_camp; the designer, playtesting the dream: "no campfire is visible; add a lean-to
+## and some trees off to the left, like a band camping in the woods fending off wolves"): the pair's camp
+## behind them, on the side away from the pack: a campfire laid CAMP_BACK tiles behind the wizard, a
+## lean-to beyond it, and woods from there on to the left (thinner nearest the camp). The fire is laid
+## cold (CAMP_FUEL): a lit fire's warmth is a refuge wolves won't come into (Combat.tile_is_refuge), so a
+## burning one would end the fight before it began; once the pack is seen off, the friend puts wood on
+## it and it is lit (`_after_fight`). Where the fire stands, or (-1, -1) if it couldn't be laid. The
+## ground is the bout's own; the pack still comes from the right.
+const CAMP_BACK := 2
+const CAMP_FUEL := 0.0
+const WOODS_FROM := 5          # tiles left of the wizard the trees begin
+const WOODS_ROWS := 9          # rows above and below the wizard the woods run
+static func _wizard_camp(a, defs, at: Vector2i) -> Vector2i:
+	if not defs.has("structures", "campfire"):
+		return Vector2i(-1, -1)
+	var fire := at + Vector2i(-CAMP_BACK, 0)
+	if not a.map.walkable(fire) or a.structure_at(fire) != null:
+		return Vector2i(-1, -1)
+	var lean := at + Vector2i(-CAMP_BACK - 3, -2)   # (2 x 2, its foot beside the fire)
+	var keep := {}
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			keep[fire + Vector2i(dx, dy)] = true
+	if defs.has("structures", "lean_to"):
+		for dy in range(-1, 3):
+			for dx in range(-1, 3):
+				keep[lean + Vector2i(dx, dy)] = true
+	if defs.has("terrain", "forest"):
+		for y in range(at.y - WOODS_ROWS, at.y + WOODS_ROWS + 1):
+			for x in range(0, at.x - WOODS_FROM + 1):
+				var p := Vector2i(x, y)
+				if not a.map.in_bounds(p) or keep.has(p) or a.structure_at(p) != null:
+					continue
+				var k := (x * 37 + y * 101 + (x * y) % 13) % 100
+				if k < (45 if x >= at.x - WOODS_FROM - 1 else 75):
+					a.map.set_terrain(p, "forest")
+	if defs.has("structures", "lean_to") and a.map.in_bounds(lean) and a.structure_at(lean) == null:
+		a.add_structure(defs, "lean_to", lean, 0.0, false)
+	a.add_structure(defs, "campfire", fire, CAMP_FUEL, false)
+	a.index_structures(defs)
+	return fire
 
 
 ## A bout's scene: the camera on both sides.

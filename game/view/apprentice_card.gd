@@ -143,7 +143,9 @@ func _told(id: String) -> void:
 			m.sheet.close()
 			_finish(), false)
 	else:
-		m.sheet.back_to("Into the world", func(): m.sheet.close(), false)
+		m.sheet.back_to("Into the world", func():
+			m.sheet.close()
+			m._first_day(), false)   # 1.3 (first_day): the new character's first page, as they go into the world
 	m.sheet.fit()
 	m._refresh_hud()
 

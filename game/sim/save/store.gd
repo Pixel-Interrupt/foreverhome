@@ -488,6 +488,9 @@ func _attach_atlas(w, defs, problems: Array) -> void:
 	Atlas.restyle(w, defs)   # 0.84 (folk): the unbuilt lands' unknown villages named in their kinds' styles, once
 	Atlas.take_ids(w, w.atlas)
 	Atlas.ring_old(w, defs)   # 0.94: the live land's guard villages rung, once
+	var lifted: int = Lazy.l("res://sim/systems/age_skills.gd").lift(w, defs)   # 1.3 (skill_pace_retrofit): an older world's villagers' skills raised to their years, once
+	if lifted > 0:
+		print("age_skills: %d villagers' skills raised to their years" % lifted)
 	Atlas.sync_far(w)
 
 

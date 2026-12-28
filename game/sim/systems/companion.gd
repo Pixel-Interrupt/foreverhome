@@ -119,6 +119,33 @@ static func trusts(world, defs, e, person) -> bool:
 	return not t.is_empty() and roundi(Social.opinion(world, e.id, person.id)) >= int(t.trusts_at)   # (0.97: the number shown)
 
 
+## 1.3 (tame_stray_flee; the designer: "Make stray dogs not run so far/fast when you're trying to tame
+## them, it's basically impossible without them being asleep"): a stray startled by someone used to
+## bolt at its full pace (a dog three tiles a minute) from as far off as its sight, so it was never
+## within TOSS_REACH of anyone awake. Now, from someone carrying what it eats (someone who could be
+## taming it), it backs off only while they are within SHY_FOOD tiles, at SHY_TILES a minute, so a
+## patient approach ends within a toss; and once they have fed it (the taming begun: it thinks better
+## of them than nothing), it holds unless they come right beside it (SHY_BEGUN). From anyone else it
+## bolts as before. The same rule for whoever it is, the player or a villager.
+## Ties and cost: bonds (its regard for the person), needs (the food they carry); asked only of a
+## startled stray, a pack count and a regard look.
+const SHY_FOOD := 3     # tiles: it backs off from someone with its food in the pack only this near
+const SHY_BEGUN := 1    # tiles: from someone who has fed it, only right beside it
+const SHY_TILES := 1    # tiles a minute it backs off at (it bolts at its full pace from anyone else)
+
+
+## How near this person may come before the stray backs off (SHY_BEGUN, SHY_FOOD), or -1: it bolts
+## from them as any prey does. A companion is never a stray.
+static func shy_reach(world, defs, e, person) -> int:
+	if tames(defs, e).is_empty() or keeper(world, e) != null:
+		return -1
+	if roundi(Social.opinion(world, e.id, person.id)) > 0:
+		return SHY_BEGUN
+	if food_for(defs, e, person) != "":
+		return SHY_FOOD
+	return -1
+
+
 ## The animal's minute: a companion keeps to its keeper's heel. Returns true when it acted.
 static func tick(world, defs, e, tiles: int) -> bool:
 	var k = keeper(world, e)
@@ -137,6 +164,11 @@ static func tick(world, defs, e, tiles: int) -> bool:
 		if at.x >= 0:
 			Livestock._toward(world, e, at, tiles, 0)
 			return true
+	# 1.3 (dog_joins_fights; the designer: "I've never seen my companion dog go after anyone in
+	# combat"): a fight its keeper is in, theirs to start too, is its fight, while it is close by
+	# (CLOSE): it goes for whatever is fighting them, never after one running off.
+	if _keeper_fight(world, defs, e, k, d):
+		return true
 	# 0.72 (playtest: "...the cat walk up to and around you when it's hungry... Do it for dogs too"):
 	# hungry, it goes round its keeper instead of keeping to heel (systems/pets.gd).
 	if Lazy.l("res://sim/systems/pets.gd").tick(world, defs, e, tiles):
@@ -144,6 +176,38 @@ static func tick(world, defs, e, tiles: int) -> bool:
 	if d > HEEL:
 		var Animals = Lazy.l("res://sim/systems/animals.gd")
 		Animals._move_toward(world, e, k.pos, mini(tiles, d - HEEL))
+	return true
+
+
+## 1.3: how near its keeper a companion must be to join a fight they started (Combat._call_allies
+## still brings it from further when they are set upon).
+const CLOSE := 4
+
+
+## 1.3 (dog_joins_fights): its keeper `k` (`d` tiles off) in a fight and it within CLOSE: the
+## nearest within CLOSE of it that is going for the keeper (a beast turned on them, a person), not
+## running, not of the keeper's own, is engaged. True when it went in.
+static func _keeper_fight(world, defs, e, k, d: int) -> bool:
+	if d > CLOSE or k.combat.is_empty() or not e.combat.is_empty():
+		return false
+	var Combat = Lazy.l("res://sim/systems/combat.gd")
+	var best = null
+	var best_d := 1 << 30
+	for o in Combat.threats(world):
+		if o == e or o == k or not o.alive or o.pos == null or o.combat.get("flight", false):
+			continue
+		if int(o.combat.get("target", -1)) != k.id or Combat.is_mine(world, k, o) or keeper(world, o) == k:
+			continue
+		var od: int = Combat.dist(o.pos, e.pos)
+		if od > CLOSE:
+			continue
+		if od < best_d or (od == best_d and int(o.id) < int(best.id)):
+			best = o
+			best_d = od
+	if best == null:
+		return false
+	Combat.engage(world, defs, e, best)
+	world.record("ally_joined", [e.id, k.id], {"for": k.id}, k.id == world.pc)
 	return true
 
 
@@ -210,6 +274,8 @@ static func _villagers(world, defs, e, ctx: Dictionary) -> void:
 	if k != null:
 		if k.id == world.pc or int(e.ai.get("fed_day", -1)) >= Clock.day(world.time) - 1:
 			return
+		if _from_pack(world, defs, k, e):   # 1.3 (band_companion_food): away from home, from what its keeper packed for it
+			return
 		var meal := _meal(world, defs, e, Places_().home_id(world, k))
 		if not meal.is_empty():
 			_give(world, defs, k, e, meal)
@@ -231,6 +297,21 @@ static func _villagers(world, defs, e, ctx: Dictionary) -> void:
 	if feeder == null or meal.is_empty() or world.rng.randf() >= FEED_CHANCE:
 		return
 	_give(world, defs, feeder, e, meal)
+
+
+## 1.3 (band_companion_food): a villager's companion fed from its keeper's pack while the keeper is away
+## from home (out with a band: TripKit packed its meals), through `eat` as any meal. True if it was fed.
+static func _from_pack(world, defs, k, e) -> bool:
+	var P = Places_()
+	var home: String = P.home_id(world, k)
+	if k.pos == null or (home != "" and world.place_ids.has(home) and P.on_outskirts(world, P.area(world, home), k.pos)):
+		return false
+	var item := food_for(defs, e, k)
+	if item == "":
+		return false
+	world.ledger_change(item, -int(Inventory.take(k.inventory, item, 1).qty))
+	eat(world, defs, k, e, item)
+	return true
 
 
 static func Places_():

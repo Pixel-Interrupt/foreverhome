@@ -171,7 +171,7 @@ func _regard() -> void:
 	var said := "Thinks of you: %d" % roundi(Social.opinion(w, who.id, pc.id))
 	var rows_text := ""
 	var found := false
-	for c in m.sheet._rows.find_children("*", "Control", true, false):
+	for c in m.sheet._pinned.find_children("*", "Control", true, false) + m.sheet._rows.find_children("*", "Control", true, false):   # (1.3, talk_sheet_redo: the regard bar is in the pinned header)
 		if c.has_meta("stat") and String(c.get_meta("stat")) == "Regard" and not c.is_queued_for_deletion():
 			rows_text = _all_text(c)
 			var h = c.get_child(0)

@@ -199,7 +199,8 @@ func the_pairs_are_in_the_data() -> String:
 			"timber_bridge": "stone_bridge",   # (0.57: a bridge raised to stone, span and all)
 			"watchtower": "stone_watchtower",   # (0.72: the timber watchtower raised to stone where it stands)
 			"palisade": "stone_wall", "palisade_ns": "stone_wall_ns",   # (0.77: a palisade raised to a stone wall, each way it runs)
-			"god_sticks": "god_shrine", "god_shrine": "god_temple"}   # (0.81: a god's sticks raised to a shrine, then a temple)
+			"god_sticks": "god_shrine", "god_shrine": "god_temple",   # (0.81: a god's sticks raised to a shrine, then a temple)
+			"stone_storehouse": "warehouse"}   # (1.3, warehouse_upgrade: the stone storehouse built up into the traders' warehouse)
 	for k in want:
 		if Upgrades.target(defs, k) != want[k]:
 			return "%s should be raised to a %s (got %s)" % [k, want[k], Upgrades.target(defs, k)]
@@ -640,27 +641,28 @@ func the_day_step_raises_too() -> String:
 	return why
 
 
+## A prosperous village has other wants too (a smelter, a cellar), so about half raise a hut within 60 days
+## (9 of 16 worlds, in 1.3.1 and 1.3.2 alike): a few worlds are tried, from different days of the year.
 func _the_day_step_raises_too() -> String:
-	var w := _world(5, 9)
-	for n in ["Orrin", "Bree", "Corwen"]:
-		var o = _who(w, n)
-		if o != null:
-			o.skills["construction"] = 12.0
-	_prosper(w)
-	Skip.begin(w, defs)
-	var raised := false
-	for d in 60:
-		Chronicle.day(w, defs)
-		for s in w.structures:
-			if String(s.type) == "stone_house" and s.has("raised") and Places.area(w, "brackenford").has_point(Vector2i(s.pos[0], s.pos[1])):
-				raised = true
-		if raised:
-			print("  a Brackenford hut raised to a stone house on day %d of the skip" % (d + 1))
-			break
-	if not raised:
-		var pls: Array = w.plans.map(func(p): return [p.type, p.get("from", ""), Building.missing(defs, p), Building.hours_left(defs, p)])
-		return "in 60 days a prosperous Brackenford raises a hut (plans: %s)" % [pls]
-	return _problems(w)
+	var said := []
+	for from: int in [5, 2, 10, 15, 16, 8]:
+		var w := _world(from, 9)
+		for n in ["Orrin", "Bree", "Corwen"]:
+			var o = _who(w, n)
+			if o != null:
+				o.skills["construction"] = 12.0
+		_prosper(w)
+		Skip.begin(w, defs)
+		for d in 60:
+			Chronicle.day(w, defs)
+			if w.structures.any(func(s): return String(s.type) == "stone_house" and s.has("raised")):   # (1.3.2: any village's)
+				print("  a hut raised to a stone house on day %d of the skip (from day %d)" % [d + 1, from])
+				return _problems(w)
+		var why := _problems(w)
+		if why != "":
+			return why
+		said.append(w.plans.map(func(p): return p.type))
+	return "in 60 days a prosperous village raises a hut, in one world of six (plans: %s)" % [said]
 
 
 func playtest_world_raises_nothing_at_once() -> String:

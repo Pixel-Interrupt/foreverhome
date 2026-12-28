@@ -1,0 +1,308 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "woad",
+      "label": "Woad",
+      "mass": true,
+      "tags": [
+        "material",
+        "dye"
+      ],
+      "weight": 0.2,
+      "stack": 40,
+      "dye": "blue",
+      "icon": "FH_woad",
+      "notes": "1.3 (sim/systems/dyes.gd): Woad leaves. Steeped in a dye vat, they turn cloth blue."
+    },
+    {
+      "id": "madder",
+      "label": "Madder root",
+      "one": "Madder root",
+      "plural": "Madder roots",
+      "tags": [
+        "material",
+        "dye"
+      ],
+      "weight": 0.2,
+      "stack": 40,
+      "dye": "red",
+      "icon": "FH_madder",
+      "notes": "1.3: The root of madder. Steeped in a dye vat, it turns cloth red."
+    },
+    {
+      "id": "weld",
+      "label": "Weld",
+      "mass": true,
+      "tags": [
+        "material",
+        "dye"
+      ],
+      "weight": 0.2,
+      "stack": 40,
+      "dye": "yellow",
+      "icon": "FH_weld",
+      "notes": "1.3: Weld, a tall weed of the meadows. Steeped in a dye vat, it turns cloth yellow."
+    },
+    {
+      "id": "woad_seed",
+      "label": "Woad seed",
+      "mass": true,
+      "tags": [
+        "seed",
+        "field"
+      ],
+      "weight": 0.02,
+      "stack": 50,
+      "icon": "FH_woad_seed",
+      "notes": "1.3: Sown in a field in spring."
+    },
+    {
+      "id": "madder_seed",
+      "label": "Madder seed",
+      "mass": true,
+      "tags": [
+        "seed",
+        "field"
+      ],
+      "weight": 0.02,
+      "stack": 50,
+      "icon": "FH_madder_seed",
+      "notes": "1.3: Sown in a field in spring. Madder takes a long summer to root."
+    },
+    {
+      "id": "weld_seed",
+      "label": "Weld seed",
+      "mass": true,
+      "tags": [
+        "seed",
+        "field"
+      ],
+      "weight": 0.02,
+      "stack": 50,
+      "icon": "FH_weld_seed",
+      "notes": "1.3: Sown in a field in spring."
+    },
+    {
+      "id": "blue_wool_cloth",
+      "label": "Blue wool cloth",
+      "mass": true,
+      "tags": [
+        "material"
+      ],
+      "weight": 1,
+      "stack": 10,
+      "dye": "blue",
+      "icon": "FH_blue_wool_cloth",
+      "notes": "1.3 (sim/systems/dyes.gd): Wool cloth dyed blue: worth more than plain."
+    },
+    {
+      "id": "red_wool_cloth",
+      "label": "Red wool cloth",
+      "mass": true,
+      "tags": [
+        "material"
+      ],
+      "weight": 1,
+      "stack": 10,
+      "dye": "red",
+      "icon": "FH_red_wool_cloth",
+      "notes": "1.3 (sim/systems/dyes.gd): Wool cloth dyed red: worth more than plain."
+    },
+    {
+      "id": "yellow_wool_cloth",
+      "label": "Yellow wool cloth",
+      "mass": true,
+      "tags": [
+        "material"
+      ],
+      "weight": 1,
+      "stack": 10,
+      "dye": "yellow",
+      "icon": "FH_yellow_wool_cloth",
+      "notes": "1.3 (sim/systems/dyes.gd): Wool cloth dyed yellow: worth more than plain."
+    },
+    {
+      "id": "blue_linen",
+      "label": "Blue linen",
+      "mass": true,
+      "tags": [
+        "material"
+      ],
+      "weight": 0.6,
+      "stack": 10,
+      "dye": "blue",
+      "icon": "FH_blue_linen",
+      "notes": "1.3 (sim/systems/dyes.gd): Linen dyed blue: worth more than plain."
+    },
+    {
+      "id": "red_linen",
+      "label": "Red linen",
+      "mass": true,
+      "tags": [
+        "material"
+      ],
+      "weight": 0.6,
+      "stack": 10,
+      "dye": "red",
+      "icon": "FH_red_linen",
+      "notes": "1.3 (sim/systems/dyes.gd): Linen dyed red: worth more than plain."
+    },
+    {
+      "id": "yellow_linen",
+      "label": "Yellow linen",
+      "mass": true,
+      "tags": [
+        "material"
+      ],
+      "weight": 0.6,
+      "stack": 10,
+      "dye": "yellow",
+      "icon": "FH_yellow_linen",
+      "notes": "1.3 (sim/systems/dyes.gd): Linen dyed yellow: worth more than plain."
+    },
+    {
+      "id": "blue_peasant_clothes",
+      "look": {
+        "layer": "body",
+        "shape": "plain"
+      },
+      "label": "Blue peasant clothes",
+      "one": "Set of blue peasant clothes",
+      "plural": "Sets of blue peasant clothes",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 6
+      },
+      "slot": "body",
+      "fine": true,
+      "dye": "blue",
+      "icon": "FH_blue_peasant_clothes",
+      "notes": "1.3 (sim/systems/dyes.gd): Peasant clothes dyed blue. Worn, they earn a little respect."
+    },
+    {
+      "id": "red_peasant_clothes",
+      "look": {
+        "layer": "body",
+        "shape": "plain"
+      },
+      "label": "Red peasant clothes",
+      "one": "Set of red peasant clothes",
+      "plural": "Sets of red peasant clothes",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 6
+      },
+      "slot": "body",
+      "fine": true,
+      "dye": "red",
+      "icon": "FH_red_peasant_clothes",
+      "notes": "1.3 (sim/systems/dyes.gd): Peasant clothes dyed red. Worn, they earn a little respect."
+    },
+    {
+      "id": "yellow_peasant_clothes",
+      "look": {
+        "layer": "body",
+        "shape": "plain"
+      },
+      "label": "Yellow peasant clothes",
+      "one": "Set of yellow peasant clothes",
+      "plural": "Sets of yellow peasant clothes",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 6
+      },
+      "slot": "body",
+      "fine": true,
+      "dye": "yellow",
+      "icon": "FH_yellow_peasant_clothes",
+      "notes": "1.3 (sim/systems/dyes.gd): Peasant clothes dyed yellow. Worn, they earn a little respect."
+    },
+    {
+      "id": "blue_wool_tunic",
+      "look": {
+        "layer": "body",
+        "shape": "plain"
+      },
+      "label": "Blue wool tunic",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1.5,
+      "stack": 1,
+      "properties": {
+        "insulation": 8
+      },
+      "slot": "body",
+      "fine": true,
+      "dye": "blue",
+      "icon": "FH_blue_wool_tunic",
+      "notes": "1.3 (sim/systems/dyes.gd): A wool tunic dyed blue. Worn, it earns a little respect."
+    },
+    {
+      "id": "red_wool_tunic",
+      "look": {
+        "layer": "body",
+        "shape": "plain"
+      },
+      "label": "Red wool tunic",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1.5,
+      "stack": 1,
+      "properties": {
+        "insulation": 8
+      },
+      "slot": "body",
+      "fine": true,
+      "dye": "red",
+      "icon": "FH_red_wool_tunic",
+      "notes": "1.3 (sim/systems/dyes.gd): A wool tunic dyed red. Worn, it earns a little respect."
+    },
+    {
+      "id": "yellow_wool_tunic",
+      "look": {
+        "layer": "body",
+        "shape": "plain"
+      },
+      "label": "Yellow wool tunic",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1.5,
+      "stack": 1,
+      "properties": {
+        "insulation": 8
+      },
+      "slot": "body",
+      "fine": true,
+      "dye": "yellow",
+      "icon": "FH_yellow_wool_tunic",
+      "notes": "1.3 (sim/systems/dyes.gd): A wool tunic dyed yellow. Worn, it earns a little respect."
+    },
+    {
+      "id": "wall_hanging",
+      "label": "Wall hanging",
+      "tags": [
+        "hanging"
+      ],
+      "weight": 1.5,
+      "stack": 4,
+      "icon": "FH_wall_hanging",
+      "notes": "1.3 (sim/systems/dyes.gd): Woven in blue, red, and yellow. Hung on a home's wall, it makes the home more comfortable."
+    }
+  ]
+}

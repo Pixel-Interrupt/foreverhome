@@ -229,8 +229,8 @@ func _run() -> void:
 		var bar: Rect2 = m.hud.top_panel.get_global_rect()
 		check("3: at the top left, under the top bar", r.position.x < 40.0 and r.position.y >= bar.end.y - 1.0 and r.position.y < bar.end.y + 30.0, "%s, bar %s" % [r, bar])
 		check("3: small", lab.get_theme_font_size("font_size") <= 16, str(lab.get_theme_font_size("font_size")))
-		m.hud._song_at -= m.hud.SONG_SHOW_S + 0.5 * m.hud.SONG_FADE_S
-		await _frames(2)
+		m.hud._song_at = Time.get_ticks_msec() / 1000.0 - (m.hud.SONG_SHOW_S + 0.5 * m.hud.SONG_FADE_S)
+		m.hud._song_step()   # (there and then: on a busy machine two frames can outlast the fade)
 		check("3: fading after a few seconds", lab.visible and lab.modulate.a < 0.9, "a %.2f" % lab.modulate.a)
 		m.hud._song_at -= m.hud.SONG_FADE_S
 		await _frames(2)

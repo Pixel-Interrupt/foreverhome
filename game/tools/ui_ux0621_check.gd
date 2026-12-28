@@ -16,7 +16,7 @@ extends SceneTree
 ##     the first step lands.
 ## 11. a redrawn sheet takes taps within SETTLE_MS, even with the phone's slow frames; a sheet
 ##     just opened takes a tap on its first frame.
-## 12. Talk: the gifts are one "Give something" row, its own page.
+## 12. Talk: the gifts are the Kindness tab (1.3, talk_sheet_redo; was one "Give something" row, its own page).
 ## 15. a pile's sheet says it holds what's dropped, not the storehouse's rule.
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/ui_ux0621_check.gd -- --world-dir /abs/dir
 ## Prints PASS/FAIL per step, then "ALL PASS" or "FAILED n".
@@ -383,7 +383,7 @@ func _settle() -> void:
 	await _tap_at(do_b.get_global_rect().get_center())
 	await process_frame
 	var here = null
-	for b in _live_buttons(m.sheet._rows):
+	for b in _live_buttons(m.sheet._tabbar):   # (1.3: the tabs are the bar at the sheet's foot)
 		if b.text == "Here":
 			here = b
 	var title0: String = m.sheet._title.text
@@ -758,22 +758,24 @@ func _gifts() -> void:
 		if defs.has("items", item):
 			Inventory.add(pc.inventory, item, 2)
 	var gifts: Array = Kindness.gifts(w, defs, pc, who)
+	# 1.3 (talk_sheet_redo): the gifts are the Talk sheet's Kindness tab, no longer a "Give something"
+	# row on the one page; on the Ask tab, where Talk opens, there is no gift row at all
 	m._open_talk(who)
 	await _frames(3)
-	var give_rows := _live_buttons(m.sheet._rows).filter(func(b): return String(b.text).begins_with("Give") and (String(b.text) == "Give something" or String(b.text).contains("(you have")))
-	var names: Array = give_rows.map(func(b): return String(b.text))
-	check("12: %d gifts to hand are one row on Talk (%s)" % [gifts.size(), ", ".join(names)], gifts.size() > 1 and names == ["Give something"], "")
-	if names != ["Give something"]:
+	var on_ask := _live_buttons(m.sheet._rows).filter(func(b): return String(b.text).begins_with("Give") and (String(b.text) == "Give something" or String(b.text).contains("(you have")))
+	var tab: Button = null
+	for t in m.sheet.tab_buttons():
+		if String(t.get_meta("tab")) == "kindness":
+			tab = t
+	check("12: %d gifts to hand: no gift rows on Ask, a Kindness tab" % gifts.size(), gifts.size() > 1 and on_ask.is_empty() and tab != null and not tab.has_meta("tab_greyed"), "%d on Ask" % on_ask.size())
+	if tab == null:
 		return
-	var b: Button = give_rows[0]
-	m.sheet._scroll.ensure_control_visible(b)
-	await _frames(3)
-	await _tap_at(b.get_global_rect().get_center())
+	await _tap_at(tab.get_global_rect().get_center())
 	await _frames(3)
 	var rows := _live_buttons(m.sheet._rows).filter(func(x): return String(x.text).begins_with("Give "))
-	# (what you wear or hold is folded below the rest, a row each once opened: main._open_gifts)
+	# (what you wear or hold is folded above the rest, a row each once opened: main._talk_kindness)
 	var worn: int = gifts.filter(func(g): return m._worn_or_held(pc, String(g[0]), int(g[3]))).size()   # (0.84 folk: anything worn or held, spares or no)
 	var fold_ok: bool = worn == 0 or _live_buttons(m.sheet._rows).any(func(x): return String(x.text).contains("What you're wearing or holding (%d)" % worn))
-	check("12: a tap on it, '%s', a row a gift (%d, %d worn folded)" % [m.sheet._title.text, rows.size(), worn], m.sheet._title.text == "Give to %s" % who.name and rows.size() == gifts.size() - worn and fold_ok,
+	check("12: a tap on Kindness, a row a gift (%d, %d worn folded)" % [rows.size(), worn], m._talk_tab == "kindness" and rows.size() == gifts.size() - worn and fold_ok,
 			"%d gifts, %d rows, %d worn, fold %s" % [gifts.size(), rows.size(), worn, fold_ok])
 	m.sheet.close()

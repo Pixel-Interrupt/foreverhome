@@ -632,7 +632,7 @@ static func explorer(defs, e) -> bool:
 ## Once a day for an explorer villager (Purpose.day): roaming, the caches it comes on, maps read
 ## and written.
 static func day(world, defs, e) -> void:
-	if e.id == world.pc or not explorer(defs, e):
+	if e.id == world.pc or not (explorer(defs, e) or e.ai.has("mapper")):   # (1.3: or the household's cartographer, systems/cartography.gd)
 		return
 	var w := sq_w(world.map)
 	var h := sq_h(world.map)

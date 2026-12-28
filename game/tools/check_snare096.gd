@@ -748,9 +748,11 @@ func _line_check(w: World, step: Callable, making: bool) -> String:
 	var s0: Dictionary = _snares_of(w, hid)[0]
 	s0["sprung"] = "rabbit"
 	s0["snared"] = w.time
+	var sprung_at: int = w.time
 	var col0 := int(Snares.tally.get("collected", 0))
 	step.call()
-	if Snares.state(s0) == "rabbit" or int(Snares.tally.get("collected", 0)) <= col0 or int(Snares.tally.get("meat", 0)) < Snares.MEAT:
+	# (1.3: set again, it may catch another the same night: only the old catch still in it is a fault)
+	if (Snares.state(s0) == "rabbit" and int(s0.get("snared", 0)) <= sprung_at) or int(Snares.tally.get("collected", 0)) <= col0 or int(Snares.tally.get("meat", 0)) < Snares.MEAT:
 		return "the morning's check takes the catch home and sets it again (tally %s)" % Snares.tally
 	# a broken one is gone, and another set from the stores
 	var s1: Dictionary = _snares_of(w, hid)[1]

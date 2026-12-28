@@ -240,12 +240,19 @@ func _portrait(w, defs, pc) -> void:
 			other = o
 			break
 	if other != null:
-		m._open_talk(other)
+		m._open_talk(other, "about")   # (1.3, talk_sheet_redo: how they look is the About tab's first line)
 		await _frames(4)
 		var theirs = null
+		var header = null
 		for tr in m.sheet.find_children("*", "TextureRect", true, false):
 			if tr.has_meta("portrait"):
-				theirs = tr
+				if m.sheet._pinned.is_ancestor_of(tr):
+					header = tr
+				else:
+					theirs = tr
 		check("5: a villager's Talk sheet has their large picture", theirs != null and theirs.texture != null and theirs.custom_minimum_size.y >= 120, str(theirs.custom_minimum_size if theirs != null else null))
+		# 1.3 (talk_sheet_redo): and a small one heads the sheet on every tab, beside who they are, scaled
+		# a whole number of times (at least twice its pixels) to near the header's size (TALK_PORTRAIT_PX)
+		check("5: and a small one in the header", header != null and header.texture != null and header.custom_minimum_size.y >= 2 * header.texture.get_height(), str(header.custom_minimum_size if header != null else null))
 		check("5: said as theirs", _sheet_text().contains("As %s looks now:" % other.name), _sheet_text().left(400))
 		m.sheet.close()

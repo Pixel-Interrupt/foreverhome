@@ -153,12 +153,12 @@ func _labour(e, pid: String, w: World) -> int:
 
 func the_data_and_the_rule() -> String:
 	var fams: Array = Tools.families(defs).map(func(f): return [String(f.id), f.order, bool(f.needed)])
-	if fams != [["steel_pickaxe", ["steel_pickaxe", "pickaxe", "maul", "stone_pickaxe"], true], ["steel_axe", ["steel_axe", "axe", "stone_axe"], true], ["steel_hoe", ["steel_hoe", "hoe", "stone_hoe"], false], ["steel_sickle", ["steel_sickle", "sickle", "stone_sickle"], false], ["iron_rod", ["iron_rod", "net", "stone_rod"], false], ["steel_hammer", ["steel_hammer", "hammer", "stone_hammer"], false]]:   # (1.2: steel heads each family it was forged for, a step past iron; 1.1: a fishing net among the rods, between iron and stone by a catch's time; 0.64: the fishing rods; 0.72.1: breaking a ford takes a maul too; 0.85: hammers, for building; 0.91: the snare, for small game; 0.96: gone again, small game wants a sling or a bow, snares are set on the map)
+	if fams != [["steel_pickaxe", ["steel_pickaxe", "pickaxe", "maul", "stone_pickaxe"], true], ["steel_axe", ["steel_axe", "axe", "stone_axe", "handaxe"], true], ["steel_hoe", ["steel_hoe", "hoe", "stone_hoe"], false], ["steel_sickle", ["steel_sickle", "sickle", "stone_sickle"], false], ["iron_rod", ["iron_rod", "net", "stone_rod"], false], ["steel_hammer", ["steel_hammer", "hammer", "stone_hammer"], false]]:   # (1.3: the handaxe last among the axes, by a round's time over what it brings; 1.2: steel heads each family it was forged for, a step past iron; 1.1: a fishing net among the rods, between iron and stone by a catch's time; 0.64: the fishing rods; 0.72.1: breaking a ford takes a maul too; 0.85: hammers, for building; 0.91: the snare, for small game; 0.96: gone again, small game wants a sling or a bow, snares are set on the map)
 		return "the families, needed first: %s" % [fams]
 	var mine: Dictionary = defs.get_def("processes", "mine_ore")
 	if Tools.needed(defs, mine) != {"steel_pickaxe": 0.85, "pickaxe": 1.0, "stone_pickaxe": 2.0}:   # (1.2: steel quicker than iron)
 		return "mining needs a pickaxe, stone at half the pace: %s" % [Tools.needed(defs, mine)]
-	if Tools.needed(defs, defs.get_def("processes", "fell_timber")) != {"steel_axe": 0.85, "axe": 1.0, "stone_axe": 1.4}:
+	if Tools.needed(defs, defs.get_def("processes", "fell_timber")) != {"steel_axe": 0.85, "axe": 1.0, "stone_axe": 1.4, "handaxe": 2.0}:   # (1.3: the handaxe, slowest)
 		return "felling needs an axe"
 	if Tools.needs_tool(defs, defs.get_def("processes", "quarry_stone")) or float(Tools.helping(defs, defs.get_def("processes", "quarry_stone")).get("pickaxe", 1.0)) != 0.75:
 		return "quarrying is by hand, a pickaxe a quarter quicker"
@@ -255,7 +255,7 @@ func the_axes_paces() -> String:
 	var pc := w.pc_entity()
 	pc.pos = _tile_by(w, pc.pos, "forest", false)
 	var why: String = Work.check(w, defs, pc, "fell_timber").why
-	if why != "Needs a steel axe, an iron axe, or a stone axe.":
+	if why != "Needs a steel axe, an iron axe, a stone axe, or a handaxe.":
 		return "felling with no axe: \"%s\"" % why
 	_give(w, pc.inventory, "stone_axe", 1)
 	var stone := _labour(pc, "fell_timber", w)

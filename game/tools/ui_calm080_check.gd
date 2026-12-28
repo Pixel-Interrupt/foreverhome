@@ -119,7 +119,7 @@ func _run() -> void:
 
 	# --- 1 and 3: their mood and why; not knowing the calming, how it's eased ---
 	pc.spells.erase("calm")
-	m._open_talk(mate)
+	m._open_talk(mate, "about")   # (1.3, talk_sheet_redo: mood and calming are on the About tab)
 	await _frames(3)
 	var t := _text_of(m.sheet)
 	var sick_word := String(defs.get_def("diseases", sick_id).stages[0].get("label", "")).capitalize()
@@ -132,7 +132,7 @@ func _run() -> void:
 
 	# --- 2: knowing it, a row that casts it ---
 	pc.spells.append("calm")
-	m._open_talk(mate)
+	m._open_talk(mate, "about")   # (1.3, talk_sheet_redo: mood and calming are on the About tab)
 	await _frames(3)
 	var b := _button(m.sheet, "Cast calm on %s" % mate.name)
 	check("2: a Cast calm row on someone in a bad spell", b != null and not b.disabled, _text_of(m.sheet).left(400))

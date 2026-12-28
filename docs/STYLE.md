@@ -29,6 +29,27 @@ in code read as ordinary design sizes (15 body, 13 notes, 18+ titles).
 `UI.frame()` is the box: parchment, a 2 px dark-wood border, 4 px corners, a soft drop
 shadow, no anti-aliasing. Pixel art is drawn at whole-number scales with nearest filtering.
 
+## Sheets (designer, 2026-12-28)
+
+The hand is at the bottom of the screen. Every new or redone sheet:
+
+- **Keeps one height** while it is open. A sheet that keeps resizing is worse than one with spare room.
+- **Reading starts at the top**: the name, the picture, the facts, and the words.
+- **Buttons sit at the bottom**, above Close, when there are only a few. Mostly, not always: a long
+  list of rows, each with its own button, still runs from the top.
+- **Spare room falls between the two**, never at the top.
+- **What can't be done is folded last**, under everything else (designer, 1.3.1).
+- **A tab opens at its top**, however far the last one was scrolled.
+- **Notifications wait behind an open sheet** and show when it closes (designer, 2026-12-28), but for the
+  urgent (about to collapse or die, under attack) and the answer to a tap in that sheet.
+- **A fight starting closes the sheet.** One opened during the fight stays.
+- **A line stands over pinned rows** (1.3.2): anything pinned under the list (`foot()`) has a clear rule
+  above it, so what scrolls and what stays are told apart.
+- **What is only read is not a button** (1.3.2): a picture, a name, figures, and words (`reading()`).
+  A greyed button is for what could be done and can't be yet.
+- **A page opened from a sheet goes back by the button in Close's place** (`back_to()`), never by a
+  row at the top.
+
 ## Sound (`game/view/sound.gd`, `scripts/make_audio.py`)
 
 Paced like RimWorld: one whole track, then a long quiet with the ambience up, then another.

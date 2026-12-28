@@ -156,10 +156,14 @@ if [ -z "${NO_PULL:-}" ]; then
     # Godot's own log files (project setting debug/file_logging: godot.log and the last few
     # rotated ones), since logcat came back empty more often than not. One listing, then only
     # names that are plain *.log files (an error line from ls matches none, so nothing is made).
-    logs="$("$ADB" -s "$dev" shell run-as "$PKG" ls -1 files/logs 2>/dev/null | tr -d '\r' | grep -E '^[A-Za-z0-9._-]+\.log$' || true)"
+    # 1.3 (world_report): the same listing brings the debug day log (days.jsonl, days.prev.jsonl:
+    # view/day_log.gd), so it costs a cat each and no extra round trip; absent, nothing is asked.
+    # scripts/report_pull.sh makes report.md from the folder afterwards (not here: not in the way).
+    logs="$("$ADB" -s "$dev" shell run-as "$PKG" ls -1 files/logs 2>/dev/null | tr -d '\r' | grep -E '^([A-Za-z0-9._-]+\.log|days(\.prev)?\.jsonl)$' || true)"
     for f in $logs; do
         "$ADB" -s "$dev" exec-out run-as "$PKG" cat "files/logs/$f" > "$out/$f" 2>/dev/null || rm -f "$out/$f"
     done
+    [ -s "$out/days.jsonl" ] || echo "WARNING: no day log (days.jsonl) in this pull: the world report can't judge villagers' behaviour" >&2
     # 0.98 (Try as a new player, sim/save/trial.gd): while a trial runs, world/ above is the trial's and
     # the real world is kept_world/; and each trial put aside is trials/<n>/ (world/, logs/,
     # trial.json). Pull the kept world, the running trial's start, and the newest trial put aside.

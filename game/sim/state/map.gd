@@ -16,6 +16,8 @@ var gates: Array = []                  # {id, pos: Vector2i}: where roads leave 
 var _walkable: Array = []              # per terrain index
 var _cost: Array = []                  # per terrain index
 var _tags: Array = []                  # per terrain index
+var _edge_cost: Array = []             # 1.3 (pit_slow): per terrain index, its `edge_move_cost` (0: none)
+var _edge := {}                        # 1.3: tile index -> cost, for a tile of such terrain with any of its 8 neighbours not of it
 var _masks := {}                       # tag -> PackedByteArray, 1 per tile bearing it (built on first use; the map is read-only)
 
 
@@ -36,6 +38,7 @@ func setup(defs, map_id: String, src := {}) -> void:
 		by_char[t.char] = i
 		_walkable.append(t.walkable)
 		_cost.append(float(t.get("move_cost", 1.0)))
+		_edge_cost.append(float(t.get("edge_move_cost", 0.0)))
 		_tags.append(t.get("tags", []))
 	cells.resize(width * height)
 	var rows: PackedStringArray = src.rows
@@ -43,6 +46,7 @@ func setup(defs, map_id: String, src := {}) -> void:
 		var row := rows[y]
 		for x in width:
 			cells[y * width + x] = by_char[row[x]]
+	_edges_all()
 	for p in meta.places:
 		# 0.51: `label` is this world's name for the place (its place entity's, set by
 		# Villages.sync_names); the map's own stays as `map_label`, and `unnamed` marks a place
@@ -78,6 +82,78 @@ func set_terrain(p: Vector2i, terrain_id: String) -> void:
 	worked_sig += "%d,%d=%s;" % [p.x, p.y, terrain_id]
 	_rkey = ""
 	_gkey = ""
+	for dy in [-1, 0, 1]:   # 1.3 (pit_slow): the tile and its neighbours may have become, or stopped being, a pit's edge
+		for dx in [-1, 0, 1]:
+			_edge_at(p.x + dx, p.y + dy)
+
+
+# --- 1.3 (pit_slow): a pit's edge -------------------------------------------------------------------
+# A terrain with `edge_move_cost` (spoil: ground dug out) is one pit where its tiles touch: a tile of it
+# with any of its eight neighbours another terrain (off the map counts as more of it, as the map's art
+# has it) is the pit's edge, slow going, climbing in and out; the rest is its floor at the terrain's
+# own `move_cost`. Kept per tile in `_edge` as the ground changes (`set_terrain`: the tile and its
+# eight neighbours), so `move_cost` reads it with one lookup and nothing is worked out per step.
+
+## Every edge tile on the map as made (a terrain with an edge cost found by the engine's search first:
+## on a map without one, nothing is walked).
+func _edges_all() -> void:
+	_edge.clear()
+	for t in _edge_cost.size():
+		if float(_edge_cost[t]) <= 0.0:
+			continue
+		var i := cells.find(t)
+		while i >= 0:
+			_edge_at(i % width, i / width)
+			i = cells.find(t, i + 1)
+
+
+func _edge_at(x: int, y: int) -> void:
+	if x < 0 or y < 0 or x >= width or y >= height:
+		return
+	var i := y * width + x
+	var t: int = cells[i]
+	var ec: float = _edge_cost[t] if t < _edge_cost.size() else 0.0
+	if ec <= 0.0:
+		_edge.erase(i)
+		return
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var qx: int = x + dx
+			var qy: int = y + dy
+			if (dx != 0 or dy != 0) and qx >= 0 and qy >= 0 and qx < width and qy < height and cells[qy * width + qx] != t:
+				_edge[i] = ec
+				return
+	_edge.erase(i)
+
+
+## Whether `p` is a pit's edge (a tile of an edge-cost terrain with a neighbour not of it).
+func is_edge(p: Vector2i) -> bool:
+	return in_bounds(p) and _edge.has(p.y * width + p.x)
+
+
+## Tile index -> cost, for the route grid and the lie of the land (as `path_costs`).
+func edge_costs() -> Dictionary:
+	return _edge
+
+
+## `tiles` changed underfoot, with the neighbours whose edge that may have changed (any of an
+## edge-cost terrain in a changed tile's 3x3), for the route grid to patch them all (Pathing.patch_tiles).
+func with_edges(tiles: Array) -> Array:
+	if not _edge_cost.any(func(c): return float(c) > 0.0):
+		return tiles
+	var seen := {}
+	var out := []
+	for p: Vector2i in tiles:
+		if not seen.has(p):
+			seen[p] = true
+			out.append(p)
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				var q := p + Vector2i(dx, dy)
+				if in_bounds(q) and not seen.has(q) and float(_edge_cost[cells[q.y * width + q.x]]) > 0.0:
+					seen[q] = true
+					out.append(q)
+	return out
 
 
 ## 0.44 (systems/bridges.gd): tiles a built bridge makes walkable, over ground that isn't
@@ -190,6 +266,10 @@ func ground_walkable(p: Vector2i) -> bool:
 func move_cost(p: Vector2i) -> float:
 	var i := p.y * width + p.x
 	var c: float = _cost[cells[i]]
+	if not _edge.is_empty():   # 1.3 (pit_slow): a pit's edge
+		var ec = _edge.get(i)
+		if ec != null:
+			c = ec
 	if not _over.is_empty() and _over.has(i):
 		if not _walkable[cells[i]]:
 			return float(_over[i])
@@ -235,6 +315,12 @@ func route_key() -> String:
 
 func path_costs() -> Dictionary:
 	return _path_cost
+
+
+## 1.3: the ground's own cost at `p`, paths and bridges aside (a pit's edge counted).
+func ground_cost(p: Vector2i) -> float:
+	var i := p.y * width + p.x
+	return float(_edge.get(i, _cost[cells[i]]))
 
 
 func has_tag(p: Vector2i, tag: String) -> bool:

@@ -203,8 +203,12 @@ static func parts(world, defs, e, c: Dictionary) -> Dictionary:
 		if pv > 0:
 			out["paths"] = float(c.paths) * float(pv) / 100.0
 			out.have["paths"] = true
+	# 1.3 (systems/dyes.gd): a hanging on the wall of the dwelling they sleep in, had, never expected (as paths)
+	if float(c.get("hanging", 0.0)) > 0.0 and bed != null and int(bed.get("hung", 0)) > 0:
+		out["hanging"] = float(c.hanging)
+		out.have["hanging"] = true
 	var t: float = float(c.base)
-	for k in ["bed", "roof", "clothes", "variety", "feast", "paths"]:
+	for k in ["bed", "roof", "clothes", "variety", "feast", "paths", "hanging"]:
 		t += float(out.get(k, 0.0))
 	out["target"] = clampf(t, 0.0, 100.0)
 	return out

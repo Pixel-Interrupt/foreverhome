@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT_BIN:-godot}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/opt/android-sdk}"
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"
-SETTINGS="$HOME/.config/godot/editor_settings-4.7.tres"
+SETTINGS="$HOME/.config/godot/editor_settings-4.8.tres"
 
 : "${FOREVERHOME_KEYSTORE:?set FOREVERHOME_KEYSTORE in .env (the signing key; see README.md, Building, Signing)}"
 : "${FOREVERHOME_KEYSTORE_USER:?set FOREVERHOME_KEYSTORE_USER in .env}"
@@ -41,15 +41,23 @@ APK="$ROOT/build/foreverhome.apk"
 [ "$PUBLIC" = 1 ] && APK="$ROOT/build/foreverhome-public.apk"
 mkdir -p "$ROOT/build"
 rm -f "$APK"
-TEMPLATES="${GODOT_TEMPLATES:-$HOME/.local/share/godot/export_templates/4.7.2.stable}"
+TEMPLATES="${GODOT_TEMPLATES:-$HOME/.local/share/godot/export_templates/4.8.stable}"
 SO="lib/arm64-v8a/libgodot_android.so"
 
 if [ "$PUBLIC" = 1 ]; then
     # Strangers get the plain release export: not debuggable, so nobody can run-as into it or
     # attach a debugger, and the gate blocks a debuggable artifact.
+    # 1.3 (version_on_settings): the build says what it is on the Settings sheet ("1.3 Public
+    # Release"); the committed project.godot says Playtesting, so it is set for this export only.
+    PROJECT="$ROOT/game/project.godot"
+    cp "$PROJECT" "$ROOT/build/project.godot.kept"
+    trap 'cp "$ROOT/build/project.godot.kept" "$PROJECT"' EXIT
+    sed -i 's|^build/kind=.*|build/kind="Public Release"|' "$PROJECT"
+    grep -q '^build/kind="Public Release"$' "$PROJECT" || { echo "project.godot has no build/kind to set" >&2; exit 1; }
     cd "$ROOT/game"
     "$GODOT" --headless --import >/dev/null 2>&1 || true
     "$GODOT" --headless --export-release "Android" "$APK" 2>&1 | grep -vE "^Godot Engine|^$|^ADDING:|^[0-9]+ param:|first_scan_filesystem|Adding application metadata" || true
+    cp "$ROOT/build/project.godot.kept" "$PROJECT"
 fi
 
 # 1.0 (startup_100): the release engine in a debuggable app. The debug template's engine is about 18%

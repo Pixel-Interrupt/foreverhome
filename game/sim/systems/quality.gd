@@ -25,21 +25,24 @@ extends RefCounted
 const Inventory := preload("res://sim/systems/inventory.gd")
 const Needs := preload("res://sim/systems/needs.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
+const Why := preload("res://sim/core/why.gd")   # 1.3 (report_parity): the debug tally of work done
 
 const PLAIN := 0
 const GOOD := 1
 const FINE := 2
 const WORDS := ["", "good", "fine"]
 
-# The chance of good-or-better work: nothing up to GOOD_FROM, then GOOD_PER_LEVEL a level,
-# to GOOD_MAX (8% at level 4, 72% at 12, 90% from 14.25).
-const GOOD_FROM := 3.0
-const GOOD_PER_LEVEL := 0.08
+# The chance of good-or-better work: nothing up to GOOD_FROM, then GOOD_PER_LEVEL a level, to
+# GOOD_MAX; the chance of fine work: nothing up to FINE_FROM, then FINE_PER_LEVEL a level, to FINE_MAX.
+# 1.3 (smith_quality_rate, skill_pace; the designer: "My smithing is level 21, I shouldn't be smithing
+# fine and good items as often as I am", and master is 50, the second step 75): keyed to that scale.
+# Plain / good / fine: at 21 about 76 / 23 / 1%; at 50 32 / 43 / 24%; at 75 10 / 50 / 40% (what 21
+# gave before: then good from 3 at 8% a level to 90% by 14, fine from 10 at 4% to 40% by 20).
+const GOOD_FROM := 5.0
+const GOOD_PER_LEVEL := 0.015
 const GOOD_MAX := 0.9
-# The chance of fine work: nothing up to FINE_FROM, then FINE_PER_LEVEL a level (4% at
-# level 11, 40% at 20).
-const FINE_FROM := 10.0
-const FINE_PER_LEVEL := 0.04
+const FINE_FROM := 20.0
+const FINE_PER_LEVEL := 0.008
 const FINE_MAX := 0.4
 ## Below this capacity the work is not all it could be (Quality.fit: the Craft and Do rows' warning).
 const NEEDS_CAPACITY := 1.0
@@ -161,7 +164,10 @@ static func roll(world, defs, e, skill: String) -> int:
 ## Returns the best grade made (0 for anything that has none). The ledger is the caller's.
 ## 0.69.1 (playtest: "2x fine staves" when one was fine and one good): with `mix`, made things of
 ## more than one grade are counted there, item -> [plain, good, fine] (`made_data`'s "qn").
-static func add_made(world, defs, e, d: Dictionary, stacks: Array, item: String, n: int, mix = null) -> int:
+## 1.3.2: `least`, the grade it can't come out below (a thing made over: `over_grade`).
+static func add_made(world, defs, e, d: Dictionary, stacks: Array, item: String, n: int, mix = null, least := PLAIN) -> int:
+	if Why.on:   # 1.3 (report_parity, debug builds only)
+		Why.by(world, e, d)
 	if n <= 0:
 		return PLAIN
 	if not gradable(defs, item) or String(d.get("kind", "")) != "craft":
@@ -170,7 +176,7 @@ static func add_made(world, defs, e, d: Dictionary, stacks: Array, item: String,
 	var best := PLAIN
 	var by := [0, 0, 0]
 	for i in n:
-		var q := roll(world, defs, e, String(d.get("skill", "")))
+		var q := maxi(least, roll(world, defs, e, String(d.get("skill", ""))))
 		Inventory.add(stacks, item, 1, 0.0, q)
 		best = maxi(best, q)
 		by[clampi(q, 0, 2)] += 1
@@ -189,6 +195,32 @@ static func words(defs, item: String, q: int, n := -1) -> String:   # 0.59: `n`,
 	return label if q <= 0 or q >= WORDS.size() else "%s %s" % [WORDS[q], label]
 
 
+# --- made over (1.3.2; playtest: "dyeing my tunic created two new tunics") ------------------
+
+## The finished thing a craft makes over into another ("" for none): an input that is itself worn
+## or wielded (a tunic dyed, a cloak lined, a jerkin studded). It is that very thing changed, so
+## skill never saves it (it was both kept and dyed), one comes out for one (never the yield's
+## second), and it comes out no plainer than it went in. Cloth and iron are materials, as before.
+static func made_over(defs, d: Dictionary) -> String:
+	if String(d.get("kind", "")) != "craft" or d.get("outputs", []).is_empty():
+		return ""
+	for inp in d.get("inputs", []):
+		if gradable(defs, String(inp.item)):
+			return String(inp.item)
+	return ""
+
+
+## The grade the thing about to be made over has in `stacks` (the plainest goes first, as `take` has it).
+static func over_grade(defs, d: Dictionary, stacks: Array) -> int:
+	var item := made_over(defs, d)
+	var least := -1
+	if item != "":
+		for st in stacks:
+			if String(st.item) == item and int(st.qty) > 0:
+				least = int(st.get("q", 0)) if least < 0 else mini(least, int(st.get("q", 0)))
+	return maxi(PLAIN, least)
+
+
 # --- materials saved ----------------------------------------------------------------------
 
 ## The inputs of a process that skill can save: those of a craft with inputs and outputs
@@ -201,6 +233,8 @@ static func saveable(defs, d: Dictionary) -> Array:
 	if d.has("plants") or d.has("crop_work") or d.has("animal_work") or d.get("mints", false):   # (0.97: a strike spends its ingot, always)
 		return out
 	for inp in d.get("inputs", []):
+		if gradable(defs, String(inp.item)):   # 1.3.2: the thing being made over isn't a material (`made_over`)
+			continue
 		var it: Dictionary = defs.get_def("items", String(inp.item))
 		var props: Dictionary = it.get("properties", {})
 		if "food" in it.get("tags", []) or float(props.get("nutrition", 0.0)) > 0.0 or float(props.get("hydration", 0.0)) > 0.0:
@@ -239,6 +273,8 @@ static func _note_streak(e, saved: String) -> void:
 ## Uses up one round's inputs from `stacks` (the plainest first), through the ledger, less
 ## the one unit skill saved. Returns the item saved, or "".
 static func spend_inputs(world, defs, e, d: Dictionary, stacks: Array) -> String:
+	if Why.on:   # 1.3 (report_parity, debug builds only)
+		Why.by(world, e, d)
 	var saved := ""
 	var can := saveable(defs, d)
 	var chance := chance_saved(Lazy.l("res://sim/systems/work.gd").effective_level(defs, float(e.skills.get(String(d.get("skill", "")), 0.0))))   # 0.35
@@ -276,7 +312,10 @@ static func made_bits(defs, data: Dictionary) -> PackedStringArray:
 				if int(by[g]) > 0:
 					bits.append("+%d %s" % [int(by[g]), words(defs, String(k), g, int(by[g]))])
 			continue
-		bits.append("+%d %s" % [int(data.made[k]), words(defs, String(k), int(grades.get(k, 0)), int(data.made[k]))])
+		if int(data.made[k]) <= 0:
+			continue   # 1.3 (zero_harvest): never "+0"
+		var told: String = Lazy.l("res://sim/systems/work.gd").find_told(defs, String(data.get("process", "")), String(k))   # 1.3 (charcoal_seams): "+3 charcoal from a seam of coal"
+		bits.append("+%d %s%s" % [int(data.made[k]), words(defs, String(k), int(grades.get(k, 0)), int(data.made[k])), (" " + told) if told != "" else ""])
 	var saved := String(data.get("saved", ""))
 	if saved != "" and defs.has("items", saved):
 		bits.append("%s saved" % defs.count_words(saved, 1))

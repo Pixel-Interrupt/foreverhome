@@ -336,8 +336,9 @@ func the_designers_world() -> String:
 		w.entities.erase(foe.id)
 		var back := -1
 		var hour0: int = w.time % Clock.DAY / Clock.HOUR
-		# (a night's watch, 0.6, or a lamp to light comes first: the cart after, the same night or morning)
-		for m in 12 * 60:
+		# (a night's watch, 0.6, or a lamp to light comes first: the cart after, the same night or morning;
+		# 1.3: a day, not 12 hours: dropped at 21:00 it waits through the watch and a night's sleep, to 09:00)
+		for m in 24 * 60:
 			Sim.run(w, defs, 60)
 			if Inventory.count(v.inventory, "handcart") >= 1:
 				back = m + 1

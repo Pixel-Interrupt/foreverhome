@@ -13,7 +13,7 @@
     {"id": "path", "label": "Path", "char": "#", "walkable": true, "move_cost": 0.8, "colour": "#a08a62"},
     {"id": "rock", "label": "Rock", "char": "^", "walkable": false, "tags": ["rock", "dig"], "colour": "#77736b", "worked_out_to": "rubble",
      "notes": "Boulders and the north-east ridge: not crossed, but stone is quarried from beside them (Slice 6). A rock quarried is rubble from then on (0.35)."},
-    {"id": "rubble", "label": "Rubble", "char": "x", "walkable": true, "move_cost": 3, "tags": ["rubble"], "colour": "#8a857b",
+    {"id": "rubble", "label": "Rubble", "char": "x", "walkable": true, "move_cost": 3, "tags": ["rubble", "dig"], "colour": "#8a857b",
      "notes": "0.35 (playtest: \"stone picked clean should be difficult terrain, not impossible\"): what a quarried rock becomes. Slow going, and stone can still be quarried from it once it has had time."},
     {"id": "ore_outcrop", "label": "Ore outcrop", "char": "%", "walkable": true, "move_cost": 2, "tags": ["rock", "ore"], "colour": "#6b6660",
      "notes": "Broken rock with iron in it (Slice 6): three outcrops in the north-east, drawn by scripts/make_slice_map.py. Slow going; stone is quarried and ore mined on it."},
@@ -26,7 +26,7 @@
      "notes": "0.95 (the designer: \"Forests slowly expand\", \"a field or grass tile between two trees has a chance to become forest floor\"): the woods' own dark ground, leaf litter and shade, where open ground between trees goes back (systems/wilding.gd). It is the step before the trees: given years beside the woods, young trees come up on it. Walked on as open ground (no quicker), built and planted on as grass is; drawn as ground grubbed out of a wood is."},
     {"id": "silver_vein", "label": "Silver vein", "char": "$", "walkable": false, "tags": ["silver"], "colour": "#8f979e",
      "notes": "0.97 (systems/mint.gd): a vein of silver in the rock deep in the hills, one or two to a map (and none on some), as far from the villages as the rock allows: not crossed, mined from beside it with an iron pickaxe (Mine silver). Placed by Mint.sites from the map's seed, on a made map when it is made and on an older one once on load."},
-    {"id": "spoil", "label": "Spoil", "char": "w", "walkable": true, "move_cost": 1.5, "tags": ["spoil"], "colour": "#6e5c48",
-     "notes": "Ground dug out for its stone and left churned and bare: nothing grows on it, nothing can be built on it, and nothing is gathered from it. Over decades it greens back to grass."}
+    {"id": "spoil", "label": "Spoil", "char": "w", "walkable": true, "move_cost": 1.2, "edge_move_cost": 2.0, "tags": ["spoil"], "colour": "#6e5c48",
+     "notes": "Ground dug out for its stone and left churned and bare: nothing grows on it, no building can stand on it (a tent, a torch, a campfire, or the like can), and nothing is gathered from it. Over decades it greens back to grass. Ground dug out side by side is one pit: slow going at its edge, climbing in and out, and less so on its floor."}
   ]
 }

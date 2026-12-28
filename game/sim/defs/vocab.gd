@@ -105,7 +105,8 @@ const ENCHANT_ON := ["weapon", "armour", "clothing", "tool"]   # 0.64 (systems/e
 const STORE_KEEPS := ["weapon", "armour", "shield", "farm_tools"]
 const STORE_KEEPS_WORK := "work_"
 
-const PROPERTIES := ["nutrition", "hydration", "insulation", "weatherproofing", "comfort", "security", "fuel"]
+const PROPERTIES := ["nutrition", "hydration", "insulation", "weatherproofing", "comfort", "security", "fuel",
+		"lamp_fuel"]   # 1.3 (charcoal_unattended): hours a unit gives a lamp that names it as its one fuel (a standing lantern's charcoal), and no other fire (Places.fuel_per)
 
 ## How a need's level changes over time. Each driver has its own parameters (validate.gd).
 const NEED_DRIVERS := ["constant", "awake", "exposure", "from_bonds", "from_safety", "from_regard", "from_goal", "from_comfort"]   # 0.39: from_comfort (systems/comfort.gd)
@@ -139,7 +140,8 @@ const NATURE_DEEDS := ["fight_stood", "fight_started", "hunted_danger", "raid_fo
 		"built", "aim_achieved", "skill_milestone", "big_trade",
 		"idle_hour", "asked_share", "let_down", "refused_ask", "ask_lapsed",
 		"steady_day",
-		"worshipped", "prayed"]   # 0.60 (systems/worship.gd): the day of prayer kept with others, a prayer alone
+		"worshipped", "prayed",
+		"lonely_day"]   # 0.60 (systems/worship.gd): the day of prayer kept with others, a prayer alone
 ## 0.59: reputation (systems/repute.gd; config repute.sources): how a deed's points are scaled, who the
 ## victim of a killing or a burial was, and what makes a trade fair or a squeeze.
 const REPUTE_SCALES := ["labour"]
@@ -185,6 +187,7 @@ const ANIMAL_SLEEP := ["night", "day", "never"]
 const RECIPE_STATES := ["default", "learned"]   # 0.68 (systems/knowledge.gd): a process's `recipe`: known to everyone, or learned (taught, a written plan, taken apart)
 const PROCESS_KINDS := ["gather", "craft", "clear", "take"]   # 0.53: "clear" (grubbing stumps) changes the ground, so nothing that seeks a gathering (for an item, a skill, the day step's supply) takes it. 0.54: "take" (a sapling, berry cuttings) is taken from the living land for planting: likewise nothing that seeks a gathering takes it (systems/saplings.gd asks for it by name)
 const REMEDY_USES := ["drink", "apply"]   # 0.46 (systems/remedies.gd): drunk, or put on a wound
+const DYES := ["blue", "red", "yellow"]   # 1.3 (sim/systems/dyes.gd): woad, madder, and weld
 const LORES := ["poison", "staffcraft", "idolcraft"]   # 0.46 (systems/poison.gd): knowledge few hold, kept on `ai.lore`; 0.58 (systems/casting.gd): how a staff and an idol are made, from writing alone
 
 ## 0.81 (systems/gods.gd): what breaks each god's taboo (an event that happens anyway), and what

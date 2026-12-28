@@ -12,6 +12,7 @@ const Sim := preload("res://sim/sim.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
 const Invariants := preload("res://sim/systems/invariants.gd")
+const Mercantile := preload("res://sim/systems/mercantile.gd")
 
 var defs: Defs
 
@@ -333,7 +334,11 @@ func every_plan_has_a_sure_source() -> String:
 		if not Plans.needs_plan(defs, id):
 			continue
 		var sold: bool = written.has(id) and far_txt.contains('"%s"' % String(written[id]))
-		if not sold and not taught.has(id):
+		# (1.3, warehouse_upgrade: the warehouse's plan is the traders' own, taught to a traders'
+		# village's best builder once a world by Mercantile.populate; this world has no traders'
+		# village, and check_mercantile130 proves the teaching)
+		var traders_own: bool = id == Mercantile.WAREHOUSE
+		if not sold and not taught.has(id) and not traders_own:
 			missing.append(id)
 	return "" if missing.is_empty() else "plans only to be found by luck: %s" % [missing]
 

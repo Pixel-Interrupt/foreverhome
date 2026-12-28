@@ -141,8 +141,9 @@ func what_carries_a_grade_and_the_chances() -> String:
 	for item in ["torch", "roots", "poles", "iron", "barley_seed", "dried_meat", "coin", "hay", "milk"]:
 		if defs.has("items", item) and Quality.gradable(defs, item):
 			return "%s is used up or is a material: no grade" % item
-	var want := {0.0: [0.0, 0.0], 3.0: [0.0, 0.0], 4.0: [0.08, 0.0], 8.0: [0.4, 0.0], 10.0: [0.56, 0.0], 12.0: [0.72, 0.08],
-			15.0: [0.9, 0.2], 20.0: [0.9, 0.4]}
+	# 1.3 (smith_quality_rate, skill_pace): keyed to master at 50 and the second step at 75
+	var want := {0.0: [0.0, 0.0], 5.0: [0.0, 0.0], 10.0: [0.075, 0.0], 20.0: [0.225, 0.0], 30.0: [0.375, 0.08], 50.0: [0.675, 0.24],
+			65.0: [0.9, 0.36], 75.0: [0.9, 0.4]}
 	for level in want:
 		if absf(Quality.chance_good(level) - want[level][0]) > 1e-9 or absf(Quality.chance_fine(level) - want[level][1]) > 1e-9:
 			return "at level %s good-or-better should be %s and fine %s, not %s and %s" % [level, want[level][0], want[level][1],
@@ -154,7 +155,7 @@ func what_carries_a_grade_and_the_chances() -> String:
 
 func skill_makes_better_gear() -> String:
 	var seen := {}
-	for level in [0.0, 3.0, 8.0, 20.0]:
+	for level in [0.0, 5.0, 20.0, 75.0]:
 		var w := _world(11)
 		var pc := w.pc_entity()
 		var rng_before: int = w.rng.state
@@ -166,19 +167,19 @@ func skill_makes_better_gear() -> String:
 		if p != "":
 			return "level %s: %s" % [level, p]
 		var graded := _events(w, "made").filter(func(ev): return ev.data.has("q"))
-		if level <= 3.0 and (c[1] + c[2] != 0 or not graded.is_empty()):
+		if level <= 5.0 and (c[1] + c[2] != 0 or not graded.is_empty()):
 			return "at level %s everything is plain: %s" % [level, c]
-		if level > 3.0 and (graded.is_empty() or graded.size() > c[1] + c[2]):  # (a round at high skill can make two)
+		if level > 5.0 and (graded.is_empty() or graded.size() > c[1] + c[2]):  # (a round at high skill can make two)
 			return "each better-than-plain club's `made` event carries its grade: %d events for %s" % [graded.size(), c]
 		if level == 0.0 and w.rng.state == rng_before:
 			return "(the yield still draws: the test's own check that crafting ran)"
-	var mid: Array = seen[8.0]
-	if mid[2] != 0 or mid[1] < 90 or mid[1] > 150:
-		return "at level 8 about 40%% of 300 are good and none fine: %s" % [mid]
-	var top: Array = seen[20.0]
+	var mid: Array = seen[20.0]
+	if mid[2] != 0 or mid[1] < 45 or mid[1] > 95:
+		return "at level 20 about 22%% of 300 are good and none fine: %s" % [mid]
+	var top: Array = seen[75.0]
 	var n := float(_total(top))
 	if top[2] / n < 0.32 or top[2] / n > 0.48 or top[1] / n < 0.42 or top[1] / n > 0.58 or top[0] / n < 0.05 or top[0] / n > 0.16:
-		return "at level 20 about 40%% are fine, 50%% good, 10%% plain: %s" % [top]
+		return "at level 75 about 40%% are fine, 50%% good, 10%% plain: %s" % [top]
 	return ""
 
 
@@ -191,14 +192,14 @@ func no_fine_work_in_a_bad_state() -> String:
 	var state: int = w.rng.state
 	if Quality.roll(w, defs, pc, "crafting") != 0 or w.rng.state != state:
 		return "no roll at all in a bad state"
-	var c := _craft(w, pc, "make_club", 20.0, 100)
+	var c := _craft(w, pc, "make_club", 50.0, 100)   # (1.3: a master is 50)
 	if c[1] + c[2] != 0:
 		return "a starving master's work is plain: %s" % [c]
 	pc.needs["food"] = 100.0
 	pc._stages = {}
 	if not Quality.fit(defs, pc):
 		return "fed again, they are fit for fine work"
-	c = _craft(w, pc, "make_club", 20.0, 100)
+	c = _craft(w, pc, "make_club", 50.0, 100)
 	if c[1] + c[2] < 60:
 		return "and fed again a master's work is mostly good or fine: %s" % [c]
 	return _problems(w)
@@ -681,7 +682,7 @@ func the_day_step_grades_and_saves_too() -> String:
 		for inp in d.inputs:
 			_clear(w, pc, inp.item)
 			_give(w, pc.inventory, inp.item, int(inp.qty))
-		pc.skills[String(d.skill)] = 20.0
+		pc.skills[String(d.skill)] = 50.0   # (1.3: a master is 50)
 		var n := w.events.size()
 		if Chronicle._clothes(w, defs, pc, 12.0, {}, {}) <= 0.0:
 			return "the day step should make the clothes when the inputs are in the pack"
@@ -696,8 +697,10 @@ func the_day_step_grades_and_saves_too() -> String:
 			saved += 1
 			if Inventory.count(pc.inventory, String(ev.data.saved)) != 1:
 				return "the unit saved is still in the pack"
-	if graded < 45 or saved < 12 or saved > 36:
-		return "a master's 60 days of clothes: about 54 good or fine and 24 with a unit saved, got %d and %d" % [graded, saved]
+	# (1.3: at 50 a round's save is certain but for the streak rule, which halts a run of saves of the
+	# same piece: a third or more of the days save one, not all)
+	if graded < 30 or saved < 15 or saved > 50:
+		return "a master's 60 days of clothes: about 40 good or fine and a third or more with a unit saved, got %d and %d" % [graded, saved]
 	var p := _problems(w)
 	if p != "":
 		return p
@@ -715,7 +718,7 @@ func the_day_step_grades_and_saves_too() -> String:
 		for inp in fd.inputs:
 			_clear(x, orrin, inp.item)
 			_give(x, orrin.inventory, inp.item, int(inp.qty))
-		orrin.skills["smithing"] = 20.0
+		orrin.skills["smithing"] = 50.0   # (1.3: a master is 50)
 		var n := x.events.size()
 		Smithing._forge_day(x, defs, orrin, home, store, "forge_axe", 16.0, {}, {})
 		var evs := x.events.slice(n).filter(func(e): return e.kind == "made")
@@ -724,7 +727,7 @@ func the_day_step_grades_and_saves_too() -> String:
 		made += 1
 		fgraded += 1 if evs[0].data.has("q") else 0
 		fsaved += 1 if evs[0].data.has("saved") else 0
-	if made < 30 or fgraded < made * 0.7 or fsaved < made * 0.2 or fsaved > made * 0.6:
+	if made < 30 or fgraded < made * 0.5 or fsaved < made * 0.45 or fsaved > made * 0.85:
 		return "a master smith's days at the forge: %d axes, %d good or fine, %d with a unit saved" % [made, fgraded, fsaved]
 	if Inventory.count_grade(orrin.inventory, "axe", 2) == 0:
 		return "some of those axes should be fine"
@@ -764,11 +767,11 @@ func the_words_for_the_screen() -> String:
 			or not Quality.gives(defs, "hide_cloak", 0).contains("+1 warmth") or Quality.gives(defs, "roots") != "":
 		return "what a grade gives: %s" % Quality.gives(defs, "hide_cloak", 2)
 	var low := Quality.skill_lines(defs, "crafting", 2.0)
-	var high := Quality.skill_lines(defs, "crafting", 12.0)
+	var high := Quality.skill_lines(defs, "crafting", 25.0)
 	if low.size() != 2 or not low[0].contains("plain") or not low[1].contains("4%"):
 		return "the skills card at level 2: %s" % [low]
-	if not high[0].contains("64% good") or not high[0].contains("8% fine") or not high[1].contains("24%"):
-		return "the skills card at level 12: %s" % [high]
+	if not high[0].contains("26% good") or not high[0].contains("4% fine") or not high[1].contains("48%"):
+		return "the skills card at level 25: %s" % [high]
 	if not Quality.skill_lines(defs, "foraging", 10.0).is_empty():
 		return "foraging makes no gear and uses no materials"
 	return ""

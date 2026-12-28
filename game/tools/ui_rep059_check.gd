@@ -71,7 +71,7 @@ func _process(_delta: float) -> bool:
 			m.sheet.close()
 		11:
 			var wynn = _who(w, "Wynn")
-			m._open_talk(wynn)
+			m._open_talk(wynn, "about")   # (1.3, talk_sheet_redo: a stranger's greeting is on the About tab)
 			var t := _sheet_text()
 			check("a stranger who has heard ill of you says so", "We've heard about you. Go on, get out of here." in t, t.substr(0, 600))
 			m.sheet.close()
@@ -79,7 +79,7 @@ func _process(_delta: float) -> bool:
 			w.opinions.erase(Vector2i(orrin.id, pc.id))
 			orrin.ai.erase("news")
 			News.learn(w, orrin, _piece(w, pc, "healer", 60), -1)
-			m._open_talk(orrin)
+			m._open_talk(orrin, "about")
 			t = _sheet_text()
 			check("a stranger who has heard you heal greets you with it", "the healer from" in t, t.substr(0, 600))
 			m.sheet.close()

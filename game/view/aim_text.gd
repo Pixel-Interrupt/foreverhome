@@ -179,10 +179,30 @@ static func _omen(world, ev: Dictionary) -> String:
 		"person":
 			# 0.88 (playtest: "'A hawk circles over to the here where Briony is' maybe make that circles
 			# overhead"): someone within a couple of tiles is "here", not a direction
+			var why := _omen_why(world, ev)   # 1.3 (omen_says_why): ", who fights better than you"
 			if w == "here":
-				return "A hawk circles overhead, over %s." % nm if nm != "" else "A hawk circles overhead."
-			return "A hawk circles to the %s, over where %s is." % [w, nm] if nm != "" else "A hawk circles to the %s." % w
+				return "A hawk circles overhead, over %s%s." % [nm, why] if nm != "" else "A hawk circles overhead."
+			return "A hawk circles to the %s, over where %s is%s." % [w, nm, why] if nm != "" else "A hawk circles to the %s." % w
 	return "A hawk circles overhead." if w == "here" else "A hawk circles to the %s." % w
+
+
+## 1.3 (omen_says_why; the designer: "An omen says why it points at someone ('over Ghrask, who fights
+## better than you')"): why the hawk is over them, after a comma, or "".
+const OMEN_SKILL := {"melee": "fights better than you", "ranged": "shoots better than you", "magic": "knows more of magic than you",
+		"smithing": "is a better smith than you", "medicine": "is a better healer than you", "farming": "farms better than you",
+		"hunting": "hunts better than you", "cooking": "cooks better than you", "social": "has a better way with people than you"}
+
+static func _omen_why(world, ev: Dictionary) -> String:
+	if int(ev.data.get("fond", 0)) == 1:
+		return ", who thinks well of you"
+	var sk := String(ev.data.get("skill", ""))
+	if sk == "":
+		return ""
+	if OMEN_SKILL.has(sk):
+		return ", who " + String(OMEN_SKILL[sk])
+	var defs = world._defs if world != null else null
+	var label := String(defs.get_def("skills", sk).get("label", sk)).to_lower() if defs != null and defs.has("skills", sk) else sk.replace("_", " ")
+	return ", who is better at %s than you" % label
 
 
 ## The bell's quieter line for an omen: what it may mean.

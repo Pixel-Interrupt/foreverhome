@@ -347,13 +347,14 @@ func the_day_step_forges_from_the_forges_iron() -> String:
 			w.ledger_change(String(st.item), -int(got.qty))
 	_give(w, forge.storage, "iron", 2)
 	_give(w, forge.storage, "charcoal", 4)
+	_give(w, forge.storage, "firewood", 4)   # (1.3: a forge burns firewood; charcoal is no fire's fuel)
 	_give(w, forge.storage, "poles", 2)
 	forge.fuel = 0.0
 	var used := Smithing._forge_day(w, defs, orrin, bf, store, "forge_spear", 8.0, {}, {})
 	if used <= 0.0 or Inventory.count(forge.storage, "iron") != 1:
 		return "the day's forging took the forge's iron (%.1f h, %d left)" % [used, Inventory.count(forge.storage, "iron")]
-	if Inventory.count(forge.storage, "charcoal") != 3:
-		return "and lit the forge from its own charcoal (%d)" % Inventory.count(forge.storage, "charcoal")
+	if Inventory.count(forge.storage, "firewood") >= 4 or Inventory.count(forge.storage, "charcoal") != 4:
+		return "and lit the forge from its own firewood, its charcoal left (%d firewood, %d charcoal)" % [Inventory.count(forge.storage, "firewood"), Inventory.count(forge.storage, "charcoal")]
 	return _problems(w)
 
 

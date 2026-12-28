@@ -288,6 +288,8 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 				Lazy.l("res://sim/systems/covenant.gd").on_sleep(world, defs, pc)   # 0.84: a village's covenant against sleeping out in winter
 				if float(cmd.get("hours", 0.0)) > 0.0:   # 0.31+: a nap
 					pc.action["until"] = world.time + int(float(cmd.hours) * Clock.HOUR)
+				elif bool(cmd.get("morning", false)):   # 1.3 (sleep_until_morning): not woken rested before first light
+					pc.action["morning"] = Sleep.next_morning(defs, world.time)
 			if pc != player:
 				return ""  # others just lie down; only the player's sleep jumps the clock
 			if bool(cmd.get("begin", false)):
@@ -361,8 +363,8 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 				if pile == null or not Fire.touches(defs, pile, pc.pos) or (not Places.home_area(world, pc).has_point(Vector2i(int(pile.pos[0]), int(pile.pos[1]))) and not pile in Lazy.l("res://sim/systems/work.gd").at_hand(world, defs, pc)):
 					return "That store isn't within reach."
 			var fuel_item := String(cmd.get("item", ""))   # 0.85: one fuel only (firewood, or charcoal kept for smelting)
-			if fuel_item != "" and (not defs.has("items", fuel_item) or float(defs.get_def("items", fuel_item).get("properties", {}).get("fuel", 0.0)) <= 0.0):
-				return "That doesn't burn."
+			if fuel_item != "" and not defs.has("items", fuel_item):
+				return "That doesn't burn."   # (1.3: whether it burns on this fire is Fire.feed's: charcoal on a lantern only)
 			return Fire.feed(world, defs, pc, int(q), into, pile, fuel_item)
 		"burn":  # 0.57 (playtest: "I should be able to burn plans, and things like poisoners' notes, in the fire so no one else can get them")
 			if _asleep(pc):
@@ -406,8 +408,8 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			if _asleep(pc):
 				return "%s is asleep." % pc.name
 			var here := String(cmd.get("place", Lazy.l("res://sim/systems/burning.gd").place_near(world, pc.pos)))
-			if String(cmd.type) == "raze":
-				return Lazy.l("res://sim/systems/burning.gd").raze(world, defs, pc, here)
+			if String(cmd.type) == "raze":   # 1.3 (band_raze; the designer: the one-tap raze "a bit OP"): a raiding band's order now
+				return "Burn it building by building with a torch, or lead a raiding band and order it razed."
 			return Lazy.l("res://sim/systems/salt.gd").salt_place(world, defs, pc, here)
 		"mend", "clear_ruin":   # 0.47: a worn building mended, a ruin cleared away (systems/wear.gd): a plan laid over it
 			if not _is_num(cmd.get("structure")):
@@ -864,6 +866,25 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			return _wear(world, defs, pc, cmd)
 		"wield":  # 0.65: hold this weapon or shield while carried (Arms.chosen); `none` empties that hand; `auto` goes back to the best
 			return _wield(world, defs, pc, cmd)
+		"leave_to_sell":  # 1.3 (leave_to_sell): leave goods with the keeper of the market stall beside you (systems/consign.gd)
+			if _asleep(pc):
+				return "%s is asleep." % pc.name
+			var lq = cmd.get("qty", 1)
+			if not cmd.get("item") is String or not _is_num(lq):
+				return "leave_to_sell: an item and a quantity"
+			var Consign = Lazy.l("res://sim/systems/consign.gd")
+			return Consign.leave(world, defs, pc, Consign.stall_beside(world, defs, pc), String(cmd.item), int(lq))
+		"collect_sales":  # 1.3: the coin your goods fetched, and what is unsold, back from the keeper beside you
+			if _asleep(pc):
+				return "%s is asleep." % pc.name
+			var Consign2 = Lazy.l("res://sim/systems/consign.gd")
+			var at: String = Consign2.stall_beside(world, defs, pc)
+			if at == "":
+				return "There's no market stall here."
+			var got: Dictionary = Consign2.collect(world, defs, pc, at)
+			if int(got.coin) <= 0 and got.goods.is_empty():
+				return "The keeper holds nothing of yours."
+			return ""
 		"settle":  # 0.38 playtest: make the empty village you stand in your home (as a passer-by does)
 			if _asleep(pc):
 				return "%s is asleep." % pc.name
@@ -929,6 +950,17 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			return Lazy.l("res://sim/systems/plans.gd").read(world, defs, pc, String(cmd.get("item", "")))
 		"write_plan":  # 0.68: a plan of something you know, on paper in ink (systems/calligraphy.gd)
 			return Lazy.l("res://sim/systems/calligraphy.gd").begin(world, defs, pc, String(cmd.get("plan", "")))
+		"hang", "post_map", "read_tower":  # 1.3: a wall hanging hung in a home of yours (systems/dyes.gd); a map posted on your village's watchtower, or the tower's maps read (systems/cartography.gd)
+			if _asleep(pc):
+				return "%s is asleep." % pc.name
+			if not _is_num(cmd.get("structure")):
+				return "%s: structure is an id" % String(cmd.type)
+			var at = Lazy.l("res://sim/systems/piles.gd")._structure(world, int(cmd.structure))
+			if String(cmd.type) == "hang":
+				return Lazy.l("res://sim/systems/dyes.gd").hang(world, defs, pc, at)
+			if String(cmd.type) == "post_map":
+				return Lazy.l("res://sim/systems/cartography.gd").post_map(world, defs, pc, at)
+			return Lazy.l("res://sim/systems/cartography.gd").read_tower(world, defs, pc, at)
 		"ret":  # 0.68: hemp stalks laid in the water beside you to ret (systems/hemp.gd)
 			var rq = cmd.get("qty", 1)
 			if not _is_num(rq):
@@ -948,6 +980,23 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 				return "haul_in: structure is an id"
 			var Piles = Lazy.l("res://sim/systems/piles.gd")
 			return Piles.put_in(world, defs, pc, Piles._structure(world, int(cmd.structure)))
+		"char":  # 1.3 (charcoal_unattended): a smelter beside you set charring its firewood by itself (`load`: firewood from the pack put in first), or `stop` (systems/charring.gd)
+			if _asleep(pc):
+				return "%s is asleep." % pc.name
+			if not _is_num(cmd.get("structure")):
+				return "char: structure is an id"
+			var Charring = Lazy.l("res://sim/systems/charring.gd")
+			var cs = Charring._structure(world, int(cmd.structure))
+			if bool(cmd.get("stop", false)):
+				return Charring.stop(world, defs, pc, cs)
+			if bool(cmd.get("on", false)):   # 1.3.2 (smelter_sheet): the switch turned on, wood in it or not
+				return Charring.switch_on(world, defs, pc, cs)
+			if bool(cmd.get("put", false)):   # 1.3.2: all the firewood carried put in for charring, on or off
+				return Charring.put_wood(world, defs, pc, cs)
+			var cl = cmd.get("load", 0)
+			if not _is_num(cl):
+				return "char: load is a number"
+			return Charring.start(world, defs, pc, cs, int(cl))
 		"lift_hemp":  # 0.68: hemp lifted out of the water beside you (systems/hemp.gd)
 			if not _is_num(cmd.get("structure")):
 				return "lift_hemp: structure is an id"

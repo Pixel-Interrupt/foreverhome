@@ -7,6 +7,7 @@ extends SceneTree
 ## tests/test_decay047.py runs it.
 ##   godot --headless --path game --script res://tools/check_decay047.gd [-- --only <name> ...]
 
+const SETTLED_DAYS := 15   # a village lived in this long answers for its buildings
 const Defs := preload("res://sim/defs/defs.gd")
 const World := preload("res://sim/state/world.gd")
 const Commands := preload("res://sim/core/commands.gd")
@@ -485,14 +486,21 @@ func a_living_household_keeps_up_for_years() -> String:
 	var t0 := Time.get_ticks_msec()
 	var fell := {}
 	var mended := {}
+	var empty_at := {}   # place -> the last day nobody lived there
 	# (counted each day as it comes, the day's own events: the log is thinned every ten days)
 	Skip.run(w, defs, 10 * 60, func(_d = 0):
+		for place in ["homestead", "brackenford", "eastmere", "hermitage"]:
+			if _members(w, place).is_empty():
+				empty_at[place] = int(w.time / 86400)
 		var i := w.events.size() - 1
 		while i >= 0 and int(w.events[i].t) >= w.time:
 			var ev: Dictionary = w.events[i]
 			i -= 1
-			if ev.kind == "fell" and not _members(w, String(ev.data.get("place", ""))).is_empty():   # (1.1: only while someone lives there: a small household may move away a while and another come)
-				fell[String(ev.data.get("place", ""))] = int(fell.get(String(ev.data.get("place", "")), 0)) + 1
+			# (1.1: only while someone lives there: a small household may move away a while and another come;
+			# 1.3.2: and has for half a month: a rack left standing empty for months may fall the day they come)
+			var fp := String(ev.data.get("place", ""))
+			if ev.kind == "fell" and not _members(w, fp).is_empty() and int(w.time / 86400) - int(empty_at.get(fp, -1000)) >= SETTLED_DAYS:
+				fell[fp] = int(fell.get(fp, 0)) + 1
 			if ev.kind == "mended":
 				var hp := Places.home_id(w, w.entities[int(ev.who[0])])
 				mended[hp] = int(mended.get(hp, 0)) + 1)

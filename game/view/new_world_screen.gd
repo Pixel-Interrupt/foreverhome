@@ -415,6 +415,7 @@ func _seed_changed() -> void:
 func _map_arrived() -> void:
 	if not starts().any(func(st): return String(st.id) == String(choice.start_place)):
 		choice.start_place = _default_start()
+	_name_free()
 	if not _village_touched:   # 0.97: the first village has a name of its own once its map is made (a suggestion stood in until then)
 		choice.village_name = _village_default()
 		if fields.has("village"):
@@ -557,6 +558,21 @@ static func name_from(p_defs, tongue_i: int, taken: Array, was: String, p_rng: R
 	if open.is_empty():
 		return [was if was != "" else String(p_defs.config.start.pc_name), tongue_i]
 	return [String(open[p_rng.randi() % open.size()]), tongue_i]
+
+
+## 1.3 (new_world_name_free; a newcomer's playtest: "Juliot" was suggested, then refused, "Juliot already
+## lives here"): the name was suggested before the map it would join was made, so nobody on it could be
+## left out. Once the map is there (and on the name's own page) a suggested name someone has is swapped
+## for a free one; a name the player typed is left for them (the page says why it won't do).
+func _name_free() -> void:
+	if _name_touched or not choice.has("name"):
+		return
+	var nm := World.clean_name(String(choice.name)).to_lower()
+	if nm == "" or not nm in _cast_names():
+		return
+	choice.name = suggest_name()
+	if fields.has("name") and is_instance_valid(fields.name):
+		fields.name.text = String(choice.name)
 
 
 func _cast_names() -> Array:
@@ -792,7 +808,7 @@ func where_starts() -> Array:
 				lines.append("Nobody lives here: it is yours to settle.")
 			elif not c.names.is_empty():
 				var more: int = int(c.n) - (c.names as Array).size()
-				lines.append("%s%s." % [Words.and_list(c.names), (" and %d more" % more) if more > 0 else ""])
+				lines.append("%s." % Words.and_more(c.names, more))   # 1.3 (and_more_oxford)
 			if String(c.bent) != "":
 				lines.append(_cap(String(c.bent)) + ".")
 			if not c.dangers.is_empty():
@@ -1048,7 +1064,7 @@ func _fill_starts() -> void:
 			chips.append({"icon": Pictures.of(defs, "item:tent"), "text": "tent"} if String(c.bed) == "tent" else {"id": "rest", "text": "bed"})
 			if not c.names.is_empty():
 				var more: int = int(c.n) - (c.names as Array).size()
-				lines.append("%s%s." % [", ".join(c.names), (" and %d more" % more) if more > 0 else ""])
+				lines.append("%s." % Words.and_more(c.names, more))
 			if String(c.bent) != "":
 				lines.append(_cap(String(c.bent)) + ".")
 			if not c.dangers.is_empty():
@@ -1073,6 +1089,7 @@ func _fill_starts() -> void:
 
 
 func _page_you() -> void:
+	_name_free()
 	_figure_row()
 	_heading("Name")
 	var row := HBoxContainer.new()

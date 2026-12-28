@@ -16,6 +16,7 @@ const Light := preload("res://sim/systems/light.gd")
 const Building := preload("res://sim/systems/building.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
 const Places := preload("res://sim/systems/places.gd")
+const AI := preload("res://sim/systems/ai.gd")
 const Invariants := preload("res://sim/systems/invariants.gd")
 
 var defs: Defs
@@ -30,7 +31,7 @@ func _initialize() -> void:
 	var failed := 0
 	for name in ["a_night_is_a_night", "a_friend_comes_when_called", "a_stranger_ignores_the_call",
 			"a_friend_comes_over_with_a_lesson", "declining_costs_a_little", "three_declines_put_a_lesson_to_rest", "a_hand_with_theirs_is_a_promise",
-			"a_torch_lights_and_burns_away", "no_offer_mid_lesson_nor_straight_after_another"]:
+			"a_torch_lights_and_burns_away", "no_offer_mid_lesson_nor_straight_after_another", "one_comes_and_calls_from_outside"]:
 		var msg: String = call(name)
 		print(("PASS " if msg == "" else "FAIL ") + name + ("" if msg == "" else ": " + msg))
 		if msg != "":
@@ -225,6 +226,46 @@ func no_offer_mid_lesson_nor_straight_after_another() -> String:
 ## stop offering incessantly"): the same lesson declined three times running is put to rest with
 ## that person (Offers.REST); other lessons they could give are still offered; one taken between
 ## breaks the run; asking them for it, or the rest running out, brings it back.
+## 1.3.2 (playtest: "everyone's in a pile doing... something"): the player deep inside a storehouse, a
+## plan of the village's laid: one villager comes, to its walls, and makes the offer; the rest don't.
+func one_comes_and_calls_from_outside() -> String:
+	var w := _world()
+	var pc = w.pc_entity()
+	var home := Places.home_area(w, pc)
+	var at := Vector2i(-1, -1)
+	for y in range(home.position.y, home.end.y):
+		for x in range(home.position.x, home.end.x):
+			if at.x < 0 and Building.placement_problem(w, defs, "storehouse", Vector2i(x, y)) == "":
+				at = Vector2i(x, y)
+	if at.x < 0:
+		return "room for a storehouse at home"
+	var s: Dictionary = w.add_structure(defs, "storehouse", at, 0.0)
+	w.index_structures(defs)
+	pc.pos = at + Vector2i(1, 1)
+	pc.action = null
+	if Places.free_beside(w, Rect2i(pc.pos, Vector2i.ONE), at - Vector2i(2, 2)).x >= 0:
+		return "nobody can stand beside the player in there"
+	w.time = Clock.DAY * 3 + 10 * Clock.HOUR
+	var hale = _who(w, "Hale")
+	var tamsin = _who(w, "Tamsin")
+	w.opinions[Vector2i(hale.id, pc.id)] = 90.0
+	for e in [hale, tamsin]:
+		e.action = null
+		e.pos = Places.beside(w, defs, s, at - Vector2i(3, 0))
+		e.ai["goal"] = ""
+	if Offers.candidates(w, defs, hale).is_empty():
+		return "Hale has something to offer"
+	tamsin.ai["goal"] = "offer"
+	if not Offers.candidates(w, defs, hale).is_empty():
+		return "Tamsin is on the way with one: Hale stays at their own work"
+	tamsin.ai["goal"] = ""
+	hale.ai["goal"] = "offer"
+	AI._act(w, defs, hale, {"name": "offer"})
+	if int(pc.ai.get("offer", {}).get("from", -1)) != hale.id:
+		return "from outside the walls, the offer is made: Hale at %s, %s" % [hale.pos, pc.ai.get("offer", {})]
+	return ""
+
+
 func three_declines_put_a_lesson_to_rest() -> String:
 	var w := _world()
 	var pc := w.pc_entity()

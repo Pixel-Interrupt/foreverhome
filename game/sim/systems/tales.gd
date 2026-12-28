@@ -10,7 +10,14 @@ extends RefCounted
 ##                 deposit of ore outcrops within ORE_WITHIN of the village); the rest point at
 ##                 ground with no ore near it (`f` 1)
 ## The village's people learn it like any news, so it travels by every road news takes, true or not.
-## Nobody can tell a false tale from a true one until someone goes and looks.
+## Nobody can tell a false tale from a true one until someone goes and looks, unless they are good with
+## people: 1.3 (social_information; the designer: "maybe high social skill can filter out false rumours
+## and you get a toast saying so?"), whoever is told a false tale sees through it by a chance rising
+## evenly with Social (`sees_through`: none at Social 0, SEE_THROUGH_BEST at the best; a hash of the
+## tale and the hearer, no draw on world.rng). Seen through, they don't take it in, so they don't
+## pass it on or go looking for it (a villager's prospector likewise); the player is told
+## (`tale_seen_through`, toasted), and it is never noted or marked, and is remembered as found out
+## (OUT). A true tale is never seen through.
 ##
 ## The player: a tale they carry is noted on the homestead's `ai.tales` ([x, y, kind, false] each),
 ## so the minimap marks it as it marks a site heard of. Once its spot has been seen (Explore's grid),
@@ -40,6 +47,7 @@ const NEAR_MAX := 95             # ...at most
 const CLEAR_OF_SITES := 12       # a false site's spot is no nearer a real site than this
 const CLEAR_OF_ORE := 10         # a false ore tale's spot has no ore within this
 const TRIES := 12
+const SEE_THROUGH_BEST := 0.6   # 1.3 (social_information): the chance a false tale is seen through when told, at the best Social (Social.knack 1); none at Social 0, evenly between
 const FALSE_TYPES := ["ruin", "abandoned_farmstead", "hunters_lodge", "fallen_watchtower", "healers_hut", "cave"]
 const KEY := "tales"
 
@@ -197,6 +205,41 @@ static func note(world, defs, pc) -> void:
 				Prospect.learn_deposit(world, Lazy.l("res://sim/systems/places.gd").home_id(world, pc), ore)
 	if changed:
 		home.ai[KEY] = keep
+
+
+## 1.3 (social_information): the chance `e` sees through a false tale when told it.
+static func see_through_chance(defs, e) -> float:
+	return SEE_THROUGH_BEST * Lazy.l("res://sim/systems/social.gd").knack(defs, e)
+
+
+## Whether a false tale `it` ("site" or "ore" with `f` 1), new to `e`, is seen through as they are told
+## it by `by` (-1: it's going round their own village). Only News.learn asks, and only of a false tale
+## new to them. The player: one found out or seen through already is not taken in again, without a
+## word; one seen through now is recorded (`tale_seen_through`, toasted) and remembered in OUT. A
+## hash of the tale and the hearer decides it, so the same tale told again gets the same answer
+## (until their Social grows). Cost: a hash, for a false tale new to its hearer.
+static func sees_through(world, defs, e, it: Dictionary, by: int) -> bool:
+	var k := String(it.get("k", ""))
+	var x := int(it.get("x", -1))
+	var y := int(it.get("y", -1))
+	var home = world.entities.get(world.homestead) if e.id == world.pc else null
+	if home != null and (home.ai.get(OUT, NO_OUT) as Array).has("%d,%d,%s" % [x, y, k]):
+		return true   # (found out already: Tales.note would drop it at the next step anyway)
+	var chance := see_through_chance(defs, e)
+	if chance <= 0.0:
+		return false
+	if absi(("%s|%d|see" % [String(it.get("id", "%s|%d|%d" % [k, x, y])), e.id]).hash()) % 10000 >= int(chance * 10000.0):
+		return false
+	if home != null:
+		var what := "ore" if k == "ore" else String(defs.get_def("structures", String(it.get("s", ""))).get("told_as", "an old ruin")) if defs.has("structures", String(it.get("s", ""))) else "an old ruin"
+		world.record("tale_seen_through", [e.id, by] if by >= 0 else [e.id], {"what": what, "x": x, "y": y})
+		var out: Array = home.ai.get(OUT, NO_OUT).duplicate()
+		out.append("%d,%d,%s" % [x, y, k])
+		home.ai[OUT] = out.slice(maxi(0, out.size() - OUT_MOST))
+	return true
+
+
+const NO_OUT := []
 
 
 ## The tales noted and not yet looked into ([x, y, kind, false, site type]).

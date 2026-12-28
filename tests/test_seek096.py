@@ -3,7 +3,7 @@ game/tools/check_seek096.gd, ui_seek096_check.gd): the skills and where; a playe
 works, is taught, comes home, and no villager learns it from the leader unasked); asking round; a reload
 mid-trip goes on the same; an NPC village with sick and no healer sends a seeker; far and skipped
 seekers settled by the numbers; and the designer's newest world (`FH_PLAYTEST_WORLD`, else the newest
-pull under build/logs/phone above the checkout): from home, Oaksinging is found at Wilmot of Sedgeham."""
+pull under build/logs/phone above the checkout): from home, Oaksinging is found at whoever teaches it (Wilmot of Sedgeham on the Ylliel world)."""
 import os
 from pathlib import Path
 

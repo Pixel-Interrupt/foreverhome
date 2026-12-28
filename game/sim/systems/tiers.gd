@@ -413,11 +413,15 @@ static func step_needs(world, defs, e) -> bool:
 		return false
 	Combat.rest_tick(world, defs, e, STEP)
 	Breaks.tick(world, defs, e, STEP)
+	if Lazy.l("res://sim/systems/cold.gd").hour(world, defs, e):   # 1.3.2 (cold_shelter): chilled through on the road: a hearth, or a fire of their own, first
+		return false
 	if Raids.hour_away(world, defs, e):  # on the road to or from a raid: nothing else this hour
 		return false
 	if Kindness.hour_away(world, defs, e):  # 0.17: a friend on the road to call on the player
 		return false
 	if e.ai.has("seek_lesson") and Lazy.l("res://sim/systems/surplus.gd").hour_away(world, defs, e):  # 1.0: sent by the household for a lesson, on the road to the teacher
+		return false
+	if e.ai.has("seek_magic") and Lazy.l("res://sim/systems/traits.gd").hour_away(world, defs, e):  # 1.3.2: on the way to whoever could teach them a spell
 		return false
 	if (e.ai.has("follow") or e.ai.has("sally")) and Lazy.l("res://sim/systems/orders.gd").hour_away(world, defs, e):  # 0.79: a band under orders (camp, wait, free time, feeding themselves)
 		return false
@@ -615,12 +619,11 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 		"seek_teacher":   # 0.41: an hour's walk toward the caster; beside them, a talk
 			var st = world.entities.get(int(goal.target))
 			if st != null and st.alive and st.pos != null:
-				e.pos = Raids._toward(world, e.pos, st.pos, Lazy.l("res://sim/systems/movement.gd").tiles_an_hour(defs, e), defs)
-				if (st.pos - e.pos).length() <= 1.5 and bool(goal.get("paid", false)):   # 1.0: a lesson paid for (systems/surplus.gd)
-					Lazy.l("res://sim/systems/surplus.gd").lesson_now(world, defs, e, st, true)
-				elif (st.pos - e.pos).length() <= 1.5:
-					Social.chatted(world, defs, e.id, st.id)
-					Lazy.l("res://sim/systems/traits.gd").visited(world, defs, e, st)
+				if bool(goal.get("paid", false)):   # 1.0: a lesson paid for (systems/surplus.gd)
+					Lazy.l("res://sim/systems/surplus.gd").hour_away(world, defs, e)
+				else:   # 1.3.2: they set out, and keep to it hour by hour (Traits.hour_away, from step_needs)
+					Lazy.l("res://sim/systems/traits.gd").set_out(world, e, st)
+					Lazy.l("res://sim/systems/traits.gd").hour_away(world, defs, e)
 		"textiles":   # 0.54: an hour's spinning, weaving or sewing from the stores at home (systems/textiles.gd)
 			Lazy.l("res://sim/systems/textiles.gd").act_away(world, defs, e, goal.job)
 		"home_craft":   # 0.61: an hour stitching pelts into a hide from the stores (systems/home_crafts.gd)
@@ -631,6 +634,10 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 			Lazy.l("res://sim/systems/hemp.gd").act_away(world, defs, e, goal.job)
 		"write_plan":   # 0.68: an hour of a scribe's writing (systems/calligraphy.gd)
 			Lazy.l("res://sim/systems/calligraphy.gd").act_away(world, defs, e, goal.job)
+		"gather_dye":   # 1.3: an hour gathering a dye plant (systems/dyes.gd)
+			Lazy.l("res://sim/systems/dyes.gd").act_away(world, defs, e, goal.job)
+		"cartographer":   # 1.3: a map written and posted at once (systems/cartography.gd)
+			Lazy.l("res://sim/systems/cartography.gd").act_away(world, defs, e, goal.job)
 		"sow_sward":   # 0.68: an hour sowing fescue in the pens, seed from the pack, the stores or the land (systems/sward.gd)
 			Lazy.l("res://sim/systems/sward.gd").act_away(world, defs, e, goal.job)
 		"make_cart":   # 0.65: an hour cutting poles for the handcart, or making it from the stores (systems/carts.gd)
@@ -743,7 +750,7 @@ static func _tend_lamp(world, defs, e, home: Rect2i) -> void:
 
 
 static func _tend_fire(world, defs, e, home: Rect2i) -> void:
-	var f = Places.fire(world, defs, home)
+	var f = AI._fire_to_tend(world, defs, e, home)   # 1.3: one low hearth each, as the bubble
 	if f == null:
 		return
 	var store = Places.fuel_store(world, defs, e, home)   # 0.50 (firewood): wood in any store at home, the bed's first
@@ -879,15 +886,17 @@ static func _smith_hour(world, defs, e, home: Rect2i, tools := false) -> void:
 		return
 	e.pos = Places.beside(world, defs, forge, e.pos)
 	if not Fire.lit(forge):
-		if _fuel(defs, e.inventory) == 0:
-			var fs = forge if forge.has("storage") and _fuel(defs, forge.storage) > 0 else Places.fuel_store(world, defs, e, home)   # 0.58: the forge's charcoal, else any store at home
-			for st in (fs.storage.duplicate() if fs != null else []):
-				if defs.get_def("items", st.item).get("properties", {}).get("fuel", 0.0) > 0.0:
-					var got := Inventory.take(fs.storage, st.item, 1)
-					Inventory.give(e.inventory, st.item, got)
-					break
-		if _fuel(defs, e.inventory) == 0 or _do(world, defs, e, {"type": "feed_fire", "qty": 1, "fire": forge.id}) != "":
-			return
+		var own: Dictionary = Fire.own_feed(defs, forge, 1) if _fuel(defs, e.inventory) == 0 else {}
+		if own.is_empty() or _do(world, defs, e, own) != "":   # 1.3 (fuel_store): the forge's own firewood first, straight onto its fire
+			if _fuel(defs, e.inventory) == 0:
+				var fs = forge if forge.has("storage") and _fuel(defs, forge.storage) > 0 else Places.fuel_store(world, defs, e, home)   # 0.58: the forge's charcoal, else any store at home
+				for st in (fs.storage.duplicate() if fs != null else []):
+					if defs.get_def("items", st.item).get("properties", {}).get("fuel", 0.0) > 0.0:
+						var got := Inventory.take(fs.storage, st.item, 1)
+						Inventory.give(e.inventory, st.item, got)
+						break
+			if _fuel(defs, e.inventory) == 0 or _do(world, defs, e, {"type": "feed_fire", "qty": 1, "fire": forge.id}) != "":
+				return
 	if Work.check(world, defs, e, pid).why == "":
 		Fire.stoke(world, defs, forge, Work.labour_seconds(defs, e, pid, world))   # 0.91.1: the round's labour at full burn (banked after)
 		Work._complete(world, defs, e, pid, null)
@@ -1039,12 +1048,13 @@ static func _arm_hour(world, defs, e, home: Rect2i) -> void:
 	var store = Places.store(world, defs, e, home)
 	# 0.42 (systems/arms.gd): what they want next; one the home store holds is taken at once.
 	# 0.58: any store at home (the armoury's).
-	var want: Dictionary = Lazy.l("res://sim/systems/arms.gd").want(defs, e, Places.stock_from(world, defs, home, store) if store != null else [], Clock.season(world.time, defs.config.calendar))
+	var stock: Array = Places.stock_from(world, defs, home, store) if store != null else []
+	var want: Dictionary = Lazy.l("res://sim/systems/arms.gd").want(defs, e, stock, Clock.season(world.time, defs.config.calendar))
 	if want.is_empty():
 		return
 	if String(want.pid) == "":
 		if store != null:
-			Places.fetch_at(world, defs, home, String(want.item), 1, e.inventory, store, Inventory.BEST)
+			Places.fetch_at(world, defs, home, String(want.item), 1, e.inventory, store, Lazy.l("res://sim/systems/arms.gd").finest(stock, String(want.item)))   # 1.3: the finest at home, not the first store's
 		return
 	var pid := String(want.pid)   # 0.41: the nimble make a sling
 	if not defs.has("processes", pid):

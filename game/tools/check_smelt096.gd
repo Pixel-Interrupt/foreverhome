@@ -188,7 +188,10 @@ func wanted_only_with_a_forge_ore_and_a_use() -> String:
 		return "no ore: nothing (%s)" % _want(w4, b4.orrin)
 	# the fuel pressed, or the player's household: none
 	var people: Array = Priorities.members(w, "brackenford")
-	if not HomeCrafts.want(w, defs, b.home, people, Places.stock(w, defs, b.home), {"fuel": {"u": 0.9}}).is_empty():
+	# (1.3, charcoal_unattended: charcoal is no fuel, so a smelt from charcoal at hand isn't fuel into a
+	# craft; the wood burned into charcoal still is)
+	if String(HomeCrafts.want(w, defs, b.home, people, Places.stock(w, defs, b.home), {"fuel": {"u": 0.9}}).get("pid", "")) == "make_charcoal" \
+			or String(HomeCrafts.want(w2, defs, b2.home, Priorities.members(w2, "brackenford"), Places.stock(w2, defs, b2.home), {"fuel": {"u": 0.9}}).get("pid", "")) == "make_charcoal":
 		return "the fuel pressed: no fuel into a craft"
 	if String(HomeCrafts.want(w, defs, b.home, people + [w.pc_entity()], Places.stock(w, defs, b.home)).get("pid", "")) in ["smelt_iron", "make_charcoal"]:
 		return "never in the player's household"
@@ -384,12 +387,12 @@ func iron_hammers_and_hoes_are_forged() -> String:
 		if stone:
 			_give(w, b.store.storage, "stone_hoe", 1)
 			_give(w, b.store.storage, "stone_hammer", 1)
-		_give(w, b.store.storage, "iron", 16)   # (1.2: 8 ran out on a run where a trader bought 3 and a plan took 2, before the hammer)
+		_give(w, b.store.storage, "iron", 24)   # (1.3.2: 16 ran out before the hoe; 1.2: 8 ran out on a run where a trader bought 3 and a plan took 2, before the hammer)
 		_give(w, b.store.storage, "poles", 10)
 		w.pc_entity().pos = AWAY
 		Tiers.update(w, defs)
 		var t0 := w.time
-		for h in 8 * 24:
+		for h in 16 * 24:   # (1.3.2: a busy smith: eight were too few on some machines)
 			Sim.run(w, defs, Clock.HOUR)
 			_fed(w, b.folk)
 			if _count_home(w, b.home, "hoe", b.folk) > 0 and _count_home(w, b.home, "hammer", b.folk) > 0:
@@ -400,7 +403,7 @@ func iron_hammers_and_hoes_are_forged() -> String:
 				made[pid] = _made(w, pid, t0, "", "brackenford")
 		print("  %s: %s; iron left %d" % ["stone ones at home" if stone else "none at home", made, _count_home(w, b.home, "iron", b.folk)])
 		if _count_home(w, b.home, "hoe", b.folk) < 1 or _count_home(w, b.home, "hammer", b.folk) < 1:
-			return "%s: eight days away with iron and a smith, and no iron hoe and hammer (%s; tools want %s)" % ["stone ones" if stone else "none", made, Priorities.of(w, defs, b.orrin).get("tools")]
+			return "%s: sixteen days away with iron and a smith, and no iron hoe and hammer (%s; tools want %s)" % ["stone ones" if stone else "none", made, Priorities.of(w, defs, b.orrin).get("tools")]
 		var by_smith := 0
 		for pid in ["make_stone_hoe", "make_stone_hammer"]:
 			for ev in w.events:

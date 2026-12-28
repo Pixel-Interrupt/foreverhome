@@ -62,15 +62,15 @@ func _live(nodes: Array) -> Array:
 
 func _in_live_tree(c: Node) -> bool:
 	var p := c
-	while p != null and p != m.sheet._rows:
+	while p != null and p != m.sheet:   # (1.3, talk_sheet_redo: the pinned header and the foot are the sheet's too)
 		if p.is_queued_for_deletion():
 			return false
 		p = p.get_parent()
 	return p != null
 
 
-func _buttons() -> Array:
-	return _live(m.sheet._rows.find_children("*", "Button", true, false))
+func _buttons() -> Array:   # (1.3, talk_sheet_redo: and the rows under the list: Talk's Chat over the tabs)
+	return _live(m.sheet._rows.find_children("*", "Button", true, false) + m.sheet._foot.find_children("*", "Button", true, false))
 
 
 func _button(text_start: String) -> Button:
@@ -81,7 +81,7 @@ func _button(text_start: String) -> Button:
 
 
 func _labels() -> Array:   # (0.65: not the words drawn on a compact row's own button)
-	return _live(m.sheet._rows.find_children("*", "Label", true, false)).filter(func(l): return not _on_button(l))
+	return _live(m.sheet._rows.find_children("*", "Label", true, false) + m.sheet._pinned.find_children("*", "Label", true, false)).filter(func(l): return not _on_button(l))   # (1.3: and the pinned header)
 
 
 func _on_button(c: Node) -> bool:

@@ -37,13 +37,13 @@ def _defs(kind, name):
 def test_smithing_data():
     processes = _defs("processes", "smithing.json")
     # 0.54.2: either axe, the stone one slower (tools in tiers); 1.2: steel quicker than iron
-    assert processes["fell_timber"]["requires"] == {"terrain_tag": "forest", "tool_any": {"steel_axe": 0.85, "axe": 1.0, "stone_axe": 1.4}}
+    assert processes["fell_timber"]["requires"] == {"terrain_tag": "forest", "tool_any": {"steel_axe": 0.85, "axe": 1.0, "stone_axe": 1.4, "handaxe": 2.0}}
     for pid in ("smelt_iron", "forge_axe", "forge_knife", "forge_spear"):
         assert processes[pid]["requires"] == {"station": "forge", "taught": True}, pid
         assert processes[pid]["skill"] == "smithing", pid
     assert processes["quarry_stone"]["requires"]["terrain_tag"] == "rock"
     assert processes["mine_ore"]["requires"]["terrain_tag"] == "ore"
-    assert processes["make_charcoal"]["requires"] == {"station": "fire"}
+    assert processes["make_charcoal"]["requires"] == {"station": "fire", "also_station": "smelter"}   # 1.3: at a smelter too
     smithing = _defs("skills", "starter.json")["smithing"]
     assert smithing["taught_gated"] and smithing["teaching_hours_to_unlock"] == 24
     terrain = _defs("terrain", "slice.json")
@@ -56,7 +56,7 @@ def test_smithing_data():
     # 0.42 (arms): the axe is still the felling tool, and now a two-handed cleaving weapon too
     assert "tool" in items["axe"]["tags"] and "weapon" in items["axe"]["tags"]
     assert items["axe"]["weapon"]["damage"] == "d10" and "cleave" in items["axe"]["weapon"].get("traits", [])
-    assert items["charcoal"]["properties"]["fuel"] == 2
+    assert items["charcoal"]["properties"]["lamp_fuel"] == 2 and "fuel" not in items["charcoal"]["properties"]   # 1.3: only the standing lantern burns it
     forge = _defs("structures", "smithing.json")["forge"]
     assert forge["station_tags"] == ["forge", "fire"] and "burns" in forge
     assert {i["item"]: i["qty"] for i in forge["build"]["inputs"]} == {"stone": 20, "poles": 4}

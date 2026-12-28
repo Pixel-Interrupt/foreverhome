@@ -33,6 +33,7 @@ signal new_character_pressed
 
 const Palette := preload("res://view/palette.gd")
 const UI := preload("res://view/ui_theme.gd")
+const Words := preload("res://sim/core/words.gd")   # 1.3: a fold's count in words
 const DPad := preload("res://view/dpad.gd")
 const Pictures := preload("res://view/pictures.gd")   # 0.65: the need chips' pictures
 const Sound := preload("res://view/sound.gd")   # 0.98: the song playing (its credit, top left)
@@ -560,7 +561,7 @@ static func centre_icon_word(b: Button) -> void:
 	# 1.2 (wait_button_next; the phone showed Wait as a bare hourglass): one line, never wrapped. It
 	# took the button's wrapping (Wait's, from 0.9: "the text never moves the d-pad"), and a wrapping,
 	# clipped label in the face's box is given no height: the word was laid out one pixel tall. The
-	# words are short now (Wait, Pause, the work's verb); one too long ends in an ellipsis, and the
+	# words are short now (Wait, Tap to pause, the work's verb); one too long ends in an ellipsis, and the
 	# face is over the button, so nothing of it moves the pad.
 	word.autowrap_mode = TextServer.AUTOWRAP_OFF
 	word.clip_text = true
@@ -1081,7 +1082,12 @@ var history := []
 var game_time: Callable = Callable()
 
 
-func _remember(msg: String, colour: Color) -> void:
+## 1.3 (personal_news_first): set by main while it says what the player did or had happen to them
+## (their aims, body, magic, and household): such toasts are kept over the world's news in the stack
+## and listed first in Notifications ("About you").
+var about_me := false
+
+func _remember(msg: String, colour: Color, me := false) -> void:
 	var now := Time.get_ticks_msec()
 	if not history.is_empty():
 		var last: Dictionary = history[history.size() - 1]
@@ -1094,7 +1100,7 @@ func _remember(msg: String, colour: Color) -> void:
 			last.t = int(game_time.call()) if game_time.is_valid() else 0
 			_set_unread(unread + 1)
 			return
-	history.append({"text": msg, "colour": colour, "t": int(game_time.call()) if game_time.is_valid() else 0, "n": 1, "ms": now})
+	history.append({"text": msg, "colour": colour, "t": int(game_time.call()) if game_time.is_valid() else 0, "n": 1, "ms": now, "me": me})
 	while history.size() > HISTORY_MOST:
 		history.remove_at(0)
 	_set_unread(unread + 1)
@@ -1125,8 +1131,38 @@ func to_bell(msg: String, colour := Palette.MUTED) -> void:
 		_remember(msg, colour)
 
 
+## 1.3 (personal_news_first; a newcomer's playtest: "a dozen covenant notices from villages I've never
+## met, at 1 am", burying "You've done it"): other villages' doings of one kind on one game day are one
+## line under the bell. The first is its own words; from the second, `many` with the count in words
+## ("Ten villages chose their covenants"), its lines kept under it (`lines`), listed by a tap on it in
+## Notifications. No toast: the caller toasts what is about the player, home, or a neighbour.
+## Ties and cost: the bell's own history (memory only, not saved); one scan of the history a fold.
+func fold_to_bell(key: String, line: String, many: String, day: int, colour := Palette.MUTED) -> void:
+	if line == "":
+		return
+	for i in range(history.size() - 1, -1, -1):
+		var h: Dictionary = history[i]
+		if String(h.get("fold", "")) == key and int(h.get("day", -1)) == day:
+			(h.lines as Array).append(line)
+			h.text = many % Words.count_word((h.lines as Array).size())
+			h.t = int(game_time.call()) if game_time.is_valid() else 0
+			h.ms = Time.get_ticks_msec()
+			history.remove_at(i)   # (to the newest end: it has just grown)
+			history.append(h)
+			_set_unread(unread + 1)
+			return
+	history.append({"text": line, "colour": colour, "t": int(game_time.call()) if game_time.is_valid() else 0, "n": 1,
+			"ms": Time.get_ticks_msec(), "fold": key, "day": day, "lines": [line]})
+	while history.size() > HISTORY_MOST:
+		history.remove_at(0)
+	_set_unread(unread + 1)
+
+
 func clear_history() -> void:
 	history.clear()
+	# 1.3 (vision_fight_cleared; a newcomer's playtest: after waking, Notifications still offered "The last
+	# fight" from the dream's vision): the fight log is the other world's too
+	fight_lines.clear()
 	_set_unread(0)
 
 var _older: VBoxContainer
@@ -1155,13 +1191,64 @@ func mark_talk(on: bool) -> void:
 ##  - Palette.TEXT (the default) or MUTED: everything routine: toggles, "you start…", "stopped…",
 ##    a plain refusal ("Needs 2 stone."), instructions, news.
 ## tests/test_toast_colours074.py holds the literal ones to it.
+## 1.3.2 (toasts_wait_sheets; the designer: "as a general rule - hide toast notifications behind sheets unless
+## they're urgent", and "keep the answers to taps"): `news` is set by main while the frame speaks (not a
+## tap's own handler, nor an event a tap's command made), `urgent` while it says what can't wait. With a
+## sheet open, news that isn't urgent goes to `_behind`, and shows when the sheet closes, its time whole.
+var news := false
+var urgent := false
+var _behind: Array = []        # as `_stack`'s, + secs: said while a sheet was open, oldest first
+var _sheet_was_up := false
+
+func _sheet_up() -> bool:
+	return sheet != null and is_instance_valid(sheet) and sheet.visible
+
+
+## A sheet opened: what was up goes behind it, but for the urgent and what the same tap said. The sheet
+## closed: what waited comes up (the newest STACK_MOST; the bell has them all).
+func _mind_sheet() -> void:
+	var up := _sheet_up()
+	if up == _sheet_was_up:
+		return
+	_sheet_was_up = up
+	var now := Time.get_ticks_msec()
+	if up:
+		var stay := []
+		for t in _stack:
+			if bool(t.over) or Engine.get_process_frames() - int(t.frame) <= 2:
+				stay.append(t)
+			else:
+				t["secs"] = maxf(1.0, float(int(t.until) - now) / 1000.0)
+				_behind.append(t)
+		_stack = stay
+	else:
+		for t in _behind:
+			t.at = now
+			t.until = now + int(float(t.secs) * 1000)
+		_stack = _behind + _stack   # (older than what the closing tap said: its answer is the newest, and stays)
+		_behind = []
+		_trim_stack()
+	_show_stack()
+
+
 func toast(msg: String, colour := Palette.TEXT, seconds := 3.0, key := "") -> void:
 	var now := Time.get_ticks_msec()
 	if msg == "":
 		_stack.clear()
+		_behind.clear()
 		_show_stack()
 		return
-	_remember(msg, colour)
+	var me := about_me or key == "level"   # 1.3 (personal_news_first): a level is the player's own too
+	_remember(msg, colour, me)
+	if news and not urgent and _sheet_up():
+		for i in range(_behind.size() - 1, -1, -1):
+			var w: Dictionary = _behind[i]
+			if String(w.text) == msg or (key != "" and String(w.key) == key):
+				if String(w.text) != msg:
+					msg = String(w.text) + "\n" + msg
+				_behind.remove_at(i)
+		_behind.append({"text": msg, "colour": colour, "until": 0, "at": now, "key": key, "me": me, "secs": seconds, "over": false, "frame": 0})
+		return
 	for i in range(_stack.size() - 1, -1, -1):
 		var t: Dictionary = _stack[i]
 		if String(t.text) == msg or (key != "" and String(t.key) == key and now <= int(t.until)):
@@ -1169,10 +1256,30 @@ func toast(msg: String, colour := Palette.TEXT, seconds := 3.0, key := "") -> vo
 				msg = String(t.text) + "\n" + msg
 			seconds = maxf(seconds, float(int(t.until) - now) / 1000.0)
 			_stack.remove_at(i)
-	_stack.append({"text": msg, "colour": colour, "until": now + int(seconds * 1000), "at": now, "key": key})
-	while _stack.size() > STACK_MOST:
-		_stack.remove_at(0)
+	_stack.append({"text": msg, "colour": colour, "until": now + int(seconds * 1000), "at": now, "key": key, "me": me, "over": urgent, "frame": Engine.get_process_frames()})
+	_trim_stack()
 	_show_stack()
+
+
+## Takes down what was said under `key`, up or waiting (a petition's notice, once it is answered). The
+## bell keeps it.
+func forget(key: String) -> void:
+	var others := func(t): return String(t.get("key", "")) != key
+	_stack = _stack.filter(others)
+	_behind = _behind.filter(others)
+	_show_stack()
+
+
+func _trim_stack() -> void:
+	while _stack.size() > STACK_MOST:
+		# 1.3 (personal_news_first): the world's news makes way before the player's own
+		var drop := 0
+		if bool(_stack[0].get("me", false)):
+			for j in _stack.size() - 1:
+				if not bool(_stack[j].get("me", false)):
+					drop = j
+					break
+		_stack.remove_at(drop)
 
 
 ## What the panel shows: `_stack`'s newest in `_toast`, the rest over it.
@@ -1210,6 +1317,7 @@ func _show_stack() -> void:
 ## there"): takes down every toast up that was shown with `key` (a prompt whose moment has passed:
 ## placing a building, the 30 s "tap it again" left over the "planned" that followed it).
 func untoast(key: String) -> void:
+	_behind = _behind.filter(func(t): return String(t.get("key", "")) != key)
 	var n := _stack.size()
 	_stack = _stack.filter(func(t): return String(t.get("key", "")) != key)
 	if _stack.size() != n:
@@ -1230,6 +1338,14 @@ const FOLD_MS := 2000
 
 func toast_after(msg: String, colour := Palette.TEXT, seconds := 3.0) -> void:
 	var now := Time.get_ticks_msec()
+	if news and not urgent and _sheet_up():   # 1.3.2: behind the sheet, on the line it follows
+		if _behind.is_empty() or now - int(_behind[-1].at) > FOLD_MS or msg in String(_behind[-1].text):
+			toast(msg, colour, seconds)
+			return
+		_remember(msg, colour)
+		_behind[-1].text = String(_behind[-1].text) + "\n" + msg
+		_behind[-1].secs = maxf(float(_behind[-1].secs), seconds)
+		return
 	if _stack.is_empty() or now > _toast_until or now - _toast_at > FOLD_MS or msg in _toast.text:
 		toast(msg, colour, seconds)
 		return
@@ -1250,10 +1366,15 @@ const PROGRESS_GLIDE := 0.12   # seconds: how quickly the bar catches up with th
 ## seconds"): screens that fill the phone and are played (the lesson minigames, set by main). While
 ## one is up no toast is drawn over it: the toasts wait, their time held, and show when it closes.
 var covers: Array = []
+## 1.3.2 (toasts_wait_dream): set by main from a night's end to the opening of the help dream that is due:
+## what is toasted then waits with the rest, and shows when the dream is closed.
+var waiting := false
 var _held_at := -1   # ticks when the toasts were last held (-1: not held)
 
 
 func covered() -> bool:
+	if waiting:
+		return true
 	for c in covers:
 		if is_instance_valid(c) and c.visible:
 			return true
@@ -1302,6 +1423,7 @@ func _process(_delta: float) -> void:
 	_song_step()
 	if _progress.visible and _progress.value < _progress_goal:
 		_progress.value = minf(_progress_goal, _progress.value + maxf(0.002, (_progress_goal - _progress.value) * minf(1.0, _delta / PROGRESS_GLIDE)))
+	_mind_sheet()
 	var hold := covered()
 	_toast_panel.visible = not hold
 	if hold:
@@ -1379,7 +1501,12 @@ func _input(ev: InputEvent) -> void:
 		return
 	_eat_rect = r
 	_eat_until = Time.get_ticks_msec() + EAT_MS
+	if _sheet_up():   # 1.3.2 (first_tap_counts): a tap meant for the row under it is lost to it
+		print("TAP put a notification away over a sheet: \"%s\"" % String(_toast.text))
+	var waits := _behind   # (what waits behind the sheet hasn't been read yet)
+	_behind = []
 	toast("")
+	_behind = waits
 	get_viewport().set_input_as_handled()
 
 

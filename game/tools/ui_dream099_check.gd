@@ -212,10 +212,10 @@ func _run() -> void:
 	Dreaming.mark(d, "sleep")
 	m._refresh_hud()
 	await _frames(6)
-	check("1: the night passes", _title() == "The night passes", _title())
+	check("1: the night passes", _title() == Dreaming.passes_words(m.world, m.defs), _title())   # (1.3 dream_time_words: by the clock)
 	m.sheet._dim_tapped()
 	await _frames(2)
-	check("1: modal", _title() == "The night passes", _title())
+	check("1: modal", _title() == Dreaming.passes_words(m.world, m.defs), _title())   # (1.3 dream_time_words: by the clock)
 	await _shot("dream099_night1_over")
 
 	# --- 2. the apprenticeship, between the nights ---
@@ -314,7 +314,7 @@ func _run() -> void:
 	Dreaming.mark(h, "sleep")
 	m._refresh_hud()
 	await _frames(6)
-	check("3: the night passes", _title() == "The night passes", _title())
+	check("3: the night passes", _title() == Dreaming.passes_words(m.world, m.defs), _title())   # (1.3 dream_time_words: by the clock)
 	await _shot("dream099_night2_over")
 
 	# --- 4. the Vision ---

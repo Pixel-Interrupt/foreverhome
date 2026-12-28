@@ -259,7 +259,12 @@ static func take(world, defs, e, id: String) -> String:
 static func gives_words(defs, e, id: String, now := false, first_key := "") -> String:
 	var f := first_key if now else first(defs, e, id)
 	var lvl := "Magic %d and the art" % int(LEVEL) if is_art(id) else "%s %d" % [label(defs, id), int(LEVEL)]
-	return "%s. You can %s%s." % [lvl, "now " if now else "", use_words(defs, id, f)]
+	var price := ""
+	if f.begins_with("spell:") and defs.has("spells", f.get_slice(":", 1)):   # 1.3 (magic_price_shown): a spell's price, before it is chosen
+		var lw: String = Lazy.l("res://sim/systems/magic.gd").learn_words(defs, f.get_slice(":", 1))
+		if lw != "nothing lasting":
+			price = " Its price: %s." % lw
+	return "%s. You can %s%s.%s" % [lvl, "now " if now else "", use_words(defs, id, f), price]
 
 
 ## The first use the apprenticeship gave `e` ("" none, or not taken): from its event.

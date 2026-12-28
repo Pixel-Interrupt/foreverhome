@@ -6,7 +6,7 @@ extends SceneTree
 ##  - a building that would burn, with a torch carried: Set it alight, then a second sheet (Leave it
 ##    first, who is watching, the red Set it alight);
 ##  - a burned building's ruin offers Raise it again;
-##  - in someone else's village with a torch, Do offers Raze the village;
+##  - in someone else's village with a torch, Do offers no one-tap raze (1.3: a raiding band's order);
 ##  - the toasts for a fire are the danger colour.
 ##   xvfb-run -a godot --path game --rendering-driver opengl3 --resolution 411x888 --fixed-fps 60 --script res://tools/ui_fire077_check.gd -- --world-dir /abs/dir --no-new-world [--shots /abs/dir]
 ## Prints PASS/FAIL per step, then "ALL PASS" or "FAILED n".
@@ -250,8 +250,10 @@ func _run() -> void:
 	await _frames(20)
 	m._open_do()
 	await _frames(5)
-	check("do_offers_raze_the_village", _button("Raze the village") != null, "at %s, near %s, lives %s, torch %s, why %s" % [pc.pos, Burning.place_near(w, pc.pos),
-			Newcomer.lives_there(w, other), Burning.has_torch(w, defs, pc), Burning.raze_refusal(w, defs, pc, other)])
+	# 1.3 (band_raze): razing is a raiding band's order now (check_notes130 a_raiding_band_razes_on_order);
+	# alone with a torch, Do offers no one-tap raze: buildings are set alight one at a time
+	check("do_offers_no_raze_outside_a_raid", _button("Raze the village") == null, "at %s, near %s, lives %s, torch %s" % [pc.pos, Burning.place_near(w, pc.pos),
+			Newcomer.lives_there(w, other), Burning.has_torch(w, defs, pc)])
 	await _shot("do_raze")
 	m.sheet.close()
 	_end()

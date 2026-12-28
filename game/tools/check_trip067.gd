@@ -62,7 +62,7 @@ func _initialize() -> void:
 	var failed := 0
 	for name in ["a_trip_is_set_and_only_one", "a_band_left_on_another_map_doesnt_hide_the_new_one", "a_timid_villager_refuses_a_raid_a_bold_one_joins", "a_hunter_to_a_hunt_and_anyone_may_be_asked",
 			"a_volunteer_turns_up", "members_gather_to_the_leader", "a_stand_in_decides_by_nature_and_the_head_hears_of_it", "a_stand_in_decides_but_sets_nothing",
-			"alone_the_petition_reaches_the_head", "a_raid_ends_with_its_effects", "a_caravan_to_a_village", "a_caravan_beyond_the_gate", "a_caravan_alone_to_the_gate",
+			"alone_the_petition_reaches_the_head", "a_raid_ends_with_its_effects", "a_caravan_to_a_village", "a_caravan_alone_only_arrives", "a_caravan_beyond_the_gate", "a_caravan_alone_to_the_gate",
 			"a_hunt", "a_night_out_with_the_band", "a_patrol_against_a_band", "a_patrol_round_home", "the_band_out_of_the_bubble", "a_skip_settles_every_trip",
 			"a_save_mid_trip_goes_on_exactly", "the_newest_world_loads_and_goes_on", "the_words_for_it"]:
 		if not only.is_empty() and not name in only:
@@ -388,6 +388,16 @@ func a_volunteer_turns_up() -> String:
 	pc.ai.erase("offer")
 	pc.ai.erase("offer_quiet")   # (1.0.1: an offer that lapsed in the hours run just now holds the next back a while)
 	_place_at(w, pc.pos + Vector2i(4, 0), [keen])
+	# 1.3: a home plan short of materials (0.37) rightly outranks an offer (0.34). Before
+	# fire_whole_village his housemates were the ones supplying it; now they fetch wood and he is the
+	# first free. This scenario is about volunteering, so the home has no plan waiting.
+	var Priorities = load("res://sim/systems/priorities.gd")
+	var Building = load("res://sim/systems/building.gd")
+	var home: Rect2i = Places.area(w, "homestead")
+	w.plans = w.plans.filter(func(pl): return not Building.of_home(w, pl, home))
+	Priorities._cache.clear()
+	keen.action = null
+	keen.ai["next_think"] = 0
 	var ok := _run_min(w, 240, func(): return pc.ai.has("offer") and String(pc.ai.offer.get("what", "")) == "join", [keen])
 	if not ok:
 		return "the keen one should come and offer to join (offer: %s)" % [pc.ai.get("offer", {})]
@@ -694,6 +704,31 @@ func a_caravan_to_a_village() -> String:
 	print("  (the caravan: sold %s, bought %s)" % [dealt.data.get("sold", {}), dealt.data.get("bought", {})])
 	if String(_over(w).data.get("outcome", "")) != "traded":
 		return "the caravan ends traded"
+	return _problems(w)
+
+
+## 1.3.2 (the designer, walking into Nylvenn with nobody along: "sold nothing, bought nothing... goods traded. All I've
+## done is walked in"): a caravan of the player alone ends as they arrive, and nothing says it traded.
+func a_caravan_alone_only_arrives() -> String:
+	var w := _world()
+	var pc := w.pc_entity()
+	_go(w, {"type": "trip_set", "k": "trade", "to": "brackenford"})
+	if _go(w, {"type": "set_out"}) != "":
+		return "setting out alone should work"
+	var t := Trip.target_of(w, defs, pc, "trade", "brackenford")
+	var to := Vector2i(int(t.x), int(t.y))
+	var near: Vector2i = Places.free_beside(w, Rect2i(to + Vector2i(0, 10), Vector2i.ONE), to)
+	pc.pos = near if near.x >= 0 else to + Vector2i(0, 10)
+	if not _walk(w, to, 240, func(): return not _over(w).is_empty(), []):
+		return "the caravan should reach Brackenford"
+	if not _last(w, "caravan_dealt").is_empty():
+		return "nobody but the player went: nothing says the caravan traded"
+	var ev: Dictionary = _over(w)
+	if String(ev.data.get("outcome", "")) != "arrived":
+		return "alone, the caravan ends arrived, not %s" % ev.data.get("outcome", "")
+	var said: String = load("res://view/event_text.gd").sentence(ev, w, defs)
+	if "traded" in said or not "has reached Brackenford" in said:
+		return "the word of it: %s" % said
 	return _problems(w)
 
 

@@ -10,6 +10,23 @@ const CLOTH := Palette.ON_MAP
 const EDGE := Palette.OUTLINE
 
 
+## 1.3 (banner_polygon; "Invalid polygon data, triangulation failed" from home_banner on a new world):
+## a small shape far out on the map (the home banner's roof, under 3 px across, at x 8000) lost its
+## winding to float rounding as the engine triangulated it, and wasn't drawn. Each shape is drawn about
+## its first point (the canvas moved there and back), so its corners are small numbers. The callers
+## draw these on a canvas with no transform of its own.
+static func _poly(ci: CanvasItem, pts: PackedVector2Array, colour: Color) -> void:
+	if pts.is_empty():
+		return
+	var o := pts[0]
+	var local := PackedVector2Array()
+	for p in pts:
+		local.append(p - o)
+	ci.draw_set_transform(o)
+	ci.draw_colored_polygon(local, colour)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
 ## A pennant standing at `foot` (its pole's foot), `h` tall.
 static func pennant(ci: CanvasItem, foot: Vector2, h: float) -> void:
 	var top := foot - Vector2(0.0, h)
@@ -17,7 +34,7 @@ static func pennant(ci: CanvasItem, foot: Vector2, h: float) -> void:
 	ci.draw_line(foot + Vector2(0.0, 0.5), top - Vector2(0.0, 0.5), EDGE, w + 1.5)
 	ci.draw_line(foot, top, POLE, w)
 	var cloth := PackedVector2Array([top, top + Vector2(h * 0.72, h * 0.22), top + Vector2(0.0, h * 0.44)])
-	ci.draw_colored_polygon(cloth, CLOTH)
+	_poly(ci, cloth, CLOTH)
 	cloth.append(top)
 	ci.draw_polyline(cloth, EDGE, maxf(1.0, h * 0.08))
 
@@ -38,12 +55,12 @@ static func home_banner(ci: CanvasItem, door: Vector2, h: float) -> void:
 	var cw := h * 0.36
 	var cloth := PackedVector2Array([arm - Vector2(cw * 0.5, 0.0), arm + Vector2(cw * 0.5, 0.0),
 			arm + Vector2(cw * 0.5, h * 0.55), arm + Vector2(0.0, h * 0.4), arm + Vector2(-cw * 0.5, h * 0.55)])
-	ci.draw_colored_polygon(cloth, HOME_CLOTH)
+	_poly(ci, cloth, HOME_CLOTH)
 	cloth.append(cloth[0])
 	ci.draw_polyline(cloth, EDGE, maxf(1.0, h * 0.07))
 	var c := arm + Vector2(0.0, h * 0.2)   # a little roof on it: home
 	var r := cw * 0.22
-	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 1.3, 0.0), c + Vector2(0.0, -r), c + Vector2(r * 1.3, 0.0)]), CLOTH)
+	_poly(ci, PackedVector2Array([c + Vector2(-r * 1.3, 0.0), c + Vector2(0.0, -r), c + Vector2(r * 1.3, 0.0)]), CLOTH)
 	ci.draw_rect(Rect2(c + Vector2(-r * 0.8, 0.0), Vector2(r * 1.6, r * 0.9)), CLOTH)
 
 
@@ -71,7 +88,7 @@ static func arrow(ci: CanvasItem, tip: Vector2, dir: Vector2, l: float) -> void:
 	var back := tip - dir * l
 	var side := Vector2(-dir.y, dir.x) * l * 0.5
 	var tri := PackedVector2Array([tip, back + side, back - side])
-	ci.draw_colored_polygon(tri, CLOTH)
+	_poly(ci, tri, CLOTH)
 	tri.append(tip)
 	ci.draw_polyline(tri, EDGE, maxf(1.0, l * 0.14))
 	pennant(ci, back - dir * l * 0.35 + Vector2(0.0, l * 0.55), l * 1.2)
@@ -92,6 +109,6 @@ static func band_pennant(ci: CanvasItem, foot: Vector2, h: float, kind: String) 
 	ci.draw_line(foot + Vector2(0.0, 0.5), top - Vector2(0.0, 0.5), EDGE, w + 1.5)
 	ci.draw_line(foot, top, POLE, w)
 	var cloth := PackedVector2Array([top, top + Vector2(h * 0.8, 0.0), top + Vector2(h * 0.5, h * 0.2), top + Vector2(h * 0.8, h * 0.4), top + Vector2(0.0, h * 0.4)])
-	ci.draw_colored_polygon(cloth, band_colour(kind))
+	_poly(ci, cloth, band_colour(kind))
 	cloth.append(top)
 	ci.draw_polyline(cloth, EDGE, maxf(1.0, h * 0.08))

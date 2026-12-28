@@ -367,7 +367,8 @@ func _orders(w, defs, pc) -> void:
 	for b in box.find_children("*", "Button", true, false):
 		if b.has_meta("compact"):
 			order.append([String(b.text), not b.disabled])
-	check("open: all the orders in it", order.size() == Orders.ORDERS.size(), str(order))   # 0.84: seven (Take to the boats)
+	var shown_n: int = Orders.ORDERS.size() - (0 if Orders.raiding(m.world, m.world.pc_entity()) else 1)   # 1.3 (band_raze): burning is only a raiding band's order
+	check("open: all the orders in it", order.size() == shown_n, str(order))   # 0.84: seven (Take to the boats)
 	check("...the order in force first", not order.is_empty() and order[0][0] == "Follow me", str(order))
 	var first_cant := order.size()
 	for i in order.size():

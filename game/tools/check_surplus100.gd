@@ -608,6 +608,9 @@ func the_designers_world() -> String:
 	print("  (a live day and ten skipped, the households past enough: without, laid-by rounds %d, food at the end %.0f, %s, %d + %d ms; with, %d, %.0f, %s, %d + %d ms)" % [
 			res[0].dried, res[0].food, res[0].counts, res[0].live_ms, res[0].skip_ms, res[1].dried, res[1].food, res[1].counts, res[1].live_ms, res[1].skip_ms])
 	var used := int(res[1].counts.get("paid_lesson", 0)) + int(res[1].counts.get("surplus_trade", 0))
+	if past.is_empty():   # (1.3: a world with nobody past enough has no surplus to put to use: the rest above still holds)
+		print("  (nobody here has more than enough: nothing to put to use)")
+		return ""
 	if int(res[1].dried) >= int(res[0].dried) and used == 0:
 		return "the surplus should go to some use: less laid by, a lesson, or a trade"
 	if used == 0 and int(res[1].counts.get("planned", 0)) + int(res[1].counts.get("built", 0)) <= int(res[0].counts.get("planned", 0)) + int(res[0].counts.get("built", 0)):

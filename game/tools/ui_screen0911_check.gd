@@ -229,7 +229,7 @@ func _late(w, defs, pc) -> void:
 	who.conditions[0]["since"] = w.time - int(days * 1.1 * mult * Clock.DAY)   # past the plain window, inside a dose's
 	for item in ["berry_cordial", "egg_posset", "fever_draught"]:
 		Inventory.take(pc.inventory, item, 99)
-	m._open_talk(who)
+	m._open_talk(who, "about")   # (1.3, talk_sheet_redo: Treat is under What they need, on the About tab)
 	await _frames(6)
 	await _open_folds()
 	var b = _button("Treat %s" % who.name)
@@ -238,7 +238,7 @@ func _late(w, defs, pc) -> void:
 	m.sheet.close()
 	Inventory.add(pc.inventory, "berry_cordial", 1)
 	check("a cordial in the pack: in time again (Disease.treatable_by)", not Disease.treatable_by(w, defs, pc, who).is_empty(), str(who.conditions))
-	m._open_talk(who)
+	m._open_talk(who, "about")   # (1.3, talk_sheet_redo: Treat is under What they need, on the About tab)
 	await _frames(6)
 	await _open_folds()
 	b = _button("Treat %s" % who.name)
@@ -284,7 +284,7 @@ func _treat(w, defs, pc) -> void:
 		Disease.fall_ill(w, defs, who, "cough")
 	_beside(w, defs, pc, who)
 	await _frames(4)
-	m._open_talk(who)
+	m._open_talk(who, "about")   # (1.3, talk_sheet_redo: Treat is under What they need, on the About tab)
 	await _frames(6)
 	await _open_folds()
 	var b = _button("Treat %s" % who.name)

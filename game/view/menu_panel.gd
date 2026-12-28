@@ -43,6 +43,23 @@ const Pictures := preload("res://view/pictures.gd")   # 0.82: a picture on every
 var story_button: Button    # its text names the player character: see name_story()
 var _home_card_head: Label  # 0.51: the village card's heading names the player's village: see name_home()
 var lead_button: Button     # the group's name, shown only while the player is in one: see name_lead()
+var close_button: Button    # 1.3.2 (menu_close_low): across the foot of the screen
+var settings_back: Button   # 1.3.2: beside it, on the Settings page
+var version_label: Label    # 1.3 (version_on_settings): the build's version and kind, at the foot of Settings
+
+## 1.3 (version_on_settings; the designer: "put the APK version/release on the settings sheet "1.2.2
+## Public Release" "1.3 Playtesting" etc"): the version is the export's own (project.godot's
+## application/config/version, which test_config holds to export_presets.cfg's version/name), the
+## kind is the project setting `foreverhome/build/kind`: "Playtesting" as committed (the phone's
+## builds, the checks, the editor), "Public Release" where a public build is made
+## (scripts/build_apk.sh --public sets it for the APK; scripts/public_export.py writes it into the
+## exported project.godot, so a build from the public source says it too).
+const BUILD_KIND_SETTING := "foreverhome/build/kind"
+
+static func build_words() -> String:
+	var v := String(ProjectSettings.get_setting("application/config/version", ""))
+	var kind := String(ProjectSettings.get_setting(BUILD_KIND_SETTING, "Playtesting"))
+	return ("%s %s" % [v, kind]).strip_edges()
 var _world_info: Label
 var _data_info: Label
 var _status: Label
@@ -84,7 +101,6 @@ func build(insets: Vector2, debug: bool) -> void:
 	title.add_theme_constant_override("outline_size", 8)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-	top.add_child(UI.button("Close", func(): closed.emit()))   # 0.42.1: "Close" everywhere
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
@@ -102,13 +118,35 @@ func build(insets: Vector2, debug: bool) -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_theme_constant_override("margin_left", 12)
 	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", int(14 + insets.y))
+	margin.add_theme_constant_override("margin_top", 6)   # (1.3.2: 10 each before Close took a row at the foot: the menu fits a screen)
+	margin.add_theme_constant_override("margin_bottom", 6)
 	scroll.add_child(margin)
+	# 1.3.2 (menu_close_low; the designer: "move the main menu Close button down to the bottom and make it
+	# full length across the bottom of the screen so it's easy both left and right handed"): as a sheet's,
+	# under the list and out of its scrolling, on the Settings page too (it was at the banner's right)
+	var foot := MarginContainer.new()
+	foot.add_theme_constant_override("margin_left", 12)
+	foot.add_theme_constant_override("margin_right", 12)
+	foot.add_theme_constant_override("margin_top", 6)
+	foot.add_theme_constant_override("margin_bottom", int(8 + insets.y))
+	column.add_child(foot)
+	close_button = UI.button("Close", func(): closed.emit())   # 0.42.1: "Close" everywhere
+	# (the designer: "move it down next to Close": Settings' way back, the left half of the same row)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	foot.add_child(row)
+	settings_back = pic(UI.button("Back to the menu", func(): show_settings(false)), "intent_flee")
+	settings_back.visible = false
+	for b in [settings_back, close_button]:
+		b.custom_minimum_size = Vector2(0, 48)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = 1.0
+		b.clip_text = true
+		row.add_child(b)
 	var pages := VBoxContainer.new()   # 0.91: the menu, and the Settings page in its place when opened
 	margin.add_child(pages)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 10)
+	body.add_theme_constant_override("separation", 8)
 	pages.add_child(body)
 	_main_page = body
 
@@ -193,9 +231,6 @@ func build(insets: Vector2, debug: bool) -> void:
 	_settings_page = VBoxContainer.new()
 	_settings_page.add_theme_constant_override("separation", 10)
 	_settings_page.visible = false
-	var back := pic(UI.button("Back to the menu", func(): show_settings(false)), "intent_flee")
-	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_settings_page.add_child(back)
 	_settings_page.add_child(UI.panel("Settings", set_box))
 	pages.add_child(_settings_page)
 	visibility_changed.connect(func():
@@ -284,6 +319,10 @@ func build(insets: Vector2, debug: bool) -> void:
 	tg.visible = PerfLog.is_on()   # (only with the log on: the menu fits the screen without them)
 	pb.pressed.connect(func(): tg.visible = PerfLog.is_on())
 	how_box.add_child(tg)
+	version_label = UI.label(build_words(), 13, Palette.MUTED)   # 1.3 (version_on_settings)
+	version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	version_label.set_meta("version", true)
+	how_box.add_child(version_label)
 	# 0.42.1 (playtest: "I can see a scroll bar on the right but scrolling doesn't work"): as in
 	# the sheets (0.16), a button or a card swallowed the touch, so a drag never reached the
 	# scroller. Everything in the list passes it on; presses are ignored while it's dragged.
@@ -311,6 +350,7 @@ func show_settings(on: bool) -> void:
 	if _settings_page == null:
 		return
 	_settings_page.visible = on
+	settings_back.visible = on
 	_main_page.visible = not on
 	if _scroll != null:
 		_scroll.scroll_vertical = 0

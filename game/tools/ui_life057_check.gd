@@ -66,7 +66,7 @@ func _process(_delta: float) -> bool:
 			check("Do, Talk, Eat, Drink and Rest are hidden", not tools_shown, "")
 			check("Menu stays (0.80: an icon on the fight's row)", hud.fight_menu_button.is_visible_in_tree(), "no Menu shown")
 			check("Stance stays, on the fight's row (0.80: its sheet has Flee; no fight bar)", hud.fight_stance_button.is_visible_in_tree(), "")
-			check("the Fight toggle stays (it runs the fight's time: Fight/Pause)", hud.hold_button.is_visible_in_tree() and hud.hold_button.text in ["Fight", "Pause"], hud.hold_button.text)
+			check("the Fight toggle stays (it runs the fight's time: Fight/Pause)", hud.hold_button.is_visible_in_tree() and hud.hold_button.text in ["Fight", "Tap to pause"], hud.hold_button.text)
 			Combat.leave_combat(w, pc)
 			Combat.leave_combat(w, wolf)
 			w.entities.erase(wolf.id)

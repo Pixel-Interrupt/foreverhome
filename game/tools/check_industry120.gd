@@ -2,7 +2,7 @@ extends SceneTree
 ## 1.2 Industrial (docs/INDUSTRIAL_120_PLAN.md), the smiths' side:
 ##  - tools_wear: tools and weapons wear out, stone soonest, then iron, steel last (Tools.wear_out,
 ##    Tools.hammer_wear, Combat._weapon_wear); a household without its tool wants another.
-##  - steel: a smith of 20 makes steel from iron and charcoal; steel tools and weapons are one grade
+##  - steel: a smith of 30 (1.3 steel_level_30; 20 in 1.2) makes steel from iron and charcoal; steel tools and weapons are one grade
 ##    better than iron, and smiths keep and forge them.
 ##  - smelter: a stone smiths' building that smelts two blooms a round where a forge smelts one.
 ##  - ground_wreck: Do -> Dig the ground out: stone, now and then ore, and spoil that heals in
@@ -319,7 +319,7 @@ func steel_is_a_grade_past_iron() -> String:
 		if pid == "":
 			return "nothing forges %s" % pair[1]
 		var d: Dictionary = defs.get_def("processes", pid)
-		if String(d.requires.get("station", "")) != "forge" or float(d.requires.get("skill_level", 0.0)) < 20.0 or not d.inputs.any(func(i): return String(i.item) == "steel"):
+		if String(d.requires.get("station", "")) != "forge" or float(d.requires.get("skill_level", 0.0)) < 30.0 or not d.inputs.any(func(i): return String(i.item) == "steel"):
 			return "%s should be forged from steel by a master smith: %s" % [pid, d.requires]
 	for pair in [["axe", "steel_axe"], ["knife", "steel_knife"]]:
 		var wi: Dictionary = defs.get_def("items", pair[0]).weapon
@@ -334,40 +334,40 @@ func steel_is_a_grade_past_iron() -> String:
 		if fam.items.has("pickaxe") and String(fam.id) != "steel_pickaxe":
 			return "the pickaxes' best should be steel: %s" % fam.id
 	var ms: Dictionary = defs.get_def("processes", "make_steel")
-	if ms.is_empty() or String(ms.requires.get("station", "")) != "forge" or float(ms.requires.get("skill_level", 0.0)) != 20.0:
-		return "make_steel: a forge and smithing 20: %s" % [ms.get("requires", {})]
+	if ms.is_empty() or String(ms.requires.get("station", "")) != "forge" or float(ms.requires.get("skill_level", 0.0)) != 30.0:
+		return "make_steel: a forge and smithing 30: %s" % [ms.get("requires", {})]
 	var ins: Array = ms.inputs.map(func(i): return String(i.item))
 	if not "iron" in ins or not "charcoal" in ins:
 		return "steel is made from iron and charcoal: %s" % [ins]
 	return ""
 
 
-## Only a smith of 20 can make steel, villager and player alike (parity).
+## Only a smith of 30 can make steel, villager and player alike (parity).
 func only_a_master_smith_makes_steel() -> String:
 	var w := _world()
 	var home: Rect2i = Places.area(w, "brackenford")
 	var orrin = _who(w, "Orrin")
 	if orrin == null or Smithing.forge_at(w, defs, home) == null:
 		return "Brackenford should have Orrin and a forge"
-	orrin.skills["smithing"] = 12.0
+	orrin.skills["smithing"] = 25.0
 	if HomeCrafts.can(w, defs, orrin, "make_steel", home):
-		return "a smith of 12 could make steel"
-	orrin.skills["smithing"] = 20.0
+		return "a smith of 25 could make steel"
+	orrin.skills["smithing"] = 30.0
 	if not HomeCrafts.can(w, defs, orrin, "make_steel", home):
-		return "a smith of 20 couldn't make steel"
+		return "a smith of 30 couldn't make steel"
 	var pc = w.pc_entity()
 	var forge = Smithing.forge_at(w, defs, home)
 	pc.pos = Vector2i(int(forge.pos[0]) - 1, int(forge.pos[1]))
 	forge["fuel"] = 10.0
 	_stock(w, pc.inventory, "iron", 2)
 	_stock(w, pc.inventory, "charcoal", 2)
-	pc.skills["smithing"] = 12.0
-	var why12 := String(Work.check(w, defs, pc, "make_steel").why)
-	pc.skills["smithing"] = 20.0
-	var why20 := String(Work.check(w, defs, pc, "make_steel").why)
-	if why12 == "" or why20 != "":
-		return "the player at the forge: at 12 \"%s\", at 20 \"%s\"" % [why12, why20]
-	print("   at 12: \"%s\"" % why12)
+	pc.skills["smithing"] = 25.0
+	var why25 := String(Work.check(w, defs, pc, "make_steel").why)
+	pc.skills["smithing"] = 30.0
+	var why30 := String(Work.check(w, defs, pc, "make_steel").why)
+	if why25 == "" or why30 != "":
+		return "the player at the forge: at 25 \"%s\", at 30 \"%s\"" % [why25, why30]
+	print("   at 25: \"%s\"" % why25)
 	Work._complete(w, defs, pc, "make_steel", null)
 	if Inventory.count(pc.inventory, "steel") != 1:
 		return "the player's round made no steel"
@@ -381,7 +381,7 @@ func a_master_smiths_village_makes_steel_tools() -> String:
 	var home: Rect2i = Places.area(w, "brackenford")
 	var folk: Array = Places.members(w, "brackenford")
 	var orrin = _who(w, "Orrin")
-	orrin.skills["smithing"] = 22.0
+	orrin.skills["smithing"] = 32.0   # (1.3, steel_level_30: past steel's smithing 30)
 	orrin.skills["construction"] = maxf(float(orrin.skills.get("construction", 0.0)), 6.0)
 	for it in ["iron", "iron_ore", "charcoal", "steel"]:
 		_clear(w, home, it, folk)
@@ -601,8 +601,8 @@ func the_player_digs_the_ground_out() -> String:
 		return "the land wasn't strained by the digging"
 	if Spoil.tiles(w).size() != 1:
 		return "the spoil wasn't kept: %s" % [Spoil.tiles(w)]
-	if Building.placement_problem(w, defs, "hut", at) == "" or not "dug-out" in Building.placement_problem(w, defs, "standing_torch", at):
-		return "something can be built on spoil: %s" % Building.placement_problem(w, defs, "standing_torch", at)
+	if not "dug-out" in Building.placement_problem(w, defs, "hut", at):   # 1.3 (pit_allows): a building never; a torch may (check_pits130)
+		return "a hut can be built on spoil: %s" % Building.placement_problem(w, defs, "hut", at)
 	for pid in defs.ids("processes"):
 		var tag := String(defs.get_def("processes", pid).get("requires", {}).get("terrain_tag", ""))
 		if tag != "" and w.map.has_tag(at, tag):
@@ -846,13 +846,13 @@ func _empty_food(w: World, pid: String) -> void:
 				st.storage.erase(sk)
 
 
-## The smith of a village made a master: smithing 20, steel's recipes and the forge's.
+## The smith of a village made a master: smithing 30, steel's recipes and the forge's.
 func _master(w: World, pid: String):
 	var best = null
 	for o in Places.members(w, pid):
 		if best == null or float(o.skills.get("smithing", 0.0)) > float(best.skills.get("smithing", 0.0)):
 			best = o
-	best.skills["smithing"] = 20.0
+	best.skills["smithing"] = 30.0
 	return best
 
 

@@ -40,7 +40,7 @@ func _initialize() -> void:
 	var failed := 0
 	for name in ["the_data", "both_kinds_are_laid", "they_are_quicker_underfoot", "the_route_grid_is_patched_in_place",
 			"a_building_stands_on_a_path_and_a_path_runs_under_one", "taking_either_down_leaves_the_other",
-			"a_path_laid_as_you_walk", "a_desire_line_forms_and_fades", "laid_paths_never_fade",
+			"an_old_road_is_taken_up", "a_path_laid_as_you_walk", "a_desire_line_forms_and_fades", "laid_paths_never_fade",
 			"villagers_lay_paths_as_a_chore", "villagers_away_lay_them_too",
 			"villagers_pave_the_way_to_stone_buildings", "outlying_buildings_are_joined", "saved_and_loaded", "the_autosave_has_them",
 			"old_worlds_load_clean", "footfall_is_cheap", "settled_villages_lay_a_bit_more"]:
@@ -347,6 +347,30 @@ func taking_either_down_leaves_the_other() -> String:
 	pc.pos = run[2]
 	if Commands.apply(w, defs, {"type": "take_up_path"}).find("grass") < 0:
 		return "a trodden path is not taken up"
+	return _problems(w)
+
+
+## 1.3.2 (old_road): bare road of the land's own is taken up like a laid path, for nothing back; under a
+## laid path it is the path that comes up first. It stays grass on a reload.
+func an_old_road_is_taken_up() -> String:
+	var w := _world()
+	var pc := w.pc_entity()
+	var run := _grass_run(w, 3)
+	w.map.set_terrain(run[1], "path")
+	Paths.set_kind(w, defs, run[1], "stone_path")
+	pc.pos = run[1]
+	var why := Commands.apply(w, defs, {"type": "take_up_path"})
+	if why != "" or w.map.terrain_at(run[1]) != "path":
+		return "the stone over the road not taken up first: %s, %s" % [why, w.map.terrain_at(run[1])]
+	why = Commands.apply(w, defs, {"type": "take_up_path"})
+	if why != "" or w.map.terrain_at(run[1]) != "grass":
+		return "the bare road not taken up: %s, %s" % [why, w.map.terrain_at(run[1])]
+	if Commands.apply(w, defs, {"type": "take_up_path"}) == "":
+		return "grass taken up as a path"
+	w.map.set_terrain(run[1], "path")
+	load("res://sim/systems/work.gd").reapply_worked(w, defs)
+	if w.map.terrain_at(run[1]) != "grass":
+		return "the road is back on a reload"
 	return _problems(w)
 
 

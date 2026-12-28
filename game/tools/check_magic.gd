@@ -124,6 +124,7 @@ func _form(w: World) -> String:
 	for e in d.get("entities", []):   # (0.94's ring stamp comes with a full load, Store.load_world: a world read from a file alone hasn't had it)
 		if e is Dictionary and e.get("ai", {}) is Dictionary:
 			e.get("ai", {}).erase("ring094")
+			e.get("ai", {}).erase("age_skills130")   # (1.3: the skills' retrofit is a full load's too, and stamps the world)
 	return Codec.to_json(d)
 
 
@@ -693,8 +694,9 @@ func experiments_say_why_not_and_the_odds() -> String:
 	if Magic.experiment_percent(defs, pc) != 60:
 		return "the odds are capped at 60%% (got %d)" % Magic.experiment_percent(defs, pc)
 	var words := Magic.experiment_words(defs, pc, "ward")
-	if not words.contains("60%") or not words.contains("rest runs down ×1.15 faster, for good") or not words.contains("Win or lose"):
-		return "the Do sheet's words should state the odds and the price plainly: '%s'" % words
+	# 1.3 (magic_price_shown): the price in plain words, both outcomes; the odds are on the row's chip
+	if not words.contains("If it works, you tire faster, for good") or not words.contains("If it fails, you tire faster, for a season"):
+		return "the Do sheet's words should state the price plainly, both ways: '%s'" % words
 	pc.combat = {"next": w.time}
 	if not Magic.experiment_refusal(w, defs, pc, "ward").contains("fight"):
 		return "not in a fight"
@@ -822,7 +824,7 @@ func an_open_experiment_leans_on_what_you_lack() -> String:
 	var lean := Magic.experiment_lean(defs, pc)
 	if String(lean.get("need", "")) != "rest" or float(lean.share) < 0.8:
 		return "worn out, the leaning should be rest, strongly: %s" % [lean]
-	if not Magic.experiment_open_words(defs, pc).contains("draws on rest ("):
+	if not Magic.experiment_open_words(defs, pc).contains("draws on rest:"):   # (1.3: no share in brackets)
 		return "the button should say where the thoughts lean: %s" % Magic.experiment_open_words(defs, pc)
 	var rest_spells := 0
 	for i in 200:

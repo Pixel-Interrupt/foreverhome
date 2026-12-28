@@ -3,6 +3,7 @@ extends RefCounted
 
 const Places := preload("res://sim/systems/places.gd")
 const Sight := preload("res://sim/systems/sight.gd")
+const Words := preload("res://sim/core/words.gd")
 
 const KIND_WORDS := {"sick": "sick", "hurt": "hurt", "wounded": "badly wounded", "hungry": "going hungry",
 		"thirsty": "thirsty", "cold": "freezing", "break": "not themselves", "risk": "at risk",
@@ -139,7 +140,7 @@ static func morning(world, defs, reader, groups: Array) -> String:
 	var here: bool = reader != null and at == Places.home_id(world, reader)
 	var name: String = "Home" if here and int(first.get("who", -1)) < 0 else who(world, first)
 	var lead := "%s (%s%s)" % [name, _short(defs, first), "" if here or int(first.get("who", -1)) < 0 else ", " + place(world, at)]
-	return "Could use a hand: %s%s. Talk → Need you." % [lead, (" and %d more" % (n - 1)) if n > 1 else ""]
+	return "Could use a hand: %s. Talk → Need you." % Words.and_more([lead], n - 1)   # 1.3 (and_more_oxford): the one joiner
 
 
 static func _short(defs, c: Dictionary) -> String:

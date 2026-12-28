@@ -2,7 +2,7 @@ extends SceneTree
 ## 0.99 social, on the real screen:
 ##  1. (chat_wears) the Talk sheet's chat row says how much a further chat counts today ("(counts
 ##     half)", "(counts a quarter)"); the third chat toasts "X is getting a bit tired of talking to
-##     you."; after it the row is under "Can't ask now" with those words;
+##     you."; after it Chat is greyed in its place over the tabs, with those words (1.3, talk_sheet_redo);
 ##  2. (befriend_odds) "Ask to be friends" shows the chance the ask rolls, once they think 30 of you;
 ##  3. (chores_regard) at another household's store the pack sheet says what you store is kept for
 ##     you, a tap on Theirs turns it, and water stored then is a hand lent (its toast);
@@ -148,7 +148,12 @@ func _run() -> void:
 		m._open_talk(hale)
 		await _frames(6)
 		t = _sheet_all()
-		check("1: then chatting is under Can't ask now, with why", t.contains("Can't ask now") and t.contains("%s is getting a bit tired of talking to you." % hale.name) and t.find("[Chat for a while]") > t.find("[Can't ask now"), t.substr(t.find("| Ask |"), 1500))
+		# 1.3 (talk_sheet_redo): Chat stays over the tabs, greyed in its place with why (never folded away)
+		var chat_b: Button = null
+		for b in m.sheet._foot.find_children("*", "Button", true, false):
+			if b.has_meta("talk_chat") and not b.is_queued_for_deletion():
+				chat_b = b
+		check("1: then Chat is greyed over the tabs, with why", chat_b != null and chat_b.disabled and t.contains("%s is getting a bit tired of talking to you" % hale.name), t.left(1500))
 		m.sheet.close()
 	# 2. the befriend chance
 	check("2: someone of another village", orrin != null, "")

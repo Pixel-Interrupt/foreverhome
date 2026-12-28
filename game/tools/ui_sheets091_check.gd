@@ -2,7 +2,7 @@ extends SceneTree
 ## 0.91 (the designer's UI notes) on the real screen, at the phone's portrait size:
 ##  - the Character sheet says "Worships: <god>" and has "Your family", which opens the player's family;
 ##  - an NPC's Talk sheet: unwell, what's wrong is said near the top ("Unwell: a cough ..."); "Worships";
-##    an "About" heading; it fills the screen up to the top bar however little it says;
+##    an "About" heading; it fills the screen (1.3.1; 1.3.0 left a slice of map showing);
 ##  - "wanting" says what is wanted ("a bed of your own");
 ##  - leading a band out: the Band status button shows under the menu; its sheet lists the orders and
 ##    each of the band with what they're doing; the band's order lit in the orders row;
@@ -134,7 +134,7 @@ func _run() -> void:
 		if god != "":
 			who.ai[Gods.KEY] = {"g": god, "f": 0}
 		Social.shift(w, who.id, pc.id, 40.0 - Social.opinion(w, who.id, pc.id))
-		m._open_talk(who)
+		m._open_talk(who, "about")   # (1.3, talk_sheet_redo: the unwell line in the header, over the About tab)
 		await _frames(12)
 		t = _sheet_text()
 		var at_unwell := t.find("Unwell: a cough")
@@ -146,7 +146,9 @@ func _run() -> void:
 		var top_bar: Control = m.sheet.top_bar
 		var sheet_top: float = m.sheet._panel.get_global_rect().position.y
 		var bar_end: float = top_bar.get_global_rect().end.y if top_bar != null else 0.0
-		check("talk_fills_the_screen", sheet_top <= bar_end + 40.0, "sheet top %.0f, top bar ends %.0f" % [sheet_top, bar_end])
+		# 1.3.1 (talk_full; the designer: "very scrolly, make it full screen"): the whole screen again, up to
+		# the top bar (1.3.0 left a slice of the map showing)
+		check("talk_fills_the_screen", sheet_top >= bar_end - 0.5 and sheet_top <= bar_end + 40.0, "sheet top %.0f, top bar ends %.0f" % [sheet_top, bar_end])
 		await _shot("talk_unwell")
 		m.sheet.close()
 		await _frames(4)
@@ -164,8 +166,15 @@ func _run() -> void:
 			break
 	if mate != null:
 		Social.shift(w, mate.id, pc.id, 80.0 - Social.opinion(w, mate.id, pc.id))
-		var why := Commands.apply(w, defs, {"type": "trip_set", "k": "forage", "to": "woods"})
-		check("a_foraging_band_set", why == "", why)
+		# (1.3: a made world may have no woods to forage within a band's reach: the first place it does offer)
+		var trip := {"type": "trip_set", "k": "forage", "to": "woods"}
+		for k in ["forage", "hunt", "trade", "raid"]:
+			var to_go: Array = Trip.targets(w, defs, pc, k)
+			if not to_go.is_empty():
+				trip = {"type": "trip_set", "k": k, "to": String(to_go[0].to)}
+				break
+		var why := Commands.apply(w, defs, trip)
+		check("a_foraging_band_set", why == "", "%s %s" % [trip, why])
 		mate.pos = pc.pos + Vector2i(1, 0)
 		Commands.apply(w, defs, {"type": "ask_join", "of": mate.id})
 		mate.pos = pc.pos + Vector2i(1, 0)

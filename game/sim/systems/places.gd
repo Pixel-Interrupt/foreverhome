@@ -486,6 +486,10 @@ static func _keeps_ix(defs) -> void:
 			_armoury[String(t)] = true
 		if "weapon" in words:
 			_also[String(t)] = tool_arms
+		if burns_firewood(defs, String(t)) and (not words.is_empty() or not defs.get_def("structures", t).get("storage", NONE).get("only_tags", []).is_empty()):
+			var also: Dictionary = _also.get(String(t), NONE).duplicate()   # 1.3 (fuel_store): a store kept for some things whose building burns firewood takes it too, by hand
+			also[FIRE_STORE_FUEL] = true
+			_also[String(t)] = also
 		for w in words:
 			if by_word.has(String(w)):
 				for i in by_word[String(w)]:
@@ -495,6 +499,32 @@ static func _keeps_ix(defs) -> void:
 					if String(w) in defs.get_def("items", id).get("tags", []):
 						got[String(id)] = true
 		_keeps[String(t)] = got
+
+
+## 1.3 (fuel_store; the designer: "Allow firewood to be stored in buildings that consume firewood, like
+## the forge and the smelter, and allow adding firewood to the building fire from that store"): a store
+## kept for some things only (`keeps` or `only_tags`: the forge's iron and ore, the smelter's, the
+## infirmary's remedies) on a building whose own fire burns firewood also takes FIRE_STORE_FUEL, as an
+## armoury takes a knife (`_also`): stored there by hand it stays, put away never sends it there (the
+## hearths keep theirs), and the fire is fed from it as a hut's hearth is from its woodpile
+## (Fire.store_for: the fire's own building first; Fire.own_feed for a smith). A store that takes
+## anything (a hut's) takes it already.
+## Ties and cost: needs (warmth, the work a fire serves), the household's stores; worked out once with
+## the definitions (`_keeps_ix`), nothing a minute.
+const FIRE_STORE_FUEL := "firewood"
+
+
+## Whether a kind of building's fire burns firewood (it burns, not on magic, and takes any fuel or
+## that one).
+static func burns_firewood(defs, type: String) -> bool:
+	var b: Dictionary = defs.get_def("structures", type).get("burns", NONE)
+	return not b.is_empty() and not bool(b.get("magic", false)) and String(b.get("fuel", FIRE_STORE_FUEL)) == FIRE_STORE_FUEL
+
+
+## Whether `s` is a store kept for some things that takes firewood for its own fire.
+static func keeps_fuel_for_fire(defs, s: Dictionary) -> bool:
+	_keeps_ix(defs)
+	return _also.get(String(s.type), NONE).has(FIRE_STORE_FUEL)
 
 
 ## 0.58: the items a kind of store keeps first, {item: true} ({} for one that keeps no craft's).
@@ -1422,13 +1452,30 @@ static func lamp_fuel(defs, s: Dictionary) -> String:
 
 ## 0.77: whether lamp `s` burns item `id`.
 static func lamp_takes(defs, s: Dictionary, id: String) -> bool:
-	var only := lamp_fuel(defs, s)
-	return float(defs.get_def("items", id).get("properties", NONE).get("fuel", 0.0)) > 0.0 and (only == "" or only == id)
+	return fuel_per(defs, id, lamp_fuel(defs, s)) > 0.0
+
+
+## 1.3 (charcoal_unattended; the designer: "Firewood is fuel, charcoal is for smelting (and charcoal
+## drafts etc)", lanterns keep burning charcoal): the hours of fuel one `id` gives a burner whose one
+## fuel is `only` ("" for a fire that takes any). An item's `fuel` (firewood) burns in any fire; its
+## `lamp_fuel` (charcoal) only in a lamp that names it as its one fuel (a standing lantern). 0 when
+## it doesn't burn there. Every fire's feeding asks this, so charcoal goes on no hearth, campfire,
+## forge, or smelter fire, and the stores' fuel (Priorities, the woodpile) is firewood alone.
+static func fuel_per(defs, id: String, only := "") -> float:
+	if only != "" and id != only:
+		return 0.0
+	var p: Dictionary = defs.get_def("items", id).get("properties", NONE)
+	if only == "":
+		return float(p.get("fuel", 0.0))
+	return float(p.get("fuel", p.get("lamp_fuel", 0.0)))
 
 
 ## 0.77: a store at home holding something lamp `s` burns, the bed's first; else null.
+## 1.3 (charcoal_unattended): every store of home, not only those with firewood (fuel_stores): a
+## lantern's charcoal is no fire's fuel now.
 static func lamp_store(world, defs, e, home: Rect2i, s: Dictionary):
-	for st_s in fuel_stores(world, defs, e, home):
+	var first = store(world, defs, e, home) if e != null else null
+	for st_s in ([first] if first != null else []) + _store_list(world, defs, home):
 		for st in st_s.storage:
 			if lamp_takes(defs, s, String(st.item)):
 				return st_s
@@ -1451,7 +1498,7 @@ static func to_dawn(world, defs) -> Array:
 ## The hours a lamp burns on one firewood.
 static func lamp_log_hours(defs, s: Dictionary) -> float:
 	var only := lamp_fuel(defs, s)   # (0.77: a lantern's charcoal)
-	return float(defs.get_def("items", only if only != "" else "firewood").properties.fuel) / maxf(0.0001, float(defs.get_def("structures", s.type).burns.fuel_per_hour))
+	return fuel_per(defs, only if only != "" else "firewood", only) / maxf(0.0001, float(defs.get_def("structures", s.type).burns.fuel_per_hour))
 
 
 ## Whether lamp `s` wants its night's log: it would not last `dawn` hours more, and it has not
@@ -1652,14 +1699,88 @@ static func _dwellings(world, defs, area: Rect2i) -> Array:
 const HOMELESS_REACH := 40.0
 const ROOF_FIRST := 1000.0
 
-static func warm_spot(world, defs, e, home: Rect2i, roof_first := false) -> Vector2i:
-	if e.bed != null:
-		var own = world.structure_at(e.bed)
+
+## 1.3 (beds_crowded; playtest: "Everyone's jammed into one house and Ottrek is sleeping on the
+## ground, despite us having heaps of beds free in other houses"): someone at home whose own hearth
+## is out sleeps in their own bed while its roof and what they wear keep them comfortable (a stone
+## house is warmer than the ground beside a lit forge); only when it can't do they go to a free bed
+## in a lit dwelling at home that is warmer, nearest first, one to a bed (nobody else lying or
+## standing in it). Never the ground by another fire while they have a roof. The rule is everyone's.
+## Ties and cost: the air, the pack's insulation memo, and the home's kept dwellings: no walk of
+## the world's structures (the old way walked them all whenever a hearth was out).
+static func _cold_bed_spot(world, defs, e, home: Rect2i, own) -> Vector2i:
+	var Needs = Lazy.l("res://sim/systems/needs.gd")
+	var od: Dictionary = defs.get_def("structures", own.type)
+	var roof: float = float(od.get("properties", NONE).get("insulation", 0.0))
+	var c := _comfortable_c(defs)
+	var felt: float = Lazy.l("res://sim/systems/weather.gd").air_temp(world, defs, world.time) + _comfort_per * (Needs.carried_property(defs, e, "insulation") + roof)
+	if felt >= c:
+		return e.bed
+	var taken: Dictionary = roster(world).taken
+	var lying := {}   # tiles someone else of home stands or lies on
+	for o in members(world, home_id(world, e)):
+		if o != e and o.pos != null:
+			lying[o.pos] = true
+	var best: Vector2i = e.bed
+	var best_d := INF
+	for dw in _dwellings(world, defs, home):
+		var s: Dictionary = dw[0]
+		if is_same(s, own) or float(s.get("fuel", 0.0)) <= 0.0:
+			continue
+		var d: Dictionary = defs.get_def("structures", s.type)
+		if not d.has("burns") or float(d.get("properties", NONE).get("insulation", 0.0)) + float(d.burns.get("warmth_c", 0.0)) <= roof:
+			continue
+		var free: int = int(_room(taken, dw)[0])
+		var fp: Array = dw[2]
+		var tiles := []
+		for dy in fp[1]:
+			for dx in fp[0]:
+				var p := Vector2i(s.pos[0] + dx, s.pos[1] + dy)
+				if taken.has(p):
+					continue
+				if lying.has(p):
+					free -= 1
+				else:
+					tiles.append(p)
+		if free <= 0:
+			continue
+		for p in tiles:
+			var dist: float = (p - e.bed).length()
+			if dist < best_d:
+				best = p
+				best_d = dist
+	return best
+
+
+## The air at which nobody loses warmth (the exposure need's `comfortable_c`), read once, with its
+## degrees a point of insulation is worth (`degrees_per_insulation`, in `_comfort_per`).
+static var _comfort_defs = null
+static var _comfort_c := 16.0
+static var _comfort_per := 1.0
+
+static func _comfortable_c(defs) -> float:
+	if not is_same(_comfort_defs, defs):
+		_comfort_defs = defs
+		_comfort_c = 16.0
+		_comfort_per = 1.0
+		for id in defs.ids("needs"):
+			var nd: Dictionary = defs.get_def("needs", id)
+			if String(nd.get("change", NONE).get("driver", "")) == "exposure":
+				_comfort_c = float(nd.change.get("comfortable_c", 16.0))
+				_comfort_per = float(nd.change.get("degrees_per_insulation", 1.0))
+	return _comfort_c
+
+static func warm_spot(world, defs, e, home: Rect2i, roof_first := false, no_bed := false) -> Vector2i:
+	var bed = null if no_bed else e.bed   # (1.3: `no_bed`, as for someone with no home: AI.away_spot)
+	if bed != null:
+		var own = world.structure_at(bed)
 		if own == null or not defs.get_def("structures", own.type).has("burns") or own.get("fuel", 0.0) > 0.0:
-			return e.bed
+			return bed
+		if home.size != Vector2i.ZERO and home.has_point(bed):
+			return _cold_bed_spot(world, defs, e, home, own)
 	var best := Vector2i(-1, -1)
 	var best_d := 1e9
-	var from: Vector2i = e.bed if e.bed != null else e.pos
+	var from: Vector2i = bed if bed != null else e.pos
 	for s in world.structures:
 		var d: Dictionary = defs.get_def("structures", s.type)
 		if not d.has("burns") or s.get("fuel", 0.0) <= 0.0:
@@ -1691,4 +1812,4 @@ static func warm_spot(world, defs, e, home: Rect2i, roof_first := false) -> Vect
 				best_d = (p - from).length() + extra
 	if best.x >= 0:
 		return best
-	return e.bed if e.bed != null else e.pos
+	return bed if bed != null else e.pos

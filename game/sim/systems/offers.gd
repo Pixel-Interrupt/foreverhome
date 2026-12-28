@@ -59,7 +59,7 @@ static func candidates(world, defs, e) -> Array:
 	var ease: float = Lazy.l("res://sim/systems/aims.gd").offer_ease(world)   # 0.76: the universe conspires: help offered more readily
 	if Social.opinion(world, e.id, pc.id) < OPINION_AT_LEAST - ease or e.ai.has("commit"):
 		return []
-	if player_busy(world, pc):
+	if player_busy(world, pc) or bringer(world, e) != null:
 		return []
 	var options := []
 	var join: Dictionary = Lazy.l("res://sim/systems/trip.gd").volunteer_offer(world, defs, e)   # 0.67: keen to come with the player's band
@@ -219,6 +219,16 @@ static func player_busy(world, pc) -> bool:
 ## 1.0.1: an offer answered or lapsed: the next waits QUIET.
 static func _quiet(world, pc) -> void:
 	pc.ai["offer_quiet"] = world.time + QUIET
+
+
+## 1.3.2 (playtest: "everyone's in a pile": five came at once, each to ask a hand with the one granary):
+## whoever else near is already bringing the player an offer. One at a time: the others get on with
+## their day, as someone would who sees a neighbour already at the door.
+static func bringer(world, e):
+	for o in world.living_people():
+		if o != e and o.id != world.pc and o.tier == 1 and String(o.ai.get("goal", "")) == "offer":
+			return o
+	return null
 
 
 static func candidate(world, defs, e) -> Dictionary:

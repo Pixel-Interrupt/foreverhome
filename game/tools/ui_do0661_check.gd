@@ -3,7 +3,7 @@ extends SceneTree
 ## Otherwise it defaults to a blank sheet. Default to Craft if there's nothing in Here."), on the
 ## real screen, headless:
 ##  - standing where Here has nothing (an empty pack, open ground), Do opens on Craft and its tabs
-##    have no Here; Do still keeps Here as the tab to come back to;
+##    have no Here to open (1.3: its slot is kept, greyed); Do still keeps Here as the tab to come back to;
 ##  - where Here has rows, Do opens on Here and the tab is there, from every other tab too;
 ##  - working out whether Here has anything leaves the sheet showing exactly what it showed.
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/ui_do0661_check.gd -- --world-dir /abs/dir
@@ -75,7 +75,9 @@ func _button(start: String) -> Button:
 
 
 func _tabs() -> Array:
-	return _buttons().filter(func(b): return b.toggle_mode).map(func(b): return [String(b.text), b.button_pressed])
+	# 1.3 (do_tab_icons): the tabs are the bar at the sheet's foot; an empty Here keeps its slot, greyed,
+	# so "no Here" reads as no Here that can be opened
+	return m.sheet.tab_buttons().filter(func(b): return not b.has_meta("tab_greyed")).map(func(b): return [String(b.text), b.button_pressed])
 
 
 func _folds() -> Array:

@@ -93,6 +93,8 @@ func _grey(top: Node) -> String:
 	for b in top.find_children("*", "Button", true, false):
 		if not b.is_visible_in_tree() or b.disabled or b.text == "" and b.get_child_count() == 0:
 			continue
+		if b.has_meta("tab_greyed"):
+			continue   # 1.3 (do_tab_icons; the designer: "an empty tab is greyed, and a tap on it toasts why")
 		if b.has_meta("compact") or b.has_meta("inside"):
 			for l in b.find_children("*", "Label", true, false):
 				if l.is_visible_in_tree() and (l.has_meta("words") or l.has_meta("inside_title")) and _is_grey(l.get_theme_color("font_color")):
@@ -228,7 +230,27 @@ func _run() -> void:
 		sounds[0].pressed.emit()
 	check("2: the menu fits 411 wide", _over(mp) == "", _over(mp))
 	check("6: the menu's card headings are full size", _small_heads(mp) == "", _small_heads(mp))
+	# 1.3.2 (menu_close_low): Close runs across the foot of the screen, out of the list, which still fits
+	var cr: Rect2 = mp.close_button.get_global_rect()
+	var ps: Vector2 = mp.size
+	check("2: Close is right across the foot of the menu", cr.size.x >= ps.x - 30.0 and cr.end.y <= ps.y and cr.end.y >= ps.y - 40.0, "%s in %s" % [cr, ps])
+	var bar: VScrollBar = mp._scroll.get_v_scroll_bar()
+	check("2: the menu fits the screen without scrolling", bar.max_value <= bar.page + 0.5, "%d of %d px" % [int(bar.page), int(bar.max_value)])
+	check("2: one Close", mp.find_children("*", "Button", true, false).filter(func(b): return b.text == "Close").size() == 1)
 	await _shot("main082_menu")
+	mp.show_settings(true)
+	await _frames(3)
+	var sc: Rect2 = mp.close_button.get_global_rect()
+	var sb: Rect2 = mp.settings_back.get_global_rect()
+	check("2: Settings: the way back and Close share the foot, half each", mp.settings_back.is_visible_in_tree() and sb.position.y == cr.position.y and sc.position.y == cr.position.y
+			and absf(sb.size.x - sc.size.x) <= 1.0 and sb.end.x < sc.position.x and sc.end.x == cr.end.x, "%s, %s" % [sb, sc])
+	await _shot("main082_settings")
+	mp.settings_back.pressed.emit()
+	await _frames(3)
+	check("2: back to the menu, Close its full width again", not mp.settings_shown() and not mp.settings_back.is_visible_in_tree() and mp.close_button.get_global_rect() == cr, str(mp.close_button.get_global_rect()))
+	mp.close_button.pressed.emit()
+	await _frames(2)
+	check("2: Close closes the menu", not mp.is_visible_in_tree())
 	m.menu.hide()
 	await _frames(2)
 

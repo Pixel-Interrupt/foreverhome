@@ -733,8 +733,10 @@ func _skip_report(w: World, n: int, what: String) -> String:
 		return "fields to look at"
 	if mean_last < 650.0:
 		return "the fields' heart holds: mean %.0f after %d years" % [mean_last, n]
-	if n >= 4 and float(means[n - 1]) < float(means[n / 2]) - 80.0:
-		return "the fields settle, not wear on down: %s" % [means.map(func(x): return roundi(x / 10.0))]
+	# Ground sown twice a year settles near three quarters and stays there (1.3.2's hundred-year run: a mean
+	# of 77 to 87 at every tenth year). One year against another is weather: the last two are held to that.
+	if n >= 4 and (float(means[n - 1]) + float(means[n - 2])) / 2.0 < 700.0:
+		return "the fields settle near three quarters, not wear on down: %s" % [means.map(func(x): return roundi(x / 10.0))]
 	if worst < int(Soil.cfg(defs).rest_below) - 120:
 		return "no field worn out (least %d)" % worst
 	var kinds := {}

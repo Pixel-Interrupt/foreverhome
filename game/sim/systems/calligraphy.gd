@@ -248,6 +248,19 @@ static func thing_words(defs, key: String) -> String:
 	return "something"
 
 
+## 1.3.2 (map_words; the designer: "Writing the plan of a all the land seen from aardbak"): the writing
+## itself, in words: "a map of all the land seen from Ardbakk", "a scroll of firebolt", "a plan of an
+## infirmary". Every line that says what is written goes through here.
+static func written(defs, key: String) -> String:
+	var t := thing_words(defs, key)
+	match kind_of(key):
+		MAP_KIND:
+			return "a map of " + t
+		SPELL:
+			return "a scroll of " + t
+	return "a plan of %s %s" % ["an" if t.left(1) in ["a", "e", "i", "o", "u"] else "a", t]
+
+
 ## "Plan: stone bridge" (one or many: "Plans: stone bridge").
 static func label(defs, key: String, n := 1) -> String:
 	if kind_of(key) == SPELL:   # 0.69.1: "Scroll: firebolt"
@@ -603,7 +616,7 @@ static func read(world, defs, e, key: String) -> String:
 			return read_from(world, defs, e, key, src)
 	if kind_of(key) == MAP_KIND:
 		return "You have no such map to hand."
-	return ("You have no scroll of %s to hand." if kind_of(key) == SPELL else "You have no plan of a %s to hand.") % thing_words(defs, key)
+	return "You have no %s to hand." % written(defs, key).trim_prefix("a ")
 
 
 ## 0.69.1: why `e` can't read a scroll of `key` ("" if they can): Magic.can_learn's words.

@@ -95,11 +95,11 @@ func _process(_delta: float) -> bool:
 			# 0.66.1 (playtest: "'Where things are kept here' - split that into its own sheet. [Pack] [Forge] [Storage]"):
 			# a hut takes anything, so no Keeps line; where things are kept is the Storage tab, its things as pictures
 			check("the hut's store has no Keeps line (it takes anything) and no words about it", not "takes anything" in t and not "Keeps" in t, t.substr(0, 400))
-			check("its tabs are Pack, Hut, Storage", _button("Storage") != null, t.substr(0, 300))
+			check("its tabs are Pack, Storage, Village (1.3: the store beside you is Storage)", _button("Storage") != null and _button("Village") != null, t.substr(0, 300))
 			m._pack_tab = "kept"
 			m._open_pack()
 			t = _sheet_text()
-			check("and Storage says where things are kept", m.sheet._title.text == "Where things are kept" and "Forge" in t and "Armoury" in t, t.substr(0, 600))
+			check("and Village says where things are kept", m.sheet._title.text == "Where things are kept" and "Forge" in t and "Armoury" in t, t.substr(0, 600))
 			m.sheet.close()
 		11:
 			m._open_chores("homestead")
@@ -131,8 +131,8 @@ func _process(_delta: float) -> bool:
 		13:
 			var t := _sheet_text()
 			var wide: float = m.get_viewport().get_visible_rect().size.x
-			var tabs_ok: bool = _button("Pack (") != null and _button("Stone house (") != null and _button("Chest") != null and _button("Storage") != null
-			check("beside a stone house and a chest the tabs are Pack, Stone house, Chest, and Storage", tabs_ok, t.substr(0, 300))
+			var tabs_ok: bool = _button("Pack") != null and _button("Storage") != null and _button("Chest") != null and _button("Village") != null
+			check("beside a stone house and a chest the tabs are Pack, Storage, Chest, and Village", tabs_ok, t.substr(0, 300))
 			var sheet_end: float = m.sheet.get_global_rect().end.x
 			var take = _button("Take")
 			if OS.get_environment("FH_SHOTS") != "":   # (a picture of it, for a look)
@@ -150,7 +150,7 @@ func _process(_delta: float) -> bool:
 
 ## How wide the Pack sheet's tab row would have it (the row's least width).
 func _tabs_min() -> float:
-	var b = _button("Pack (")
+	var b = _button("Pack")
 	return b.get_parent().get_combined_minimum_size().x if b != null else -1.0
 
 

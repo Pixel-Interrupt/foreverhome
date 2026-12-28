@@ -1,4 +1,4 @@
-"""0.77: walls, lanterns, a building alight, Set it alight and its second tap, a burned ruin raised again, Raze the village (game/tools/ui_fire077_check.gd). Under xvfb-run where installed, else headless."""
+"""0.77: walls, lanterns, a building alight, Set it alight and its second tap, a burned ruin raised again, and no one-tap raze outside a raid (game/tools/ui_fire077_check.gd). Under xvfb-run where installed, else headless."""
 import shutil
 import subprocess
 

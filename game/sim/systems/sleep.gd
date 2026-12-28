@@ -32,6 +32,22 @@ static func collapse_if_spent(world, defs, e) -> void:
 			return
 
 
+## 1.3 (sleep_until_morning; a newcomer's playtest: "slept at 18:47, woke 00:47 fully rested in the
+## dark; no 'until morning'"): the first light after `t` (the season's sunrise, config
+## calendar.daylight), as game seconds. A sleep with `morning` on its action doesn't end rested before
+## it (maybe_wake); max_sleep_hours and a need turning deadly still wake them. Ties and cost: needs
+## (rest; the night is still a night's rest); one sum when the sleep begins.
+static func next_morning(defs, t: int) -> int:
+	var cal: Dictionary = defs.config.calendar
+	var day0: int = t - t % Clock.DAY
+	for k in 3:
+		var d: int = day0 + k * Clock.DAY
+		var at: int = d + int(float(Clock.daylight_hours(d, cal)[0]) * Clock.HOUR)
+		if at > t:
+			return at
+	return t + Clock.DAY
+
+
 static func start(world, e, forced: bool) -> void:
 	e.action = {"type": "sleep", "since": world.time, "forced": forced}
 	world.record("collapsed" if forced else "fell_asleep", [e.id], {})
@@ -69,7 +85,7 @@ static func maybe_wake(world, defs, e) -> void:
 	for id in defs.ids("needs"):
 		var d: Dictionary = defs.get_def("needs", id)
 		if d.change.driver == "awake":
-			if e.needs[id] >= 100.0 and (nap or slept >= int(float(defs.config.person.get("min_sleep_hours", 0.0)) * Clock.HOUR)):
+			if e.needs[id] >= 100.0 and (nap or slept >= int(float(defs.config.person.get("min_sleep_hours", 0.0)) * Clock.HOUR)) and world.time >= int(e.action.get("morning", 0)):
 				reason = "rested"
 		elif not spent and Needs.stage(d, e.needs[id]).get("effects", {}).has("kills_after_hours"):
 			reason = id

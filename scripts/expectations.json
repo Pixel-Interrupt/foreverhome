@@ -1,0 +1,156 @@
+{
+  "notes": "The world report's expectations (scripts/world_report.py; ask world_report). Each block is one line of the report, GREEN, AMBER, or RED. Thresholds are the lead's to tune. Food days are a head (Places.food_days); a village with nobody living there is left out.",
+  "subsist": {
+    "title": "Every village subsists",
+    "floor_fd": 2.0,
+    "green_share": 0.9,
+    "amber_share": 0.7,
+    "hunger_causes": [
+      "food",
+      "hunger",
+      "starvation"
+    ],
+    "beside_food_fd": 1.0
+  },
+  "beyond": {
+    "title": "Villages move past subsisting",
+    "min_days": 10,
+    "grow_share_green": 0.5,
+    "grow_share_amber": 0.25,
+    "food_grows_by": 1.1,
+    "crafts_a_day_green": 1.0
+  },
+  "trade": {
+    "title": "Trade passes along the road",
+    "min_days": 20,
+    "passed_green": 10,
+    "hops_green": 2
+  },
+  "markets": {
+    "title": "Somebody comes on market days",
+    "min_days": 5,
+    "green_share": 0.5,
+    "amber_share": 0.2
+  },
+  "raids": {
+    "title": "Raids happen, and come of hunger",
+    "hungry_fd": 3.0,
+    "green_share": 0.7,
+    "amber_share": 0.4
+  },
+  "need": {
+    "title": "Behaviour follows need",
+    "green_share": 0.7,
+    "amber_share": 0.5,
+    "min_samples": 20,
+    "answers": {
+      "food": [
+        "satisfy",
+        "gather_food",
+        "cook_meal",
+        "farm",
+        "raid",
+        "feast",
+        "round",
+        "go_home"
+      ],
+      "water": [
+        "satisfy",
+        "stock_water",
+        "go_home"
+      ],
+      "warmth": [
+        "warm",
+        "tend_fire",
+        "stock_firewood",
+        "stock_clothes",
+        "sleep",
+        "go_home"
+      ],
+      "rest": [
+        "sleep",
+        "warm",
+        "go_home"
+      ]
+    }
+  },
+  "reasons": {
+    "title": "Every activity has a reason",
+    "min_hours": 50,
+    "amber_share": 0.05,
+    "red_share": 0.15,
+    "kinds": {
+      "n": "need",
+      "w": "want",
+      "a": "aim",
+      "b": "call or bond",
+      "c": "chore",
+      "i": "idle",
+      "?": "no reason",
+      "met": "already met"
+    }
+  },
+  "progress": {
+    "title": "Goals get somewhere",
+    "min_hours": 50,
+    "after_hours": 3,
+    "amber_share": 0.02,
+    "red_share": 0.08,
+    "amber_goal_hours": 12,
+    "allow": {
+      "sleep": "asleep until rested: nothing to show until they wake",
+      "idle": "nothing chosen, so nothing to get anywhere with",
+      "warm": "lying by the fire or abed is the whole of it",
+      "keep_watch": "a night's watch is standing by the stores",
+      "company": "a chat is its own end (its event comes when it ends)",
+      "worship": "the hours at the house of prayer are the worship",
+      "feast": "sitting at the feast is the feast",
+      "round": "a trader's walk between villages: the deal at the end is its event",
+      "trader": "a far trader's walk and stay",
+      "raid": "the walk to the target: the raid at the end is its event",
+      "muster": "walking to the band's leader",
+      "go_home": "the walk home",
+      "calling": "a friend's walk to the player and the visit",
+      "come": "walking over when called"
+    }
+  },
+  "shared": {
+    "title": "Work is shared out",
+    "min_hours": 50,
+    "amber_per_day": 1.0,
+    "red_per_day": 6.0,
+    "allow": {
+      "sleep": "everyone sleeps at night",
+      "idle": "no target",
+      "warm": "the household abed by the one hearth",
+      "satisfy": "a meal or a drink from the one store or stream",
+      "company": "chatting together",
+      "feast": "a feast is the household together",
+      "worship": "prayer together",
+      "keep_watch": "a watch may be kept by several",
+      "gather_food": "spread over the land: the household's want, not one spot",
+      "stock_firewood": "spread over the woods",
+      "stock_water": "carried from many spots",
+      "raid": "a raid party",
+      "muster": "a band gathering",
+      "sally": "out with the leader",
+      "go_home": "coming home together",
+      "fight_fire": "everyone turns out to a building alight"
+    }
+  },
+  "parity": {
+    "title": "Villagers do what the player can",
+    "red_most": 5,
+    "name_most": 8,
+    "allow": {}
+  },
+  "strain": {
+    "title": "Land strain heals",
+    "red_years": 1.0,
+    "amber_days": 15
+  },
+  "invariants": {
+    "title": "No invariant problems",
+    "amber_most": 2
+  }
+}

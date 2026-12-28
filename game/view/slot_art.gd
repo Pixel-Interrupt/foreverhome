@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## The slots: the hands (`melee`, `ranged`: items with a `weapon` of that kind), the other hand
 ## (`shield`: items with `block`), every place clothing is worn (the items' `slot`, in WEAR_ORDER
-## first, then any other the data names), the tool slot (Tools.takes_slot) and the coin pouch
-## (items with `pouch`: systems/pouch.gd).
+## first, then any other the data names), the tool slot (Tools.takes_slot), the coin pouch
+## (items with `pouch`: systems/pouch.gd), the belt, and transport (a cart or pack: `carry_mult`).
 
 const UI := preload("res://view/ui_theme.gd")
 const Palette := preload("res://view/palette.gd")
@@ -18,15 +18,21 @@ const Belt := preload("res://sim/systems/belt.gd")   # 0.92: the potion belt
 const WEAR_ORDER := ["body", "cloak", "head", "feet", "hands"]
 ## The words a slot is called by on its row ("in hand", "shoulders"...).
 const ROLE := {"melee": "in hand", "ranged": "to shoot", "shield": "shield", "body": "body", "cloak": "shoulders",
-		"head": "head", "feet": "feet", "hands": "hands", "tool": "tool", "pouch": "pouch", "belt": "belt"}
+		"head": "head", "feet": "feet", "hands": "hands", "tool": "tool", "pouch": "pouch", "belt": "belt", "transport": "transport"}
 ## What goes there, in a word or two (the card's first line).
 const WHAT := {"melee": "a weapon for close up", "ranged": "something to throw or shoot", "shield": "a shield, in the hand a one-handed weapon leaves free",
 		"body": "clothes for the body", "cloak": "a cloak or cape over the shoulders", "head": "a cap", "feet": "boots",
 		"hands": "mittens", "tool": "a tool, held for the work it speeds", "pouch": "a coin pouch: coin in it is never put away",
-		"belt": "a potion belt: draughts on it are drunk in a fight without losing the round"}
+		"belt": "a potion belt: draughts on it are drunk in a fight without losing the round",
+		"transport": "a handcart or a sumpter pack: you carry far more, and a full load slows you"}
 ## The picture an empty slot is drawn with (an outline of it), when the data has the item.
 const PICTURE := {"melee": "spear", "ranged": "sling", "shield": "shield", "body": "peasant_clothes", "cloak": "wool_cloak",
-		"head": "iron_cap", "feet": "felt_boots", "hands": "wool_mittens", "tool": "stone_axe", "pouch": "hide_purse", "belt": "hide_belt"}
+		"head": "iron_cap", "feet": "felt_boots", "hands": "wool_mittens", "tool": "stone_axe", "pouch": "hide_purse", "belt": "hide_belt", "transport": "handcart"}
+## 1.3 (transport_slot; the designer: "Let's add a... Transport? Equipment slot where handcarts and
+## Sumpter packs go so they don't hang around in the pack"): the load-carrier that counts
+## (Inventory.carrier: the best `carry_mult` carried) shows here, not under Carried. Carried is how it
+## is used, so it has no Unequip: its row puts it down (Drop, or Store at a store).
+const TRANSPORT := "transport"
 const SHOW_MOST := 6   # what goes in a slot, on its card: at most this many, the rest counted
 
 static var _outlines := {}
@@ -52,6 +58,8 @@ static func slots(defs) -> Array:
 		out.append("pouch")
 	if not Belt.belts(defs).is_empty():
 		out.append("belt")
+	if not goes_in(defs, TRANSPORT).is_empty():   # 1.3 (transport_slot): the load-carrier in use
+		out.append(TRANSPORT)
 	return out
 
 
@@ -74,6 +82,8 @@ static func goes_in(defs, slot: String) -> Array:
 				ok = Pouch.is_pouch(defs, String(id))
 			"belt":
 				ok = Belt.is_belt(defs, String(id))
+			"transport":
+				ok = float(d.get("carry_mult", 1.0)) > 1.0
 			_:
 				ok = String(d.get("slot", "")) == slot and "clothing" in d.get("tags", [])
 		if ok:

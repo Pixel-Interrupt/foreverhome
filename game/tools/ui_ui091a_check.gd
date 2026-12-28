@@ -71,7 +71,7 @@ func _greyed_in_open(s) -> String:
 	return ""
 
 
-## The list's top level: a red fold's part before an ordinary row, or "".
+## The list's top level: a red fold's part before an ordinary row, or "" (on every sheet: 1.3.1).
 func _cant_not_last(s) -> String:
 	var seen_cant := ""
 	for c in s._rows.get_children():

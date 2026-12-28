@@ -15,6 +15,7 @@ const Hollow := preload("res://sim/systems/hollow.gd")   # 0.86: the hollow mark
 const UI := preload("res://view/ui_theme.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const GearArt := preload("res://view/gear_art.gd")   # 0.73
+const Dyes := preload("res://sim/systems/dyes.gd")   # 1.3: dyed clothes worn colour the tunic
 
 
 static func of(defs, key: String) -> Texture2D:
@@ -56,9 +57,19 @@ static func figure(world, defs, e) -> Texture2D:
 		return TileArt.animal(defs.get_def("animals", e.animal), colour)
 	var look: Dictionary = defs.get_def("peoples", String(e.people)) if String(e.people) != "" and defs.has("peoples", String(e.people)) else {}
 	var hb: int = Hollow.band(e)   # 0.86: skin and hair greyed by the hollow
+	var dyed := Dyes.tunic_hex(defs, e)   # 1.3: what they wear on the body, dyed, is their tunic's colour
 	if e.id == world.pc or e.ai.has("look"):   # 0.51: a look chosen in the new-world flow stays theirs (an old character too)
-		return TileArt.player(look, e.ai.get("look", {}), hb)
-	return TileArt.villager(e.id, look, is_old(world, defs, e, look), cast_colour(world, defs, e), hb)
+		return TileArt.player(look, _dyed_look(e.ai.get("look", {}), dyed), hb)
+	return TileArt.villager(e.id, look, is_old(world, defs, e, look), dyed if dyed != "" else cast_colour(world, defs, e), hb)
+
+
+## 1.3: a chosen look with the tunic dyed (a copy; the look itself as it was when nothing is dyed).
+static func _dyed_look(mine: Dictionary, dyed: String) -> Dictionary:
+	if dyed == "":
+		return mine
+	var out := mine.duplicate()
+	out["tunic"] = dyed
+	return out
 
 
 ## 0.73 (view/dress.gd, view/gear_art.gd): a person as the map draws them now, in what they have
@@ -69,12 +80,13 @@ static func dressed(world, defs, e, dress: Dictionary) -> Texture2D:
 		return figure(world, defs, e)
 	var look: Dictionary = defs.get_def("peoples", String(e.people)) if String(e.people) != "" and defs.has("peoples", String(e.people)) else {}
 	var hb: int = Hollow.band(e)   # 0.86 (also in dress.key: Dress.of)
+	var dyed := Dyes.tunic_hex(defs, e)   # 1.3
 	if e.id == world.pc or e.ai.has("look"):
-		var mine: Dictionary = e.ai.get("look", {})
+		var mine: Dictionary = _dyed_look(e.ai.get("look", {}), dyed)
 		var pkey := "player %s %s|%s" % [look.get("id", ""), JSON.stringify(mine) if not mine.is_empty() else "", dress.key]
 		return GearArt.dressed(defs, pkey, dress.parts, func(inner: Dictionary) -> Image: return TileArt.player_image(look, mine, _hollow_in(inner, hb)))
 	var old := is_old(world, defs, e, look)
-	var tunic := cast_colour(world, defs, e)
+	var tunic := dyed if dyed != "" else cast_colour(world, defs, e)
 	var vkey := "villager %d %s %s %s|%s" % [e.id, look.get("id", ""), old, tunic, dress.key]
 	return GearArt.dressed(defs, vkey, dress.parts, func(inner: Dictionary) -> Image: return TileArt.villager_image(e.id, look, old, tunic, _hollow_in(inner, hb)))
 

@@ -205,7 +205,7 @@ func _run() -> void:
 			break
 	who.ai["aura"] = {"spell": aura, "since": w.time, "h": 0}
 	pc.ai["ward"] = {"spell": "ward", "until": w.time + 60, "by": pc.id}
-	m._open_talk(who)
+	m._open_talk(who, "about")   # (1.3, talk_sheet_redo: what makes them sparkle is on the About tab)
 	await _frames(3)
 	var th: Array = _thumbs().filter(func(t): return t.has("spell"))
 	var sp_on: Array = th.map(func(t): return String(t.spell))

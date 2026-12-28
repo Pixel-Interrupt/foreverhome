@@ -25,7 +25,7 @@ func _initialize() -> void:
 		return
 	var failed := 0
 	for name in ["everyone_has_two_lasting_traits", "map_folk_have_theirs", "traits_lean_the_life_aims", "the_bold_learn_a_bolt_first_the_caring_a_ward",
-			"an_aim_of_a_spell_sends_them_to_a_caster", "the_nimble_make_a_sling", "traits_survive_a_save"]:
+			"an_aim_of_a_spell_sends_them_to_a_caster", "they_get_there_away_from_the_player", "they_get_there_with_the_player_near", "a_teacher_deep_in_a_hut_is_called_on_at_the_door", "the_nimble_make_a_sling", "traits_survive_a_save"]:
 		var msg: String = call(name)
 		print(("PASS " if msg == "" else "FAIL ") + name + ("" if msg == "" else ": " + msg))
 		if msg != "":
@@ -107,6 +107,63 @@ func an_aim_of_a_spell_sends_them_to_a_caster() -> String:
 	load("res://sim/systems/social.gd").form(w, "friend", bree.id, maud.id)
 	w.opinions[Vector2i(bree.id, maud.id)] = 60.0
 	return "" if Traits.teacher_to_seek(w, defs, bree) == null else "a trusted friend who can teach: the lessons do the rest"
+
+
+## 1.3.2 (seek_teacher_arrives; the designer: Ottrek "sat there on "off to learn a spell" and didn't seem to be
+## doing anything"): whoever sets out gets there, in either tier, however far, and is not left standing.
+func they_get_there_away_from_the_player() -> String:
+	return _gets_there(false)
+
+
+func they_get_there_with_the_player_near() -> String:
+	return _gets_there(true)
+
+
+func _gets_there(near: bool) -> String:
+	var w := _world()
+	w.time = 2 * Clock.DAY + 7 * Clock.HOUR
+	var bree = _who(w, "Bree")
+	var maud = _who(w, "Maud")
+	Purpose.take_up(w, defs, bree, "magic")
+	Traits.set_out(w, bree, maud)   # (once they have: a new village has more pressing wants than an aim)
+	if near:
+		w.pc_entity().pos = load("res://sim/systems/places.gd").free_beside(w, Rect2i(bree.pos, Vector2i.ONE), bree.pos)
+	var far: int = int((Vector2(maud.pos) - Vector2(bree.pos)).length())
+	for h in 20:
+		for id in w.entity_ids():   # (nobody's needs or offers are what is looked at)
+			var o = w.entities[id]
+			if o.kind == "person" and o.alive:
+				o.ai["offered_at"] = 1 << 40
+				for n in defs.ids("needs"):
+					o.needs[n] = 95.0
+		load("res://sim/sim.gd").run(w, defs, Clock.HOUR)
+		for ev in w.events:
+			if ev.kind == "sought_teacher" and ev.who[0] == bree.id:
+				print("  (%s: %d tiles, there in hour %d)" % ["near" if near else "away", far, h])
+				return "" if not bree.ai.has(Traits.ERRAND) else "there, the errand is over"
+	return "Bree should reach Maud, %d tiles off, in a day (at %s, Maud at %s, %s)" % [far, bree.pos, maud.pos, bree.ai.get("goal", {})]
+
+
+func a_teacher_deep_in_a_hut_is_called_on_at_the_door() -> String:
+	var w := _world()
+	var Places = load("res://sim/systems/places.gd")
+	var bree = _who(w, "Bree")
+	var maud = _who(w, "Maud")
+	for s in w.structures:
+		var fp: Array = defs.get_def("structures", s.type).footprint
+		if fp[0] < 3 or fp[1] < 3 or int(defs.get_def("structures", s.type).get("capacity", 0)) <= 0:
+			continue
+		maud.pos = Vector2i(s.pos[0] + 1, s.pos[1] + 1)
+		if Places.free_beside(w, Rect2i(maud.pos, Vector2i.ONE), bree.pos).x >= 0:
+			continue
+		var at: Vector2i = Traits.door(w, defs, maud, bree.pos)
+		if at.x < 0 or w.structure_at(at) != null:
+			return "a place to stand outside the walls: %s" % at
+		if Traits.at_door(w, defs, bree, maud):
+			return "not at the door from across the map"
+		bree.pos = at
+		return "" if Traits.at_door(w, defs, bree, maud) else "at the walls she can call on her"
+	return "a hut with a middle to stand in"
 
 
 func the_nimble_make_a_sling() -> String:

@@ -355,7 +355,7 @@ func a_band_draws_kit_by_its_kind() -> String:
 	_give(w, store.storage, "spear", 3)
 	_give(w, store.storage, "snare", 2)
 	_give(w, store.storage, "sling", 3)
-	_give(w, store.storage, "torch", 2)
+	_give(w, store.storage, "torch", 4)   # (1.3, band_raze: each raider takes a torch too, so two are left for the explorer)
 	var far := area.get_center() + Vector2i(150, 0)
 	# a raid a long walk away: food and a weapon each
 	var tr := {"k": "raid", "x": far.x, "y": far.y}

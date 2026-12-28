@@ -984,6 +984,14 @@ static func arrive(world, defs, g, leader) -> void:
 				var res := deal(world, defs, m, String(tr.to))
 				_add_to(sold, res.get("sold", NONE))
 				_add_to(bought, res.get("bought", NONE))
+			# 1.3.2 (caravan_alone; the designer, walking in alone: "sold nothing, bought nothing... goods traded. All
+			# I've done is walked in"): only carriers deal here; the player's own trading is Talk → Trade
+			if fs.is_empty() and leader.id == world.pc:
+				finish(world, defs, g, "arrived")
+				return
+			if sold.is_empty() and bought.is_empty():
+				finish(world, defs, g, "no_deal")
+				return
 			world.record("caravan_dealt", [leader.id] + fs.map(func(f): return int(f.id)), {"place": String(tr.to), "nm": String(tr.nm), "sold": sold, "bought": bought},
 					leader.id == world.pc)
 			finish(world, defs, g, "traded", {"sold": sold, "bought": bought})
@@ -1225,7 +1233,6 @@ static func load_goods(world, defs, e) -> void:
 	var area := Places.area(world, home)
 	if area.size == Vector2i.ZERO or not area.grow(LOAD_NEAR).has_point(e.pos):
 		return
-	var Trade = Lazy.l(TRADE)
 	var goods := {}
 	if defs.has("items", "handcart") and Inventory.count(e.inventory, "handcart") == 0 and Places.count_at(world, defs, area, "handcart") > 0:
 		Places.fetch_at(world, defs, area, "handcart", 1, e.inventory)
@@ -1238,35 +1245,38 @@ static func load_goods(world, defs, e) -> void:
 			items.append(String(st.item))
 	items.sort()
 	for item in items:
-		var d: Dictionary = defs.get_def("items", item)
-		var props: Dictionary = d.get("properties", NONE)
-		var tags: Array = d.get("tags", NO_LIST)
-		if float(d.get("carry_mult", 1.0)) > 1.0 or "seed" in tags or item.ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0:
-			continue
-		if float(props.get("hydration", 0.0)) > 0.0 and float(props.get("nutrition", 0.0)) <= 0.0:
-			continue   # 0.88 (the trade measure: a village's round to buy food "sold only water"): water is drawn from any stream, not carried to market
-		var have: int = Places.count_at(world, defs, area, item)
-		var n := 0
-		var nut := float(props.get("nutrition", 0.0))
-		if Trade.COIN_TAG in tags:
-			n = have / 2
-		elif nut > 0.0:
-			n = int(maxf(0.0, food_spare) / nut) if food_spare > 0.0 else 0
-			n = mini(n, have / 2)
-		elif Trade.is_kept_thing(defs, item):
-			n = maxi(0, have - heads)
-		else:
-			n = have / 2
-		n = mini(n, Inventory.room_for(defs, e, item))
+		var n := mini(beyond_use(defs, item, Places.count_at(world, defs, area, item), heads, food_spare), Inventory.room_for(defs, e, item))
 		if n <= 0:
 			continue
 		var got: int = Places.fetch_at(world, defs, area, item, n, e.inventory)
 		if got > 0:
 			goods[item] = got
-			if nut > 0.0:
-				food_spare -= got * nut
+			food_spare -= got * float(defs.get_def("items", item).get("properties", NONE).get("nutrition", 0.0))
 	if not goods.is_empty():
 		e.ai["trip_goods"] = goods
+
+
+## How many of the `have` of `item` in its stores a home of `heads` has beyond its own use, for a
+## caravan: half of a material, gear beyond one a head, food from `food_spare` (nutrition beyond
+## FOOD_KEEP_DAYS a head), half its coin; never carts, seed, fuel, or water. (load_goods packs by it,
+## and 1.3.2's Rounds.would_pack reckons by it.)
+static func beyond_use(defs, item: String, have: int, heads: int, food_spare: float) -> int:
+	var Trade = Lazy.l(TRADE)
+	var d: Dictionary = defs.get_def("items", item)
+	var props: Dictionary = d.get("properties", NONE)
+	var tags: Array = d.get("tags", NO_LIST)
+	if float(d.get("carry_mult", 1.0)) > 1.0 or "seed" in tags or item.ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0:
+		return 0
+	var nut := float(props.get("nutrition", 0.0))
+	if float(props.get("hydration", 0.0)) > 0.0 and nut <= 0.0:
+		return 0   # 0.88 (the trade measure: a village's round to buy food "sold only water"): water is drawn from any stream, not carried to market
+	if Trade.COIN_TAG in tags:
+		return have / 2
+	if nut > 0.0:
+		return mini(int(maxf(0.0, food_spare) / nut), have / 2)
+	if Trade.is_kept_thing(defs, item):
+		return maxi(0, have - heads)
+	return have / 2
 
 
 ## A carrier deals with a village's stores as a far trader does (Far._deal_at), each side valuing by
@@ -1280,6 +1290,8 @@ static func deal(world, defs, e, place: String) -> Dictionary:
 			func(item): return Trade.value(world, defs, e, item), e)
 	Trade.memo = null
 	e.ai.erase("trip_goods")
+	if not res.is_empty():
+		Lazy.l("res://sim/systems/mercantile.gd").dealt(world, defs, Places.home_id(world, e), place)   # 1.3 (trading_partners): a caravan's deal
 	return res
 
 

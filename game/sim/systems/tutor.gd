@@ -87,7 +87,7 @@ static func options(world, defs, pc, target) -> Array:
 				continue
 			dark.append(["spell:" + sp, "Offer to teach %s" % ("the hollow art" if Dark.is_art(defs, sp) else String(sd.label).to_lower()), _why(world, defs, pc, target, "spell:" + sp, free), "dark"])
 			continue
-		out.append(["spell:" + sp, "Offer to teach %s (%s)" % [String(sd.label).to_lower(), Magic.learn_words(defs, sp)], _why(world, defs, pc, target, "spell:" + sp, free), "spell"])
+		out.append(["spell:" + sp, "Offer to teach %s (%s)" % [String(sd.label).to_lower(), Magic.learn_words(defs, sp, true)], _why(world, defs, pc, target, "spell:" + sp, free), "spell"])
 	out.append_array(spells_later)
 	var Knowledge = Lazy.l(KNOWLEDGE)
 	for k in Knowledge.teachable(defs, pc, target):

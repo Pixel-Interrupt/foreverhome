@@ -95,7 +95,7 @@ func _checks() -> void:
 	var orrin = _who(w, "Orrin")
 	w.opinions[Vector2i(orrin.id, pc.id)] = 60.0
 	orrin.ai[Bent.FIT] = -60
-	m._open_talk(orrin)
+	m._open_talk(orrin, "about")   # (1.3, talk_sheet_redo: their village's ways are on the About tab)
 	t = _sheet_text()
 	check("Talk names their village's ways", "Brackenford: traders" in t, t.substr(0, 400))
 	check("a friend's fit shows", "At odds with its ways" in t, t.substr(0, 600))
@@ -108,7 +108,7 @@ func _checks() -> void:
 	check("the board says what folk say, grouped", "what folk say" in t.to_lower() and "miss the trees" in t and "Orrin" in t and "Bree" in t, t.substr(0, 700))
 	check("contentments too", "like a place that knows a bargain" in t or "likes a place that knows a bargain" in t, t.substr(0, 700))
 	m.sheet.close()
-	m._open_talk(orrin)
+	m._open_talk(orrin, "about")   # (1.3, talk_sheet_redo: their village's ways are on the About tab)
 	t = _sheet_text()
 	check("Talk says their grumble", "Orrin misses the trees." in t, t.substr(0, 700))
 	m.sheet.close()

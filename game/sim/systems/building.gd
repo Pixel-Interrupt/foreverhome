@@ -31,6 +31,7 @@ static func placement_problem(world, defs, type: String, pos: Vector2i) -> Strin
 	var clear_of: Array = d.build.get("clear_of", NONE_LIST)   # 0.57: a field never on woods, stumps or bushes
 	var works_on: Array = d.get("works_on", NONE_LIST)   # 0.83.3: a quarry stands on the stone it works (Buildings.works_ground)
 	var on_stone := false
+	var makeshift_ok := bool(d.get("makeshift", false))   # 1.3 (pit_allows): tents, torches, campfires, and the like: not buildings
 	for dy in fp[1]:
 		for dx in fp[0]:
 			var p := pos + Vector2i(dx, dy)
@@ -38,8 +39,8 @@ static func placement_problem(world, defs, type: String, pos: Vector2i) -> Strin
 			on_stone = on_stone or stone
 			if not world.map.walkable(p) and not stone:   # (a quarry may stand over the rock face itself)
 				return "It has to stand on open ground."
-			if world.map.in_bounds(p) and world.map.has_tag(p, "spoil"):   # 1.2 (ground_wreck, systems/spoil.gd): dug-out ground bears nothing
-				return "Nothing will stand on dug-out ground."
+			if world.map.in_bounds(p) and world.map.has_tag(p, "spoil") and not makeshift_ok and not stone:   # (1.3 pit_head: a quarry over a pit's edge, as over a rock face)   # 1.2 (ground_wreck, systems/spoil.gd): dug-out ground bears no building; 1.3 (pit_allows): a camp thing (`makeshift`) stands there
+				return "No building will stand on dug-out ground."
 			var there = world.structure_at(p)
 			if (there != null and not (grounds.is_empty() and is_planting(defs, there))) or plan_at(world, defs, p) != null:   # 0.99 (playtest: "I can't build buildings on top of tree saplings and new bushes"): a young planting is built over, cleared as it goes up (`clear_plantings`)
 				return "Something is already there."

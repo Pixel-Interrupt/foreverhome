@@ -47,6 +47,7 @@ extends RefCounted
 
 const Nature := preload("res://sim/core/nature.gd")   # 0.99 (nature_jitter)
 const Lazy := preload("res://sim/core/lazy.gd")
+const Why := preload("res://sim/core/why.gd")   # 1.3 (report_parity): the debug tally of work done
 const Clock := preload("res://sim/core/clock.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
 const Needs := preload("res://sim/systems/needs.gd")
@@ -542,6 +543,8 @@ static func tend(world, defs, e) -> void:
 
 static func _tended(world, defs, e, s: Dictionary) -> void:
 	s["tended"] = world.time
+	if Why.on:   # 1.3 (report_parity, debug builds only): a villager's tending records no event
+		Why.by(world, e, "tend_planting")
 	var theirs := owner(world, s)
 	if theirs != "" and theirs != Places.home_id(world, e):
 		Lazy.l("res://sim/systems/kindness.gd").lent_a_hand(world, e, theirs, false)

@@ -55,6 +55,10 @@ const FIRE_FEED := 8               # firewood a hearth is given at the least (a 
 ## the same (Fire's burning, firewood's fuel: as they were), so the woodpile's wants are too.
 const FIRE_HOLDS := 4
 const FIRE_TOP_UP := FIRE_FEED * FIRE_HOLDS
+## 1.3 (fire_whole_village): how many of a household see to its low hearths at once (no more than
+## there are low ones), and how many go for wood when home has none to put on. The rest get on.
+const TENDERS_MOST := 2
+const WOOD_RUNNERS := 2
 const LAMP_SCORE := 0.21         # 0.50.3: a home's torch low: below the hearth's chore (0.22) and the household's wants
 const LAMP_OUT_SCORE := 0.26     # out (0.72.1: was 0.28, and 0.39 at dusk; low priority: below food, water and the hearth, 0.27 and up)
 const LAMP_DARK_SCORE := 0.46    # 0.72.1: after dark (the wants are by day), just above going to bed at night (0.45): a torch seen to before turning in; below a pressing need and the hearth's 0.65
@@ -303,6 +307,8 @@ static func _choose_needs(world, defs, t: Think) -> void:
 		var d: Dictionary = defs.get_def("needs", id)
 		var u := urgency(d, Needs.stage_of(defs, e, id), e.needs[id]) * float(d.get("ai_weight", 1.0))
 		if u <= 0.0:
+			if d.change.driver == "exposure" and e.ai.has("thaw"):
+				e.ai.erase("thaw")   # 1.3.2 (cold_shelter): warm through again: on with the day
 			continue
 		match d.change.driver:
 			"constant":
@@ -313,7 +319,7 @@ static func _choose_needs(world, defs, t: Think) -> void:
 				# Getting warm means going to bed by the hearth; once there, there's nothing more
 				# to do for it, so a deadly thirst or hunger must win over lying still.
 				var there: bool = e.pos == Places.warm_spot(world, defs, e, home_area(world, defs, e))
-				options.append({"name": "warm", "score": u * (0.5 if there else 1.0)})
+				options.append({"name": "warm", "score": maxf(0.66, u) if e.ai.has("thaw") else u * (0.5 if there else 1.0)})   # (1.3.2: let in out of the cold, they stay until warm through)
 			"from_bonds":
 				# 1.0 (belonging_lonely; the designer: "Villagers seek company only once lonely"): only in a
 				# stage of the need (u is 0 above it), and then in earnest: COMPANY_LONELY, over a life's aim
@@ -404,12 +410,18 @@ static func _choose_needs(world, defs, t: Think) -> void:
 				# merely low is a chore for one of them, below the household's priorities.
 				var left: float = Fire.hours_left(defs, fire)
 				var cold: bool = Needs.felt_temperature(world, defs, e) < 16.0 or Clock.season(world.time, defs.config.calendar) == "winter"
-				if cold and left < 4.0:
-					options.append({"name": "tend_fire", "score": 0.65})
-				elif cold or left < 4.0:
-					options.append({"name": "tend_fire", "score": 0.4})
-				elif not _someone_tending(world, e, home):
-					options.append({"name": "tend_fire", "score": 0.22})
+				var fs: float = 0.65 if cold and left < 4.0 else (0.4 if cold or left < 4.0 else 0.22)
+				# 1.3 (fire_whole_village; playtest: "The entire village is seeing to the fire of one
+				# home, seems weird"): the hearths are seen to by as many as there are low ones, up to
+				# TENDERS_MOST, and only with wood to put on; with none at home, WOOD_RUNNERS of them
+				# go for it at the hearth's urgency (the household's wood run) and the rest get on.
+				var hg := _household_goals(world, e)
+				if _wood_for_fire(world, defs, e, home, fire):
+					var tenders := int(hg.get("tend_fire", 0))
+					if tenders < mini(TENDERS_MOST, _low_fires(world, defs, home)) and (fs > 0.22 or tenders == 0):
+						options.append({"name": "tend_fire", "score": fs})
+				elif int(hg.get("stock_firewood", 0)) < WOOD_RUNNERS and not woods_unsafe(world, defs):
+					options.append({"name": "stock_firewood", "score": fs})
 			# 0.50.3 (playtest: "villagers aren't refilling standing torches with firewood"): a lamp
 			# out or low, a chore below the hearth's (0.22) and every want, for one of them at a
 			# time, with wood only the woodpile can spare. 0.72.1: from dusk to dawn, a log a
@@ -592,6 +604,16 @@ static func _choose_crafts(world, defs, t: Think) -> void:
 				var wj: Dictionary = Cal.job(world, defs, e, pri)
 				if not wj.is_empty():
 					options.append({"name": Cal.GOAL, "job": wj, "score": Cal.SCORE})
+			if light and pri.has("dyes"):   # 1.3: dye plants gathered for a household with a dye vat (systems/dyes.gd)
+				var Dy = Lazy.l("res://sim/systems/dyes.gd")
+				var dyj: Dictionary = Dy.job(world, defs, e, pri)
+				if not dyj.is_empty():
+					options.append({"name": Dy.GOAL, "job": dyj, "score": Dy.SCORE - DIVIDE * int(at.get(Dy.GOAL, 0))})
+			if light and pri.has("maps"):   # 1.3: the cartographer writes maps and posts them on the watchtower (systems/cartography.gd)
+				var Ca = Lazy.l("res://sim/systems/cartography.gd")
+				var caj: Dictionary = Ca.job(world, defs, e, pri)
+				if not caj.is_empty():
+					options.append({"name": Ca.GOAL, "job": caj, "score": Ca.SCORE})
 			if light and pri.has("sward"):   # 0.68: fescue sown in the household's pens for the herd's hay (systems/sward.gd)
 				var SW = Lazy.l("res://sim/systems/sward.gd")
 				var swj: Dictionary = SW.job(world, defs, e, pri)
@@ -817,7 +839,7 @@ static func _choose_calls(world, defs, t: Think) -> void:
 		if daytime and e.id != world.pc:   # 0.41: an aim of a spell sends them to find a caster
 			var seek = Lazy.l("res://sim/systems/traits.gd").teacher_to_seek(world, defs, e)
 			if seek != null:
-				options.append({"name": "seek_teacher", "target": int(seek.id), "score": 0.21})
+				options.append({"name": "seek_teacher", "target": int(seek.id), "score": 0.5 if e.ai.has("seek_magic") else 0.21})   # (1.3.2: Traits.ERRAND_SCORE once on the way)
 			var paid = Lazy.l(SURPLUS).seeking(world, e) if e.ai.has("seek_lesson") else null
 			if paid != null:   # 1.0 (systems/surplus.gd): sent by a household past enough to a teacher, the lesson paid from its stores
 				options.append({"name": "seek_teacher", "target": int(paid.id), "paid": true, "score": Lazy.l(SURPLUS).seek_score(world, defs, e)})
@@ -934,9 +956,135 @@ static func _choose_best(world, defs, t: Think) -> void:
 		if o.score > best.score and (bench.is_empty() or not benched(world, e, String(o.name))):
 			best = o
 	t.best = best
+	if why_on:
+		_note_why(world, defs, t)
 
 
 const NO_BENCH := {}
+
+
+## 1.3 (report_reasons; the designer: "How good is our world report at picking up mechanics/systems/
+## processes that aren't need-driven?"): each choice's reason, for the debug day log (the view's)
+##; the report's tools. Off unless one of them turns it on, and the day log does so only in a debug
+## build, so a release build never notes anything. Kept beside the world (`why`, never in it), read
+## from the think's own scoring (the needs, the household's wants), never touching world state or
+## world.rng: the fingerprints are the same with it on or off (check_report131).
+## A reason is "kind:what[:detail]": n need (and its stage), w household want (and its urgency),
+## a aim or leaning, b a call or bond (an offer, a promise, a round, a raid...), c a chore the home's
+## state asks for (the hearth low, a field ripe...), i idle, ? none known.
+static var why_on := false
+static var why := {}        # person id -> [goal, reason, since (the goal and target taken up), target]
+static var why_far := {}    # place id -> {want: hours}: the day step's work by the want it served (Chronicle)
+
+const WHY_WANT := {"gather_food": "food", "stock_firewood": "fuel", "stock_water": "water", "hunt_game": "game",
+		"supply_plan": "plan", "keep_store": "keep", "arm": "arms", "make_tool": "tools", "textiles": "clothes",
+		"home_craft": "home_craft", "tailor": "garments", "ret_hemp": "hemp", "write_plan": "write", "gather_dye": "dyes",
+		"cartographer": "maps", "sow_sward": "sward", "make_cart": "cart"}
+const WHY_CHORE := {"tend_fire": "fire", "tend_lamp": "lamp", "wake_lantern": "lamp", "farm": "farm", "tend_animals": "animals",
+		"preserve": "lay_by", "cook_meal": "meals", "put_away": "put_away", "build": "build", "remedy": "care",
+		"take_apart": "parts", "tidy_piles": "tidy", "pick_up": "pick_up", "lay_paths": "paths", "plant": "plant",
+		"tend_planting": "plantings", "ford": "ford", "smith": "smith", "rite": "strain", "enchant": "enchant",
+		"stock_clothes": "cold"}
+const WHY_AIM := {"pursue_aim": "aim", "drill": "drill", "seek_teacher": "teacher", "clear_land": "bent"}
+const WHY_CALL := ["offer", "raid", "round", "trader", "tithe", "muster", "sally", "revenge", "fight_fire", "keep_watch",
+		"go_home", "calling", "kindness", "feast", "worship", "assign", "job", "help", "teach", "come"]
+
+
+## The goal's target, for telling two goals of one name apart (a plan, a store, a job's work).
+static func why_target(g: Dictionary) -> String:
+	for k in ["claim", "plan", "target", "structure", "store", "pile", "type", "item", "process"]:
+		if g.has(k):
+			return "%s:%s" % [k, str(g[k])]
+	var j = g.get("job")
+	if j is Dictionary:
+		return "job:%s" % str(j.get("pid", j.get("kind", "")))
+	return ""
+
+
+static func _note_why(world, defs, t: Think) -> void:
+	var e = t.e
+	var g: Dictionary = t.best
+	var goal := String(g.get("name", ""))
+	var tgt := why_target(g)
+	var since: int = world.time
+	var was = why.get(e.id)
+	if was != null and String(was[0]) == goal and String(was[3]) == tgt:
+		since = int(was[2])
+	why[e.id] = [goal, why_reason(world, defs, e, g, t.pri), since, tgt]
+
+
+## The reason behind goal `g` chosen by `e` with the household's wants `pri` (reads only).
+static func why_reason(world, defs, e, g: Dictionary, pri: Dictionary) -> String:
+	var goal := String(g.get("name", ""))
+	match goal:
+		"idle", "":
+			return "i"
+		"satisfy":
+			return _why_need(defs, e, String(g.get("need", "")))
+		"sleep":
+			var rest := _awake_need(defs)
+			var r := _why_need(defs, e, rest)
+			if r.ends_with(":-"):
+				return "n:sick" if Disease.bedridden(defs, e) else "n:%s:night" % rest
+			return r
+		"warm":
+			for id in defs.ids("needs"):
+				if String(defs.get_def("needs", id).change.driver) == "exposure":
+					var w := _why_need(defs, e, id)
+					return "n:sick" if w.ends_with(":-") and Disease.bedridden(defs, e) else w
+			return "?"
+		"company":
+			for id in defs.ids("needs"):
+				if String(defs.get_def("needs", id).change.driver) == "from_bonds":
+					return _why_need(defs, e, id)
+			return "?"
+	if g.has("project"):
+		return "w:project"
+	if WHY_WANT.has(goal):
+		var key: String = WHY_WANT[goal]
+		if pri.has(key):
+			return "w:%s:%.1f" % [key, float(pri[key].get("u", 0.0))]
+		if goal == "gather_food":
+			return "w:share" if is_equal_approx(float(g.get("score", 0.0)), SHARE_SCORE) else "w:food:low"
+		if goal == "arm":
+			return "w:arms:band"   # (a band expected: what the stores hold, taken up)
+		return "?:%s" % key
+	if goal == "plan_build":
+		var ty := String(g.get("type", ""))
+		if g.get("mend", false):
+			return "c:mend"
+		if ty == "field" and pri.has("fields"):
+			return "w:fields:%.1f" % float(pri.fields.get("u", 0.0))
+		for k in ["beds", "pen", "nest", "building"]:
+			if pri.has(k) and String(pri[k].get("type", "")) == ty:
+				return "w:%s:%.1f" % [k, float(pri[k].get("u", 0.0))]
+		return "?:plan"
+	if WHY_CHORE.has(goal):
+		return "c:" + String(WHY_CHORE[goal])
+	if WHY_AIM.has(goal):
+		return ("w:lesson" if g.get("paid", false) else "a:" + String(WHY_AIM[goal]))
+	if goal in WHY_CALL:
+		return "b:" + goal
+	return "?"
+
+
+static func _why_need(defs, e, id: String) -> String:
+	if id == "" or not e.needs.has(id):
+		return "?"
+	var s: Dictionary = Needs.stage_of(defs, e, id)
+	return "n:%s:%s" % [id, String(s.get("id", "-")) if not s.is_empty() else "-"]
+
+
+## 1.3 (report_reasons): `h` hours of a far member's day (Chronicle's day step) served `want`.
+static func far_served(world, e, want: String, h: float) -> void:
+	if h <= 0.0:
+		return
+	var pid: String = Places.home_id(world, e)
+	if pid == "":
+		pid = "none"
+	var d: Dictionary = why_far.get(pid, {})
+	d[want] = float(d.get(want, 0.0)) + h
+	why_far[pid] = d
 
 
 ## 1.0 (speed): whether an option already weighed beats `score` and could be chosen (not benched, not
@@ -1068,6 +1216,8 @@ static func act(world, defs, e, goal: Dictionary) -> void:
 		_keep_roof = true
 	if keeps_in(world, defs, e, goal):
 		var home := home_area(world, defs, e)
+		if away(world, e, home):
+			home = _away_ground(world, e)   # 1.3 (neighbour_traders): a day's walk from home, kept where they are, not sent home in the dark
 		if not home.has_point(e.pos):
 			_shelter(world, defs, e)
 			_keep_roof = false
@@ -1111,6 +1261,14 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 		"satisfy":
 			_satisfy(world, defs, e, goal.need)
 		"sleep":
+			var far_off := away_spot(world, defs, e)   # 1.3 (neighbour_traders): a day's walk from home, the night where they are
+			if far_off.x >= 0:
+				var gb: Vector2i = Lazy.l("res://sim/systems/hospitality.gd").guest_bed(world, defs, e)   # (a bed a household left open first)
+				if gb.x >= 0:
+					far_off = gb
+				if e.pos == far_off or not _walk(world, defs, e, far_off):
+					_do(world, defs, e, {"type": "sleep"})
+				return
 			var spot := Places.warm_spot(world, defs, e, home_area(world, defs, e))
 			var cot: Vector2i = Lazy.l("res://sim/systems/buildings.gd").sickbed(world, defs, e)   # 0.40: the laid-up sleep in the infirmary
 			if cot.x >= 0:
@@ -1129,7 +1287,17 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 			else:
 				_walk(world, defs, e, spot)
 		"warm":
-			var spot := Places.warm_spot(world, defs, e, home_area(world, defs, e))
+			if Lazy.l("res://sim/systems/cold.gd").act(world, defs, e):
+				return   # 1.3.2 (cold_shelter): chilled through and away: in to a hearth, or a fire of their own
+			var spot := away_spot(world, defs, e)   # 1.3 (neighbour_traders): far from home, an open bed or the nearest fire they may sit by
+			if spot.x >= 0:
+				var gb: Vector2i = Lazy.l("res://sim/systems/hospitality.gd").guest_bed(world, defs, e)
+				if gb.x >= 0:
+					spot = gb
+				elif world.warmth_at(spot) <= 0.0 or _cold_through(defs, e):
+					spot = Vector2i(-1, -1)   # (no fire near, or past chilled, a fire outdoors no longer enough: home after all, as before)
+			if spot.x < 0:
+				spot = Places.warm_spot(world, defs, e, home_area(world, defs, e))
 			var cot: Vector2i = Lazy.l("res://sim/systems/buildings.gd").sickbed(world, defs, e)   # 0.40: and lie there when too sick to work
 			if cot.x >= 0:
 				spot = cot
@@ -1201,12 +1369,12 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 			var pc = world.pc_entity()
 			if offer.is_empty():
 				pass
-			elif (pc.pos - e.pos).length() <= 1.5:
+			elif Lazy.l("res://sim/systems/traits.gd").at_door(world, defs, e, pc):   # (1.3.2: or at the walls of the building the player is deep inside of: they stood there for ever)
 				Offers.set_out(world, e, offer)   # (0.86: counted, if it wasn't on the way)
 				Offers.make(world, defs, e, offer)
 			else:
 				Offers.set_out(world, e, offer)   # 0.86: one villager a plan, a few a day (Offers.help_free)
-				_walk(world, defs, e, _free_beside(world, Rect2i(pc.pos, Vector2i.ONE), e.pos))
+				_walk(world, defs, e, Lazy.l("res://sim/systems/traits.gd").door(world, defs, pc, e.pos))
 		"preserve":  # 0.28
 			_preserve(world, defs, e)
 		"cook_meal":  # 0.84 (folk)
@@ -1229,7 +1397,8 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 			Lazy.l("res://sim/systems/enchant.gd").act(world, defs, e, goal.job)
 		"arm":
 			var home_a := home_area(world, defs, e)
-			if not goal.has("take") or not _fetch_home(world, defs, e, home_a, _home_store(world, defs, e, home_a), String(goal.take), 1):
+			var store_a = _home_store(world, defs, e, home_a)
+			if not goal.has("take") or not _fetch_home(world, defs, e, home_a, store_a, String(goal.take), 1, Lazy.l("res://sim/systems/arms.gd").finest(Places.stock_from(world, defs, home_a, store_a), String(goal.take))):
 				_arm(world, defs, e)   # (0.67: `take`, a band expected: the stores' weapon now, else as ever)
 		"pursue_aim":
 			_gather_by(world, defs, e, String(goal.process))
@@ -1253,6 +1422,10 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 			Lazy.l("res://sim/systems/hemp.gd").act(world, defs, e, goal.job)
 		"write_plan":   # 0.68: a scribe's plan, paper and ink from the stores (systems/calligraphy.gd)
 			Lazy.l("res://sim/systems/calligraphy.gd").act(world, defs, e, goal.job)
+		"gather_dye":   # 1.3: woad, madder, or weld gathered for the dye vat (systems/dyes.gd)
+			Lazy.l("res://sim/systems/dyes.gd").act(world, defs, e, goal.job)
+		"cartographer":   # 1.3: a map written, or carried to the watchtower and posted (systems/cartography.gd)
+			Lazy.l("res://sim/systems/cartography.gd").act(world, defs, e, goal.job)
 		"lay_paths":   # 0.53: to the next tile of home's paths, and a quarter hour laying it (systems/paths.gd)
 			Lazy.l("res://sim/systems/paths.gd").act(world, defs, e, goal)
 		"plant":   # 0.54: a sapling or cuttings taken, carried home and planted (systems/saplings.gd)
@@ -1261,27 +1434,34 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 			Lazy.l("res://sim/systems/saplings.gd").tend_act(world, defs, e, goal)
 		"seek_teacher":   # 0.41: to the caster, and a talk (systems/traits.gd)
 			var t = world.entities.get(int(goal.target))
+			var Seek = Lazy.l("res://sim/systems/traits.gd")
+			var there: bool = t != null and t.alive and t.pos != null and Seek.at_door(world, defs, e, t)   # 1.3.2 (seek_teacher_arrives)
 			if t == null or not t.alive or t.pos == null:
 				_idle(world, defs, e)
-			elif bool(goal.get("paid", false)) and (t.pos - e.pos).length() <= 1.5:   # 1.0: beside the teacher, the lesson paid for (systems/surplus.gd)
+			elif bool(goal.get("paid", false)) and there:   # 1.0: beside the teacher, the lesson paid for (systems/surplus.gd)
 				Lazy.l(SURPLUS).lesson_now(world, defs, e, t, true)
 				_idle(world, defs, e)
-			elif (t.pos - e.pos).length() <= 1.5 and Social.tired_of(world, e, t):
-				Lazy.l("res://sim/systems/traits.gd").visited(world, defs, e, t)   # 0.99 (chat_wears): talked enough today; the visit is made
+			elif there and Social.tired_of(world, e, t):
+				Seek.visited(world, defs, e, t)   # 0.99 (chat_wears): talked enough today; the visit is made
 				_idle(world, defs, e)
-			elif (t.pos - e.pos).length() <= 1.5:
+			elif there:
 				if t.tier != 1:   # away from the player: a talk, as the settlement tier has it
 					Social.chatted(world, defs, e.id, t.id)
-					Lazy.l("res://sim/systems/traits.gd").visited(world, defs, e, t)
+					Seek.visited(world, defs, e, t)
 				elif t.action == null or t.action.type in ["walk", "work"]:
 					var until: int = world.time + int(defs.config.person.chat_minutes) * 60
 					e.action = {"type": "chat", "with": t.id, "since": world.time, "until": until, "lead": true}
 					t.action = {"type": "chat", "with": e.id, "since": world.time, "until": until, "lead": false}
-					Lazy.l("res://sim/systems/traits.gd").visited(world, defs, e, t)
+					Seek.visited(world, defs, e, t)
 				else:
 					_idle(world, defs, e)
 			else:
-				_walk(world, defs, e, _free_beside(world, Rect2i(t.pos, Vector2i.ONE), e.pos))
+				if not bool(goal.get("paid", false)):
+					Seek.set_out(world, e, t)
+				if not Seek.walk_there(world, defs, e, t):
+					if not bool(goal.get("paid", false)):
+						Seek.give_up(world, e)
+					_idle(world, defs, e)
 		"feast":  # 0.39: to the hearth at home, then the feast (systems/comfort.gd)
 			if not Lazy.l("res://sim/systems/comfort.gd").act(world, defs, e):
 				_idle(world, defs, e)
@@ -1378,8 +1558,8 @@ static func _churn(world, e, item: String, moved: int) -> void:
 ## is made first (what belongs in the store goes in), what is fetched is held for the craft
 ## (`ai.fetched`: putting away leaves it be for FETCH_HOLD), and with no room to be made the
 ## goal is set aside rather than a part taken.
-static func _fetch(world, defs, e, store, item: String, short: int) -> void:
-	var n := mini(short, Inventory.count(store.storage, item))
+static func _fetch(world, defs, e, store, item: String, short: int, q := Inventory.LOWEST) -> void:   # 1.3 (fetch_best): `q`, a grade of it; without, the plainest first
+	var n := mini(short, Inventory.count(store.storage, item) if q < 0 else Inventory.count_grade(store.storage, item, q))
 	if n <= 0:
 		return
 	if Inventory.room_for(defs, e, item) < n:
@@ -1388,7 +1568,10 @@ static func _fetch(world, defs, e, store, item: String, short: int) -> void:
 		elif not _drop_overflow(world, defs, e):
 			_bench(world, e, String(e.ai.get("goal", "")))
 		return
-	if _do(world, defs, e, {"type": "take", "item": item, "qty": n, "at": int(store.id)}) == "":
+	var cmd := {"type": "take", "item": item, "qty": n, "at": int(store.id)}
+	if q >= 0:
+		cmd["q"] = q
+	if _do(world, defs, e, cmd) == "":
 		var f: Dictionary = e.ai.get("fetched", NO_BENCH)
 		var items: Dictionary = f.get("items", NO_BENCH).duplicate() if world.time < int(f.get("until", 0)) else {}
 		items[item] = int(items.get(item, 0)) + n
@@ -1412,12 +1595,12 @@ static func _drop_overflow(world, defs, e) -> bool:
 ## 0.58 (everything in its place): `short` of `item` from the store at home that holds it (the
 ## nearest, `first` if it has some): taken when beside it, else the walk there. True when the
 ## turn went on it; false when no store at home has any (gather it, then).
-static func _fetch_home(world, defs, e, home: Rect2i, first, item: String, short: int) -> bool:
-	var s = Places.store_with(world, defs, home, item, e.pos, first)
+static func _fetch_home(world, defs, e, home: Rect2i, first, item: String, short: int, q := Inventory.LOWEST) -> bool:
+	var s = Places.store_with(world, defs, home, item, e.pos, first, q)
 	if s == null:
 		return false
 	if Fire.touches(defs, s, e.pos):
-		_fetch(world, defs, e, s, item, short)
+		_fetch(world, defs, e, s, item, short, q)
 	else:
 		_walk(world, defs, e, _beside(world, defs, s, e.pos))
 	return true
@@ -1467,6 +1650,8 @@ static func _satisfy(world, defs, e, need: String) -> void:
 	if _as_guest(world, defs, e, need, prop):
 		return
 	var home := home_area(world, defs, e)
+	if away(world, e, home):
+		home = Rect2i()   # 1.3 (neighbour_traders): a day's walk from home, their pack, the stream, or the land near, never home's store or well
 	# 0.38: across every store at home, what is for this need and will spoil soonest.
 	var first: Array = Places.food_first(world, defs, home, prop, Lazy.l("res://sim/systems/livestock.gd").herd_keep(world, defs, Places.home_id(world, e)) if prop == "nutrition" else {}) if home.size != Vector2i.ZERO else []   # 0.87: the herd's grain kept back
 	# 0.50.3 (playtest: "make sure 'eat' prioritises the closest to rotten food in both pack and
@@ -1589,6 +1774,45 @@ static func _someone_tending(world, e, home: Rect2i) -> bool:
 		if o != e and o.kind == "person" and o.alive and String(o.ai.get("goal", "")) == "tend_fire":
 			return true
 	return false
+
+
+## 1.3 (fire_whole_village): whether `e` has wood to put on `fire`: in the pack, in the hearth's own
+## store, or in any store at home (what _tend_fire takes from). Nothing to burn, nobody stands at it.
+static func _wood_for_fire(world, defs, e, home: Rect2i, fire) -> bool:
+	if _fuel_count(defs, e.inventory) > 0:
+		return true
+	if fire != null and fire.has("storage") and _fuel_count(defs, fire.storage) > 0:
+		return true
+	return Places.fuel_store(world, defs, e, home) != null
+
+
+## 1.3: the home's fires in use with under FIRE_LOW_HOURS left (how many may be seen to at once).
+static func _low_fires(world, defs, home: Rect2i) -> int:
+	var n := 0
+	for s in Places.fires_in_use(world, defs, home):
+		if Fire.hours_left(defs, s) < FIRE_LOW_HOURS:
+			n += 1
+	return n
+
+
+## 1.3: the low fire `e` sees to: the fires in use under FIRE_LOW_HOURS, lowest first, one each to
+## the household's tenders in id order (so two tenders feed two hearths, not one); the lowest when
+## `e` isn't counted among them. Nothing new saved: worked out from the goals as they stand.
+static func _fire_to_tend(world, defs, e, home: Rect2i):
+	var low := []
+	for s in Places.fires_in_use(world, defs, home):
+		if Fire.hours_left(defs, s) < FIRE_LOW_HOURS:
+			low.append(s)
+	if low.size() <= 1:
+		return low[0] if not low.is_empty() else _home_fire(world, defs, home)
+	low.sort_custom(func(a, b): return Fire.hours_left(defs, a) < Fire.hours_left(defs, b) or (Fire.hours_left(defs, a) == Fire.hours_left(defs, b) and int(a.id) < int(b.id)))
+	var rank := 0
+	for o in Places.members(world, Places.home_id(world, e)):
+		if o == e:
+			break
+		if o.kind == "person" and o.alive and String(o.ai.get("goal", "")) == "tend_fire":
+			rank += 1
+	return low[mini(rank, low.size() - 1)]
 
 
 const WATER_CARRY := 8
@@ -1793,13 +2017,17 @@ static func _arm(world, defs, e) -> void:
 	var store = _home_store(world, defs, e, home)
 	# 0.42 (systems/arms.gd): what they want next; one the home store holds is taken from it.
 	# 0.58: any store at home (the armoury), the nearest holding it.
-	var want: Dictionary = Lazy.l("res://sim/systems/arms.gd").want(defs, e, Places.stock_from(world, defs, home, store) if store != null else [], Clock.season(world.time, defs.config.calendar))
+	var stock: Array = Places.stock_from(world, defs, home, store) if store != null else []
+	var want: Dictionary = Lazy.l("res://sim/systems/arms.gd").want(defs, e, stock, Clock.season(world.time, defs.config.calendar))
 	if want.is_empty():
 		return
 	if String(want.pid) == "":
 		if store == null:
 			return
-		_fetch_home(world, defs, e, home, store, String(want.item), 1)   # 0.43: room made for it first
+		# 1.3 (fetch_best, playtest: "a bit of a loop of taking a spear out/putting it away"): the
+		# finest of it at home, whichever store that is in: `want` weighed that one. (The plainest
+		# was taken: no better than their own, so it went back, and they wanted the fine one again.)
+		_fetch_home(world, defs, e, home, store, String(want.item), 1, Lazy.l("res://sim/systems/arms.gd").finest(stock, String(want.item)))   # 0.43: room made for it first
 		return
 	var pid := String(want.pid)   # 0.41: the nimble make a sling
 	if not defs.has("processes", pid):
@@ -2067,7 +2295,7 @@ static func _to_put_away(world, defs, e) -> Array:
 			var rn: int = Lazy.l("res://sim/systems/remedies.gd").keep_back(defs, String(st.item), int(st.qty))   # 0.89: one healing draught stays in the pack
 			if rn > 0:
 				out.append([st.item, rn])
-		elif String(st.item) in ["written_plan", "spell_scroll", "written_map"] and String(e.ai.get("goal", "")) != "write_plan" and not e.ai.has("trader"):   # (0.69.1: a scroll too)
+		elif String(st.item) in ["written_plan", "spell_scroll", "written_map"] and not String(e.ai.get("goal", "")) in ["write_plan", "cartographer"] and not e.ai.has("trader"):   # (0.69.1: a scroll too)
 			out.append([st.item, st.qty])   # 0.68: a plan written (or bought) goes on the household's shelf (systems/calligraphy.gd)
 		elif "retting" in d.get("tags", []) and String(e.ai.get("goal", "")) != "ret_hemp":
 			out.append([st.item, st.qty])   # 0.68: hemp lifted from the water, home to be beaten (systems/hemp.gd)
@@ -2213,7 +2441,7 @@ static func _preserve(world, defs, e, meal := false) -> void:
 
 static func _tend_fire(world, defs, e) -> void:
 	var home := home_area(world, defs, e)
-	var fire = _home_fire(world, defs, home)
+	var fire = _fire_to_tend(world, defs, e, home)   # 1.3: one low hearth each, not all on the lowest
 	if fire == null:
 		return
 	var fuel := _fuel_count(defs, e.inventory)
@@ -2349,6 +2577,8 @@ static func woods_unsafe(world, defs) -> bool:
 
 static func _shelter(world, defs, e, storm := false) -> void:
 	var spot := _storm_spot(world, defs, e, home_area(world, defs, e)) if storm else Places.warm_spot(world, defs, e, home_area(world, defs, e))
+	if away(world, e, home_area(world, defs, e)):   # 1.3 (neighbour_traders): far from home, the shelter near (a roof first in a storm)
+		spot = Places.warm_spot(world, defs, e, Rect2i(), storm, true)
 	if spot.x >= 0 and e.pos != spot and world.map.walkable(spot):
 		_walk(world, defs, e, spot)
 
@@ -2925,7 +3155,10 @@ static func _smith(world, defs, e, tools := false) -> void:
 			_put_away(world, defs, e)
 		return
 	if not Fire.lit(forge):
-		if _fuel_count(defs, e.inventory) == 0:
+		var own: Dictionary = Fire.own_feed(defs, forge, 1) if _fuel_count(defs, e.inventory) == 0 and Fire.touches(defs, forge, e.pos) else {}
+		if not own.is_empty():   # 1.3 (fuel_store): the forge's own firewood, straight onto its fire (the player's rule)
+			_do(world, defs, e, own)
+		elif _fuel_count(defs, e.inventory) == 0:
 			var fstore = forge if forge.has("storage") and _fuel_count(defs, forge.storage) > 0 else Places.fuel_store(world, defs, e, home)   # 0.58: the forge's own charcoal, else any store at home with fuel
 			if fstore == null:
 				_stock_firewood(world, defs, e)  # nothing to burn at home: fetch some
@@ -3232,6 +3465,11 @@ static func _nearest_tag_spot(world, defs, from: Vector2i, tag: String, pid: Str
 			spot = w
 	if spot.x < 0 and (pid in FAR_FOR if not bounded else _reaches_past(bound, from, NEAR)):
 		spot = _search_tag_spot(world, from, tag, pid, _bound_radius(bound, from) if bounded else FAR_NEAR, "", bound, NEAR)   # (the rings within NEAR were searched just now)
+	if spot.x < 0 and bounded and pid in FAR_FOR:
+		# 1.3 (fire_whole_village: Ardbakk had cleared every tree in its reach, and with no wood to
+		# be had there nobody went for any and its hearths went out): the hearths' wood is worth the
+		# 0.31 long walk past the reach when none is left inside it, the reach's rule otherwise kept
+		spot = _search_tag_spot(world, from, tag, pid, FAR_NEAR)
 	if spot.x < 0 and tag == "ore" and who != null:   # 0.96: no ore in reach: a deposit their home knows of (systems/prospect.gd)
 		spot = Lazy.l("res://sim/systems/prospect.gd").known_spot(world, who, from, pid)
 	if defs != null:   # 0.68: fescue sown since the session's ground was held (the spot lists' masks): a pen's hay (systems/sward.gd)
@@ -3262,6 +3500,54 @@ static func _nearest_tag_spot(world, defs, from: Vector2i, tag: String, pid: Str
 ## firewood is worth a long walk when there's none nearer.
 const FAR_FOR := ["chop_firewood"]
 const FAR_NEAR := 70   # (1.1: also how far a villager's search goes when their village's reach goes past NEAR)
+
+
+## 1.3 (neighbour_traders; the designer: "more often than not I can never find them"): a villager
+## further from home than their widest search (FAR_NEAR tiles past its edge: a trader at another
+## village, a carrier on the road) meets their needs where they are. A trader waiting at the
+## player's store walked home to their own bed at dusk, 176 tiles, and a thirsty one would have
+## gone home to the well. Never the player (their own feet), nor one out with a band (its camp).
+static func away(world, e, home: Rect2i) -> bool:
+	if e.id == world.pc or e.pos == null or home.size == Vector2i.ZERO or e.ai.has("follow"):
+		return false
+	var dx := maxi(maxi(home.position.x - e.pos.x, e.pos.x - (home.end.x - 1)), 0)
+	var dy := maxi(maxi(home.position.y - e.pos.y, e.pos.y - (home.end.y - 1)), 0)
+	return maxi(dx, dy) > FAR_NEAR
+
+
+## Past the exposure need's first stage (hypothermic or worse).
+static func _cold_through(defs, e) -> bool:
+	for id in defs.ids("needs"):
+		var d: Dictionary = defs.get_def("needs", id)
+		if String(d.change.driver) == "exposure":
+			var st: Dictionary = Needs.stage_of(defs, e, id)
+			return not st.is_empty() and d.stages.find(st) >= 1
+	return false
+
+
+## Where someone `away` keeps to after dark in wolf season: the village they are at (its ground, or
+## within NEAR of it), else the spot they stand on (they stop for the night where they are).
+static func _away_ground(world, e) -> Rect2i:
+	for p in world.map.places:
+		var a := Places.area(world, String(p.id))
+		if a.size != Vector2i.ZERO and a.grow(NEAR).has_point(e.pos):
+			return a.grow(NEAR)
+	return Rect2i(e.pos - Vector2i(2, 2), Vector2i(5, 5))
+
+
+## 1.3 (neighbour_traders): whether a walk to `to` would be refused by this think's keep-in (after
+## dark in wolf season, or a storm's roof): an errand told so waits, it hasn't arrived.
+static func kept_from(world, defs, to: Vector2i) -> bool:
+	return (_keeping_in and not _keep_in.has_point(to)) or (_keep_roof and not Drench.roofed(world, defs, to))
+
+
+## ...and where they sleep or warm themselves there: by a lit fire within Places.HOMELESS_REACH not
+## shut to them (beside a shut hut's wall, where its hearth still warms), else where they stand.
+## (-1, -1) when they are not `away`.
+static func away_spot(world, defs, e) -> Vector2i:
+	if not away(world, e, home_area(world, defs, e)):
+		return Vector2i(-1, -1)
+	return Places.warm_spot(world, defs, e, Rect2i(), false, true)   # (as for someone with no home: any lit fire in reach)
 
 
 ## 1.1: the spot list's radius that takes in all of the rect `r` from `from` (to the next ten, at most

@@ -380,6 +380,8 @@ func record(kind: String, who: Array, data := {}, history := false) -> void:
 	events.append(ev)
 	if not dreaming.is_empty():
 		Lazy.l("res://sim/systems/dreaming.gd").saw(self, ev)   # 0.84 (dream): the tutorial's steps advance on the acts themselves
+	if kind == "raided" or kind == "theft":
+		Lazy.l("res://sim/systems/mercantile.gd").saw(self, ev)   # 1.3 (trading_partners): a raid or theft between partners ends it
 	var Legacy = Lazy.l("res://sim/systems/legacy.gd")
 	if Legacy.KINDS.has(kind):
 		Legacy.saw(self, ev)   # 0.98 (legacy_story): a life's mark, tallied as the deed is written (systems/legacy.gd)
@@ -783,9 +785,12 @@ func found(defs, p_seed: int, utc: String, with_people := true, opts := {}) -> v
 	Lazy.l("res://sim/systems/tools.gd").populate(self, defs, true)  # 0.54.2: stamped (a new world's smith has the map's pickaxe)
 	Lazy.l("res://sim/systems/tools.gd").give_snares(self, defs)  # 0.91: the map's hunters start with a snare
 	Lazy.l("res://sim/systems/calligraphy.gd").populate(self, defs, true)  # 0.68: a few villages have a scribe, with paper, ink and hemp seed
+	Lazy.l("res://sim/systems/dyes.gd").populate(self, defs, true)  # 1.3: the weaving villages know the dye vat and the dyeing, with dye seed
+	Lazy.l("res://sim/systems/mercantile.gd").populate(self, defs, true)  # 1.3 (warehouse_upgrade): the traders know the warehouse's plan
 	Lazy.l("res://sim/systems/soil.gd").populate(self, defs, true)  # 0.70: every village's store has the new crops' seed
 	Lazy.l("res://sim/systems/gods.gd").populate(self, defs)  # 0.81: everyone takes up a faith, or none (stamped, so a reload is the same)
 	Lazy.l("res://sim/systems/magic.gd").seed_xp(self, defs)  # 0.82: the cast's casters start with XP from their magic level (stamped)
+	Lazy.l("res://sim/systems/age_skills.gd").populate(self, defs)  # 1.3 (skill_pace_retrofit): made by the rule already: stamped, so a reload is the same
 
 
 ## 0.51: the player character as the new-world flow chose them (`opts.pc` of `found`), through

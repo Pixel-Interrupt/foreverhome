@@ -310,6 +310,16 @@ static func options(world, defs, asker, target) -> Array:
 ## regard)"): the chance the ask itself rolls, Social.honour_chance (0.5 + regard / 200, which is 50%
 ## plus half their regard in points, held between 5% and 97%), shown once they know you well enough
 ## to say yes at all (FRIEND_OPINION; below it the answer is no, whatever the roll).
+## 1.3 (social_information; the designer: "finding teachers"): the chance `target` says yes to teaching
+## `asker` (a skill, a spell, a plan, or a recipe): Social.honour_chance on their regard, plus up to
+## TEACH_SOCIAL_BEST more with the asker's Social (Social.knack), held to honour_chance's bounds. Still
+## the one draw it always was.
+const TEACH_SOCIAL_BEST := 0.25   # the most a good Social adds to a teacher's yes (at Social.knack 1; none at Social 0)
+
+static func teach_chance(world, defs, target, asker) -> float:
+	return clampf(Social.honour_chance(world, target.id, asker.id) + TEACH_SOCIAL_BEST * Social.knack(defs, asker), 0.05, 0.97)
+
+
 static func befriend_chance(world, asker, target) -> int:
 	return roundi(100.0 * Social.honour_chance(world, target.id, asker.id))
 
@@ -397,7 +407,7 @@ static func ask(world, defs, asker, target, request: String) -> String:
 				return "%s can't teach you that." % target.name
 			if asker.id == world.pc:   # 0.62: asked for, a lesson put to rest by declining it is wanted again
 				Lazy.l("res://sim/systems/offers.gd").wake(target, "teach:" + sk)
-			if world.rng.randf() >= Social.honour_chance(world, target.id, asker.id):
+			if world.rng.randf() >= teach_chance(world, defs, target, asker):
 				return _reply(world, target, asker, "declined", "%s says another time." % target.name)
 			target.ai["commit"] = {"kind": "teach", "for": asker.id, "skill": sk, "since": world.time, "until": world.time + lesson_seconds(PROMISE_HOURS), "left": lesson_seconds(PROMISE_HOURS), "of": lesson_seconds(PROMISE_HOURS)}
 			Lazy.l("res://sim/systems/claims.gd").touched(target)   # 0.55: Claims.contenders
@@ -421,7 +431,7 @@ static func ask(world, defs, asker, target, request: String) -> String:
 				return cannot
 			if Dark.is_art(defs, sp) and Social.opinion(world, target.id, asker.id) < Dark.TEACH_OPINION:
 				return _reply(world, target, asker, "declined", "%s: \"Not that. Not yet.\"" % target.name)  # dark magic (slice 6): trust first
-			if world.rng.randf() >= Social.honour_chance(world, target.id, asker.id):
+			if world.rng.randf() >= teach_chance(world, defs, target, asker):
 				return _reply(world, target, asker, "declined", "%s says another time." % target.name)
 			target.ai["commit"] = {"kind": "teach", "for": asker.id, "skill": Magic.SKILL, "spell": sp, "since": world.time,
 					"until": world.time + lesson_seconds(Magic.LESSON_PROMISE_HOURS), "left": lesson_seconds(Magic.LESSON_PROMISE_HOURS), "of": lesson_seconds(Magic.LESSON_PROMISE_HOURS)}
@@ -439,7 +449,7 @@ static func ask(world, defs, asker, target, request: String) -> String:
 				return "%s can't teach you that." % target.name
 			if Plans.knows(asker, t):
 				return "You know how a %s is built." % String(defs.get_def("structures", t).label).to_lower()
-			if world.rng.randf() >= Social.honour_chance(world, target.id, asker.id):
+			if world.rng.randf() >= teach_chance(world, defs, target, asker):
 				return _reply(world, target, asker, "declined", "%s says another time." % target.name)
 			var sk := String(defs.get_def("structures", t).get("build", {}).get("skill", "construction"))
 			target.ai["commit"] = {"kind": "teach", "for": asker.id, "skill": sk, "plan": t, "since": world.time,
@@ -458,7 +468,7 @@ static func ask(world, defs, asker, target, request: String) -> String:
 				return "%s can't teach you that." % target.name
 			if Knowledge.knows(world, defs, asker, key):
 				return "You know how to make %s." % Knowledge.thing_words(defs, key)
-			if world.rng.randf() >= Social.honour_chance(world, target.id, asker.id):
+			if world.rng.randf() >= teach_chance(world, defs, target, asker):
 				return _reply(world, target, asker, "declined", "%s says another time." % target.name)
 			var rsk := String(defs.get_def("processes", pid).get("skill", "crafting"))
 			target.ai["commit"] = {"kind": "teach", "for": asker.id, "skill": rsk if rsk != "" else "crafting", "plan": key, "since": world.time,
@@ -567,7 +577,7 @@ static func ask(world, defs, asker, target, request: String) -> String:
 			return _reply(world, target, asker, "agreed" if bool(r.ok) else "declined", String(r.text))
 		"stay":
 			var r := Newcomer.ask_to_stay(world, defs, asker, target)
-			return _reply(world, target, asker, "agreed" if r.ok else "declined", r.text)
+			return _reply(world, target, asker, "agreed" if r.ok else "declined", r.text, "stay")   # (1.3: "stay", for help_dream_own_village)
 		"treat":
 			if target.skills.get("medicine", 0.0) < 1.0:
 				return "%s doesn't know medicine." % target.name

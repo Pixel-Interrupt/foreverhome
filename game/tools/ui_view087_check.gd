@@ -530,7 +530,7 @@ func _run_rounds(rounds: int, item: String) -> Array:
 
 func _tally_of(text: String) -> Array:
 	var re := RegEx.new()
-	re.compile("(\\d+) done, (\\d+) remaining")
+	re.compile("(\\d+)[^,.]* (?:made|gathered|caught|done), (\\d+) [a-z ]+ left")   # 1.3 (work_status_words): "22 cooked meat made, 16 raw meat left"
 	var r := re.search(text)
 	return [int(r.get_string(1)), int(r.get_string(2))] if r != null else []
 
@@ -582,6 +582,44 @@ func _tally() -> void:
 		t = _tally_of(String(m.hud._status.text))
 		print("  status: %s" % m.hud._status.text)
 		check("a plain craft: %d rope done, %d remaining (rounds of three thatch)" % [ropes, thatch / 3], made.size() == 1 and t == [maxi(1, ropes), thatch / 3], "tally %s" % str(t))
+		check("1.3: a plain craft says made, and runs left", String(m.hud._status.text).contains(" made, %d run" % (thatch / 3)), m.hud._status.text)
+	pc.action = null
+	m._refresh_hud()
+	# 1.3 (work_status_words; the designer: "mining ore: 20 ore gathered, 4 nodes left"): a gathering
+	# says what it has gathered, and what is left of the ground beside you, named for it
+	var qreq: Dictionary = defs.get_def("processes", "quarry_stone").requires
+	var qat := Vector2i(-1, -1)
+	for r in range(1, 220):
+		for dy in range(-r, r + 1):
+			for dx in [-r, r] if absi(dy) != r else range(-r, r + 1):
+				var t0: Vector2i = pc.pos + Vector2i(dx, dy)
+				if qat.x >= 0 or not w.map.in_bounds(t0) or not w.map.walkable(t0) or w.structure_at(t0) != null:
+					continue
+				var rocks := 0
+				for off in Work.AROUND:
+					if Work.source_ok(w, qreq, t0 + off, "quarry_stone"):
+						rocks += 1
+				if rocks >= 3:   # (rock left after the first round, so the work goes on)
+					qat = t0
+		if qat.x >= 0:
+			break
+	if qat.x < 0:
+		check("rock to quarry", false, "none on the map")
+	else:
+		pc.pos = qat
+		err = Commands.apply(w, defs, {"type": "work", "process": "quarry_stone", "repeat": true})
+		if err != "":
+			check("quarrying begins", false, err)
+		else:
+			made = _run_rounds(1, "stone")
+			var stone := 0
+			for x in made:
+				stone += x
+			var st := String(m.hud._status.text)
+			print("  status: %s (%d rows on the screen)" % [st, m.hud._status.get_line_count()])
+			var nodes: int = m._rounds_left(pc, "quarry_stone", true)
+			check("1.3: a gathering: \"%d stone gathered, %d nodes left\"" % [stone, nodes], made.size() == 1 and stone > 0 and nodes >= 0
+					and st.contains("%d stone gathered, %d %s left" % [stone, nodes, "node" if nodes == 1 else "nodes"]), st)
 	pc.action = null
 	fire["fuel"] = 0.0
 	m._refresh_hud()

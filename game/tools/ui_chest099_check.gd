@@ -76,6 +76,16 @@ func _row_button(words: String) -> Button:
 	return null
 
 
+## A thumb (view/sheet.gd Thumb) on the open sheet drawing `item`, of `glow` when given.
+func _thumb(item: String, glow := -1):
+	for nd in m.sheet.find_children("*", "Button", true, false):
+		if nd.is_queued_for_deletion() or not nd.is_visible_in_tree() or not nd.has_method("marks"):
+			continue
+		if String(nd.thing.get("item", "")) == item and (glow < 0 or int(nd.marks().glow) == glow):
+			return nd
+	return null
+
+
 func _press(b: Button) -> void:
 	m.sheet._note_press(b)
 	b.pressed.emit()
@@ -197,7 +207,24 @@ func _run() -> void:
 		opened = opened.substr(opened.find("Put in from your pack"))
 		check("0.99.1: put in from your pack has the folded Equipped group, the worn cloak in it and not again below",
 				closed_ok and opened.count("ool cloak") == 1, below.left(600) + " || opened: " + opened.left(600))
+	# 1.3 (chest_quality_glow; the designer: "item quality border highlights don't show when storing
+	# things in a chest"): a fine hide cloak in the chest and a good wool cloak only carried are drawn
+	# as the pack draws them, each with its grade's glow
+	Inventory.add(c.storage, "hide_cloak", 1, 0.0, 2)
+	w.ledger_change("hide_cloak", 1)
+	Inventory.add(pc.inventory, "wool_cloak", 1, 0.0, 1)
+	w.ledger_change("wool_cloak", 1)
+	m._pack_tab = "chest"
+	m._open_pack()
+	await _frames(6)
+	var in_chest = _thumb("hide_cloak")
+	check("1.3: the fine hide cloak in the chest glows as fine", in_chest != null and int(in_chest.marks().glow) == 2,
+			("glow %d" % int(in_chest.marks().glow)) if in_chest != null else "no thumb: " + _sheet_text().left(600))
+	var to_put = _thumb("wool_cloak", 1)
+	check("1.3: the good wool cloak in Put in from your pack glows as good", to_put != null, _sheet_text().left(900))
 	m.sheet.close()
+	Inventory.take(c.storage, "hide_cloak", 1)   # (taken out again: in the chest, section 3's chest was too heavy to carry off)
+	w.ledger_change("hide_cloak", -1)
 	# 3. someone else's chest
 	var other = null
 	for o in Places.members(w, Places.home_id(w, pc)):

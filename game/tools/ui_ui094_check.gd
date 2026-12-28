@@ -73,7 +73,7 @@ func _button(words: String) -> Button:
 
 func _sheet_text() -> String:
 	var bits := PackedStringArray()
-	for c in m.sheet._rows.find_children("*", "Label", true, false):
+	for c in m.sheet._pinned.find_children("*", "Label", true, false) + m.sheet._rows.find_children("*", "Label", true, false):   # (1.3, talk_sheet_redo: who they are is in the pinned header)
 		bits.append(c.text)
 	for b in m.sheet.find_children("*", "Button", true, false):
 		bits.append("[%s]%s" % [b.text, "" if b.is_visible_in_tree() else " (hidden)"])
@@ -238,7 +238,7 @@ func _carried_text() -> String:
 	var bits := PackedStringArray()
 	var on := false
 	for c in m.sheet._rows.find_children("*", "Label", true, false):
-		if String(c.text) == "Carried":
+		if String(c.text).begins_with("Carried"):
 			on = true
 			continue
 		if on:
@@ -342,6 +342,12 @@ func _toast_tap() -> void:
 	m._open_pack()
 	m.sheet.min_frac = 1.0
 	m.sheet.fit(1.0)   # as tall as a sheet gets: its tabs where the toast used to be lifted to
+	await _frames(6)
+	# (1.3.2, toasts_wait_sheets: what was up goes behind the sheet; what a tap says then shows over it)
+	check("10. ...what was up waits behind the sheet", hud.toasts_up().is_empty(), str(hud.toasts_up()))
+	hud.toast("")
+	hud.toast("The well's rope is frayed.", Palette.TEXT, 30.0)
+	hud.toast("A toast to tap.", Palette.HEARTH, 30.0)
 	await _frames(6)
 	var r1: Rect2 = hud._toast_panel.get_global_rect()
 	var top: float = m.sheet.top_edge()

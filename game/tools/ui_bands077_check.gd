@@ -158,7 +158,7 @@ func _run() -> void:
 	await _shot("band_petition")
 	m.sheet.close()
 	await _frames(5)
-	m._open_realm()
+	m._open_realm("elsewhere")   # (1.3 realm_tabs: the bands are elsewhere)
 	await _frames(10)
 	t = _sheet_text()
 	check("realm_has_a_row_per_band", t.to_lower().contains("bands") and t.to_lower().contains(String(a.name).to_lower()) and t.to_lower().contains(String(b.name).to_lower()), t.left(400))

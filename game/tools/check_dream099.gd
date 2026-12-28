@@ -930,9 +930,10 @@ func the_visions_run_longer() -> String:
 		var e = w.entities[int(fid)]
 		if e.alive and e.ai.has(Vision.SIT) and fire != null and maxi(absi(e.pos.x - int(fire.pos[0])), absi(e.pos.y - int(fire.pos[1]))) <= 1:
 			sat += 1
-	if built.is_empty() or fed.is_empty() or cooked.is_empty() or sat < 2:
-		return "wizard: campfire built %d, fed %d, meat cooked %d, %d sitting by it" % [built.size(), fed.size(), cooked.size(), sat]
-	lines.append("wizard: the pack seen off, then a campfire built and fed, both sat by it, %d rounds of meat cooked" % cooked.size())
+	var laid: bool = sc.has("fire_at")   # 1.3 (vision_wizard_camp): the camp's own fire, laid before the fight, lit after it
+	if (built.is_empty() and not laid) or fed.is_empty() or cooked.is_empty() or sat < 2:
+		return "wizard: campfire built %d (laid %s), fed %d, meat cooked %d, %d sitting by it" % [built.size(), laid, fed.size(), cooked.size(), sat]
+	lines.append("wizard: the pack seen off, then a campfire %s and fed, both sat by it, %d rounds of meat cooked" % ["laid at the camp" if laid else "built", cooked.size()])
 	print("  " + "\n  ".join(lines))
 	return ""
 

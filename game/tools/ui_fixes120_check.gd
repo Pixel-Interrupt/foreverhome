@@ -2,7 +2,7 @@ extends SceneTree
 ## 1.2's smaller fixes on the real screen (411 x 888):
 ##  1. family_tree_colours: in the family tree the character you play is green, one you played before gold,
 ##     anyone else their map colour;
-##  2. trading_search: News' Traders filter is Trading, with a box to find goods: typing "linen" lists the
+##  2. trading_search: News' Traders filter is Trading (1.3: a tab of News), with a box to find goods: typing "linen" lists the
 ##     village you have word of that holds some, with its price, and the box stays as the rows change;
 ##  3. crossing_map_terrain: the crossing's world map draws the lands been to in their ground (the land
 ##     left is a picture, not an empty cell).
@@ -157,8 +157,9 @@ func _run() -> void:
 		m._news_find = ""
 		m._open_news("news")
 		await _frames(4)
-		var finds := _find(m.sheet, "news_find").filter(func(b): return String(b.get_meta("news_find")) == "traders")
-		check("2: News has a Trading filter", finds.size() == 1 and String(finds[0].text).contains("Trading") and not String(finds[0].text).contains("Traders"), str(finds.map(func(b): return b.text)))
+		# 1.3 (do_tab_icons): Trading is a tab of News, in the bar at the sheet's foot
+		var finds := _find(m.sheet, "news_tab").filter(func(b): return String(b.get_meta("news_tab")) == "trading")
+		check("2: News has a Trading tab", finds.size() == 1 and String(finds[0].text).contains("Trading") and not String(finds[0].text).contains("Traders"), str(finds.map(func(b): return b.text)))
 		if finds.size() == 1:
 			finds[0].pressed.emit()
 			await _frames(4)

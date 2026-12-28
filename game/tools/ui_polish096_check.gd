@@ -117,15 +117,15 @@ func _run() -> void:
 	m._open_news("news")
 	await _frames(6)
 	var finds := _meta("news_find")
-	check("News has four filter buttons", finds.size() == 4, str(finds.map(func(b): return b.get_meta("news_find"))))
+	# 1.3 (do_tab_icons): Trading left the filters to be a tab; the tabs are the bar at the sheet's foot
+	check("News has three filter buttons", finds.size() == 3, str(finds.map(func(b): return b.get_meta("news_find"))))
 	check("...each with a picture", finds.all(func(b): return b.icon != null or b.has_meta("icon_of")), str(finds.map(func(b): return [b.get_meta("news_find"), b.icon != null, b.has_meta("icon_of")])))
 	_fits("News with its filters")
-	# 0.99 (news_tab_icons): the News and Prices tabs are rows like the filters: a picture, a line of
-	# help, and the one showing lit
-	var tabs := _meta("news_tab")
-	var labels: String = " ".join(_nodes("Label").map(func(l): return String(l.text)))
-	check("News and Prices tabs: two, each with a picture", tabs.size() == 2 and tabs.all(func(b): return b.icon != null or b.has_meta("icon_of")), str(tabs.map(func(b): return [b.get_meta("news_tab"), b.icon != null])))
-	check("...each with its help line", tabs.size() == 2 and m.NEWS_TABS.all(func(t): return labels.contains(String(t[2]))), labels.left(400))
+	var tabs: Array = m.sheet.tab_buttons().filter(func(b): return b.has_meta("news_tab"))
+	var np: Array = tabs.filter(func(b): return String(b.get_meta("news_tab")) in ["news", "prices"])   # (the ledger's news_tab_icons names this one)
+	check("News and Prices tabs: two, each with a picture", np.size() == 2 and np.all(func(b): return b.icon != null or b.has_meta("icon_of")), str(np.map(func(b): return [b.get_meta("news_tab"), b.icon != null])))
+	check("...and Trading between them, with its picture (1.3)", tabs.size() == 3 and tabs.all(func(b): return b.icon != null or b.has_meta("icon_of")), str(tabs.map(func(b): return [b.get_meta("news_tab"), b.icon != null])))
+	check("...the one showing lit", tabs.filter(func(b): return b.button_pressed).map(func(b): return String(b.get_meta("news_tab"))) == ["news"], str(tabs.map(func(b): return [b.get_meta("news_tab"), b.button_pressed])))
 	await _shot("polish096_news")
 	var heal = finds.filter(func(b): return String(b.get_meta("news_find")) == "healers")
 	if not heal.is_empty():
@@ -187,7 +187,7 @@ func _run() -> void:
 	m.hud.hold_button.set_pressed_no_signal(true)
 	m._refresh_hud()
 	await _frames(2)
-	check("running, the hold button says Pause", String(m.hud.hold_button.text) == "Pause", m.hud.hold_button.text)
+	check("running, the hold button says Pause", String(m.hud.hold_button.text) == "Tap to pause", m.hud.hold_button.text)
 	m.hud.hold_button.set_pressed_no_signal(false)
 	m._refresh_hud()
 	await _frames(2)

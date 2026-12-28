@@ -130,7 +130,7 @@ func _process(_delta: float) -> bool:
 			m.sheet.close()
 		17:
 			var one = w.entities.get(int(on.members[0]))
-			m._open_talk(one)
+			m._open_talk(one, "about")   # (1.3, talk_sheet_redo: a refused band's rows are on the About tab)
 		19:
 			_gather(w, defs, pc)
 		20:

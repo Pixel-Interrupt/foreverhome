@@ -410,9 +410,11 @@ static func hour_away(world, defs, e) -> bool:
 	if t == null:
 		return false
 	var Raids = Lazy.l("res://sim/systems/raids.gd")
-	e.pos = Raids._toward(world, e.pos, t.pos, Lazy.l("res://sim/systems/movement.gd").tiles_an_hour(defs, e), defs)
+	var Traits = Lazy.l("res://sim/systems/traits.gd")
+	var to: Vector2i = Traits.door(world, defs, t, e.pos)   # 1.3.2: to the door of the building they are deep inside of
+	e.pos = Raids._toward(world, e.pos, to if to.x >= 0 else t.pos, Lazy.l("res://sim/systems/movement.gd").tiles_an_hour(defs, e), defs)
 	e.t2["activity"] = "travel"
-	if (Vector2(t.pos) - Vector2(e.pos)).length() <= 1.5:
+	if Traits.at_door(world, defs, e, t):
 		lesson_now(world, defs, e, t, true)
 	return true
 

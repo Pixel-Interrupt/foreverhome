@@ -55,6 +55,7 @@ const KINDS := {
 		"?block_shot": "number:0..0.5",                                                # 0.95: a shield: carried with a hand free, an arrow or sling-stone that would land is blocked with this chance (Combat.shot_block_of; 0.69.1's shot_cover folded in)
 		"?encumbrance": "number:0..0.5",                                               # 0.66: worn armour, a shield in hand: this share off the wearer's pace (summed; Strength carries it better: Movement.burden)
 		"?dressing": "number:0..",                                                     # 0.43: carried, a kill's or a slaughter's meat and hide come x(1 + this) (Work.dressed: a knife)
+		"?dye": "enum:DYES",                                                           # 1.3 (sim/systems/dyes.gd): a dye plant's colour, or what a dyed cloth or garment was dyed (worn: shown on the figure, a little esteem)
 		"?fine": "bool",                                                               # 0.57: better clothing: worn by whoever has it, but households don't set out to make it (systems/textiles.gd)
 		"?slot": "text",                                                               # 0.28: where clothing is worn ("body", "cloak"): one thing a slot counts, the warmest
 		"?icon": "text",                                                               # a file name in art/icons (the screen's business; unknown or missing draws none)
@@ -217,6 +218,7 @@ const KINDS := {
 			"?terrain_tag": "tag:terrain",
 			"?terrain": "ref:terrain",       # 0.97: only on this very ground (the stump song: woods, not a berry thicket, which is tagged forest too)
 			"?station": "tag:station",
+			"?also_station": "tag:station",   # 1.3 (smelter_charcoal; Work.at_station): a station of this tag serves too (charcoal at a smelter as at any fire)
 			"?season": ["enum:SEASONS"],
 			"?tool": "ref:items",
 			"?ranged": "bool",               # 0.96 (Tools.refusal): a sling or a bow in hand (Arms.weapon "ranged"; no arrows used): active hunting
@@ -255,11 +257,13 @@ const KINDS := {
 		"?drill": {"?weapon": "enum:WEAPON_KINDS", "costs": [{"need": "ref:needs", "drain": "number:0..100"}]},   # 0.52 (systems/training.gd): practice at a station, no outputs; a weapon of that kind in hand; each round drains these needs
 		"?animal_work": {"animal": "ref:animals", "work": "enum:ANIMAL_WORK"},   # livestock: acts on kept animals of that kind within reach (outputs may be empty)
 		"?tools": "tool_mults",              # 0.54.2 (systems/tools.gd): held, the round takes x its number (a hoe 0.6); never required
-		"?aided_by": {"item": "ref:items", "?labour_mult": "number:>0", "?yield_mult": "number:>0"},   # 0.43: goes better with this carried (Work.aided): quicker, or more from a round; never required
+		"?aided_by": {"item": "ref:items", "?labour_mult": "number:>0", "?yield_mult": "number:>0"},
+		"?tool_yield": "tool_mults",     # 1.3 (handaxe): x a round's yield when this tool is the one used (a handaxe fells badly)   # 0.43: goes better with this carried (Work.aided): quicker, or more from a round; never required
 		"?finds": [{"item": "ref:items", "share": "number:0..1", "chance": "number:0..1", "qty": ["int:1.."],   # 0.46 (Work.finds): now and then something rarer with a round: only at `share` of the spots
 				"?season": ["enum:SEASONS"],   # (fixed by the spot, no draw), `chance` a round there, qty [least, most]
 				"?beside": {"tag": "tag:terrain", "share": "number:0..1"},   # 0.69.1 (Work.find_share): a spot touching ground with this tag bears at this share (deathcap on a stream's wooded bank)
-				"?by_level": {"mid": "number:0..", "width": "number:>0"}}],   # 0.60: only with skill: chance x a logistic rise from none at level 0 to all of it at the top (Work.find_chance)
+				"?by_level": {"mid": "number:0..", "width": "number:>0"},   # 0.60: only with skill: chance x a logistic rise from none at level 0 to all of it at the top (Work.find_chance)
+				"?told": "string"}],   # 1.3 (charcoal_seams): words after the find where it is told ("+3 charcoal from a seam of coal"): Work.find_told
 		"?sward": {"within": "tag:station", "on": ["ref:terrain"], "sown": "ref:terrain", "into": "ref:terrain", "days": "int:1..",   # 0.68 (systems/sward.gd): sows a tile of `on` ground under a structure with station tag `within` (a pen) beside the worker: `sown` ground, `into` after `days` growing days (not winter's)
 				"spreads": {"per_day": "number:0..1", "seasons": ["enum:SEASONS"]}},   # ...and in these seasons each open tile under such a structure beside `into` ground takes with this chance a day: never outside them
 		"?villagers_keep": "int:1..",        # 0.61 (systems/home_crafts.gd): a household makes it from its stores while they hold its inputs and fewer than this many of its first output (four pelts into a hide)
@@ -330,6 +334,7 @@ const KINDS := {
 				"?fuel": "ref:items",       # 0.77 (systems/burning.gd): fed this item only (a standing lantern: charcoal)
 				"?magic": "bool",           # 0.77: never fed: a cast charges it (a glow-lantern: Hearthglow or Glimmer cast into the staff)
 				"?banked_per_hour": "number:0.."},   # 0.91.1 (systems/fire.gd): what it burns while nobody works at it (a forge banked down)
+		"?chars": "ref:processes",           # 1.3 (charcoal_unattended, systems/charring.gd): loaded with this process's input and set going, it works the process's round by itself, its store giving and taking, until the input runs out (a smelter charring firewood); nothing else is worked at it meanwhile
 		"?climb_rounds": "int:1..",          # 0.77 (systems/cover.gd): rounds of a fight to climb it from outside (a palisade short, a stone wall long): the climber can't fight and is easy to hit
 		"?light_scale": "number:>0",         # 0.77: how far its light reaches on the map at night (view only; a standing torch 2.6)
 		"?makeshift": "bool",   # 1.1 (Places.makeshift): a camp thing (tent, campfire, lean-to, torch, nest...): grows no village's ground or influence, makes no name for raising it
@@ -340,6 +345,7 @@ const KINDS := {
 		"?lamp": "bool",    # 0.37: it burns for light alone (a standing torch): no warmth, not a home fire (0.72.1: kept lit after dark, a log a night: Places.lamps_to_keep)
 		"?grave": "bool",   # 0.45 (systems/graves.gd): it marks a grave (`of` on the structure: who lies there); raised over the dead, never from the Build list
 		"?movable": "bool", # 0.45: picked up whole and set down elsewhere (pick_up / set_down)
+		"?posts_maps": "bool",               # 1.3 (sim/systems/cartography.gd): a village posts its written maps on it (a watchtower): read by anyone beside it, never taken down
 		"?ground_mark": "bool",              # 0.96 (systems/graves.gd): a burial ground's marker, on its block's middle (`place` on the structure): not a grave, not a building; moved only with the ground (move_graves)
 		"?god_shrine": "int:1..3",           # 0.81 (systems/gods.gd): a shrine to one of the gods (`god` on the structure): its level, sticks 1, shrine 2, temple 3; raised by its worshippers
 		"?upgrades_to": "ref:structures",    # 0.46 (systems/upgrades.gd): raised in place to this better kind (a hut to a stone house)
@@ -441,6 +447,7 @@ const KINDS := {
 		"char": "char",
 		"walkable": "bool",
 		"?move_cost": "number:>0",
+		"?edge_move_cost": "number:>0",   # 1.3 (pit_slow): a tile of it with any of its eight neighbours another terrain costs this instead (Map._edge): a pit's edge, climbed in and out of
 		"?tags": ["id"],
 		"colour": "colour",
 		"?properties": "props",   # what the ground itself gives: a stream's hydration means you can drink there
@@ -517,6 +524,7 @@ const SUB := {
 			"driver": "enum:NEED_DRIVERS",
 			"base": "number:0..100", "per_regard": "number:0..", "respect_at": "number:-100..100",
 			"per_admirer": "number:0..", "admirers_max": "number:0..100", "per_level": "number:0..", "mastery_max": "number:0..100",
+			"?per_dyed": "number:0..", "?dyed_max": "number:0..100",   # 1.3 (sim/systems/dyes.gd): dyed clothes worn, a little respect each, to a most
 			"approach_per_hour": "number:>0",
 		},
 		"from_comfort": {                           # 0.39 (systems/comfort.gd): tier 4, expectations by the home's prosperity band
@@ -526,6 +534,7 @@ const SUB := {
 			"clothes": ["number:0..100"], "clothes_insulation": ["number:0.."],
 			"variety": ["number:0..100"], "variety_wanted": ["number:0.."], "variety_days": "int:1..", "?meal_counts": "number:0..",
 			"feast": ["number:0..100"], "feast_days": "number:>0",
+			"?hanging": "number:0..100",            # 1.3 (sim/systems/dyes.gd): a hanging on the wall of the dwelling they sleep in, had, never expected
 			"?paths": "number:0..100",              # 0.88 (systems/paths.gd `roads`): added at home's paths laid in full (Culture.paved 100)
 			"approach_per_hour": "number:>0",
 		},
@@ -743,6 +752,7 @@ const CONFIG := {
 		"per_day": "number:0..1",            # the need's rate multiplier falls by this for a day spent in its first stage
 		"floor": "number:0..1",              # and no lower than this
 		"fade_per_day": "number:0..1",       # a day fully met lets it climb back
+		"?belonging": {"?notes": "text", "full_days": "int:1..", "above": "number:0..", "fade_per_day": "int:0.."},   # 1.3 (belonging_hardens): a floor under belonging
 	},
 	"disease": {                             # sickness (Slice 5)
 		"survive_chance_per_day": "number:0..1",   # each day in a deadly stage, untreated, the chance of pulling through anyway
@@ -829,7 +839,8 @@ const CONFIG := {
 		"desperate_below": "number:0..100",  # live play: the food need below which an empty-handed person raids at night
 	},
 	"traits": [{"id": "id", "label": "string", "notes": "text", "?opposite": "id", "?goals": "map:number:>0", "?skills": "map:number:>0",
-			"?work": "number:0..2"}],   # 0.41: personality (systems/traits.gd); 0.50: `work`, the share of a day's work they offer (systems/share.gd)
+			"?work": "number:0..2", "?draw_every": "int:2..",   # 1.3: drawn for one in this many, in the second's place (systems/traits.gd)
+			"?belonging": {"?notes": "text", "harden": "number:>0", "start_days": "int:0..", "crowd_housemates": "int:0..", "crowd_chats": "number:0..", "crowd_mood": "number:0..", "crowd_most": "int:0.."}}],   # 0.41: personality (systems/traits.gd); 0.50: `work`, the share of a day's work they offer (systems/share.gd); 1.3: `belonging` (solitary_trait; systems/hardening.gd)
 	"nature": {                              # 0.54.2: the player's nature, earned (systems/nature.gd); data/config/nature.json says what each number does
 		"?notes": "text",
 		"hold": "number:>0",                 # points a trait is held from...

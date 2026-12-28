@@ -103,6 +103,78 @@ static func find(world, defs, pc, kind: String) -> Array:
 	return out.slice(0, MOST)
 
 
+# --- 1.3: more teachers ------------------------------------------------------------------------
+
+## 1.3 (teachers_more; the designer: "News > Teachers adds sections for teachers of recipes and plans the
+## player doesn't know, and of skills they could improve (melee, smithing recipes)"). Of the people the
+## household has word of (as `find`): {recipes, plans, skills}, each a list of rows as `find`'s, nearest
+## first, at most MOST:
+##   recipes  someone who could teach the player a recipe they don't know (Knowledge.teachable: never one
+##            of a taught art the player hasn't been taught), "knows how to make a longbow and charcoal"
+##   plans    likewise a building's plan, "knows how to build a forge"
+##   skills   someone who could give the player a lesson that betters a skill they have, an art not
+##            taught first (Requests._can_teach: a good way better than the player), "better at melee"
+## Read when the filter is open, as `find`. Nothing changes.
+const TEACH_NAMES := 2   # things named in a row before "and more"
+
+static func teachers_more(world, defs, pc) -> Dictionary:
+	var out := {"recipes": [], "plans": [], "skills": []}
+	var Knowledge = Lazy.l("res://sim/systems/knowledge.gd")
+	var Requests = Lazy.l("res://sim/systems/requests.gd")
+	var Words = Lazy.l("res://sim/core/words.gd")
+	var seen := {}
+	for pid in places_known(world, pc):
+		for m in Places.members(world, pid):
+			if m == null or m.kind != "person" or not m.alive or m.id == world.pc or seen.has(m.id) or m.ai.has("undead"):
+				continue
+			seen[m.id] = true
+			var row := {"id": int(m.id), "name": String(m.name), "place": Places.label(world, pid), "at": m.pos}
+			var recipes := PackedStringArray()
+			var plans := PackedStringArray()
+			for k in Knowledge.teachable(defs, m, pc):
+				(plans if String(k).begins_with(Knowledge.STRUCTURE) else recipes).append(Knowledge.thing_words(defs, String(k)))
+			if not recipes.is_empty():
+				out.recipes.append(_with_what(row, "knows how to make " + _some(Words, recipes)))
+			if not plans.is_empty():
+				out.plans.append(_with_what(row, "knows how to build " + _some(Words, plans)))
+			var better := PackedStringArray()
+			for sk in defs.ids("skills"):
+				var sd: Dictionary = defs.get_def("skills", sk)
+				if bool(sd.get("taught_gated", false)) or float(pc.skills.get(sk, 0.0)) <= 0.0:
+					continue
+				if Requests._can_teach(defs, m, pc, sk):
+					better.append(String(sd.get("label", sk)).to_lower())
+			if not better.is_empty():
+				out.skills.append(_with_what(row, "better at " + _some(Words, better)))
+	for k in out:
+		out[k] = _nearest(pc, out[k]).slice(0, MOST)
+	return out
+
+
+static func _with_what(row: Dictionary, what: String) -> Dictionary:
+	var r := row.duplicate()
+	r["what"] = what
+	return r
+
+
+## The first TEACH_NAMES of `names`, and "more" after them when there are others.
+static func _some(Words, names: PackedStringArray) -> String:
+	if names.size() <= TEACH_NAMES:
+		return Words.and_list(names)
+	var first := names.slice(0, TEACH_NAMES)
+	first.append("more")
+	return Words.and_list(first)
+
+
+static func _nearest(pc, rows: Array) -> Array:
+	if pc.pos != null:
+		rows.sort_custom(func(a, b):
+			var da: int = 1 << 30 if a.at == null else maxi(absi(a.at.x - pc.pos.x), absi(a.at.y - pc.pos.y))
+			var db: int = 1 << 30 if b.at == null else maxi(absi(b.at.x - pc.pos.x), absi(b.at.y - pc.pos.y))
+			return da < db if da != db else int(a.id) < int(b.id))
+	return rows
+
+
 # --- 1.2: Trading, finding goods ---------------------------------------------------------------
 
 ## 1.2 (trading_search; the designer: "News, Traders: renamed Trading, with a way to search or filter for

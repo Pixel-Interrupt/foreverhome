@@ -187,7 +187,7 @@ func _pack(w, pc) -> void:
 	m._open_pack()
 	await _frames(3)
 	check("Pack: an Equipped fold, closed at first", _fold_head("Equipped") != null, _text().substr(0, 300))
-	check("Pack: Carried, open (a heading, its rows in no fold)", _labels().any(func(l): return String(l.text) == "Carried" and l.has_meta("heading")) and _carried_row("Turnip") != null, _text().substr(0, 300))
+	check("Pack: Carried, open (a heading, its rows in no fold)", _labels().any(func(l): return String(l.text).begins_with("Carried") and l.has_meta("heading")) and _carried_row("Turnip") != null, _text().substr(0, 300))
 	check("Pack: the worn cloak isn't in Carried", _carried_row("Hide cloak") == null and String(Needs.worn(defs, pc).get("cloak", "")) == "hide_cloak", _text().substr(0, 400))
 	check("Pack: nor the spear in hand", _carried_row("Spear") == null and String(Arms.hand(defs, pc, "melee").get("item", "")) == "spear", _text().substr(0, 400))
 	check("Pack: what is only carried is (turnips)", _carried_row("Turnip") != null, _text().substr(0, 400))

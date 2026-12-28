@@ -19,6 +19,9 @@ func _initialize() -> void:
 			if STEEL.has(name):   # 1.2: a steel recolour alone
 				_steel(name)
 				continue
+			if DYED.has(name):   # 1.3: a dyed cloth or garment alone
+				_make(name, _dyed.bind(String(name)))
+				continue
 			if String(name).begins_with("written_plan_") and String(name).trim_prefix("written_plan_") in PLANS:   # 0.97: a building's plan alone
 				_make(name, _plan_of.bind(String(name).trim_prefix("written_plan_")))
 				continue
@@ -55,12 +58,16 @@ func _initialize() -> void:
 			"hide_belt", "leather_belt",   # 0.92: potion belts
 			"ironwood_spear", "heartwood_mace", "bark_armour", "oaksung_glaive", "oaksung_longbow",   # 0.95: Oaksinging's sung works
 			"silver_ore", "silver_ingot", "coin_die",   # 0.97: minting (sim/systems/mint.gd)
+			"handaxe",   # 1.3: a one-handed axe
 			"lantern_staff",   # 0.98: Oaksinging's lantern-staff, sung from a living tree
 			"chest",   # 0.99: a personal chest, carried (sim/systems/chest.gd)
 			"fur_hood", "pelt_cloak", "hazelnuts",   # 1.1: Hunting & Foraging (rabbit fur for winter; nuts that keep)
 			"net", "fish_trap",   # 1.1: a fishing net; a fish trap of withies
-			"sumpter_pack"]:   # 1.2: a travel pack of poles and hide
+			"sumpter_pack",   # 1.2: a travel pack of poles and hide
+			"woad", "madder", "weld", "woad_seed", "madder_seed", "weld_seed", "wall_hanging"]:   # 1.3: the dye plants, their seed, a wall hanging
 		_make(name, Callable(self, "_" + name))
+	for name: String in DYED:   # 1.3: each base dyed blue, red, and yellow
+		_make(name, _dyed.bind(name))
 	for spell: String in SPELLS:   # 0.62.1: a staff and an idol for each spell, its colour and its sign
 		_make("staff_" + spell, _staff_of.bind(spell))
 		_make("idol_" + spell, _idol_of.bind(spell))
@@ -142,6 +149,117 @@ func _steel(name: String) -> void:
 			else:
 				im.set_pixel(x, y, Color.from_hsv(0.59, 0.3, clampf(c.v + lift, 0.2, 1.0), c.a))
 	im.save_png(ProjectSettings.globalize_path("res://art/icons/FH_%s.png" % name))
+
+
+## 1.3 (sim/systems/dyes.gd): the dyes' colours, [base, lit, shade], and every dyed thing: [its base, its dye].
+const DYE := {"blue": ["3d5c9e", "6a88c8", "22386a"], "red": ["b0202e", "e0505a", "6a0c16"], "yellow": ["d0a020", "f0d060", "8a6410"]}
+const DYED := {
+	"blue_wool_cloth": ["wool_cloth", "blue"], "red_wool_cloth": ["wool_cloth", "red"], "yellow_wool_cloth": ["wool_cloth", "yellow"],
+	"blue_linen": ["linen", "blue"], "red_linen": ["linen", "red"], "yellow_linen": ["linen", "yellow"],
+	"blue_peasant_clothes": ["peasant_clothes", "blue"], "red_peasant_clothes": ["peasant_clothes", "red"], "yellow_peasant_clothes": ["peasant_clothes", "yellow"],
+	"blue_wool_tunic": ["wool_tunic", "blue"], "red_wool_tunic": ["wool_tunic", "red"], "yellow_wool_tunic": ["wool_tunic", "yellow"],
+}
+
+
+func _dyed(name: String) -> void:
+	var base: String = DYED[name][0]
+	var pal: Array = DYE[DYED[name][1]]
+	var c := Color(String(pal[0]))
+	var lit := Color(String(pal[1]))
+	var dark := Color(String(pal[2]))
+	var trim := Color("f2e6c0") if DYED[name][1] != "yellow" else Color("3d5c9e")   # embroidery: cream, blue on yellow
+	match base:
+		"wool_cloth":   # the bolt in the dye, a band of undyed thread at its edge
+			_cloth(c, lit, dark)
+			_box(4, 14, 22, 2, trim)
+		"linen":   # paler: linen takes the dye lighter
+			_cloth(c.lightened(0.45), c.lightened(0.65), c.lightened(0.12))
+		"peasant_clothes":   # a short smock, short sleeves, worked at the neck and hem
+			_line(11, 8, 5, 16, c, 5)
+			_line(23, 8, 29, 16, c, 5)
+			_poly([Vector2(11, 5), Vector2(23, 5), Vector2(25, 9), Vector2(25, 26), Vector2(9, 26), Vector2(9, 9)], c)
+			_box(10, 7, 2, 18, lit)
+			_box(23, 9, 2, 16, dark)
+			_ell(17, 5.5, 3.5, 2, dark)
+			_box(9, 24, 17, 2, trim)
+			_box(13, 7, 9, 1, trim)
+			_box(11, 27, 5, 5, dark)   # the trousers' legs below
+			_box(18, 27, 5, 5, dark)
+		"wool_tunic":   # the wool tunic's shape, dyed, worked at the hem and cuffs
+			_line(11, 8, 4, 24, c, 5)
+			_line(23, 8, 30, 24, c, 5)
+			_line(10, 8, 3, 23, lit, 1)
+			_box(2, 23, 5, 3, trim)
+			_box(28, 23, 5, 3, trim)
+			_poly([Vector2(11, 4), Vector2(23, 4), Vector2(26, 9), Vector2(27, 31), Vector2(7, 31), Vector2(8, 9)], c)
+			_box(10, 6, 2, 23, lit)
+			_box(23, 8, 2, 22, dark)
+			_ell(17, 4.5, 3.5, 2, dark)
+			_box(16, 5, 2, 6, dark)
+			_box(8, 18, 19, 2, Color("d9c08a"))
+			_box(7, 28, 20, 3, trim)
+
+
+func _woad() -> void:   # a rosette of long blue-green leaves
+	for p in [[17, 30, 6, 6], [17, 30, 28, 8], [17, 30, 4, 18], [17, 30, 30, 20], [17, 30, 13, 4], [17, 30, 22, 5], [17, 30, 17, 3]]:
+		_line(p[0], p[1], p[2], p[3], Color("4a7a78"), 3)
+	for p in [[17, 30, 6, 6], [17, 30, 28, 8], [17, 30, 13, 4], [17, 30, 22, 5]]:
+		_line(p[0], p[1], p[2] + 1, p[3] + 1, Color("8ab8b0"), 1)
+	_ell(17, 29, 3, 2, Color("3a5a3a"))
+
+
+func _madder() -> void:   # a bundle of red roots, tied, a sprig of leaves at the top
+	for i in 7:
+		var x := 10 + i * 2
+		_line(x, 10, x + (i - 3) * 1.2, 30, Color("a83a2a") if i % 2 == 0 else Color("c85a40"), 2)
+	_box(9, 13, 17, 3, Color("8a5a2b"))
+	_box(9, 13, 17, 1, Color("b07a40"))
+	for p in [[12, 5], [17, 3], [22, 5], [15, 8], [20, 8]]:
+		_ell(p[0], p[1], 2.4, 1.4, Color("4f7a2a"))
+
+
+func _weld() -> void:   # a tall spike of tiny yellow-green flowers
+	_line(17, 31, 17, 3, Color("6a8a34"), 2)
+	for y in range(4, 24, 2):
+		var w := 2.0 + float(y - 4) * 0.15
+		_ell(17, y, w, 1.4, Color("c8c040"))
+		_px(17 - int(w), y, Color("eee070"))
+	for p in [[17, 26, 9, 22], [17, 28, 25, 24]]:
+		_line(p[0], p[1], p[2], p[3], Color("4f7a2a"), 2)
+
+
+func _woad_seed() -> void:   # black winged pods, hanging
+	for p in [[9, 9], [17, 6], [26, 10], [12, 18], [22, 17], [8, 27], [17, 25], [26, 26]]:
+		_ell(p[0], p[1], 2.2, 3.6, Color("2a2030"))
+		_ell(p[0] - 0.5, p[1] - 0.6, 1.2, 2.4, Color("5a4a60"))
+		_px(p[0], p[1] - 4, Color("6a8a34"))
+
+
+func _madder_seed() -> void:   # round black berries
+	for p in [[11, 8], [20, 7], [27, 12], [8, 16], [16, 15], [24, 20], [11, 25], [19, 27]]:
+		_ell(p[0], p[1], 2.6, 2.6, Color("1e1418"))
+		_px(p[0] - 1, p[1] - 1, Color("8a6a80"))
+
+
+func _weld_seed() -> void:   # tiny dark seeds in a little heap
+	_ell(17, 24, 11, 6, Color("4a3a22"))
+	for p in [[10, 23], [14, 21], [18, 20], [22, 22], [25, 25], [12, 26], [17, 25], [21, 27], [15, 18], [19, 17]]:
+		_px(p[0], p[1], Color("9a8a52"))
+
+
+func _wall_hanging() -> void:   # a woven hanging on a rod, in bands of blue, red, and yellow, fringed
+	_box(4, 4, 26, 2, Color("8a5a2b"))
+	_box(4, 4, 26, 1, Color("b07a40"))
+	var bands := [Color("3d5c9e"), Color("b0202e"), Color("d0a020"), Color("3d5c9e"), Color("b0202e")]
+	for i in bands.size():
+		_box(7, 6 + i * 4, 20, 4, bands[i])
+	for x in range(8, 26, 4):   # a woven diamond down each band
+		for i in bands.size():
+			_px(x + 1, 7 + i * 4, Color("f2e6c0"))
+			_px(x, 8 + i * 4, Color("f2e6c0"))
+			_px(x + 2, 8 + i * 4, Color("f2e6c0"))
+	for x in range(7, 27, 2):   # the fringe
+		_box(x, 26, 1, 4, Color("d9c08a"))
 
 
 func _make(name: String, draw: Callable) -> void:
@@ -762,6 +880,15 @@ func _stone_pickaxe() -> void:   # a haft, a long pointed stone lashed across it
 	_px(7, 9, STONE_DARK)
 	_line(17, 9, 21, 9, LASHING)
 	_line(17, 10, 21, 10, LASHING)
+
+
+func _handaxe() -> void:   # 1.3: a short haft, a bearded iron head for one hand
+	_haft(11, 31, 19, 9)
+	_poly([Vector2(17, 6), Vector2(27, 4), Vector2(29, 9), Vector2(27, 15), Vector2(22, 12), Vector2(17, 11)], IRON_DARK)
+	_poly([Vector2(18, 7), Vector2(26, 5), Vector2(28, 9), Vector2(26, 13), Vector2(22, 11), Vector2(18, 10)], IRON)
+	_line(26, 5, 28, 9, IRON_LIT)
+	_line(28, 9, 26, 13, IRON_LIT)
+	_box(17, 7, 3, 4, IRON_DARK)
 
 
 func _pickaxe() -> void:   # a haft, a curved iron head with two points

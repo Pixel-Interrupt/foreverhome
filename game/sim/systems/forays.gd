@@ -92,8 +92,8 @@ static func weigh(world, defs, pid: String) -> Dictionary:
 	var head = Trouble.decider(world, defs, pid)
 	if head == null or head.id == world.pc:
 		return {}
-	if Trouble.land_away_head(world, pid) != null:
-		return {}   # 1.2 (head_kept_away): a stand-in for a head away on another land sends no war party
+	if Trouble.away_head(world, defs, pid, head) != null:
+		return {}   # 1.2 (head_kept_away): a stand-in for a head away on another land sends no war party; 1.3 (band_standin_note): nor one minding home while the head is out with a band
 	var party := party_of(world, defs, pid)
 	if party.size() < PARTY_LEAST:
 		return {}

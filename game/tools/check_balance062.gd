@@ -10,6 +10,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_balance062.gd -- [--only rule] [--quiet]
 
 const Defs := preload("res://sim/defs/defs.gd")
+const Dyes := preload("res://sim/systems/dyes.gd")
 const Needs := preload("res://sim/systems/needs.gd")
 const Arms := preload("res://sim/systems/arms.gd")
 const Trade := preload("res://sim/systems/trade.gd")
@@ -75,22 +76,29 @@ func _initialize() -> void:
 
 # --- what an item is for --------------------------------------------------------------------
 
-## Items any process needs or goes better with (a tool's role), and the knife's dressing.
+## Items any process needs or goes better with (a tool's role), and the knife's dressing:
+## {item: {job: true}}, the job a process id or "dressing".
 func _find_tools() -> void:
 	for pid in defs.ids("processes"):
 		var p: Dictionary = defs.get_def("processes", pid)
 		var req: Dictionary = p.get("requires", {})
 		if req.has("tool"):
-			tool_items[String(req.tool)] = true
+			_tool_job(String(req.tool), pid)
 		for k in req.get("tool_any", {}):
-			tool_items[String(k)] = true
+			_tool_job(String(k), pid)
 		for k in p.get("tools", {}):
-			tool_items[String(k)] = true
+			_tool_job(String(k), pid)
 		if p.has("aided_by"):
-			tool_items[String(p.aided_by.item)] = true
+			_tool_job(String(p.aided_by.item), pid)
 	for id in defs.ids("items"):
 		if defs.get_def("items", id).has("dressing"):
-			tool_items[id] = true
+			_tool_job(id, "dressing")
+
+
+func _tool_job(item: String, job: String) -> void:
+	if not tool_items.has(item):
+		tool_items[item] = {}
+	tool_items[item][job] = true
 
 
 ## Items a person wears, fights with or works with: clothing in a slot, weapons, shields,
@@ -130,12 +138,13 @@ func fighting_only(id: String) -> bool:
 	return d.has("weapon") and not tool_items.has(id) and not d.has("caster") and not d.has("light")
 
 
-## What else a weapon is for: "tool", "caster", "light".
+## What else a weapon is for: "tool:<job>" for each job it does (1.3: by job, so a steel knife
+## that dresses game is not weighed as a handaxe that fells timber), "caster", "light".
 func roles(id: String) -> Array:
 	var d: Dictionary = defs.get_def("items", id)
 	var out := []
-	if tool_items.has(id):
-		out.append("tool")
+	for job in tool_items.get(id, {}):
+		out.append("tool:" + String(job))
 	if d.has("caster"):
 		out.append("caster")
 	if d.has("light"):
@@ -391,6 +400,8 @@ func no_dearer_piece_is_worse_in_its_slot() -> String:
 					continue
 				if holds(b) > holds(a):
 					continue   # 0.68: a pouch's worth in its slot is the coin it holds
+				if Dyes.is_dyed(defs, b) and not Dyes.is_dyed(defs, a):
+					continue   # 1.3 (dyes): a dyed piece's worth beyond the plain one is its colour (esteem), not its slot
 				bad.append("%s (%.0f h, warmth %.1f, armour %d, holds %d) is no better than %s (%.0f h, warmth %.1f, armour %d, holds %d)" % [b, h(b), warmth(b), armour(b), holds(b), a, h(a), warmth(a), armour(a), holds(a)])
 	return "; ".join(bad)
 

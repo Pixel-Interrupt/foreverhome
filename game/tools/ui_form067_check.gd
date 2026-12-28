@@ -1,7 +1,7 @@
 extends SceneTree
 ## 0.67 "Bands": formations and the fully automatic fight on the real screen, headless.
-##  - The Stance sheet has a Formation row (six pictures) while the player heads their village, none
-##    when someone else does; a tap sets it.
+##  - The Stance sheet has a Formations tab (six pictures; 1.3: its own tab) while the player heads their
+##    village, greyed when someone else does; a tap sets it.
 ##  - In a fight: the fight's screen (no d-pad), the formation button on the fight's top row (0.80) while
 ##    the player leads; it opens the six, a tap changes it; a press on the pad, a tap on open ground
 ##    and a walk asked for by hand move nobody.
@@ -161,9 +161,9 @@ func _run() -> void:
 	await _frames(2)
 	# --- the Stance sheet: the Formation row while the player heads the village
 	check("the player heads their village and leads it", Formations.leads(w, defs, pc), "")
-	m._open_stance()
+	m._open_stance("formations")   # 1.3 (stance_tabs): the formations are a tab of their own
 	await _frames(3)
-	check("Stance: a Formation row with six pictures", (" | Formation | " in " | " + _text() + " | ") and _form_buttons().size() == 6, "%d buttons; %s" % [_form_buttons().size(), _text().left(200)])
+	check("Stance: a Formations tab with six pictures", _text().contains("How your side stands when it comes to a fight.") and _form_buttons().size() == 6, "%d buttons; %s" % [_form_buttons().size(), _text().left(200)])
 	var loose := _form_button("loose")
 	check("Stance: Loose until chosen, lit", loose != null and loose.button_pressed, "")
 	if shots != "":
@@ -184,9 +184,13 @@ func _run() -> void:
 	m.sheet.close()
 	# someone else heads it: no row
 	pe.ai["head"] = mates[0].id
-	m._open_stance()
+	m._open_stance("formations")
 	await _frames(3)
-	check("Stance: no Formation row when someone else leads", _form_buttons().is_empty() and not (" | Formation | " in " | " + _text() + " | "), _text().left(160))
+	var ft = null
+	for b in m.sheet.tab_buttons():
+		if String(b.get_meta("tab")) == "formations":
+			ft = b
+	check("Stance: no formations when someone else leads, the tab greyed", _form_buttons().is_empty() and ft != null and ft.has_meta("tab_greyed"), _text().left(160))
 	m.sheet.close()
 	pe.ai["head"] = pc.id
 	# --- a fight the player leads: out in the wild, the household by them
@@ -276,7 +280,7 @@ func _run() -> void:
 	# --- Talk: the formation a villager follows
 	var mate = mates[mates.size() - 1]
 	mate.pos = pc.pos + Vector2i(1, 0)
-	m._open_talk(mate)
+	m._open_talk(mate, "about")   # (1.3, talk_sheet_redo: whom they follow is on the About tab)
 	await _frames(3)
 	var rows: Array = m.sheet._rows.find_children("FollowingRow", "", true, false).filter(func(r): return not _going(r))
 	var said := ""

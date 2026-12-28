@@ -364,7 +364,7 @@ func _teach_words(w, defs, pc) -> void:
 # --- 8 -----------------------------------------------------------------------------------------------
 
 func _talk_says_god(who) -> bool:
-	m._open_talk(who)
+	m._open_talk(who, "about")   # (1.3, talk_sheet_redo: worship is on the About tab)
 	await _frames(10)
 	var t := _sheet_text()
 	m.sheet.close()

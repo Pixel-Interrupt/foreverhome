@@ -45,7 +45,7 @@ def test_tools0542_data():
         elif pid.startswith("make_stone_"):
             line = {"rope"} if pid == "make_stone_rod" else set()   # 0.64: a rod wants a line (0.87: reed rope, not linen thread)
             assert "requires" not in d and {i["item"] for i in d["inputs"]} <= {"stone", "poles"} | line, pid
-        elif pid.startswith("forge_steel_"):   # 1.2: steel only from a master smith
-            assert d["requires"] == {"station": "forge", "taught": True, "skill_level": 20}, pid
+        elif pid.startswith("forge_steel_"):   # 1.2: steel only from a master smith (1.3, steel_level_30: smithing 30)
+            assert d["requires"] == {"station": "forge", "taught": True, "skill_level": 30}, pid
         else:
             assert d["requires"] == {"station": "forge", "taught": True}, pid

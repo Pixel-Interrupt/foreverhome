@@ -142,14 +142,14 @@ func _process(_delta: float) -> bool:
 			check("the history fits the screen", _layout_ok() == "", _layout_ok())
 			m.sheet.close()
 			m.menu.closed.emit()
-			m._open_talk(hale)
+			m._open_talk(hale, "about")   # (1.3, talk_sheet_redo: Their story is on the About tab)
 			check("the talk sheet offers their story", _press("Their story"), _sheet_text())
 		11:
 			var text := _sheet_text()
 			check("Their story opens the person's story", m.sheet._title.text == "Hale's story" and "Hale died of thirst" in text, m.sheet._title.text)
 			check("it fits the screen", _layout_ok() == "", _layout_ok())
 			m.sheet.close()
-			m._open_talk(_person("Tamsin"))
+			m._open_talk(_person("Tamsin"), "about")
 			check("the living get a story too", _press("Their story"))
 		13:
 			var text := _sheet_text()

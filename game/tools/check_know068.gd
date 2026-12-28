@@ -185,7 +185,7 @@ func the_defaults_are_the_designers_list() -> String:
 	# 1.1 Hunting & Foraging (docs/HUNTING_FORAGING_110.md, approved): pelt clothes "made without a
 	# loom", a net knotted from cord or reeds, and a fish trap set like a snare (the snare is decided)
 	decided.append_array(["sew_fur_hood", "sew_pelt_cloak", "knot_net", "knot_reed_net", "make_fish_trap"])
-	# 1.2 Industrial (steel): gated by smithing 20 and the forge, not by a recipe (as the die and silver are)
+	# 1.2 Industrial (steel): gated by smithing 30 (1.3; 20 in 1.2) and the forge, not by a recipe (as the die and silver are)
 	decided.append_array(["make_steel", "forge_steel_pickaxe", "forge_steel_hoe", "forge_steel_sickle", "forge_steel_hammer", "forge_steel_axe", "forge_steel_knife"])
 	# 1.2 Industrial (smelter): smelting at a smelter is smelting iron (on the list) done at a better
 	# furnace: gated by smithing taught and the smelter's plan, not by a recipe of its own, so any smith

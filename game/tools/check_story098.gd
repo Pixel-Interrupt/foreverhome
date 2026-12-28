@@ -478,6 +478,8 @@ func the_designers_world() -> String:
 		if String(s[0]) == "Their mark":
 			mark = " ".join(s[1])
 	print("  the log read in %d ms (%d events); %d people with a mark; %.1f ms a person to tell; the player's mark: %s" % [seed_ms, w.events.size(), marked, each / 1000.0, mark])
-	if marked < 10 or most > LegacyText.MOST_LINES or mark == "":
+	# (a character only lately begun has no mark yet: then none is shown, and none is asked for)
+	var pc_lines := LegacyText.lines(w, defs, pc.id)
+	if marked < 10 or most > LegacyText.MOST_LINES or (mark == "") != pc_lines.is_empty():
 		return "marked %d, most lines %d, the player's '%s'" % [marked, most, mark]
 	return ""

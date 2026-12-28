@@ -519,6 +519,32 @@ static func on_load(world, defs) -> void:
 				_add(e, k)
 
 
+## 1.3.1 (handaxe_known; the designer: "Does anyone in my village know the recipe for handaxes?"): the
+## handaxe came in 1.3, and only a smith made with a new world was given it, so in an older world
+## nobody knew it and nobody could ever teach it. On the first load by 1.3.1 (Codec.from_dict), once a
+## land: in each village where nobody knows it, the best smith who forges axes does. Never the player,
+## who asks for the lesson like anyone. Returns [[name, village id], ...].
+static func give_handaxe(world, defs) -> Array:
+	var out := []
+	var key := process_key("forge_handaxe")
+	if not is_recipe(defs, key) or is_default(defs, key):
+		return out
+	var Places = Lazy.l("res://sim/systems/places.gd")
+	for p in world.map.places:
+		var folk: Array = Places.members(world, String(p.id)).filter(func(o): return o.id != world.pc and o.alive and not o.ai.has("undead"))
+		if folk.any(func(o): return knows(world, defs, o, key)):
+			continue
+		var best = null
+		for o in folk:
+			var lvl := float(o.skills.get("smithing", 0.0))
+			if lvl >= ROLE_LEVEL and can_make(defs, o, "forge_axe") and (best == null or lvl > float(best.skills.get("smithing", 0.0))):
+				best = o
+		if best != null:
+			_add(best, key)
+			out.append([best.name, String(p.id)])
+	return out
+
+
 ## The processes someone has in hand now: the work they are at (both tiers), a household job.
 static func _doing(e) -> Array:
 	var out := []

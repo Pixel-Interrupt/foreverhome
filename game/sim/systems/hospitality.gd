@@ -195,8 +195,8 @@ static func open_near(world, defs, e, key: String) -> Array:
 ## in (a resident's bed, or another guest's for tonight), the dwelling under its capacity, or
 ## (-1, -1). `e`'s own claim (ai.guest_bed) is kept while it holds.
 static func guest_bed(world, defs, e) -> Vector2i:
-	if e.bed != null or e.pos == null:
-		return Vector2i(-1, -1)
+	if e.pos == null or (e.bed != null and not Lazy.l("res://sim/systems/ai.gd").away(world, e, Places.home_area(world, e))):
+		return Vector2i(-1, -1)   # (1.3, neighbour_traders: a villager a day's walk from their own bed is a traveller too)
 	var open := open_near(world, defs, e, GUESTS)
 	if open.is_empty():
 		e.ai.erase("guest_bed")

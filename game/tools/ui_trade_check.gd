@@ -34,9 +34,20 @@ func _person(name: String):
 
 
 ## Every label's and button's text in the sheet, in order (0.62: the pinned rows over the list first).
+## The pinned rows and the list's, a grid's cells counted as rows (1.3, talk_sheet_redo: Talk's asks two to a line).
+func _row_items() -> Array:
+	var out := []
+	for c in m.sheet._pinned.get_children() + m.sheet._rows.get_children():
+		if c is GridContainer:
+			out.append_array(c.get_children())
+		else:
+			out.append(c)
+	return out
+
+
 func _sheet_text() -> String:
 	var out := PackedStringArray()
-	for c in m.sheet._pinned.get_children() + m.sheet._rows.get_children():
+	for c in _row_items():
 		if c.is_queued_for_deletion():
 			continue
 		if c is Label or c is Button:
@@ -51,7 +62,7 @@ func _sheet_text() -> String:
 
 
 func _press(text_start: String) -> bool:
-	for c in m.sheet._pinned.get_children() + m.sheet._rows.get_children():
+	for c in _row_items():
 		if c is Button and c.text.begins_with(text_start) and not c.disabled:
 			c.pressed.emit()
 			return true

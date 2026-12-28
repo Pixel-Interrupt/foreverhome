@@ -19,7 +19,7 @@ const LEAST := 20
 const STEP := 5
 const HOME := "brackenford"
 const POLES := "cut_poles"         # a forest gathering with no long walk of its own (AI.FAR_FOR)
-const FIREWOOD := "chop_firewood"  # the one that had (70 tiles, anywhere)
+const FIREWOOD := "chop_firewood"  # the one that had (70 tiles, anywhere; 1.3: again, past a reach with no wood left)
 
 var defs: Defs
 
@@ -149,10 +149,12 @@ func never_past_the_reach() -> String:
 	_set_reach(w, HOME, 0)
 	var reach := _expect(w, HOME, 0)
 	v.pos = Places.area(w, HOME).get_center()
-	_strip_rect(w, reach, FIREWOOD)
-	var p := AI._nearest_tag_spot(w, defs, v.pos, "forest", FIREWOOD, v)
+	# (1.3, fire_whole_village: with no wood left in the reach, the hearths' firewood alone goes past
+	# it, the 0.31 long walk: check_hearth130 `wood_from_past_a_stripped_reach`; poles never do)
+	_strip_rect(w, reach, POLES)
+	var p := AI._nearest_tag_spot(w, defs, v.pos, "forest", POLES, v)
 	if p.x >= 0:
-		return "firewood fetched from %s, %d tiles off, past a reach of %s" % [p, _cheb(p, v.pos), reach]
+		return "poles fetched from %s, %d tiles off, past a reach of %s" % [p, _cheb(p, v.pos), reach]
 	# and what is found, with the woods standing, lies inside it
 	var w2 := _world()
 	var v2 = _villager(w2)

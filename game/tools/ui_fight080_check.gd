@@ -283,7 +283,7 @@ func _run() -> void:
 	await _fight_frames(20)
 	var t_run: int = w.time
 	await _fight_frames(30)
-	check("the fight runs by itself, the button says Pause", hud.hold_button.button_pressed and hud.hold_button.text == "Pause" and w.time > t_run, "%s, %d s" % [hud.hold_button.text, w.time - t_run])
+	check("the fight runs by itself, the button says Pause", hud.hold_button.button_pressed and hud.hold_button.text == "Tap to pause" and w.time > t_run, "%s, %d s" % [hud.hold_button.text, w.time - t_run])
 	pc.hp = maxi(pc.hp, 15)
 	hud.hold_button.button_pressed = false   # (a tap: emits toggled)
 	await _frames(6)
@@ -293,7 +293,7 @@ func _run() -> void:
 			"%s, %d s" % [hud.hold_button.text, w.time - t_paused])
 	hud.hold_button.button_pressed = true
 	await _fight_frames(30)
-	check("tapped again, the fight goes on", hud.hold_button.button_pressed and hud.hold_button.text == "Pause" and w.time > t_paused, "%s" % hud.hold_button.text)
+	check("tapped again, the fight goes on", hud.hold_button.button_pressed and hud.hold_button.text == "Tap to pause" and w.time > t_paused, "%s" % hud.hold_button.text)
 
 	# --- the bell: the log's history ----------------------------------------------------------
 	hud.history_button.pressed.emit()

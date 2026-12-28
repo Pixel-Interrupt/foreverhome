@@ -3,7 +3,7 @@ extends SceneTree
 ## magic (even with no spell learned), its price in short; pressed, it runs like work (the Wait
 ## toggle on, the status line and its bar), the motes are drawn about the caster (dull on strained
 ## land), and at its end the land eases with its burst and the toast saying the price. Without
-## magic there is no Magic tab and no tending anywhere in Do.
+## magic the Cast tab is greyed (1.3) and there is no tending anywhere in Do.
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/ui_rite058_check.gd -- --world-dir /abs/dir
 ## Prints PASS/FAIL per step, then "ALL PASS" or "FAILED n".
 
@@ -49,12 +49,13 @@ func _process(_delta: float) -> bool:
 				w.entities[id].ai["offered_at"] = w.time
 		place = Strain.place_of(w, defs, pc)
 		check("the player stands in a village's land", place != "", "at %s" % [pc.pos])
-		# No magic: no Magic tab, and Do never offers tending.
+		# No magic: the Cast tab greyed, and Do never offers tending.
 		pc.skills.erase("magic")
 		pc.spells.clear()
 		_strain(w, 20.0)
 		m._open_do()
-		check("without magic there is no Cast tab", _button("Cast") == null, _sheet_text().substr(0, 300))
+		# 1.3 (do_tab_icons): the Cast tab keeps its slot in the bar, greyed until there is magic
+		check("without magic the Cast tab is greyed", _button("Cast") != null and _button("Cast").has_meta("tab_greyed"), _sheet_text().substr(0, 300))
 		check("nor any Tend the land in Do", not "Tend the land" in _sheet_text(), _sheet_text().substr(0, 400))
 		m.sheet.close()
 		# Magic known, nothing learned: the spell is there.
@@ -63,7 +64,7 @@ func _process(_delta: float) -> bool:
 			pc.needs[k] = 100.0
 		m._open_magic()
 		var t := _sheet_text()
-		check("knowing magic, the Cast tab shows", _button("Cast") != null, t.substr(0, 300))
+		check("knowing magic, the Cast tab shows", _button("Cast") != null and not _button("Cast").has_meta("tab_greyed"), t.substr(0, 300))
 		check("with Tend the land under Cast, though no spell is learned", "cast" in t.to_lower() and "No spells learned yet" in t, t.substr(0, 500))
 		var b = _button("Tend the land")
 		check("its row says the price, a red chip a need (five, −6 each)", b != null and R.chips(b).filter(func(c): return c[1] == "−6" and c[2] == "bad").size() == 5 and not b.disabled, "%s" % [R.chips(b)])

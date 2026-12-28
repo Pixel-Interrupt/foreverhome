@@ -31,6 +31,8 @@ extends RefCounted
 const Clock := preload("res://sim/core/clock.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
 const BUILDINGS := "res://sim/systems/buildings.gd"   # 0.86: the market stall traders stand by
+const MERC := "res://sim/systems/mercantile.gd"   # 1.3: market day, trading partners
+const CONSIGN := "res://sim/systems/consign.gd"   # 1.3: goods left with a stall keeper to sell
 const Commands := preload("res://sim/core/commands.gd")
 const Entity := preload("res://sim/state/entity.gd")
 const Places := preload("res://sim/systems/places.gd")
@@ -145,7 +147,27 @@ static func day(world, defs, abstract: bool) -> void:
 		if abstract:
 			_visit_abstract(world, defs, p)
 		else:
-			far.due = {"from": int(p.id), "at": Clock.day(world.time) * Clock.DAY + int(t.arrive_hour) * Clock.HOUR}
+			far.due = {"from": int(p.id), "at": (Clock.day(world.time) + _market_wait(world, defs, p)) * Clock.DAY + int(t.arrive_hour) * Clock.HOUR}   # 1.3: on a market day near the gate, when one is soon
+
+
+## 1.3 (market day, systems/mercantile.gd): a trader due waits up to MARKET_WAIT days for a market
+## among the villages by its gate (the days to the first; 0 with none soon).
+static func _market_wait(world, defs, p: Dictionary) -> int:
+	var M = Lazy.l(MERC)
+	if M.off:
+		return 0
+	var best := -1
+	var n := 0
+	for place_id in _by_distance(world, gate_pos(world, defs, String(p.gate))):
+		if n >= MARKET_STOPS:
+			break
+		if Raids.members(world, place_id).size() < 2:
+			continue
+		n += 1
+		var dd: int = M.days_to_market(world, defs, String(place_id))
+		if dd >= 0 and dd <= M.MARKET_WAIT and (best < 0 or dd < best):
+			best = dd
+	return maxi(0, best)
 
 
 static func _place_day(world, defs, cfg: Dictionary, p: Dictionary, season: String, season_no: int) -> void:
@@ -644,15 +666,32 @@ static func purse(defs, p: Dictionary) -> int:
 ## Where a trader from a gate calls: the settlements (a store, and at least two people: a
 ## hermit is no market) nearest the gate, `stops` of them, then the player's home if it
 ## isn't one of those.
-static func _stops(world, defs, gate: Vector2i) -> Array:
+## 1.3 (systems/mercantile.gd): with `p` (the trader's far place), a village among the nearest
+## `MARKET_STOPS` to the gate holding its market today, or a trading partner of that far place, is
+## called at first (the nearest of the rest after it, `stops` in all).
+const MARKET_STOPS := 4
+
+static func _stops(world, defs, gate: Vector2i, p: Dictionary = {}) -> Array:
 	var out := []
 	var most: int = int(defs.config.far.trader.stops)
+	var open := []
 	for place_id in _by_distance(world, gate):
-		if out.size() >= most:
+		if open.size() >= (MARKET_STOPS if not p.is_empty() else most):
 			break
 		if Raids.store_in(world, Places.area(world, place_id)) != null and Raids.members(world, place_id).size() >= 2 \
 				and not Lazy.l("res://sim/systems/salt.gd").struck(world, place_id):   # (0.77: a razed village is struck off the roads)
-			out.append(place_id)
+			open.append(place_id)
+	if not p.is_empty() and not Lazy.l(MERC).off:
+		var M = Lazy.l(MERC)
+		var first := []
+		for place_id in open:
+			if M.is_market_day(world, defs, String(place_id)) or M.partners(world, String(place_id), "far:%d" % int(p.get("id", -1))):
+				first.append(place_id)
+		for place_id in first + open:
+			if out.size() < most and not place_id in out:
+				out.append(place_id)
+	else:
+		out = open.slice(0, most)
 	var home := _pc_home(world)
 	if home != "" and not home in out and Raids.store_in(world, Places.area(world, home)) != null:
 		out.append(home)
@@ -688,7 +727,12 @@ static func _deal(world, defs, pack: Array, kit: Dictionary, limit: float, p: Di
 ## {item: most} lets it part with fuel or seed it can spare to a round that is after them; `only`,
 ## when valid, is what such a round buys (what it was sent for). A round's deal spends only the coin
 ## it was given: the carrier's own (`kit`) stays theirs.
-static func _deal_at(world, defs, pack: Array, kit: Dictionary, limit: float, p: Dictionary, place_id: String, worth_fn := Callable(), carrier = null, keep_days := -1.0, allow: Dictionary = {}, only := Callable()) -> Dictionary:
+## 1.3 (systems/mercantile.gd): `from_place` is where the visitor comes from ("" worked out: the
+## carrier's home, else the far place "far:<id>"): on market day at `place_id`, and between trading
+## partners, the margin narrows (Mercantile.margin). `sell_all` (a carry's second leg) sells every unit
+## the village would take, not half. Goods left with the place's stall keeper are offered last
+## (systems/consign.gd).
+static func _deal_at(world, defs, pack: Array, kit: Dictionary, limit: float, p: Dictionary, place_id: String, worth_fn := Callable(), carrier = null, keep_days := -1.0, allow: Dictionary = {}, only := Callable(), from_place := "", sell_all := false) -> Dictionary:
 	var Pricing = Lazy.l("res://sim/systems/pricing.gd")   # 0.71: a lot priced unit by unit
 	var store: Variant = Raids.store_in(world, Places.area(world, place_id))   # (its coin is here; 0.38: food spare judged on all its stores, below)
 	var people: Array = Raids.members(world, place_id)
@@ -698,7 +742,9 @@ static func _deal_at(world, defs, pack: Array, kit: Dictionary, limit: float, p:
 	var rep = people[0]
 	var t: Dictionary = defs.config.far.trader
 	var cv: float = Lazy.l("res://sim/systems/trade.gd").coin_worth(world, defs)   # 0.97: less as coin is struck
-	var margin: float = float(t.margin)
+	if from_place == "":
+		from_place = Places.home_id(world, carrier) if carrier != null else ("far:%d" % int(p.id) if p.has("id") else "")
+	var margin: float = Lazy.l(MERC).margin(world, defs, place_id, float(t.margin), from_place)
 	var home: Rect2i = Places.area(world, place_id)
 	var all: Array = Places.stock_from(world, defs, home, store)   # 0.58: every store at the place (its coin may be in the storehouse, its tools too)
 	var sold := {}
@@ -782,7 +828,7 @@ static func _deal_at(world, defs, pack: Array, kit: Dictionary, limit: float, p:
 		# worth the trader's margin to it
 		var vu: Array = Pricing.lot(world, defs, rep, item, have, true, [pack]).units
 		var tu: Array = Pricing.lot(world, defs, carrier, item, have, false, [pack]).units if carrier != null else Pricing.carried(defs, item, have, [pack], tv, 0.0)
-		var n: int = mini((have + 1) / 2, _worth_while(vu, tu, margin))
+		var n: int = mini(have if sell_all else (have + 1) / 2, _worth_while(vu, tu, margin))
 		if n <= 0:
 			continue
 		var pay := _lot_price(n, tu, vu, cv)
@@ -810,6 +856,18 @@ static func _deal_at(world, defs, pack: Array, kit: Dictionary, limit: float, p:
 		bought[Inventory.key(PLAN, 0, Inventory.NO_EN, key)] = int(pd.bought[key])
 	for key in pd.sold:
 		sold[Inventory.key(PLAN, 0, Inventory.NO_EN, key)] = int(pd.sold[key])
+	# 1.3 (systems/consign.gd): what others left with the stall keeper to sell, by the visitor's worth
+	if not only.is_valid():
+		var road: float = 24.0 * float(p.get("days", 0)) if not worth_fn.is_valid() and carrier == null else 0.0
+		var units_fn := func(key: String, n: int) -> Array:
+			if carrier != null:
+				return Pricing.lot(world, defs, carrier, key, n, true, [[]]).units
+			var tv0: float = float(worth_fn.call(key)) if worth_fn.is_valid() else worth(defs, p, Inventory.key_item(key))
+			return Pricing.carried(defs, Inventory.key_item(key), n, [[]], tv0, road)
+		var purse_fn := func() -> int: return Inventory.count(pack, coin) - (int(kit.get(coin, 0)) if keep_days >= 0.0 else 0)
+		var cs: Dictionary = Lazy.l(CONSIGN).sell(world, defs, place_id, pack, limit, units_fn, purse_fn, margin, cv, _into(world, defs, rep, home, store, coin))
+		for key in cs:
+			bought[key] = int(bought.get(key, 0)) + int(cs[key])
 	if sold.is_empty() and bought.is_empty():
 		return {}
 	return {"sold": sold, "bought": bought}
@@ -862,7 +920,7 @@ static func _carry_home(defs, p: Dictionary, pack: Array, kit: Dictionary) -> vo
 ## A whole visit with nobody watching: the pack comes onto the map (into the ledger), deals
 ## at each settlement it would call at (not the player's home), and goes home again.
 static func _visit_abstract(world, defs, p: Dictionary) -> void:
-	var stops := _stops(world, defs, gate_pos(world, defs, String(p.gate)))
+	var stops := _stops(world, defs, gate_pos(world, defs, String(p.gate)), p)
 	if stops.is_empty():
 		return
 	var pk := _pack(world, defs, p)
@@ -883,6 +941,7 @@ static func _visit_abstract(world, defs, p: Dictionary) -> void:
 		var res := _deal(world, defs, stacks, pk.kit, limit, p, place_id)
 		if not res.is_empty():
 			dealt.append({"place": place_id, "sold": res.sold, "bought": res.bought})
+			Lazy.l(MERC).dealt(world, defs, place_id, "far:%d" % int(p.id))   # 1.3: a far trader's call is a deal between the two
 	_carry_home(defs, p, stacks, pk.kit)
 	for st in stacks:
 		world.ledger_change(st.item, -int(st.qty))
@@ -950,7 +1009,7 @@ static func hour(world, defs) -> void:
 ## A trader steps onto the map at their gate, with their pack (into the ledger).
 static func _arrive(world, defs, p: Dictionary) -> void:
 	var gate := gate_pos(world, defs, String(p.gate))
-	var stops := _stops(world, defs, gate)
+	var stops := _stops(world, defs, gate, p)
 	if stops.is_empty() or not world.map.walkable(gate):
 		return
 	var t: Dictionary = defs.config.far.trader
@@ -1095,6 +1154,7 @@ static func _wait_on(world, defs, e) -> void:
 static func _dealt(world, e, p: Dictionary, place_id: String, res: Dictionary) -> void:
 	if not res.is_empty():
 		world.record("trader_dealt", [e.id], {"place": place_id, "home": p.name, "sold": res.sold, "bought": res.bought})
+		Lazy.l(MERC).dealt(world, world._defs, place_id, "far:%d" % int(p.id))   # 1.3: a far trader's call is a deal between the two
 
 
 ## The trader leaves the world: what they carry leaves the ledger (the food they bought

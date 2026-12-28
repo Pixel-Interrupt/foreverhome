@@ -9,6 +9,9 @@ extends SceneTree
 ## --pc-casts N: the player casts Keep (else Glimmer, Hearthglow) N times a day at home, where they
 ## can afford it, to stand for a player who leans on magic. --strain homestead:40,brackenford:20
 ## starts those places' land strained.
+## 1.3 (century_strain): --check-world builds check_price050's century world (seed 7, Brackenford
+## settled, six graves at Brackenford, day 3 06:00); every strain line also prints, per place, the
+## spoil tiles standing, the tiles dug since the last line, and the casts since the last line.
 
 const Defs := preload("res://sim/defs/defs.gd")
 const World := preload("res://sim/state/world.gd")
@@ -30,6 +33,8 @@ var by_day := {}     # home -> [n per day]
 var day_casts := {}  # home -> n today
 var effects := {}    # what strain did: kind -> n (cast_awry, soured crops and animals, restless nights, deaths, rites, stones)
 var t_start := 0
+var digs := {}        # 1.3: place -> tiles dug since the last strain line
+var line_casts := {}  # 1.3: place cast in -> casts since the last strain line
 
 
 func _initialize() -> void:
@@ -40,7 +45,15 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var which := String(args.get("world", "fresh"))
-	if which == "fresh":
+	if args.has("check-world"):
+		preload("res://sim/core/nature.gd").even = true
+		w = World.new()
+		w.found(defs, 7, "2026-01-01T00:00:00Z")
+		w._defs = defs
+		w.passer = {"place": "brackenford", "settled": true}
+		w.time = 3 * Clock.DAY + 6 * Clock.HOUR
+		_graves("brackenford", 6)
+	elif which == "fresh":
 		w = World.new()
 		w.found(defs, int(args.get("seed", "5")), "2026-11-19T00:00:00Z")
 	else:
@@ -207,6 +220,9 @@ func _tally_events() -> void:
 			if k == "restless_dead":
 				key = "restless_nights"
 			effects[key] = int(effects.get(key, 0)) + 1
+		if k == "made" and String(ev.data.get("process", "")) == "dig_out_ground":
+			var pl := String(load("res://sim/systems/strain.gd").place_at(w, defs, Vector2i(int(ev.data.get("x", 0)), int(ev.data.get("y", 0)))))
+			digs[pl] = int(digs.get(pl, 0)) + 1
 		if k != "cast":
 			continue
 		var who = w.entities.get(int(ev.who[0]))
@@ -217,6 +233,8 @@ func _tally_events() -> void:
 		if not casts.has(home):
 			casts[home] = {}
 		casts[home][sp] = int(casts[home].get(sp, 0)) + 1
+		var cpl := String(load("res://sim/systems/strain.gd").place_of(w, defs, who)) if who != null else "?"
+		line_casts[cpl] = int(line_casts.get(cpl, 0)) + 1
 		day_casts[home] = int(day_casts.get(home, 0)) + 1
 
 
@@ -225,3 +243,42 @@ func _strain_line(label: String) -> void:
 		return
 	var Strain = load("res://sim/systems/strain.gd")
 	print("STRAIN %s: %s; effects so far %s" % [label, Strain.summary(w, defs), effects])
+	var spoil := {}
+	for t in load("res://sim/systems/spoil.gd").tiles(w):
+		var pl := String(Strain.place_at(w, defs, t[0]))
+		spoil[pl] = int(spoil.get(pl, 0)) + 1
+	var alive := {}
+	for pl in w.map.places:
+		alive[pl.id] = Places.members(w, String(pl.id)).filter(func(o): return o.kind == "person" and o.alive).size()
+	print("  SPOIL standing %s; dug since %s; casts since (where cast) %s; alive %s" % [spoil, digs, line_casts, alive])
+	digs = {}
+	line_casts = {}
+
+
+func _graves(place: String, n: int) -> void:
+	var Strain = load("res://sim/systems/strain.gd")
+	var Entity = load("res://sim/state/entity.gd")
+	var area: Rect2i = Places.area(w, place)
+	var at := Vector2i(area.end.x + 2, area.position.y)
+	var kind := "grave_mound" if defs.has("structures", "grave_mound") else ""
+	for id in defs.ids("structures"):
+		if kind == "" and bool(defs.get_def("structures", id).get("grave", false)):
+			kind = id
+	var made := 0
+	var y := 0
+	while made < n and y < 20:
+		for x in 6:
+			var p := at + Vector2i(x, y)
+			if made < n and w.map.walkable(p) and w.structure_at(p) == null and Strain.place_at(w, defs, p) == place:
+				var dead = Entity.new()
+				dead.id = w.new_id()
+				dead.kind = "person"
+				dead.name = "Old %d" % made
+				dead.alive = false
+				dead.born = 0
+				w.add(dead)
+				var g: Dictionary = w.add_structure(defs, kind, p)
+				g["of"] = dead.id
+				dead.ai["grave"] = int(g.id)
+				made += 1
+		y += 1

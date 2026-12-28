@@ -222,6 +222,12 @@ static func _call(world, defs, pid: String) -> void:
 		if e.tier > 2 or not _free(world, defs, e) or not would_come(world, defs, e, pid):
 			continue
 		e.ai[CALL] = {"p": pid, "x": r.position.x, "y": r.position.y, "w": r.size.x, "h": r.size.y, "until": until}
+	# 1.3 (prayer_call; playtest: "I've never heard any kind of call to prayer - no toasts, no popups,
+	# anything"): the call goes out to the player too, when it is their own village's and they're up
+	# (the screen toasts it, main.gd "prayer_called"). Nothing else reads it: no draw, no state.
+	var pc = world.entities.get(world.pc)
+	if pc != null and pc.alive and not world.skipping and Places.home_id(world, pc) == pid and not _asleep(pc):
+		world.record("prayer_called", [pc.id], {"place": pid, "until": until})
 
 
 ## The gathering's end: who is there keeps it together.
@@ -504,6 +510,14 @@ static func retire_chapels(d: Dictionary) -> Dictionary:
 
 
 # --- words ---------------------------------------------------------------------------------------
+
+## 1.3 (prayer_call): where `pid` gathers to pray, "at the Anvil's shrine" or "on the green".
+static func where_words(world, defs, pid: String) -> String:
+	var h := house(world, defs, pid)
+	if h[0] == null:
+		return "on the green"
+	return "at " + String(Lazy.l("res://sim/systems/gods.gd").shrine_words(defs, h[0])) if h[0].has("god") else "at the %s" % String(defs.get_def("structures", h[0].type).label).to_lower()
+
 
 ## The village's day of prayer, for the chore board: "" when nobody there leans to it.
 static func place_words(world, defs, pid: String) -> String:

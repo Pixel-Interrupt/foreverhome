@@ -43,6 +43,11 @@ const DAY_HOURS := 3.0     # the day step: hours one of a household gives it a d
 const FUEL_PRESSED := 0.5  # 0.96: no fuel into a craft (charcoal burned, or smelted) while the household's fuel want is this short
 const NONE := {}
 const NO_LIST := []
+const LOAD_HOURS := 0.5    # 1.3 (charcoal_unattended): the day step's time to load a smelter and set it going
+
+
+static func _charring():
+	return Lazy.l("res://sim/systems/charring.gd")
 
 static var _defs_seen = null
 static var _crafts := []   # [pid, output item, keep, keep a head, feeds, not at the player's home, score], by id
@@ -114,10 +119,10 @@ static func want(world, defs, home: Rect2i, people: Array, stacks: Array, out :=
 		if pc_home and bool(c[5]):
 			continue
 		var keep := keep_of(c, people.size())
-		var have := _count(stacks, folk, item)
+		var have: int = _count(stacks, folk, item) + _charring().coming(world, defs, home, item)   # 1.3: what a loaded smelter will yet make counts as had
 		if have >= keep:
 			continue
-		if pressed and _burns_inputs(defs, pid):
+		if (pressed or not _hearths_spare(defs, pid, out.get("fuel", NONE))) and _burns_inputs(defs, pid):
 			continue
 		var kf := String(defs.get_def("processes", pid).get("kept_for", ""))
 		if kf != "" and not folk.any(func(o): return float(o.skills.get(kf, 0.0)) >= 1.0):
@@ -158,7 +163,22 @@ static func _would_run(world, defs, home: Rect2i, n: int, folk: Array, stacks: A
 	return folk.any(func(o): return can(world, defs, o, fed, home))
 
 
-## 0.96: whether any of `pid`'s inputs is a fuel (firewood into charcoal; charcoal into a smelt).
+## 1.3 (fire_whole_village: Ardbakk's charcoal burned the wood its hearths wanted, and in spring and
+## summer the fuel want never reached FUEL_PRESSED): a craft whose inputs burn runs only on wood beyond
+## what the hearths alone want (Priorities' `fuel.hearths`: their days and the winter's share, as a
+## torch's wood is held to: Priorities.lamp_wood), so the home fires come first. `fuel` is the
+## household's fuel want ({} when its stores and hearths hold all it wants: then always).
+static func _hearths_spare(defs, pid: String, fuel: Dictionary) -> bool:
+	if fuel.is_empty():
+		return true
+	var burns := 0
+	for inp in defs.get_def("processes", pid).inputs:
+		if float(defs.get_def("items", String(inp.item)).get("properties", NONE).get("fuel", 0.0)) > 0.0:
+			burns += int(inp.qty)
+	return float(fuel.have) >= float(fuel.get("hearths", fuel.want)) + float(burns)
+
+
+## 0.96: whether any of `pid`'s inputs is a fuel (firewood into charcoal; since 1.3 charcoal is no fuel, so a smelt is not).
 static func _burns_inputs(defs, pid: String) -> bool:
 	for inp in defs.get_def("processes", pid).inputs:
 		if float(defs.get_def("items", String(inp.item)).get("properties", NONE).get("fuel", 0.0)) > 0.0:
@@ -212,8 +232,15 @@ static func job(world, defs, e, pri: Dictionary) -> Dictionary:
 	if keep <= 0:
 		var c := _craft(defs, pid)
 		keep = int(c[2]) if not c.is_empty() else 0
-	if Inventory.count(stacks, item) + Inventory.count(e.inventory, item) >= keep:
+	var Ch = _charring()
+	var have: int = Inventory.count(stacks, item) + Inventory.count(e.inventory, item) + Ch.coming(world, defs, home, item)   # (1.3: the smelter's charring counts)
+	if have >= keep:
 		return NONE
+	var oven = Ch.free_oven(world, defs, home, pid)
+	if oven != null:   # 1.3 (charcoal_unattended): a smelter standing free is loaded and left to char, not stood over
+		var put_in: int = Ch.load_for(world, defs, e, home, oven, keep - have)
+		if put_in > 0 or Inventory.count(oven.storage, String(Ch.round_of(defs, pid)[0])) >= int(Ch.round_of(defs, pid)[1]):
+			return {"pid": pid, "item": item, "oven": int(oven.id), "load": put_in}
 	for inp in defs.get_def("processes", pid).inputs:
 		if Inventory.count(stacks, String(inp.item)) + Inventory.count(e.inventory, String(inp.item)) < int(inp.qty):
 			return NONE
@@ -233,6 +260,9 @@ static func act(world, defs, e, j: Dictionary) -> void:
 	var home: Rect2i = Places.home_area(world, e)
 	var pid := String(j.get("pid", ""))
 	if pid == "" or home.size == Vector2i.ZERO:
+		return
+	if j.has("oven"):   # 1.3 (charcoal_unattended): the smelter loaded and set going
+		_charring().act(world, defs, e, home, int(j.oven), int(j.get("load", 0)), GOAL)
 		return
 	var d: Dictionary = defs.get_def("processes", pid)
 	for inp in d.inputs:
@@ -341,6 +371,12 @@ static func act_away(world, defs, e, j: Dictionary) -> void:
 	var pid := String(j.get("pid", ""))
 	if pid == "" or home.size == Vector2i.ZERO:
 		return
+	if j.has("oven"):   # 1.3 (charcoal_unattended): loaded and set going within the hour
+		var ov = _charring()._structure(world, int(j.oven))
+		if ov != null:
+			_charring().load_now(world, defs, e, home, ov, int(j.get("load", 0)))
+		e.t2.erase("hcraft")
+		return
 	var Tex = Lazy.l("res://sim/systems/textiles.gd")
 	var w: Dictionary = e.t2.get("hcraft", NONE)
 	var h: float = (float(w.get("h", 0.0)) if String(w.get("pid", "")) == pid else 0.0) + 1.0
@@ -376,6 +412,12 @@ static func member_day(world, defs, e, home: Rect2i, hours: float) -> float:
 		var j := job(world, defs, e, pri)
 		if j.is_empty():
 			break
+		if j.has("oven"):   # 1.3 (charcoal_unattended): the smelter loaded and left to char (LOAD_HOURS of the day)
+			var ov = _charring()._structure(world, int(j.oven))
+			if ov == null or not _charring().load_now(world, defs, e, home, ov, int(j.get("load", 0))):
+				break
+			used += LOAD_HOURS
+			continue
 		var need: float = Tex.round_hours(world, defs, e, String(j.pid))
 		if used + need > (budget if used > 0.0 else hours) + 1e-6:
 			break   # (0.96: the first round whenever the day has the hours: a smelt is three, a little more for a tired smith)

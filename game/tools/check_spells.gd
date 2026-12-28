@@ -386,7 +386,7 @@ func thunderbolt_costs_both() -> String:
 		return "two thunderbolts spend a neighbour's thunder (warmth and water 60): %s" % rb
 	if rb == "" and (Magic.affordable(defs, hale, "firebolt") or Magic.affordable(defs, hale, "frost_shard")):
 		return "a bolt they can still pay for is thrown after the thunder"
-	if not Magic.learn_words(defs, "thunderbolt").contains("warmth") or not Magic.learn_words(defs, "thunderbolt").contains("water"):
+	if not Magic.learn_words(defs, "thunderbolt").contains("the cold bites") or not Magic.learn_words(defs, "thunderbolt").contains("thirst"):   # (1.3: in plain words)
 		return "its lasting price is warmth and water: %s" % Magic.learn_words(defs, "thunderbolt")
 	return ""
 

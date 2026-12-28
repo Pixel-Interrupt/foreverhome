@@ -19,11 +19,24 @@ static func grid(map: Map) -> AStarGrid2D:
 		return _grids[key]
 	# 0.44: every quarried rock and bridge section makes a new key; keep the few most recent
 	# (a grid is a few MB, and a rebuild is cheap next to what piling them up would cost).
+	_drop_orphans()
 	if _grids.size() >= MAX_GRIDS:
 		_grids.erase(_grids.keys()[0])
 	var g := build(map)
 	_grids[key] = g
 	return g
+
+
+## 1.3 (found by check_traders130's memory: +42 MB a world on a made map, to MAX_GRIDS of them): a
+## world with paths keys its grid by its map's instance (Map.path_sig "p<id>"), so once that map is
+## freed nothing can ask for its grid again; such grids are let go before another is built.
+static func _drop_orphans() -> void:
+	for k in _grids.keys():
+		var parts := String(k).split("|")
+		if parts.size() > 3 and parts[3].begins_with("p"):
+			var id := parts[3].substr(1)
+			if id.is_valid_int() and not is_instance_id_valid(int(id)):
+				_grids.erase(k)
 
 
 ## A grid for the map as it is now, built whole (not kept: `grid` keeps what it builds).
@@ -53,6 +66,8 @@ static func build(map: Map) -> AStarGrid2D:
 				g.fill_solid_region(Rect2i(x0, y, x - x0, 1), true)
 			elif cost[t] != 1.0:
 				g.fill_weight_scale_region(Rect2i(x0, y, x - x0, 1), cost[t])
+	for i: int in map.edge_costs():   # 1.3 (pit_slow): a pit's edge, slower than its floor (Map._edge)
+		g.set_point_weight_scale(Vector2i(i % w, i / w), map.move_cost(Vector2i(i % w, i / w)))
 	for b in map.bridged():   # 0.44: what the world's bridges open over the water
 		if not walk[cells[b[0].y * w + b[0].x]]:
 			g.set_point_solid(b[0], false)
@@ -96,6 +111,7 @@ static func patch(map: Map, p: Vector2i, old_key: String) -> void:
 ## same map calls (tools/check_route055.gd compares a patched grid with a built one, point by
 ## point and route by route).
 static func patch_tiles(map: Map, tiles: Array, old_key: String) -> void:
+	tiles = map.with_edges(tiles)   # 1.3 (pit_slow): a pit's edge moves with the ground beside it
 	var key := _key(map)
 	if key != old_key and _grids.has(old_key) and not _grids.has(key):
 		_grids[key] = _grids[old_key]

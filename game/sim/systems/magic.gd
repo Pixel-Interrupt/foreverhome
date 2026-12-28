@@ -2443,24 +2443,52 @@ static func cost_words(defs, spell: String, e = null) -> String:
 	return ", ".join(bits)
 
 
-## "the cold bites ×1.3 harder, for good"; for a need that comes from bonds (belonging, the
-## dark art's price): "company gives ×1.3 less belonging, for good" (Needs.tick scales the goal).
-static func learn_words(defs, spell: String) -> String:
+## A spell's lasting price, in plain words: "you tire faster, for good"; "the cold bites much harder,
+## and you thirst faster, for good"; for a need that comes from bonds (belonging, the dark art's price):
+## "company gives you less belonging" (Needs.tick scales the goal); a body's point: "you lose a point
+## of Strength". 1.3 (magic_price_shown; docs/WRITING.md): said in words, not by number ("rest runs
+## down ×1.15 faster" before): a little, plain, or much by how far the need's rate is raised
+## (`PRICE_LITTLE`, `PRICE_MUCH`). `they` for someone else's price ("they tire faster").
+const PRICE_LITTLE := 1.1    # at most this: "a little"
+const PRICE_MUCH := 1.25     # over this: "much"
+const PRICE_VERB := {"food": ["hunger", "hungers"], "water": ["thirst", "thirsts"], "rest": ["tire", "tires"]}
+
+static func learn_words(defs, spell: String, they := false) -> String:
 	var lc: Dictionary = defs.get_def("spells", spell).learn_cost
+	var who := "they" if they else "you"
 	var bits := PackedStringArray()
 	for part in learn_parts(defs, spell):
 		var nd: Dictionary = defs.get_def("needs", part.need)
+		var m := float(part.rate_mult)
+		var how := "a little " if m <= PRICE_LITTLE + 0.001 else ("much " if m > PRICE_MUCH + 0.001 else "")
+		var need_id := String(part.need)
 		if nd.change.driver == "from_bonds":
-			bits.append("company gives ×%s less %s" % [_num(float(part.rate_mult)), nd.label.to_lower()])
+			bits.append("company gives %s %sless %s" % ["them" if they else "you", how, String(nd.label).to_lower()])
+		elif nd.change.driver == "exposure":
+			bits.append("the cold bites %s %sharder" % ["them" if they else "you", how])
+		elif PRICE_VERB.has(need_id):
+			bits.append("%s %s %sfaster" % [who, PRICE_VERB[need_id][0], how])
 		else:
-			bits.append("%s runs down ×%s faster" % [nd.label.to_lower(), _num(float(part.rate_mult))])
+			bits.append("%s runs down %sfaster" % [String(nd.label).to_lower(), how])
 	if lc.has("attribute"):   # 0.57
 		var at: Dictionary = lc.attribute
-		var w := "%d %s lost" % [int(at.by), String(at.id).capitalize()]
-		bits.append(("a %d%% chance of %s" % [roundi(float(at.chance) * 100.0), w]) if at.has("chance") else w)
+		var pts := "a point" if int(at.by) == 1 else "%d points" % int(at.by)
+		bits.append("%s %s %s of %s" % [who, "may lose" if at.has("chance") else "lose", pts, String(at.id).capitalize()])
 	if bits.is_empty():   # 0.58: an innate spell costs nothing to know
 		return "nothing lasting"
-	return ", ".join(bits) + ", for good"
+	return Words.and_list(Array(bits)) + ", for good"
+
+
+## 1.3 (magic_price_shown): the spell an open Experiment most likely reaches (the greatest weight), or "".
+static func experiment_likeliest(defs, e) -> String:
+	var best := ""
+	var best_w := -1.0
+	for sp in experiment_open(defs, e):
+		var w := experiment_weight(defs, e, sp)
+		if w > best_w:
+			best = sp
+			best_w = w
+	return best
 
 
 ## 0.58: the price in a button's few words: "−6 each of five needs" where a spell takes the same
@@ -2536,21 +2564,36 @@ static func effect_words(defs, spell: String) -> String:
 
 ## Trying to work out a spell alone, in a sentence: the odds and the price, plainly (magic2).
 ## The one button's words: where the seeker's thoughts lean first, then the hours and odds.
+## 1.3 (magic_price_shown; a newcomer's playtest: "the button (4hr, 17%) and its long-press card never
+## mention" that a failure makes water and food run down faster for a season; "felt cheated"): both
+## outcomes, priced in plain words, before the tap. The price is the likeliest spell's: it is paid win
+## or lose, for good if it works and for a season if not. "" with nothing to reach for.
 static func experiment_open_words(defs, e) -> String:
 	var lean := experiment_lean(defs, e)
 	var where := ""
 	if not lean.is_empty() and lean.need != "":
 		var n := String(defs.get_def("needs", String(lean.need)).label).to_lower()
-		where = "Leaning toward a spell that draws on %s (%d%%): what you lack steers what you reach for. " % [n, roundi(float(lean.share) * 100.0)]
-	return "%s%d h by a lit fire; %d%% it works (magic %d, %d spells known)." % [
-			where, EXPERIMENT_HOURS, experiment_percent(defs, e), int(float(e.skills.get(SKILL, 0.0))),
-			e.spells.filter(func(id): return defs.get_def("spells", id).get("kind", "") != "art").size()]
+		where = "Most likely a spell that draws on %s: what you lack steers what you reach for. " % n
+	var sp := experiment_likeliest(defs, e)
+	var price := ""
+	if sp != "":
+		var lw := learn_words(defs, sp)
+		price = "If it works, %s. If it fails, %s, for a season. " % [lw, lw.trim_suffix(", for good")] if lw != "nothing lasting" else "It costs nothing lasting. "
+	return "%s%sHours by a lit fire, and the more magic you know, the likelier it works." % [where, price]
+
+
+## The price an open Experiment will most likely bring, short, for its row: "tire faster" ("" for none).
+static func experiment_price_short(defs, e) -> String:
+	var sp := experiment_likeliest(defs, e)
+	if sp == "":
+		return ""
+	var lw := learn_words(defs, sp).trim_suffix(", for good")
+	return "" if lw == "nothing lasting" else lw
 
 
 static func experiment_words(defs, e, spell: String) -> String:
-	return "%d h within a fire's warmth; %d%% it works (magic %d, %d spells known). Win or lose, %s (if it fails, for a season)." % [
-			EXPERIMENT_HOURS, experiment_percent(defs, e), int(float(e.skills.get(SKILL, 0.0))),
-			e.spells.filter(func(id): return defs.get_def("spells", id).get("kind", "") != "art").size(), learn_words(defs, spell)]
+	var lw := learn_words(defs, spell)
+	return "Hours within a fire's warmth, and the more magic you know, the likelier it works. If it works, %s. If it fails, %s, for a season." % [lw, lw.trim_suffix(", for good")]
 
 
 ## The spells working on someone now: ["Hearthglow: 2 h left", "Keep: 40 h left"].

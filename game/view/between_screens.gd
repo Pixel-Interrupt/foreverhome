@@ -40,7 +40,7 @@ const Pictures := preload("res://view/pictures.gd")
 ## The pages: the scene drawn, the heading, what it means, and a closing line (or "").
 const PAGES := [
 	{"scene": "needs", "title": "Needs drive everything",
-		"body": "Everything here is driven by need: your own, those of the people you choose to spend time with, and those of everyone living across the world. Learning how each need is met is the key to doing better.",
+		"body": "Everything here is driven by need: your own, those of the people you choose to spend time with, and those of everyone living across the world. Learning how each need is met is the key to doing better. Make friends, and they'll teach you what they know: skills, recipes, and spells.",
 		"close": ""},
 	{"scene": "magic", "title": "Magic needs balance",
 		"body": "A spell is paid for at once from your own needs: tired, thirsty, or hungry, as the spell takes. It draws on the land around you too, and land that gives too much sours, so spells go awry and crops fail. Spread your casting out, and the land heals.",
@@ -89,7 +89,51 @@ const HELP := {
 		"body": "Old ruins hold what their builders left: coin, good gear, writings, and sometimes things best left alone. Each ruin has only so much to give."},
 	"water": {"title": "On the water", "pics": ["structure:raft", "stat:range", "stat:realm"],
 		"body": "A boat carries you over the water and a step up a bank, where it waits for the next. The rivers of every land join, so a boat can take you a long way."},
+	# 1.3 (help_dream_find_goods ... help_dream_chores): the second twelve, met as sim/systems/help_dreams.gd says
+	"find_goods": {"title": "Finding goods", "pics": ["stat:news", "item:linen", "item:coin"],
+		"body": "Need linen, or salt, and don't know where to get it? On the News sheet, Trading has a search: write what you're after, and it lists the villages and traders you have word of that have it, how many they have, and what one costs there, cheapest first."},
+	"needs_time": {"title": "Meeting needs", "pics": ["item:snare", "item:fish_trap", "structure:well"],
+		"body": "Some ways of meeting a need take far less of your time than others. Spending your days hunting and fishing? Set snares and fish traps, come back for the catch, and spend the time between learning new skills. Walking to the river every time you're thirsty? Learn to build a well."},
+	"change_life": {"title": "Change your life", "pics": ["stat:mood", "stat:newcomer", "stat:realm"],
+		"body": "Not happy with how your life is going? Change it. You don't need a new character: ask to live in another village, or walk on into the next land and start afresh there. New neighbours, new work, and a new purpose may suit you better."},
+	"own_village": {"title": "Join a village, or make your own", "pics": ["structure:lean_to", "stat:people", "stat:belonging"],
+		"body": "If no village suits you, start one. A roof of your own at the spot, a tent, a lean-to, or a hut, and food in a store there are the start; once the place has drawn enough, you're asked whether to make it a village. Ask people who think well of you to come and live there, and as it grows it draws more people in."},
+	"waterways": {"title": "Waterways", "pics": ["structure:raft", "item:handcart", "stat:pace"],
+		"body": "On foot, a laden handcart or a full sumpter pack slows you down. A raft, a coracle, or a longship goes at the same pace however much it carries, so a heavy load goes best by water."},
+	"carrying": {"title": "Carrying more", "pics": ["item:sumpter_pack", "item:handcart", "stat:load"],
+		"body": "A sumpter pack carries twice what your back can, and a full one slows you only a little. A handcart carries four times as much, but the fuller it is, the slower you go, down to half your pace. With both, only the handcart counts. In a fight, either is let go and left on a pile where you stood, with whatever you couldn't carry without it."},
+	"stances": {"title": "Stances and formations", "pics": ["stat:stance", "stat:intent_protect", "stat:band"],
+		"body": "A stance is how you fight: an intent, such as going in hard, holding your ground, guarding others, or fleeing, and a way of fighting: hand to hand, shooting, or magic. Set it before a fight, and the fight plays out by it. Leading a band, you also choose its formation: where each of them stands about you, by their own stance, those who hold their ground in front, shooters and casters behind them, and the weak at the back."},
+	"exploring": {"title": "Exploring", "pics": ["structure:tent", "structure:ruin", "stat:range"],
+		"body": "A tent lets you sleep anywhere: pitch it on open ground for a bed out of the wind and rain, and strike it to carry it on. Far from the villages stand old sites and ruins, holding coin, gear, seed, writings, the plans for buildings you can't learn otherwise, and danger. People talk of the sites near them, so ask what's new before you set out."},
+	"companions": {"title": "Animal companions", "pics": ["animal:dog", "animal:cat", "stat:mice"],
+		"body": "Now and then a stray dog turns up in the meadows, wary as a deer. Toss it meat or fish, again and again, and it comes to trust you, then follows you, keeps at your heel, and goes for whatever is fighting you. A stray cat comes to a home whose stores draw mice: take it in, and it keeps the mice down. Both need feeding: a starving cat dies, and a starving dog goes its own way."},
+	"oaksinging": {"title": "Oaksinging", "pics": ["structure:thornwall", "item:oaksung_longbow", "stat:music"],
+		"body": "Oaksinging is a forest people's art, apart from magic: it sings wood, and it must be taught. An oaksinger sings a stump green again, a living tree into a bow or a glaive as good as forged ones, a thornwall up from a tree or a bush, and the trees aside for a forest path. Every song costs rest, and a little water, warmth, or food."},
+	"paths": {"title": "Paths", "pics": ["path:stone_path", "stat:pace", "stat:time"],
+		"body": "You walk faster on a path than over rough ground, and so does everyone else. Lay one where you stand, or lay a path as you walk, between the places you go most: home to the fields, the well, or the next village. In the woods the trees are cleared first, or an oaksinger sings them aside."},
+	"chores": {"title": "Chores and projects", "pics": ["stat:do", "stat:people", "stat:tool"],
+		"body": "Every household has chores: water, firewood, the fields, the animals, and a fire running low. Tap a hut for its chore board: it shows what wants doing and who is at it, and you can take any of it on as your own. Once the chores are done, a village works at a project: more food laid by, a new kind of building, another field, or wealth. Heading your own village, you choose it."},
+	# 1.3 (help_dream_hardy): met the morning after the player first hardens to a need
+	"hardy": {"title": "Adapt to Hard Times", "pics": ["stat:warmth", "stat:food", "stat:water"],
+		"body": "Living rough toughens you. Spend a couple of hours a day a little cold, hungry, thirsty, or tired, and that need runs down more slowly, a little more each day: work out in the cold day after day, and your warmth falls slower than it did. Easy days let it wear off again. Tap a need to see whether you're hardened to it."},
+	# 1.3 (social_information; the designer: "add an in-game help dream for social"): met the morning after
+	# the player asks what's new, or sees through a tall tale
+	"social": {"title": "Being good with people", "pics": ["stat:belonging", "stat:news", "stat:people"],
+		"body": "The better your Social, the more you find out. A stranger you ask what's new tells you more, and people open up to you fully sooner. Chats bring you more news, and those about you mention things more often. You hear sooner of who teaches a craft, and a teacher takes you on more readily. Now and then you can tell a false rumour of a ruin or of ore for what it is, before you walk all that way. Chat with people and do them good turns, and it grows."},
+	# 1.3 (first_day; the designer: "a 'just started a new character' help dream... immediately before you
+	# start in the village you picked... Only show once per new char, not in the help dream rotation"):
+	# not one of HelpDreams.TOPICS, so never met by the morning's weighing; main._first_day shows it
+	"first_day": {"title": "Your first day", "pics": ["stat:food", "stat:people", "stat:do"],
+		"body": "See to your own needs first: food, water, warmth, and sleep. Then help the villagers with what they need, building and gathering food above all, and they'll think better of you for it. Talk to them to hear what they need, or tap one of their huts for its chore board. The flag marks your hut, but sleep wherever there's space."},
 }
+
+## 1.3 (first_day): the help pages shown once by the game itself, which the help dreams' setting doesn't
+## turn off, so their page doesn't say it can be.
+const ALWAYS := ["first_day"]
+## 1.3 (help_dream_settings_note; the designer: "The mid-game help dreams show small text at the bottom:
+## 'Tutorial dreams can be disabled in settings'"): under a help dream's Wake, never on the first pages.
+const SETTINGS_NOTE := "Tutorial dreams can be disabled in settings"
 const WAKE_WORDS := "Wake"
 
 const NEXT_WORDS := "Next"
@@ -120,6 +164,7 @@ var _close: Label
 var _scroll: ScrollContainer
 var _back: Button
 var _next: Button
+var _note: Label   # 1.3: SETTINGS_NOTE, on a help dream
 ## For the checks: what the scene drew in its last frame (primitives) and a hash of where.
 var drawn := 0
 var sig := 0
@@ -184,6 +229,11 @@ func build(insets: Vector2) -> void:
 	_next = UI.button(NEXT_WORDS, next)
 	_next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_next)
+	_note = UI.label(SETTINGS_NOTE, 13, Palette.MUTED)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_note.visible = false
+	box.add_child(_note)
 	hide()
 
 
@@ -210,6 +260,11 @@ func open_help(p_defs, me: Texture2D, topic: String, done: Callable) -> void:
 	open(p_defs, me, done, [{"scene": "dream", "title": String(h.title), "body": String(h.body), "close": "", "topic": topic}], WAKE_WORDS)
 
 
+## 1.3: the settings note's words while it shows ("" when hidden), for the checks.
+func note_words() -> String:
+	return _note.text if _note != null and _note.visible and visible else ""
+
+
 ## 1.2: the help dream on screen ("" for none).
 func topic() -> String:
 	return String(_pages[_page].get("topic", "")) if visible and not _pages.is_empty() else ""
@@ -231,6 +286,7 @@ func go(i: int) -> void:
 	_close.text = String(p.close)
 	_close.visible = String(p.close) != ""
 	_back.visible = _page > 0
+	_note.visible = String(p.get("topic", "")) != "" and not String(p.get("topic", "")) in ALWAYS   # 1.3: a help dream says it can be turned off
 	_next.text = _last_words if _page == _pages.size() - 1 else NEXT_WORDS
 	_t = 0.0
 	if String(p.scene) == "world" and _world_t <= 0.0:

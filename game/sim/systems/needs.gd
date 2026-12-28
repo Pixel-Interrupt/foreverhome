@@ -15,6 +15,7 @@ const Wear := preload("res://sim/systems/wear.gd")   # 0.47: a worn building kee
 const Inventory := preload("res://sim/systems/inventory.gd")   # 0.72.1: answers kept while the pack is the same (pack_memo)
 const Entity := preload("res://sim/state/entity.gd")   # 0.79: Entity.glow_rev (_glowing)
 const Drench := preload("res://sim/systems/drench.gd")   # 0.98: caught out in a storm (storms)
+const Hardening := preload("res://sim/systems/hardening.gd")   # 1.3 (belonging_hardens): the floor under belonging
 
 const NONE := {}
 const NO_TAGS := []
@@ -832,13 +833,7 @@ static func belonging_target(world, defs, e, c: Dictionary) -> float:
 ## (cached), and three small reads off `ai`.
 static func together_parts(world, defs, e, c: Dictionary) -> Array:
 	var out := []
-	var Pl = Lazy.l("res://sim/systems/places.gd")
-	var home: String = Pl.home_id(world, e)
-	var n := 0
-	if home != "" and not Pl.is_group_home(home):
-		for o in Pl.members(world, home):
-			if o != e and o.kind == "person" and o.alive and not o.ai.has("trader") and not o.ai.has("undead"):
-				n += 1
+	var n := housemates(world, e)
 	if n > 0:
 		out.append(["home", float(c.per_housemate) * float(mini(n, int(c.get("housemates_most", 3))))])
 		var wf: float = Lazy.l("res://sim/systems/share.gd").figure(e)
@@ -856,10 +851,32 @@ static func together_parts(world, defs, e, c: Dictionary) -> Array:
 	return out
 
 
+## 1.0: the others living at `e`'s home (not a band's camp), traders and the risen aside. 1.3: Hardening's
+## crowded house reads it too.
+static func housemates(world, e) -> int:
+	var Pl = Lazy.l("res://sim/systems/places.gd")
+	var home: String = Pl.home_id(world, e)
+	var n := 0
+	if home != "" and not Pl.is_group_home(home):
+		for o in Pl.members(world, home):
+			if o != e and o.kind == "person" and o.alive and not o.ai.has("trader") and not o.ai.has("undead"):
+				n += 1
+	return n
+
+
 ## What a from_bonds need settles toward: what the bonds give, scaled by the lasting
 ## modifiers on it (the dark art's ×1.3 means a third less; a hardening below 1 would mean
 ## more), never above 100.
+## 1.3 (belonging_hardens): never below the floor that long loneliness has hardened them to
+## (Hardening.bel_floor: 0 for most).
 static func belonging_goal(world, defs, e, need: String, c: Dictionary) -> float:
+	var goal := company_goal(world, defs, e, need, c)
+	return goal if e.kind != "person" else maxf(goal, Hardening.bel_floor(defs, e))
+
+
+## 1.3: what company alone gives (belonging_goal without hardening's floor): Hardening judges a
+## lonely day by it.
+static func company_goal(world, defs, e, need: String, c: Dictionary) -> float:
 	var target := belonging_target(world, defs, e, c)
 	var mult := rate_mult(e, need)
 	return target if mult == 1.0 else minf(100.0, target / mult)

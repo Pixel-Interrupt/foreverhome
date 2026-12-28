@@ -1003,9 +1003,9 @@ func fire_fed_from_the_hut_store() -> String:
 	var why := _go(w, {"type": "feed_fire", "qty": 1, "fire": int(hut.id), "item": "firewood", "from": int(hut.id)})
 	if why != "" or Inventory.count(hut.storage, "firewood") != 4 or float(hut.fuel) <= fuel0:
 		return "from the hut's store: %s (left %d)" % [why, Inventory.count(hut.storage, "firewood")]
-	why = _go(w, {"type": "feed_fire", "qty": 1, "fire": int(hut.id), "item": "charcoal", "from": int(Fire.store_for(w, defs, pc, hut, "charcoal").id)})
-	if why != "" or Inventory.count(hut.storage, "charcoal") != 1:
-		return "charcoal from the store: %s" % why
+	why = _go(w, {"type": "feed_fire", "qty": 1, "fire": int(hut.id), "item": "charcoal", "from": int(hut.id)})
+	if why == "" or Inventory.count(hut.storage, "charcoal") != 2:   # (1.3: charcoal is no fire's fuel)
+		return "charcoal from the store went on the hearth: %s" % why
 	_give(w, pc.inventory, "firewood", 1)   # (the pack's first)
 	_go(w, {"type": "feed_fire", "qty": 1, "fire": int(hut.id), "item": "firewood", "from": int(hut.id)})
 	if Inventory.count(pc.inventory, "firewood") != 0 or Inventory.count(hut.storage, "firewood") != 4:

@@ -7,10 +7,23 @@ extends RefCounted
 ##    for it): Do -> "Dig the ground out" (offered with a pickaxe on you) beside or on grass, meadow, or rock (terrain tag `dig`), a
 ##    day's hard work (eight hours, a pickaxe quicker) for 14 stone (a quarry round's 4, three and a
 ##    half times over) and, at a quarter of the spots (most beside ore), now and then ore
-##    (`finds`). The source tile becomes **spoil** (`clears_to`, Work.work_out, kept in the homestead
+##    (`finds`); 1.3 (charcoal_seams; the designer: "a chance of getting charcoal seams when you dig
+##    up the land, about equal with iron ore"): at another quarter of the spots (its own hash), as
+##    often, a seam of coal, which is charcoal (what the smelt burns; told "from a seam of coal").
+##    Driven by nothing new: a mining village digs for its stone want, and the coal feeds its smelt
+##    (HomeCrafts: charcoal at home is had, so nobody chars wood for it). Over-optimised: every
+##    tile dug for it is spoil and strains the land (below). The source tile becomes **spoil** (`clears_to`, Work.work_out, kept in the homestead
 ##    entity's `ai.worked` as all worked ground is): walkable, slow going, no tag anything gathers by,
-##    nothing built on it (Building.placement_problem) and nothing growing on it (Wilding passes
-##    it over). Never under a path, a plan, a grave, or a building (`refusal`).
+##    no building on it (Building.placement_problem; 1.3, pit_allows: camp things, `makeshift`, may
+##    stand there) and nothing growing on it (Wilding passes it over). Never under a path, a plan, a
+##    grave, or a building (`refusal`).
+##  - **One pit** (1.3, pit_look and pit_slow): spoil tiles side by side are drawn as one pit
+##    (TileArt's "pit" blob family: each piece picked from its eight neighbours when the terrain is
+##    planned), and a tile with any neighbour not spoil is the pit's edge, slower going
+##    (`edge_move_cost` in the data) than its floor (`move_cost`): Map._edge, kept per tile as the
+##    ground changes, read by Map.move_cost for everyone (Movement, the route grid). Ties and cost:
+##    needs and intents (the walk every errand pays), the land's balance (a wrecked land is hard going);
+##    a 3x3 recount when a tile is dug or heals, one lookup a step, nothing a frame.
 ##  - **The land's strain** (systems/strain.gd, magic's balance): a tile dug out adds WRECK_STRAIN at
 ##    once to the land it lies in, and every spoil tile adds SPOIL_STRAIN_DAY a day while it lasts, so
 ##    a village that wrecks its ground strains its land as one that leans on magic does (crops slow and
@@ -24,6 +37,22 @@ extends RefCounted
 ##    WRECK_REACH of its area and outside it, by its best builder, the round by the numbers
 ##    (Work.yield_of, Work.finds), the stone and ore into its stores. Parity both ways: the player
 ##    digs it out by the same process.
+##
+##  - **Holding back** (1.3, century_strain; the century run: an industrial village dug its land past
+##    what it bears, decades of spoil kept it soured, the dead walked and its people died): a
+##    village weighs its want to dig by what it knows of the land it would dig in (`wary`, 0..1;
+##    its own, as a rule): the most any of its grown folk knows the land to bear
+##    (Strain.known_strain: a reader reads it from the first, word carried, soured land anyone
+##    sees), or the strain the spoil standing in that land will hold it at, in plain sight
+##    (`coming`), as a share of the strain at which the land is first felt (`felt_from`). Its
+##    chance a day is WRECK_CHANCE x (1 - wary): continuous, no switch; a land at rest with a pit
+##    or two digs as before, a land near the felt line hardly at all. Driven by:
+##    the stone want and the village's keenness to clear (as before), weighed by the land's balance.
+##    Over-optimised: a village that digs past what its land bears still gets the restless dead;
+##    now it sees it coming and eases off. Tending the land (the rite, from rite_from) carries
+##    eight or nine spoil tiles' daily strain (rite_restores 1.5 a day and more for a mage,
+##    against 0.2 a tile), twice that beside standing stones; past that only rest (the spoil
+##    greening back) answers it.
 ##
 ## State, whole numbers and words only: the homestead entity's `ai.spoil` ["x,y,day", ...] (the day
 ## each tile was dug); a place entity's `ai.wreck_d` (the day it last dug). Ties and cost: the worked
@@ -152,16 +181,75 @@ static func _pe(world, pid: String):
 ## Whether village `pid` digs out ground today (the cheap tests first).
 static func digs_today(world, defs, pid: String, folk: Array) -> bool:
 	var today := Clock.day(world.time)
-	if absi(hash([pid, today, PROCESS])) % 1000 >= roundi(WRECK_CHANCE * 1000.0):
+	var roll := absi(hash([pid, today, PROCESS])) % 1000
+	if roll >= roundi(WRECK_CHANCE * 1000.0):
 		return false
 	var pe = _pe(world, pid)
-	if pe == null or today - int(pe.ai.get(LAST, -WRECK_REST)) < WRECK_REST:
+	var rest := WRECK_REST
+	var head: float = Lazy.l("res://sim/systems/buildings.gd").pit_head_by(world, defs, Places.area(world, pid).grow(WRECK_REACH))
+	if head > 1.0:   # 1.3 (pit_head): a quarry works at its pit: a tile every 3 days, not 4
+		rest = maxi(1, roundi(float(WRECK_REST) / head))
+	if pe == null or today - int(pe.ai.get(LAST, -WRECK_REST)) < rest:
 		return false
 	if folk.is_empty() or folk.any(func(o): return o.id == world.pc or int(o.tier) == 1):
 		return false
 	if Lazy.l("res://sim/systems/bent.gd").clears(world, defs, pid) < WRECK_KEEN:
 		return false
-	return Inventory.count(Places.stock(world, defs, Places.area(world, pid)), "stone") < STONE_LOW
+	if Inventory.count(Places.stock(world, defs, Places.area(world, pid)), "stone") >= STONE_LOW:
+		return false
+	return roll < roundi(chance(world, defs, pid, folk) * 1000.0)   # 1.3: weighed by what it knows of its land
+
+
+## 1.3 (century_strain): village `pid`'s chance a day of digging out ground, when it wants to:
+## WRECK_CHANCE x (1 - wary) for the land the tile it would dig lies in (its own, as a rule).
+static func chance(world, defs, pid: String, folk: Array) -> float:
+	var land := pid
+	var p := site_for(world, defs, pid)
+	if p.x >= 0:
+		land = Lazy.l("res://sim/systems/strain.gd").place_at(world, defs, p)
+	return WRECK_CHANCE * (1.0 - wary(world, defs, land, folk))
+
+
+## 1.3: how far a village (of `folk`) holds back from wrecking more ground in the land of place
+## `pid`, 0..1: the most any of its grown folk knows that land to bear (Strain.known_strain), or the
+## strain the spoil standing in it will hold it at (`coming`), as a share of felt_from. 0 with the
+## land at rest and no spoil to speak of, and in nobody's land (the wilds heal themselves).
+static func wary(world, defs, pid: String, folk: Array) -> float:
+	if pid == "":
+		return 0.0
+	var Strain = Lazy.l("res://sim/systems/strain.gd")
+	var c: Dictionary = Strain.cfg(defs)
+	if c.is_empty() or float(c.get("felt_from", 0.0)) <= 0.0:
+		return 0.0
+	var known := coming(world, defs, pid)
+	if Strain.strain_of(world, pid) > 0.0:
+		var Children = Lazy.l("res://sim/systems/children.gd")
+		for o in folk:
+			if o.alive and o.id != world.pc and o.kind == "person" and not Children.is_child(o):
+				known = maxf(known, Strain.known_strain(world, defs, o, pid))
+	return clampf(known / float(c.felt_from), 0.0, 1.0)
+
+
+## 1.3: the strain the spoil standing in `pid`'s land will hold it at, by itself (what the land's
+## healing settles at against SPOIL_STRAIN_DAY a tile: (a day's strain - rest_per_day) / (1 - the
+## day's halving), the halving quicker with standing stones there). The pits are in plain sight.
+static func coming(world, defs, pid: String) -> float:
+	var h = _home(world)
+	if h == null or not h.ai.has(KEY):
+		return 0.0
+	var Strain = Lazy.l("res://sim/systems/strain.gd")
+	var c: Dictionary = Strain.cfg(defs)
+	var n := 0
+	for t in tiles(world):
+		if Strain.place_at(world, defs, t[0]) == pid:
+			n += 1
+	var a_day := SPOIL_STRAIN_DAY * float(n) - float(c.get("rest_per_day", 0.0))
+	if a_day <= 0.0:
+		return 0.0
+	var half := float(c.get("half_life_days", 8.0))
+	if Strain.has_shrine(world, defs, pid):
+		half /= float(c.get("shrine_recovery_mult", 1.0))
+	return a_day / (1.0 - pow(0.5, 1.0 / half))
 
 
 ## The tile village `pid` would dig: the nearest rock within WRECK_REACH of its area and outside it,

@@ -373,6 +373,8 @@ static func stay_refusal(world, defs, asker, target) -> String:
 	if world.time - int(target.ai.get("asked_stay", {}).get(str(asker.id), -STAY_REST)) < STAY_REST:
 		return "%s has said not tonight. Ask again tomorrow." % target.name
 	var regard := Social.opinion(world, target.id, asker.id)
+	if regard > Lazy.l("res://sim/systems/cold.gd").ILL and Lazy.l("res://sim/systems/cold.gd").through(defs, asker):
+		return ""   # 1.3.2 (cold_shelter): nobody freezes on a doorstep, bed or no bed
 	if regard < STAY_REGARD:
 		return "%s doesn't know you well enough to take you in (regard %d, needs %d)." % [target.name, roundi(regard), int(STAY_REGARD)]
 	if Places.free_bed(world, defs, area).x < 0:
@@ -386,7 +388,8 @@ static func ask_stay(world, defs, asker, target) -> String:
 	if why != "":
 		return why
 	var home := stay_home(world, asker, target)
-	if world.rng.randf() >= Social.honour_chance(world, target.id, asker.id):
+	var cold: bool = Lazy.l("res://sim/systems/cold.gd").through(defs, asker)
+	if not cold and world.rng.randf() >= Social.honour_chance(world, target.id, asker.id):
 		var asked: Dictionary = target.ai.get("asked_stay", {})
 		asked[str(asker.id)] = world.time
 		target.ai["asked_stay"] = asked
@@ -395,6 +398,6 @@ static func ask_stay(world, defs, asker, target) -> String:
 	var until := stay_until(world.time)
 	asker.ai["let_in"] = {"place": home, "until": until, "by": int(target.id)}
 	world.record("let_in", [target.id, asker.id], {"place": home, "until": until}, asker.id == world.pc)
-	world.record("reply", [target.id, asker.id], {"kind": "agreed", "text": "%s: \"There's a bed for you. Come in.\" (%s's doors are open to you until %s.)" % [
-			target.name, Places.label(world, home), _until_words(world, until)]})
+	world.record("reply", [target.id, asker.id], {"kind": "agreed", "text": "%s: \"%s\" (%s's doors are open to you until %s.)" % [
+			target.name, "Come in out of the cold." if cold else "There's a bed for you. Come in.", Places.label(world, home), _until_words(world, until)]})
 	return ""

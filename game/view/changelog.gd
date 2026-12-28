@@ -9,6 +9,14 @@ extends RefCounted
 ## tools/check_patch_notes.gd holds the bullets to plain words (no version tags, no provenance).
 
 const RELEASES := [
+	{"version": "1.3", "name": "Market Day", "date": "2026-12-28", "bullets": [
+		"A village with a market stall holds a market day, and traders come from near and far. Leave goods with the stall keeper to sell while you're away, build a warehouse to keep them longer, and buy where a thing is cheap to sell where it's dear: the Prices sheet starts with your own village.",
+		"Villages that deal often become trading partners: better prices, shared news, and visits. Neighbouring villages' traders walk over and wait by your store, and mapmakers post their maps for others to learn from.",
+		"Grow or gather woad, madder, and weld (look for them growing wild in their season), and dye cloth blue, red, and yellow. Dyed clothes and wall hangings are worth more, and villagers wear their colours.",
+		"Talking to someone is sorted into tabs, with Chat always under your thumb. The other sheets have their tabs at the bottom too, with pictures on them, and what you have shows green and what you lack red. Notifications wait behind an open sheet unless they're urgent.",
+		"Villagers fetch wood instead of crowding one fire, sleep in their own beds, and ease off digging once their land sours. Some grow used to being alone, and a few like it best. Your dog joins the fights you start.",
+		"A smelter has a switch: on, it chars the firewood you load by itself. Digging may strike a seam of coal, and a handaxe fells a tree badly but leaves a hand free. Beginners learn quickly, while mastery takes years.",
+	]},
 	{"version": "1.2", "name": "Steel and Spoil", "date": "2026-12-25", "bullets": [
 		"Tools wear with use and break in the end: a stone tool lasts about a season of steady work, an iron one about a year, and steel a few years. Weapons wear in fights, and villages buy the tools they can't make.",
 		"A skilled smith forges steel from iron and charcoal, and a smelter turns ore into iron faster. With a pickaxe on you, dig out open ground for stone and ore: the land stays scarred for decades. New seams of ore turn up in the hills.",

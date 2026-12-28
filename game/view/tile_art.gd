@@ -88,8 +88,11 @@ const TERRAIN := {
 	"path": {"blob": "dirt", "v": [[D0], [D1], [D0], [D2], [D0], [D1], [D0], [D2]]},
 	"village_ground": {"blob": "dirt", "v": [[D0], [D1], [D0], [D2], [D0], [D1], [D0], [D2]]},
 	"rock": {"v": [[G0, ROCK_A], [G1, ROCK_B], [G0, ROCK_MOSS_A], [G1, ROCK_C], [G0, ROCK_A], [G1, ROCK_MOSS_B], [G0, ROCK_B], [G1, ROCK_A]]},
-	# 1.2 (ground_wreck, systems/spoil.gd): ground dug out, bare churned earth with stones turned up
-	"spoil": {"v": [[D1, "rubble"], [D0], [D2, "rubble"], [D1], [D0, "rubble"], [D2], [D1, "rubble"], [D0]]},
+	# 1.2 (ground_wreck, systems/spoil.gd): ground dug out. 1.3 (pit_look; the designer: "look more like
+	# a pit... one big pit instead of lots of tiny single tile holes"): the "pit" family, drawn (`_pit`):
+	# each tile's piece picked from its eight neighbours as any blob's is (edges, corners, the floor; a
+	# lone tile a small pit), over the variant's grass (1.3 pit_scar: bruised at its scarred rim)
+	"spoil": {"blob": "pit", "v": [[G0], [G1], [G0], [G1], [G0], [G1], [G0], [G1]]},   # (1.3 pit_scar: over grass, bruised at the rim)
 	"rubble": {"v": [[G0, "rubble"], [G1, "rubble"], [G0, "rubble"], [G1, "rubble"], [G0, "rubble"], [G1, "rubble"], [G0, "rubble"], [G1, "rubble"]]},   # 0.35: a quarried rock, for good ("rubble" is drawn, as in SPENT)
 	# 0.54.2 (playtest: "I haven't obviously seen any iron"): every variant is veined ("ore": warmer
 	# stone with rust and ochre seams, `_ore`), the rusty pebbles over half of them as before.
@@ -135,6 +138,25 @@ const SHOWS := {
 	"reeds": {"by": "cut_thatch", "v": [[W0], [W1, LILY]], "withers": true},
 }
 
+## 1.3.2 (dye_plants_seen; the designer: "Dyes should have visual gathering indicators for what's available on
+## the tiles around the player. Doesn't need to be 1:1 but indicative would be good"): the wild dye plants, by
+## the gathering each is a sign of: what is drawn (DRAWN), and whether it keeps to the wood's edge. One tile in
+## each small block of ground is looked at (`WILD_BLOCK`), so a few show about you and never one a tile; a sign
+## stands only on ground that gives the plant, in its season, and not where it was picked.
+const WILD := [
+	{"by": "gather_woad", "look": "wild_woad", "edge": false},
+	{"by": "gather_weld", "look": "wild_weld", "edge": false},
+	{"by": "dig_madder", "look": "wild_madder", "edge": true},
+]
+const WILD_BLOCK := 3
+
+## The one tile of the block at `b` (blocks of WILD_BLOCK tiles) that may carry a sign, and a number to choose
+## the plant by: the same for a place every time.
+static func wild_spot(b: Vector2i) -> Array:
+	var h := hash(b * Vector2i(7919, 104729))
+	return [b * WILD_BLOCK + Vector2i(h % WILD_BLOCK, (h / 7) % WILD_BLOCK), (h / 97) % 1000]
+
+
 ## A terrain the table doesn't name borrows a look by its first tag found here. (Water
 ## and rock go by whether they can be walked on: see _look.)
 const TERRAIN_BY_TAG := [["berries", "berry_thicket"], ["forest", "forest"], ["reeds", "reeds"], ["ore", "ore_outcrop"], ["meadow", "meadow"]]
@@ -146,6 +168,7 @@ const BLOBS := {
 	"water": {"slice": Vector2i(2, 0), "nw": Vector2i(1, 2), "ne": Vector2i(0, 2), "sw": Vector2i(1, 1), "se": Vector2i(0, 1), "under": G0},
 	"dirt": {"slice": Vector2i(7, 9), "nw": Vector2i(6, 10), "ne": Vector2i(5, 10), "sw": Vector2i(6, 9), "se": Vector2i(5, 9), "under": G0},
 	"stone": {"slice": Vector2i(7, 15), "nw": Vector2i(6, 16), "ne": Vector2i(5, 16), "sw": Vector2i(6, 15), "se": Vector2i(5, 15), "under": G0},
+	"pit": {"drawn": true, "under": G0},   # 1.3 (pit_look): no sheet pieces; drawn by `_pit` from the mask
 }
 
 ## Structure id -> the tiles that make it, each [tile, pixel offset] or [tile, pixel
@@ -191,6 +214,7 @@ const STRUCTURES := {
 	# are two pixels wide, the land sheet's one) and its colours brought to the land sheet's:
 	# the hut's roof wood, the stone house's grey, the streams' water, a soft brown line.
 	"well": {"size": [1, 1], "all": [["draw", O, "well"]]},
+	"dye_vat": {"size": [1, 1], "all": [["draw", O, "dye_vat"]]},   # 1.3 (dyes): a stone vat of dye over a fire pit
 	"drying_rack": {"size": [2, 1],   # a line between two posts; what hangs on it recoloured from teal to meat
 		"all": [[Vector2i(51, 13), Vector2i(0, 0)], [Vector2i(52, 13), Vector2i(16, 0)]],
 		"swap": {"287d79": "8a3b2e", "44bbb6": "d07a5a", "37aaa5": "b5533c"}},
@@ -282,6 +306,10 @@ const STRUCTURES := {
 		"all": BARN_ROOF + [[Vector2i(17, 18), Vector2i(0, 20), Rect2i(0, 0, 16, 12)], [Vector2i(17, 18), Vector2i(16, 20), Rect2i(0, 0, 16, 12)],
 			[Vector2i(17, 18), Vector2i(32, 20), Rect2i(0, 0, 16, 12)]] + PLASTER_3 + BARN_FRONT,
 		"swap": STONE_SWAP},
+	"warehouse": {"size": [3, 3],   # 1.3: the stone storehouse built up, under a red tile roof
+		"all": BARN_ROOF + [[Vector2i(17, 18), Vector2i(0, 20), Rect2i(0, 0, 16, 12)], [Vector2i(17, 18), Vector2i(16, 20), Rect2i(0, 0, 16, 12)],
+			[Vector2i(17, 18), Vector2i(32, 20), Rect2i(0, 0, 16, 12)]] + PLASTER_3 + BARN_FRONT + [["draw", Vector2i(4, 41), "crate"]],
+		"swap": WAREHOUSE_SWAP},
 	"granary": {"size": [3, 3],   # a thatched store up on staddle stones, steps to its door, sacks at the foot
 		"all": GRANARY_ROOF + [[Vector2i(38, 18), Vector2i(0, 24)], [Vector2i(38, 18), Vector2i(16, 24)], [Vector2i(38, 18), Vector2i(32, 24)]] + GRANARY_FRONT,
 		"swap": THATCH_SWAP},
@@ -330,18 +358,15 @@ const STRUCTURES := {
 			[Vector2i(17, 18), Vector2i(0, 16)], [Vector2i(17, 18), Vector2i(16, 16)],
 			["draw", Vector2i(11, 18), "armoury_door"], ["draw", Vector2i(1, 17), "coin_sign"], ["draw", Vector2i(23, 23), "ingot_stack"]],
 		"swap": STONE_SWAP},
-	# 1.2 (smelter): the smelter, the armoury's stone walls and slate with a stone stack on the roof,
-	# the furnace mouth glowing (or grey with ash) where the armoury has its door, charcoal heaped by
-	# one wall and bars of iron stacked by the other.
-	"smelter": {"size": [2, 2], "chimney": Vector2i(25, 0),
-		"all": [[Vector2i(24, 21), Vector2i(0, 0), Rect2i(0, 0, 16, 10)], [Vector2i(26, 21), Vector2i(16, 0), Rect2i(0, 0, 16, 10)],
-			[Vector2i(24, 23), Vector2i(0, 10), Rect2i(0, 10, 16, 6)], [Vector2i(26, 23), Vector2i(16, 10), Rect2i(0, 10, 16, 6)],
-			[Vector2i(17, 18), Vector2i(0, 16)], [Vector2i(17, 18), Vector2i(16, 16)],
-			[Vector2i(25, 18), Vector2i(22, 0), Rect2i(4, 3, 6, 6)],
-			["draw", Vector2i(0, 21), "charcoal_heap"], ["draw", Vector2i(23, 23), "ingot_stack"]],
-		"lit": [["draw", Vector2i(11, 19), "forge_fire"]],
-		"unlit": [["draw", Vector2i(11, 19), "forge_ash"]],
-		"swap": STONE_SWAP},
+	# 1.2 (smelter): a smelter, where smithing villages smelt two blooms of iron a round. 1.3
+	# (smelter_frame; the designer: "Smelter building art looks a bit weird, it needs a wooden frame
+	# around the front or something maybe a few mockups", and of three: "C: bloomery"): a round stone
+	# stack rising through a timber shed's shingled roof, the shed's front planked between its posts,
+	# the furnace mouth glowing (or grey with ash) at the stack's foot, charcoal heaped by one post and
+	# bars of iron by the other. A tile taller than its footprint, like the forge.
+	"smelter": {"size": [2, 2], "rise": 1, "chimney": Vector2i(15, 0),
+		"all": [["draw", O, "smelter_c"], ["draw", Vector2i(0, 37), "charcoal_heap"], ["draw", Vector2i(23, 39), "ingot_stack"]],
+		"lit": [["draw", Vector2i(11, 35), "forge_fire"]], "unlit": [["draw", Vector2i(11, 35), "forge_ash"]]},
 	# 0.44 (systems/bridges.gd): a section a tile, drawn by bridge() for the way it runs and
 	# where its banks are: planks on posts, or a stone arch with parapets.
 	"timber_bridge": {"size": [1, 1], "bridge": "timber", "all": []},
@@ -457,6 +482,9 @@ const GRANARY_FRONT := [["draw", Vector2i(0, 39), "granary_base"], ["draw", Vect
 ## The stone house's: plaster to grey stone, the roof to slate.
 const STONE_SWAP := {"d9caa9": "a3a39c", "cdc0a4": "96968f", "e6dabf": "b8b8b1", "b4a78c": "7f7f78", "908570": "62625d",
 	"c58f5c": "6e7a86", "8d6640": "48525c", "bd8958": "66717c", "e0ab79": "8d98a3", "d29d6c": "7d8893", "b88453": "5f6a75"}
+## 1.3: stone walls under a red tile roof (the warehouse).
+const WAREHOUSE_SWAP := {"d9caa9": "a3a39c", "cdc0a4": "96968f", "e6dabf": "b8b8b1", "b4a78c": "7f7f78", "908570": "62625d",
+	"c58f5c": "a8503a", "8d6640": "6e2f22", "bd8958": "9a4834", "e0ab79": "c46a50", "d29d6c": "b65d45", "b88453": "8c4130"}
 ## The roof to straw.
 const THATCH_SWAP := {"c58f5c": "d6b25e", "8d6640": "94742f", "bd8958": "c7a24f", "e0ab79": "ead08a", "d29d6c": "dfbf6d", "b88453": "b8913f"}
 
@@ -475,6 +503,59 @@ const FIELD := {
 ## left) and its colours. "." is nothing; every letter is a colour in "pal". A structure's
 ## placement ["draw", offset, name] puts one down.
 const DRAWN := {
+	# 1.3.2 (dye_plants_seen): the dye plants growing wild: woad's rosette of blue-green leaves under its
+	# yellow sprays, weld's tall yellow spikes, and madder scrambling low, its red roots showing.
+	"wild_woad": {"pal": {"y": "e8d050", "Y": "f4e88a", "g": "5f8a5a", "b": "8ac0c0", "B": "4a8a92", "d": "2f5a60"}, "rows": [
+		"................",
+		"................",
+		"................",
+		"................",
+		"......y..y......",
+		".....yYy.Yy.....",
+		"......y.yy......",
+		"..b....gg....b..",
+		"..Bb...gg...bB..",
+		"...Bb..gg..bB...",
+		".bb.Bb.gg.bB.bb.",
+		".BBbbBbggbBbbBB.",
+		"...BBBbbbbBBB...",
+		".....dBBBBd.....",
+		"......dddd......",
+		"................"]},
+	"wild_weld": {"pal": {"y": "d8c838", "Y": "f2e878", "g": "6a8a34", "l": "8aa844", "d": "4a6a28"}, "rows": [
+		"................",
+		"....y......y....",
+		"...yY......Yy...",
+		"....Yy....yY....",
+		"...yY......Yy...",
+		"....Yy....yY....",
+		"...yYy....yYy...",
+		"...yYy....yYy...",
+		"....g..y...g....",
+		"....g.yYy..g....",
+		"..l.g.yY...g.l..",
+		"...lg..Yy.lgl...",
+		"....g..g.l.g....",
+		"...lgl.g..lgl...",
+		"....dd.dd.dd....",
+		"................"]},
+	"wild_madder": {"pal": {"l": "9ac05a", "g": "5f8a34", "r": "c8482f", "R": "8f2a20"}, "rows": [
+		"................",
+		"................",
+		"................",
+		"................",
+		"......l.........",
+		".....lgl...l....",
+		"..l...g...lgl...",
+		".lgl..gl...g.l..",
+		"..g.r.gg.r.ggl..",
+		"..gg..g...gg....",
+		"...g.gg.g.g.r...",
+		"..rggggggggg....",
+		"...RrgRrgRrR....",
+		"..Rr.R.r.R.rR...",
+		".....r...R......",
+		"................"]},
 	# 0.77: a stone wall's stretch, east-west: merlons along its top, coursed grey blocks, its foot in the turned earth
 	"wall_ew": {"pal": {"o": "2a2a2e", "L": "c2c0b6", "S": "8e8c86", "s": "6e6c68", "m": "4a4a46", "e": "4a3622", "E": "6b5238"}, "rows": [
 		"ooooo...ooooo...",
@@ -768,6 +849,25 @@ const DRAWN := {
 		".owo.s.s.s.s.s.s.s.s.s.s.s.sowo.",
 		".owo........................owo.",
 		"oWWWo......................oWWWo"]},
+	# 1.3 (dyes): a round stone vat of blue dye, a stirring stick in it, over a fire pit's embers.
+	"dye_vat": {"pal": {"o": "4a4a45", "s": "c9c9c2", "S": "a3a39c", "d": "7f7f78", "k": "2f4f8a", "b": "4f74c0", "w": "b98b5e",
+			"e": "3a2a1e", "f": "e07a2e", "F": "f2c14e"}, "rows": [
+		"................",
+		"...........w....",
+		"..........w.....",
+		"..ooooooowoooo..",
+		".osssssswssssso.",
+		".osdkkkkwkkkdso.",
+		".osdkbbbbbbkdso.",
+		".ossddddddddsso.",
+		".oSSSSdSSSSdSSo.",
+		".oSdSSSSSdSSSSo.",
+		".oSSSdSSSSSdSSo.",
+		"..oooooooooooo..",
+		"...eFfeFfeFfe...",
+		"..eefFfeefFfee..",
+		"...eeeeeeeeee...",
+		"................"]},
 	# Playtest: "the hut, fences, etc are all a little bit isometric... The well looks entirely
 	# 2d". A shingled roof on two posts, the windlass and its bucket, over a round stone
 	# shaft seen from the same three-quarter angle as the huts: the rim's top, dark water,
@@ -1573,6 +1673,59 @@ const DRAWN := {
 		"................................................",
 		"................................................"]},
 	# ---- end shrine_art ----
+	# ---- 1.3 (smelter_frame): the smelter, the designer's pick of three (C), drawn by scripts/smelter130_rows.py ----
+	# Option C: a bloomery, a round stone stack rising through a timber shed's shingled roof, its front planked, the mouth at the stack's foot (STRUCTURES.smelter)
+	"smelter_c": {"pal": {"D": "5e4630", "K": "3a3430", "L": "a87e54", "M": "7a5a3c", "S": "6a4e34", "l": "2a2624", "o": "a1a3a3", "p": "949797", "r": "4a2a1e", "s": "b6b8b8", "t": "7d7f7f", "u": "606262", "v": "b8b8b1", "w": "7f7f78", "x": "62625d"}, "rows": [
+		"...........uuuuuuuuuu...........",
+		"...........ullllllllu...........",
+		"...........ssssssssss...........",
+		"............usoooopu............",
+		"............utpppppu............",
+		"............usoooopu............",
+		"............usopoopu............",
+		"............usoooopu............",
+		"............utpppppu............",
+		"............usoooopu............",
+		"............usoopopu............",
+		"............usoooopu............",
+		"...........utpppppppu...........",
+		"...........usoooooopu...........",
+		"...........uspoopoopu...........",
+		"...........usoooooopu...........",
+		"MKKKKKKKKKKutpppppppuKKKKKKKKKKM",
+		"KLLLLLLLLLLusoooooopuLLLLLLLLLLK",
+		"KMMMMSMMMMSusopoopopuMMMMSMMMMSK",
+		"KLLLLLLLLLLusoooooopuLLLLLLLLLLK",
+		"KMMSMMMMSMMutpppppppuMMSMMMMSMMK",
+		"KLLLLLLLLLLusoooooopuLLLLLLLLLLK",
+		"KSMMMMSMMMMusoopooppuSMMMMSMMMMK",
+		"KLLLLLLLLLLusoooooopuLLLLLLLLLLK",
+		"KMMMSMMMMSutpppppppppuMMSMMMMSMK",
+		"KLLLLLLLLLusoooooooopuLLLLLLLLLK",
+		"KMSMMMMSMMuspoopoopopuSMMMMSMMMK",
+		"KLLLLLLLLLusoooooooopuLLLLLLLLLK",
+		"KMMMMSMMMDDDDDDDDDDDDDDMMSMMMMSK",
+		"LLLLLLLLLLusoooooooopuLLLLLLLLLL",
+		"MKMMMMMMMMusopoopooppuMMMMMMMMKM",
+		"DDDDDDDDDDusoooooooopuDDDDDDDDDD",
+		"KLDKKKKKKKutpppppppppuKKKKKKKLDK",
+		"KLDDDDDDDDusoooooooopuDDDDDDDLDK",
+		"KLDSMMSMMSusoopoopoopuMMSMMSMLDK",
+		"KLDSMMSMMSusoxxxxxxopuMMSMMSMLDK",
+		"KLDSMMSMMSuxxllllllxxuMMSMMSMLDK",
+		"KLDSMMSMMSxllllllllllxMMSMMSMLDK",
+		"KLDSMMSMMSxlrrrrrrrrlxMMSMMSMLDK",
+		"KLDSMMSMMSxllllllllllxMMSMMSMLDK",
+		"KLDSMMSMMSxllllllllllxMMSMMSMLDK",
+		"KLDSMMSMMSxllllllllllxMMSMMSMLDK",
+		"KLDSMMSMMSxllllllllllxMMSMMSMLDK",
+		"KLDvvvvvvvvvvvvvvvvvvvvvvvvvvLDK",
+		"KLDwwwwwwwwwwwwwwwwwwwwwwwwwwLDK",
+		"wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+		"wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+	]},
+	# ---- end smelter_frame ----
 	# 0.54 (systems/saplings.gd): a young tree: a thin staked trunk and a small round crown, lit
 	# from the top left, on a ring of turned earth (smaller than the woods' trees about it).
 	"young_tree": {"pal": {"g": "2f4a22", "G": "4f7d36", "L": "7aa84e", "d": "3d6229", "t": "7a5532", "T": "4a321c",
@@ -3196,7 +3349,7 @@ static func path_picture(defs, kind: String) -> ImageTexture:
 ## game's version, the data's fingerprint, the season and what's out of season, the atlas's
 ## banked tiles and this file's ART_VERSION; a later start loads it instead. Bump ART_VERSION
 ## when a change here alters how the land is drawn without a version or data change.
-const ART_VERSION := 3   # 0.43: autumn trees without their blue-green; 3 (0.54.2): ore veined
+const ART_VERSION := 7   # 0.43: autumn trees without their blue-green; 3 (0.54.2): ore veined; 4 (1.3): spoil drawn as pits; 5 (1.3): pits scarred, on rubble; 6 (1.3): rubble and pits show under snow; 7 (1.3.2): dead reeds, and pits in winter
 
 
 static func dress(ts: TileSet, defs, out_of_season: Array, season := "summer", cache_dir := "") -> void:
@@ -3243,14 +3396,14 @@ static func dress(ts: TileSet, defs, out_of_season: Array, season := "summer", c
 				continue
 			var tile := _terrain_image({"v": sh.v}, v, 0) if off else _terrain_image(look, v, 0)
 			if off and sh.get("withers", false):
-				tile = _withered(_terrain_image(look, v, 0))
+				tile = _withered(look, v, 0)
 			img.blit_rect(tile, Rect2i(0, 0, TILE, TILE), Vector2i(v * TILE, i * TILE))
 		if off and sh.get("withers", false) and ts.has_meta("extra"):   # the banked ones too (a reed bed's edges)
 			var extra: Array = ts.get_meta("extra")
 			for k in extra.size():
 				if int(extra[k][0]) != i:
 					continue
-				var tile := _withered(_terrain_image(look, int(extra[k][1]), int(extra[k][2])))
+				var tile := _withered(look, int(extra[k][1]), int(extra[k][2]))
 				img.blit_rect(tile, Rect2i(0, 0, TILE, TILE), Vector2i((k % VARIANTS) * TILE, (ids.size() + k / VARIANTS) * TILE))
 	img = _seasonal(img, plain)
 	_show_dressed(ts, tex, img, kept_key, band)
@@ -3267,15 +3420,27 @@ static func _show_dressed(ts: TileSet, tex: ImageTexture, seasoned: Image, kept_
 	tex.update(img)
 
 
-## Green to dead straw-brown (reeds out of season).
-static func _withered(img: Image) -> Image:
-	var out := img.duplicate()
+## Reeds out of season: the plants dead straw-brown. 1.3.2 (reeds_in_winter; the designer: "the winter
+## tiles for reeds etc look a bit weird"): the plants only, so the bank keeps its own ground (it takes the
+## season's colours like any other); no lily pads (browned, they read as stones); and the stalks marked as
+## broken stone is (`_worked`), so snow dusts them and doesn't wash them out.
+static func _withered(look: Dictionary, v: int, mask: int) -> Image:
+	var layers: Array = look.v[v % look.v.size()]
+	var water := look.duplicate()
+	water["v"] = [[layers[0]]]
+	var reeds := look.duplicate()
+	reeds["v"] = [layers.filter(func(l): return not (l is Vector2i and l == LILY))]
+	var bare := _terrain_image(water, 0, mask)
+	var out := _terrain_image(reeds, 0, mask)
 	for y in out.get_height():
 		for x in out.get_width():
 			var c: Color = out.get_pixel(x, y)
-			if c.a > 0.0 and c.g > c.r * 1.05 and c.g > c.b * 1.05:
+			if c.is_equal_approx(bare.get_pixel(x, y)):
+				continue
+			if c.g > c.r * 1.05 and c.g > c.b * 1.05:
 				var lum: float = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b
-				out.set_pixel(x, y, Color(0.5 + lum * 0.45, 0.38 + lum * 0.4, 0.2 + lum * 0.2, c.a))
+				c = Color(0.5 + lum * 0.45, 0.38 + lum * 0.4, 0.2 + lum * 0.2, c.a)
+			out.set_pixel(x, y, _worked(c))
 	return out
 
 
@@ -3355,7 +3520,23 @@ static func _seasonal(base: Image, season: String) -> Image:
 			var r := data[i] / 255.0
 			var g := data[i + 1] / 255.0
 			var b := data[i + 2] / 255.0
+			if a == WORKED_A:   # 1.3 (rubble_in_snow): broken stone and a dug pit, marked by `_worked`
+				data[i + 3] = 255
+				if season == "winter":   # only a dusting: a stone's lit top, here and there
+					var wc := Color(r, g, b).lerp(Color(0.93, 0.95, 0.99), 0.55 if _h2(x >> 1, y >> 1, 7) > 0.82 else 0.08)
+					data[i] = clampi(roundi(wc.r * 255.0), 0, 255)
+					data[i + 1] = clampi(roundi(wc.g * 255.0), 0, 255)
+					data[i + 2] = clampi(roundi(wc.b * 255.0), 0, 255)
+					continue
 			var lum := 0.3 * r + 0.59 * g + 0.11 * b
+			if a == PIT_A:   # 1.3.2 (pit_in_winter): snow on the tops of a pit's stones; the gaps, the walls, and the rim stay dark
+				data[i + 3] = 255
+				if season == "winter":
+					var pc := Color(r, g, b).lerp(snow, 0.8 * smoothstep(0.46, 0.66, lum))
+					data[i] = clampi(roundi(pc.r * 255.0), 0, 255)
+					data[i + 1] = clampi(roundi(pc.g * 255.0), 0, 255)
+					data[i + 2] = clampi(roundi(pc.b * 255.0), 0, 255)
+					continue
 			var green := g > r * 1.05 and g > b * 1.05
 			var leaf := green and b > r   # tree canopies are blue-green; grass is yellow-green
 			var water := b > r * 1.15 and b >= g * 0.95
@@ -3384,7 +3565,7 @@ static func _seasonal(base: Image, season: String) -> Image:
 					elif leaf:   # trees: snow on the lit side of each canopy, the shade dark and evergreen
 						c = snow * (0.9 + 0.1 * n1) if lum > 0.46 else c.lerp(Color(0.16, 0.28, 0.25), 0.55)
 					elif earth:   # paths and bare earth: trodden snow, the way still plain
-						c = c.lerp(Color(0.86, 0.85, 0.84), 0.62)
+						c = snow * (0.95 + 0.05 * n1) if drift > 0.74 else c.lerp(Color(0.86, 0.85, 0.84), 0.62)   # 1.3.2 (old_road): snow lying on it too, not bare brown
 					elif green:   # grass: deep snow, the odd tuft or hollow showing through
 						if drift > 0.04:
 							c = snow * (0.95 + 0.05 * n1)
@@ -3836,15 +4017,207 @@ static func _stump(img: Image) -> void:
 	img.set_pixel(4, 12, BARK)
 
 
+## 1.3 (rubble_in_snow; the designer: "Stone rubble tiles don't really show up in the snow, only way to
+## find them is to check the minimap and then when I start walking slowly"): winter's recolour
+## (`_seasonal`) went by colour alone, so broken stone read as rock (frosted near white) and a pit's
+## scarred rim as bare earth (trodden snow), and both sank into the snow on the grass. Their pixels are
+## drawn with this alpha, one short of opaque: `_seasonal` gives them only a dusting in winter and
+## makes them opaque again in every season but summer, whose image is the one drawn (a 1/255 step
+## of alpha on the bottom layer shows nothing).
+const WORKED_A := 254
+
+static func _worked(c: Color) -> Color:
+	return Color(c.r, c.g, c.b, float(WORKED_A) / 255.0)
+
+
+## 1.3.2 (pit_in_winter; the designer: "I think the pit tiles might need a winter version"): a dug pit's
+## own mark, a step below: the dusting speckled it all over and left its bruised edge summer green.
+const PIT_A := 253
+
+static func _pit_mark(c: Color) -> Color:
+	return Color(c.r, c.g, c.b, float(PIT_A) / 255.0)
+
+
 ## Broken stone: a scatter of small pieces where the rock was worked.
 static func _rubble(img: Image, v: int) -> void:
 	var bits := [[3, 9, 3, 2], [8, 5, 3, 2], [10, 10, 3, 2], [5, 12, 2, 2], [6, 7, 2, 1], [12, 7, 2, 1], [2, 5, 2, 1]]
 	for i in bits.size():
 		var b: Array = bits[(i + v * 3) % bits.size()] if i < 5 else bits[i]
 		var r := Rect2i(int(b[0]), int(b[1]), int(b[2]), int(b[3]))
-		img.fill_rect(r, STONE)
-		img.fill_rect(Rect2i(r.position.x, r.position.y + r.size.y - 1, r.size.x, 1), STONE.darkened(0.3))
-		img.set_pixel(r.position.x, r.position.y, STONE.lightened(0.25))
+		img.fill_rect(r, _worked(STONE))
+		img.fill_rect(Rect2i(r.position.x, r.position.y + r.size.y - 1, r.size.x, 1), _worked(STONE.darkened(0.3)))
+		img.set_pixel(r.position.x, r.position.y, _worked(STONE.lightened(0.25)))
+
+
+## 1.3 (pit_look): a piece of a dug-out pit, drawn over the variant's grass. `mask` is _mask's
+## (N 1, E 2, S 4, W 8 for a side that isn't pit; NE 16, SE 32, SW 64, NW 128 for an inside corner),
+## so the piece follows its neighbours: the floor in the middle of a pit (mask 0), a wall along each
+## open side, rounded where two meet, a curve round an inside corner, and with all four open a lone
+## tile's small pit. Each pixel goes by how far it lies in from the nearest open side (a rounded
+## corner's arc, an inside corner's point; `pit_zone`): a rim, then the wall, then the floor. The
+## wall is seen from the map's three-quarter view: tallest along the north side (its face toward the
+## viewer), a narrow slope east and west, only a dark lip along the south. The same distance gives
+## the same pixel on both sides of a tile's border, so the pieces join; each side's distance wobbles
+## along it (`_pit_wob`, repeating every tile, so the wobble joins too) and the hole isn't ruled.
+## pit_scar (the designer, of three mockups: "The light brown of B and C makes it look raised, not
+## deep. Go with A"): a scar, not a bank. The rim is churned black earth and bruised grass, ragged
+## into the grass; the wall a sooty grey cut; the floor grey broken stone (`_pit_rubble`), in the far
+## wall's shadow along the north. Drawn once a variant and mask, in the atlas, as every banked tile is.
+const PIT_RIM := 3.0       # pixels of scarred earth round the hole
+const PIT_ROUND := 5.0     # an outside corner's radius
+const PIT_WOB := 1.4       # how far a side's edge wanders, in pixels
+const PIT_WALL_N := 4.0    # the wall's width: along the north side (its face seen)...
+const PIT_WALL_SIDE := 2.0 # ...east and west...
+const PIT_WALL_S := 1.2    # ...and the south lip
+const PIT_SCAR := Color("2b241e")      # churned black earth
+const PIT_SCAR_LIGHT := Color("3d322a")
+const PIT_THROWN := Color("6d6a64")    # a stone thrown up
+const PIT_CUT := Color("5a5248")       # the north wall's face, sooty grey, in bands
+const PIT_CUT_BAND := Color("4a433b")
+const PIT_LIP := Color("1c1814")       # the far rim's shadow
+const PIT_RUBBLE := Color("78756e")    # the floor's bed of grit...
+const PIT_RUBBLE_DARK := Color("67645e")
+const PIT_RUBBLE_SHADOW := Color("4f4c47")
+const PIT_STONES := [Color("a8a49b"), Color("948f86"), Color("827d75"), Color("b3aea3"), Color("8f8378")]   # ...and its stones
+
+const PIT_RIM_ZONE := 0
+const PIT_WALL_ZONE := 1
+const PIT_FLOOR_ZONE := 2
+
+
+## A side's wobble at `t` pixels along it, -1..1: the same at 0 and 16, so neighbouring pieces join.
+static func _pit_wob(t: float, salt: float) -> float:
+	return 0.6 * sin(TAU * t / 16.0 + salt) + 0.4 * sin(TAU * t / 8.0 + salt * 2.3)
+
+
+## Where pixel (x, y) of a pit piece with `mask` lies: [zone, depth past the rim, the wall's inward
+## normal x, y]. Zones: PIT_RIM_ZONE (outside the hole), PIT_WALL_ZONE, PIT_FLOOR_ZONE.
+static func _pit_at(mask: int, x: int, y: int) -> Array:
+	var n := (mask & 1) != 0
+	var e := (mask & 2) != 0
+	var so := (mask & 4) != 0
+	var w := (mask & 8) != 0
+	var px := float(x) + 0.5
+	var py := float(y) + 0.5
+	var d := 99.0
+	var nm := Vector2.ZERO   # the wall's inward normal: which way it faces
+	if n and py + PIT_WOB * _pit_wob(px, 1.0) < d:
+		d = py + PIT_WOB * _pit_wob(px, 1.0)
+		nm = Vector2(0, 1)
+	if so and 16.0 - py + PIT_WOB * _pit_wob(px, 2.0) < d:
+		d = 16.0 - py + PIT_WOB * _pit_wob(px, 2.0)
+		nm = Vector2(0, -1)
+	if w and px + PIT_WOB * _pit_wob(py, 3.0) < d:
+		d = px + PIT_WOB * _pit_wob(py, 3.0)
+		nm = Vector2(1, 0)
+	if e and 16.0 - px + PIT_WOB * _pit_wob(py, 4.0) < d:
+		d = 16.0 - px + PIT_WOB * _pit_wob(py, 4.0)
+		nm = Vector2(-1, 0)
+	# an outside corner (two open sides meeting) rounded
+	for c in [[n, w, PIT_ROUND, PIT_ROUND], [n, e, 16.0 - PIT_ROUND, PIT_ROUND], [so, w, PIT_ROUND, 16.0 - PIT_ROUND], [so, e, 16.0 - PIT_ROUND, 16.0 - PIT_ROUND]]:
+		if not (c[0] and c[1]):
+			continue
+		var cx: float = c[2]
+		var cy: float = c[3]
+		if (px < cx) != (cx < 8.0) or (py < cy) != (cy < 8.0):
+			continue   # (only the quarter toward the corner)
+		var r := Vector2(cx - px, cy - py)
+		var dd := PIT_ROUND - r.length()
+		if dd < d:
+			d = maxf(dd, 0.0)
+			nm = r.normalized()
+	# an inside corner: the pit goes on both sides, but not across the corner
+	for c in [[16, 16.0, 0.0], [32, 16.0, 16.0], [64, 0.0, 16.0], [128, 0.0, 0.0]]:
+		if (mask & int(c[0])) == 0:
+			continue
+		var r := Vector2(px - float(c[1]), py - float(c[2]))
+		if r.length() < d:
+			d = r.length()
+			nm = r.normalized()
+	if d < PIT_RIM:
+		return [PIT_RIM_ZONE, d, nm.x, nm.y]
+	var wall := PIT_WALL_SIDE + ((PIT_WALL_N - PIT_WALL_SIDE) * nm.y if nm.y > 0.0 else (PIT_WALL_SIDE - PIT_WALL_S) * nm.y)
+	var k := d - PIT_RIM
+	if k < wall:
+		return [PIT_WALL_ZONE, k, nm.x, nm.y]
+	return [PIT_FLOOR_ZONE, k - wall, nm.x, nm.y]
+
+
+## Which part of a pit piece pixel (x, y) is (the checks read the shape by it): PIT_RIM_ZONE,
+## PIT_WALL_ZONE or PIT_FLOOR_ZONE.
+static func pit_zone(mask: int, x: int, y: int) -> int:
+	return int(_pit_at(mask, x, y)[0])
+
+
+static func _pit(img: Image, v: int, mask: int) -> void:
+	for y in TILE:
+		for x in TILE:
+			var at := _pit_at(mask, x, y)
+			var k: float = at[1]
+			var nx: float = at[2]
+			var ny: float = at[3]
+			var h := _h2(x, y, 131 + v)
+			var g := img.get_pixel(x, y)
+			match int(at[0]):
+				PIT_RIM_ZONE:
+					var t := k / PIT_RIM   # (k is the distance in from the open side here)
+					var col := _pit_mark(PIT_SCAR.lerp(PIT_SCAR_LIGHT, h))
+					if t < 0.45 and h > 0.45:
+						col = g.darkened(0.3 + 0.2 * h)   # bruised grass at the ragged outer edge (unmarked: it takes the season as grass does)
+					elif t < 0.2 and h > 0.2:
+						col = g.darkened(0.25)
+					if h > 0.94:
+						col = _pit_mark(PIT_THROWN)
+					img.set_pixel(x, y, col)
+				PIT_WALL_ZONE:
+					var col: Color
+					if ny > 0.5:   # the face toward the viewer: bands of raw stone and soot
+						col = (PIT_CUT if int(k) % 2 == 0 else PIT_CUT_BAND).darkened(0.08 * k)
+					elif ny < -0.5:
+						col = PIT_LIP
+					else:   # a side slope: lit from the west a little
+						col = PIT_CUT_BAND.darkened(0.2 - 0.1 * nx + 0.08 * k)
+					img.set_pixel(x, y, _pit_mark(col))
+				_:
+					var col := _pit_rubble(x, y, v)
+					if ny > 0.5 and k < 3.0:
+						col = col.darkened(0.38 - 0.11 * k)   # in the far wall's shadow
+					elif absf(nx) > 0.5 and k < 1.2:
+						col = col.darkened(0.15)
+					img.set_pixel(x, y, _pit_mark(col))
+
+
+## A pit's floor: grey broken stone. Rounded stones of mixed size and grey, scattered (a jittered
+## point in each 4 x 4 cell, the cells wrapping every tile so the pieces join), lit from the top left,
+## each with a shadow, on a speckled bed of grit.
+static func _pit_rubble(x: int, y: int, v: int) -> Color:
+	var bed := PIT_RUBBLE.lerp(PIT_RUBBLE_DARK, _h2(x, y, 77 + v))
+	var best := 99.0
+	var stone := Color()
+	var shade := false
+	for oy in [-1, 0, 1]:
+		for ox in [-1, 0, 1]:
+			var cx: int = x / 4 + int(ox)
+			var cy: int = y / 4 + int(oy)
+			var wx := posmod(cx, 4)
+			var wy := posmod(cy, 4)
+			if _h2(wx, wy, 211 + v) > 0.8:
+				continue   # (an empty cell)
+			var sx := float(cx * 4) + 0.5 + _h2(wx, wy, 5 + v) * 3.0
+			var sy := float(cy * 4) + 0.5 + _h2(wx, wy, 9 + v) * 3.0
+			var r := 0.9 + _h2(wx, wy, 13 + v) * 1.4
+			var dx := float(x) + 0.5 - sx
+			var dy := float(y) + 0.5 - sy
+			var dist := sqrt(dx * dx + dy * dy)
+			if dist < r and dist / r < best:
+				best = dist / r
+				var base: Color = PIT_STONES[int(_h2(wx, wy, 17 + v) * 5.0) % PIT_STONES.size()]
+				stone = base.lightened(0.12) if dx + dy < -0.6 else (base.darkened(0.18) if dx + dy > 0.6 else base)
+			elif dist < r + 1.0 and dx + dy > 0.4:
+				shade = true
+	if best < 99.0:
+		return stone
+	return PIT_RUBBLE_SHADOW if shade else bed
 
 
 ## 0.54.2: iron in the stone, drawn over a stone tile (only on its stone: a bank's grass and its
@@ -4007,7 +4380,11 @@ static func _terrain_image(look: Dictionary, v: int, mask: int) -> Image:
 	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
 	var layers: Array = look.v[v % look.v.size()]
 	var first := 0
-	if look.has("blob"):
+	if look.has("blob") and BLOBS[look.blob].has("drawn"):   # 1.3 (pit_look): a dug-out pit's piece
+		_layer(img, Vector2i.ZERO, layers[0])
+		_pit(img, v, mask)
+		first = 1
+	elif look.has("blob"):
 		var b: Dictionary = BLOBS[look.blob]
 		_layer(img, Vector2i.ZERO, b.under)
 		var body := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
@@ -4329,6 +4706,14 @@ static func _drawn(name: String) -> Image:
 				if row[x] != ".":
 					img.set_pixel(x, y, Color(String(d.pal[row[x]])))
 		_cache[key] = img
+	return _cache[key]
+
+
+## 1.3.2: the same as a texture, cached.
+static func drawn_texture(name: String) -> ImageTexture:
+	var key := "drawn texture " + name
+	if not _cache.has(key):
+		_cache[key] = ImageTexture.create_from_image(_drawn(name))
 	return _cache[key]
 
 

@@ -95,11 +95,16 @@ const World := preload("res://sim/state/world.gd")
 ## Re-recorded: 1.1 Hunting & Foraging: reach by the living land, tracks, traps, nets, pelts, nuts, Thornwall, the dog aboard ("fresh_loop")
 ## Re-recorded: 1.1: final, after the regression fixes (ford piles, sapling stamp) ("fresh_loop")
 ## Re-recorded: 1.2 Steel and Spoil: tools wear, steel, the smelter, ground dug out, new seams, making to sell, caravans, work parties, help dreams, the sumpter pack, bands provisioned and asked; the same in two runs ("fresh_loop")
+## Re-recorded: 1.3 Mercantile on Godot 4.8: market day, the carrying trade, trading partners, warehouses, goods left to sell, dyes, hangings, the cartographer, tower maps, the 1.1 notes; the same in two runs ("fresh_loop")
+## Re-recorded: 1.3: warehouse, villages dig their fields while the player is away, first-day page ("fresh_loop")
+## Re-recorded: 1.3: the pits (edge and floor costs), the handaxe, taming, fire stores, smelter charcoal ("fresh_loop")
+## Re-recorded: 1.3: Market Day, and the century's strain ("fresh_loop")
+## Re-recorded: 1.3.2: whoever is freezing looks for warmth, a thing dyed or lined is made over once, one offer at a time, the net and spear kept ("fresh_loop")
 const DIGESTS := {   # (re-recorded for 0.47 after deliberate fixes: waking opens the bubble, a fight that only holds ends, a first spell can be worked out; and wear and ruin. Re-recorded for 0.48 wild048: feral herds on load and at founding, rabbits, boar and more deer, a cap a side, the herd fed from every store at home)
 	"playtest_loop": "988566a6e2c79cfe11fcc0027d48fdd694e2cb947ef73e0db3a60d64e41c8521",
 	"playtest_brackenford": "f33871bb59d8ac24b1cb4a52df2cd1a593b86c0a49d9ff2d60af9d749fa35336",
 	"playtest_reloaded": "11744885f38aeafa635afda27c54999edee7c860a651c630afb985185b9eed00",
-	"fresh_loop": "e7960a4ccf6f0b0dd1893b5a1b986ae5322509c483f769acd0437b9626e5c1e3",
+	"fresh_loop": "a806f75e2b134caca94792a19a9eaefefb22739b342c4bd14eea0c39ac5108c5",
 	"playtest_night": "aa5444fb2c31828531d35a2858e9e9f29f9ecc7dd910f8a986fcc57415ebb59f",
 }
 

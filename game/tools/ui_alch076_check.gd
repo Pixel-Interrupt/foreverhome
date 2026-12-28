@@ -126,7 +126,7 @@ func _run() -> void:
 	if who != null:
 		who.ai["aim"] = {"id": "build", "skill": "", "since": w.time}
 		Purpose._reached(w, defs, who, who.ai.aim)
-		m._open_talk(who)
+		m._open_talk(who, "about")   # (1.3, talk_sheet_redo: what they're known as is on the About tab)
 		await _frames(10)
 		t = _sheet_text()
 		check("a_villagers_title_on_talk", t.contains("Builder"), t.left(300))

@@ -1,5 +1,5 @@
 """0.91 sheets on the real screen: Worships and Your family on the Character sheet; an unwell NPC's
-Talk sheet says what's wrong near the top and fills the screen; the Band status button and sheet;
+Talk sheet says what's wrong near the top and keeps a slice of map in sight; the Band status button and sheet;
 the Wait toggle off when a lesson given ends (game/tools/ui_sheets091_check.gd)."""
 import shutil
 import subprocess

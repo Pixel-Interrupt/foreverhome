@@ -33,6 +33,16 @@ extends RefCounted
 ##     ashore with its crew once the leader has stepped off. The leader's own boat takes whoever is
 ##     beside them as it always did (Rafts.band_aboard).
 ##
+##   - **raze** (Raze the village; 1.3, band_raze: the designer, "Raze the village is a band order for
+##     raiding bands: every member sets buildings alight one at a time, each a single action; the
+##     one-tap raze goes"): only for a band out on a raid, given in or at the edge of a village not the
+##     leader's own that hasn't been razed (`o.p`, the place). Each member with a torch goes to the
+##     nearest of its buildings that will burn and isn't alight yet, and sets it alight from beside it
+##     (Burning.set_alight, the very act the leader does by hand: one building, one torch, at a time);
+##     one without a torch follows. When nothing there is left to burn they follow on. A raid draws a
+##     torch a head from home for it (TripKit). The village is razed as ever, when its last dwelling
+##     burns down.
+##
 ## Whoever is starving under any order forages near the spot rather than starve.
 ##
 ## Who gives them: anyone leading a band out (`ai.sally`: a 0.66 sally, a 0.67 trip, a 0.69 defence),
@@ -72,7 +82,8 @@ const WORK := "res://sim/systems/work.gd"
 const MOVEMENT := "res://sim/systems/movement.gd"
 const MARCH := "res://sim/systems/march.gd"   # 0.80: a band's loose marching order
 
-const ORDERS := ["follow", "feed", "camp", "break", "wait", "free", "board"]   # vocabulary: the screen's order too (0.84: board)
+const ORDERS := ["follow", "feed", "camp", "break", "wait", "free", "board", "raze"]   # vocabulary: the screen's order too (0.84: board; 1.3: raze)
+const RAZE := "raze"
 const BOAT_REACH := 12      # 0.84: tiles from the leader a moored boat is taken from (Take to the boats)
 const CREW_WAIT := 30 * 60  # 0.84: a band's helm waits this long at most for its crew to come aboard
 const RAFTS := "res://sim/systems/rafts.gd"
@@ -172,7 +183,7 @@ static func refusal(world, defs, leader, k: String) -> String:
 	var you: bool = leader.id == world.pc
 	if not leader.ai.has("sally"):
 		return "You aren't leading a band out: set out with one first (Talk → Band)." if you else "%s leads no band out." % leader.name
-	if following(world, leader).is_empty():
+	if k != RAZE and following(world, leader).is_empty():   # (1.3: raze reaches the band's raiders too: raze_refusal)
 		return "Nobody is with you to order." if you else "Nobody is with %s." % leader.name
 	var o := of(leader)
 	var now := String(o.get("o", "follow"))
@@ -195,6 +206,59 @@ static func refusal(world, defs, leader, k: String) -> String:
 		return "You've made camp already: break camp first to move it." if you else "Camped already."
 	if k == "break" and now != "camp" and _tents(world, o).is_empty():
 		return "There's no camp to break."
+	if k == RAZE:
+		return raze_refusal(world, defs, leader)
+	return ""
+
+
+## 1.3 (band_raze): the band's people the order to raze reaches: those following, and those of the
+## raid let go at the village to go for its stores (Raids: `ai.raid.trip`).
+static func hands(world, leader) -> Array:
+	var out := following(world, leader)
+	var Trip = Lazy.l(TRIP)
+	var g = Trip.band_of(world, leader)
+	if g == null:
+		return out
+	for id in Trip.state(g).get("raiders", NO_LIST):
+		var r = world.entities.get(int(id))
+		if r != null and r.alive and r != leader and r.ai.has("raid") and int(r.ai.raid.get("trip", -1)) == int(g.id) and not r in out:
+			out.append(r)
+	return out
+
+
+## 1.3 (band_raze): in Raids.act, a raider of a band whose leader ordered the village razed: their
+## part of it first (`_raze`). True while it takes their minute.
+static func raider_razes(world, defs, e, raid: Dictionary) -> bool:
+	var g = world.entities.get(int(raid.get("trip", -1)))
+	var l = Lazy.l(TRIP).leader(world, g) if g != null else null
+	if l == null or word(l) != RAZE or String(of(l).get("p", "")) != String(raid.get("place", "")):
+		return false
+	return _raze(world, defs, e, of(l)) == TOOK
+
+
+## 1.3 (band_raze): whether `leader`'s band is out on a raid.
+static func raiding(world, leader) -> bool:
+	var Trip = Lazy.l(TRIP)
+	var g = Trip.band_of(world, leader)
+	return g != null and String(Trip.state(g).get("k", "")) == "raid"
+
+
+## 1.3 (band_raze): why `leader` can't order their band to raze the village they stand in ("" if they can).
+static func raze_refusal(world, defs, leader) -> String:
+	if not raiding(world, leader):
+		return "Only a raiding band razes a village."
+	if hands(world, leader).is_empty():
+		return "Nobody is with you to order." if leader.id == world.pc else "Nobody is with %s." % leader.name
+	var Burning = Lazy.l("res://sim/systems/burning.gd")
+	var place: String = Burning.place_near(world, leader.pos)
+	if place == "" or not world.place_ids.has(place):
+		return "There's no village here to raze."
+	if place == Places.home_id(world, leader):
+		return "That's your own village." if leader.id == world.pc else "That's their own village."
+	if Lazy.l("res://sim/systems/salt.gd").struck(world, place):
+		return "It was razed already."
+	if Burning.to_burn(world, defs, place).is_empty():
+		return "Nothing there will burn."
 	return ""
 
 
@@ -218,8 +282,10 @@ static func give(world, defs, leader, k: String) -> String:
 	if k == "break":
 		o["x"] = int(old.get("x", at.x))
 		o["y"] = int(old.get("y", at.y))
+	if k == RAZE:   # 1.3: the village to burn
+		o["p"] = String(Lazy.l("res://sim/systems/burning.gd").place_near(world, leader.pos))
 	leader.ai["order"] = o
-	var fs := following(world, leader)
+	var fs := following(world, leader) if k != RAZE else hands(world, leader)
 	for f in fs:
 		f.ai.erase("boat")   # 0.84: a boat to take is this order's only
 	if k == "board":
@@ -437,7 +503,35 @@ static func member_minute(world, defs, e, leader, o: Dictionary) -> int:
 			return FREE
 		"board":
 			return _board(world, defs, e, leader, o)
+		"raze":
+			return _raze(world, defs, e, o)
 	return FOLLOW
+
+
+## 1.3 (band_raze): to the nearest building of the village that will burn and isn't alight, and set it
+## alight from beside it; FOLLOW without a torch, or once nothing there is left to burn.
+static func _raze(world, defs, e, o: Dictionary) -> int:
+	var place := String(o.get("p", ""))
+	var Burning = Lazy.l("res://sim/systems/burning.gd")
+	if place == "" or e.pos == null or not Burning.has_torch(world, defs, e) or Lazy.l("res://sim/systems/salt.gd").struck(world, place):
+		return FOLLOW
+	var best = null
+	var bd := 1 << 30
+	for s in Burning.to_burn(world, defs, place):
+		var d: int = Burning._dist(Burning._rect(defs, s), e.pos)
+		if d < bd:
+			bd = d
+			best = s
+	if best == null:
+		return FOLLOW
+	e.ai["goal"] = RAZE
+	if Lazy.l(FIRE).touches(defs, best, e.pos):
+		Burning.set_alight(world, defs, e, int(best.id))
+		e.action = null
+		return TOOK
+	var to: Vector2i = Lazy.l(AI)._beside(world, defs, best, e.pos)
+	_go(world, defs, e, to)
+	return TOOK
 
 
 # --- 0.84: take to the boats ----------------------------------------------------------------------

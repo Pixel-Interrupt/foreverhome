@@ -475,6 +475,8 @@ static func warm(world, defs) -> bool:
 static func _ground(world, defs, place: Dictionary, pid: String, want: float) -> Array:
 	var sp := spec(defs, pid)
 	var z := reach_zone(world, defs, place, String(sp[0]))   # 1.1 (reach_border): the squares of its gathering reach
+	if z.is_empty() and pid in Lazy.l("res://sim/systems/ai.gd").FAR_FOR:
+		z = zone(world, defs, place, String(sp[0]))   # 1.3 (fire_whole_village): no wood left in the reach: the day's reach for it, as the bubble's long walk
 	if z.is_empty():
 		return []
 	var far := 1.0   # 0.95: a village keeping a covenant against felling works the woods outside its bounds (systems/covenant.gd)

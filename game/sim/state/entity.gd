@@ -223,7 +223,7 @@ func load_dict(d: Dictionary, defs, problems: Array) -> void:
 		var stack: Dictionary = s.duplicate()
 		stack.item = item
 		stack.qty = int(s.qty)
-		stack.spoil = float(s.spoil) if defs.get_def("items", item).has("spoilage") else 0.0   # 0.89: what keeps (remedies, since) carries no spoil: an older stack's is set to 0
+		stack.spoil = float(s.spoil) if defs.get_def("items", item).has("spoilage") or float(defs.get_def("items", item).get("breaks_in_use", 0.0)) > 0.0 else 0.0   # 0.89: what keeps (remedies, since) carries no spoil: an older stack's is set to 0 (1.3 wear_on_card: a tool's is its wear)
 		stack.erase("q")
 		if int(s.get("q", 0)) > 0:  # format 13: a grade on made gear (absent = plain)
 			stack["q"] = int(s.q)

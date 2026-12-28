@@ -16,7 +16,7 @@
       "notes": "0.96: a sprung snare of yours beside you: what it caught into the pack, and the snare set again where it stands.",
       "requires": { "season": ["spring", "summer", "autumn"] }, "inputs": [], "outputs": [] },
     { "id": "set_fish_trap", "label": "Set a fish trap", "kind": "gather", "skill": "hunting", "labour_minutes": 20, "snare": "set", "trap": "fish_trap",
-      "notes": "The trap from your pack staked in the shallows at the water's edge. It fills with fish while you're away; empty it before an otter does, or the catch spoils.",
+      "notes": "The trap from your pack staked in the water beside you. It fills with fish while you're away; empty it before an otter does, or the catch spoils.",
       "requires": { "season": ["spring", "summer", "autumn"] }, "inputs": [], "outputs": [] },
     { "id": "collect_fish_trap", "label": "Take up the fish trap", "kind": "gather", "skill": "hunting", "labour_minutes": 10, "snare": "collect", "trap": "fish_trap",
       "notes": "A fish trap of yours beside you taken up: what it caught, and the trap itself, into the pack.",

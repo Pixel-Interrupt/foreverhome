@@ -244,6 +244,11 @@ class Gen extends RefCounted:
 	var seed_v := 0
 	const OAK_MASTER_CHANCE := 0.5   # 0.99 (new_map_oak_teacher): an Oaksinging teacher who is a master of it
 	const OAK_MASTER_LEVEL := 6      # (the Oaksung Glaive's level: their role then holds it and the longbow)
+	## 1.3 (skill_pace; the designer: "I'm already higher level smithing than the highest level smith in
+	## an already established village"): on a made map a villager's skills grow with their years, the
+	## kind's level x (1 + (age - 18) / AGE_LEVELS): a head of 38 at 3.5 times it (smithing 6 -> 21), of
+	## 58 at 6 times (36). No draw (the map's draws are as before); the grown map keeps its old rule.
+	const AGE_LEVELS := 8.0
 	var w := 0
 	var h := 0
 	var g := PackedByteArray()      # a terrain character a tile
@@ -2582,8 +2587,9 @@ class Gen extends RefCounted:
 			# 0.70 (a couple in every village): the head and the second are partners, of an age
 			var age := r.randi_range(36, 58) if k == 0 else (r.randi_range(maxi(18, int(people[0].age_years) - 10), mini(60, int(people[0].age_years) + 6)) if k == 1 and base.is_empty() else r.randi_range(18, 46))
 			var sk := {}
+			var grow := 1.0 + float(age - 18) / AGE_LEVELS if base.is_empty() else 1.0   # 1.3 (skill_pace)
 			for s in skills:
-				sk[s] = int(skills[s]) if k == 0 else maxi(1, roundi(int(skills[s]) * r.randf_range(0.45, 0.8)))
+				sk[s] = roundi(int(skills[s]) * grow) if k == 0 else maxi(1, roundi(int(skills[s]) * grow * r.randf_range(0.45, 0.8)))
 			if not sk.has("foraging"):
 				sk["foraging"] = r.randi_range(3, 5)
 			if k == 0 and lw == 0:   # 0.95: what the head of the kind keeps and teaches (Oaksinging: hunters, wise folk), no draw; a made map only (the grown map is committed)

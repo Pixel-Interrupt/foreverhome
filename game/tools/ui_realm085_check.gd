@@ -1,8 +1,7 @@
 extends SceneTree
 ## 0.85 (realm) on the real screen, at the phone's portrait size:
-##   - fuel: a fire beside you has a row for each fuel, firewood first then charcoal, each saying
-##     what one is good for; "Add firewood" burns firewood only (the charcoal is kept for smelting);
-##     with no charcoal carried its row is still there, greyed; the command refuses a fuel not carried;
+##   - fuel: a fire beside you has the firewood row, saying how long one burns; "Add firewood" burns
+##     firewood only; charcoal has no row at a fire (1.3: it's for smelting and lanterns);
 ##   - realm: Realm opens on your own village: people (grown and children), who heads it, its drive in
 ##     plain words (no theme's label or folk word), its covenant, food days and defences;
 ##   - roster: the people row opens everyone of the village, a row each with what they fight with
@@ -110,7 +109,7 @@ func _order() -> Array:
 
 
 ## A compact button's chips' stat ids (Rows.chip's `stat` meta).
-func _stats_of(b: Button) -> Array:
+func _stats_of(b: Control) -> Array:
 	var out := []
 	for nd in b.find_children("*", "HBoxContainer", true, false):
 		if nd.has_meta("stat"):
@@ -167,22 +166,19 @@ func _fuel(w, defs, pc) -> void:
 	_clear("firewood")
 	_give("charcoal", 2)
 	_give("firewood", 3)
-	check("the fuels, the plainest first", m.fuel_items() == ["firewood", "charcoal"], str(m.fuel_items()))
+	# 1.3 (charcoal_unattended): firewood is a fire's one fuel; charcoal is for smelting and lanterns.
+	check("the fuels: firewood alone", m.fuel_items() == ["firewood"], str(m.fuel_items()))
+	check("a lantern's fuel: charcoal", m.fuel_items("charcoal") == ["charcoal"], str(m.fuel_items("charcoal")))
 	m._open_do()
 	await _frames(6)
 	var wood := _button("Add firewood")
-	var coal := _button("Add charcoal")
-	check("fuel_a_row_for_each", wood != null and coal != null, str(_buttons().map(func(b): return b.text)))
-	if wood == null or coal == null:
+	check("fuel_firewood_row", wood != null, str(_buttons().map(func(b): return b.text)))
+	check("fuel_no_charcoal_row_at_a_fire", _button("Add charcoal") == null, str(_buttons().map(func(b): return b.text)))
+	if wood == null:
 		return
-	var order := _order().map(func(x): return x[1])
-	check("fuel_firewood_first", order.find(wood.text) < order.find(coal.text), str(order))
-	var coal_words: String = m._fuel_good_for("charcoal", fire, "")
 	var wood_words: String = m._fuel_good_for("firewood", fire, "")
-	check("fuel_charcoal_says_what_wants_it", coal_words.to_lower().contains("smelt") and coal_words.contains("keep it"), coal_words)
-	check("fuel_firewood_is_the_everyday_fuel", wood_words.contains("everyday"), wood_words)
-	check("fuel_charcoal_row_says_keep_it_for_smelting", String(m._fuel_gist("charcoal", "")).contains("smelt"), m._fuel_gist("charcoal", ""))
-	check("fuel_says_how_long_one_burns", wood_words.begins_with("One burns about") and coal_words.begins_with("One burns about"), wood_words)
+	check("fuel_says_how_long_one_burns", wood_words.begins_with("One burns about"), wood_words)
+	check("fuel_no_reserve_charcoal_tip", not wood_words.contains("everyday") and String(m._fuel_gist("firewood", "")) == "", wood_words)
 	await _shot("fuel_rows")
 	var before := float(fire.get("fuel", 0.0))
 	wood.pressed.emit()
@@ -191,12 +187,6 @@ func _fuel(w, defs, pc) -> void:
 			"firewood %d charcoal %d fuel %s" % [Inventory.count(pc.inventory, "firewood"), Inventory.count(pc.inventory, "charcoal"), fire.fuel])
 	m.sheet.close()
 	await _frames(3)
-	_clear("charcoal")
-	m._open_do()
-	await _frames(6)
-	coal = _button("Add charcoal")
-	check("fuel_charcoal_row_greyed_without_it", coal != null and coal.disabled, "" if coal == null else str(coal.disabled))
-	check("fuel_firewood_row_still_live", _button("Add firewood") != null and not _button("Add firewood").disabled)
 	m.sheet.close()
 	await _frames(3)
 	var why: String = Commands.apply(w, defs, {"type": "feed_fire", "qty": 1, "fire": int(fire.id), "item": "charcoal"})
@@ -238,7 +228,7 @@ func _realm(w, defs, pc) -> void:
 	check("realm_drive_shown", text.contains("Its drive · " + (dw if dw != "" else "No one way")), text.left(600))
 	var cw: String = Covenant.words(w, home)
 	check("realm_covenant_shown", text.contains("Its covenant · " + (cw if cw != "" else "None kept.")), text.left(600))
-	check("realm_food_and_defences", _button("Food") != null and _button("Defences") != null, str(_buttons().map(func(b): return b.text)))
+	check("realm_food_and_defences", _reading("Food") != null and _reading("Defences") != null and _button("Food") == null and _button("Defences") == null, text.left(600))   # (1.3.2: read, not pressed)
 	var order := _order()
 	var first_heading := ""
 	for x in order:
@@ -262,7 +252,7 @@ func _realm(w, defs, pc) -> void:
 	_button("People").pressed.emit()
 	await _frames(8)
 	check("roster_opens", String(m.sheet._title.text).begins_with("Everyone"), String(m.sheet._title.text))
-	var rows := _buttons().filter(func(b): return b.has_meta("compact"))
+	var rows: Array = _buttons().filter(func(b): return b.has_meta("compact")) + _readings()   # (1.3.2: you, and whoever is out of sight, are read, not pressed)
 	check("roster_a_row_each", rows.size() == grown.size() + kids.size(), "%d rows, %d + %d" % [rows.size(), grown.size(), kids.size()])
 	var gear_ok := true
 	var live_ok := true
@@ -277,9 +267,9 @@ func _realm(w, defs, pc) -> void:
 			gear_ok = false
 			print("  %s: %s" % [e.name, st])
 		var want_live: bool = int(e.id) != int(w.pc) and int(e.tier) == 1 and e.pos != null
-		if b.disabled == want_live:
+		if (b is Button and not b.disabled) != want_live:
 			live_ok = false
-			print("  %s: disabled %s, tier %d" % [e.name, b.disabled, int(e.tier)])
+			print("  %s: %s, tier %d" % [e.name, "a button" if b is Button else "read", int(e.tier)])
 	check("roster_gear_and_stance_chips", gear_ok)
 	check("roster_live_only_in_sight", live_ok)
 	await _shot("roster")
@@ -293,10 +283,23 @@ func _realm(w, defs, pc) -> void:
 	await _frames(3)
 
 
-func _row_for(rows: Array, name: String) -> Button:
+func _row_for(rows: Array, name: String) -> Control:
 	for b in rows:
-		if String(b.text) == name or String(b.text).begins_with(name + " · "):
+		var words := String(b.text) if b is Button else String(b.get_meta("reading"))
+		if words == name or words.begins_with(name + " · "):
 			return b
+	return null
+
+
+## 1.3.2: what is only to be read on the sheet (Sheet.reading).
+func _readings() -> Array:
+	return m.sheet._rows.find_children("*", "HBoxContainer", true, false).filter(func(h): return h.has_meta("reading") and h.is_visible_in_tree() and not h.is_queued_for_deletion())
+
+
+func _reading(title: String) -> Control:
+	for h in _readings():
+		if String(h.get_meta("reading")) == title:
+			return h
 	return null
 
 

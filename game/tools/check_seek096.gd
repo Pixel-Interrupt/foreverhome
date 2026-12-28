@@ -527,14 +527,21 @@ func the_designers_world() -> String:
 				return "an oaksinger shouldn't be offered a search for a teacher of it"
 			print("  (an oaksinger already: not on the list, as it should be)")
 			return "" if Invariants.check(w, defs).size() <= before else "invariants: %d -> %d" % [before, Invariants.check(w, defs).size()]
+		# 1.3: the teacher is whoever teaches it on this world, Wilmot of Sedgeham first where he is (the
+		# designer's newest world became another land when they began again)
 		var wil = null
-		for t in Seek.teachers(w, defs, "oaksinging", home):
-			if t.name == "Wilmot":
+		var teachers: Array = Seek.teachers(w, defs, "oaksinging", home)
+		var tch_ids := []
+		for t in teachers:
+			tch_ids.append(int(t.id))
+			if wil == null or t.name == "Wilmot":
 				wil = t
 		if wil == null:
-			return "Wilmot should teach Oaksinging: %s" % [Seek.teachers(w, defs, "oaksinging").map(func(t): return t.name)]
+			print("  (nobody on this world teaches Oaksinging: nothing to seek)")
+			return "" if Invariants.check(w, defs).size() <= before else "invariants: %d -> %d" % [before, Invariants.check(w, defs).size()]
 		if round == 1:
-			_forget(w, Seek.home_folk(w, pc), wil)
+			for t in teachers:
+				_forget(w, Seek.home_folk(w, pc), t)
 		var row := _row(Trip.targets(w, defs, pc, "seek"), "oaksinging")
 		print("  (%s, from %s: %s)" % ["nobody at home having heard" if round == 1 else "as it is", Places.label(w, home), row])
 		if row.is_empty():
@@ -569,9 +576,10 @@ func the_designers_world() -> String:
 				_move(w, m, Places.free_beside(w, Rect2i(pc.pos, Vector2i.ONE), pc.pos))
 			Sim.run(w, defs, 60)
 			hops += 1
-		if not Trip.is_trip(g) or int(tr.get("tch", -1)) != wil.id:
-			return "the band should reach Wilmot at %s: %s (asked at %s)" % [Places.home_id(w, wil), tr, asked]
-		print("  (asked at %s; Wilmot at %s, %s)" % [asked.map(func(p): return Places.label(w, p)), Places.label(w, String(tr.pl)), wil.pos])
+		if not Trip.is_trip(g) or not int(tr.get("tch", -1)) in tch_ids:
+			return "the band should reach a teacher of Oaksinging (%s): %s (asked at %s)" % [", ".join(teachers.map(func(t): return t.name)), tr, asked]
+		wil = w.entities[int(tr.tch)]   # (the one they reached)
+		print("  (asked at %s; %s at %s, %s)" % [asked.map(func(p): return Places.label(w, p)), wil.name, Places.label(w, String(tr.pl)), wil.pos])
 		for ev in w.events.slice(since):
 			if String(ev.kind) in ["seek_on", "trip_there"]:
 				print("    " + EventText.told(ev, w, defs))

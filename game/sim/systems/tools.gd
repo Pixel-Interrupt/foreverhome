@@ -95,7 +95,11 @@ static func _ix(defs) -> void:
 			# weapon) stays outside every family, as before.
 			if not tiered.is_empty() and not defs.get_def("items", aid).has("weapon"):
 				tiered[aid] = float(a.get("labour_mult", 1.0)) / maxf(float(a.get("yield_mult", 1.0)), 0.01)
-		_by[pid] = [need, help, aid, float(a.get("yield_mult", 1.0))]
+		var ty: Dictionary = d.get("tool_yield", NONE)   # 1.3 (handaxe): ranked by a round's time over what it brings
+		for k in ty:
+			if tiered.has(String(k)):
+				tiered[String(k)] = float(tiered[String(k)]) / maxf(float(ty[k]), 0.01)
+		_by[pid] = [need, help, aid, float(a.get("yield_mult", 1.0)), ty]
 		for k in help:
 			_items[k] = true
 		if not tiered.is_empty():
@@ -238,6 +242,8 @@ static func used(defs, e, d: Dictionary) -> String:
 static func _rank(info: Array, item: String) -> float:
 	var m := float(info[1].get(item, 1.0))
 	var y := float(info[3]) if item == String(info[2]) else 1.0
+	if info.size() > 4:
+		y *= float(info[4].get(item, 1.0))
 	return m / maxf(y, 0.01)
 
 
@@ -261,11 +267,18 @@ static func mult(defs, e, d: Dictionary) -> float:
 
 
 ## The aid's yield multiplier (0.43: the knife at the snares) when the tool used is that item.
+## 1.3 (handaxe; the designer: "works cutting down trees, just slowly and badly compared to the normal
+## axe"): and a process's `tool_yield` {item: x} for the tool used: a handaxe at felling brings less.
 static func yield_mult(defs, e, d: Dictionary) -> float:
 	var info := _of(defs, d)
-	if String(info[2]) == "" or used(defs, e, d) != String(info[2]):
+	var by: Dictionary = info[4] if info.size() > 4 else NONE
+	if String(info[2]) == "" and by.is_empty():
 		return 1.0
-	return float(info[3])
+	var t := used(defs, e, d)
+	var m := float(by.get(t, 1.0)) if t != "" else 1.0
+	if String(info[2]) != "" and t == String(info[2]):
+		m *= float(info[3])
+	return m
 
 
 ## "" when `d` needs no tool or one is carried (starting the work takes it up); else why not.
@@ -344,15 +357,19 @@ static func _in_stores(world, defs, e, d: Dictionary, than: float) -> Array:
 	var hid: String = Places.home_id(world, e)
 	if hid == "" or Places.is_group_home(hid):
 		return NO_LIST
+	var Arms = Lazy.l("res://sim/systems/arms.gd")
 	var best := []
 	var best_m := than
 	var info := _of(defs, d)
 	for s in Places.stores(world, defs, Places.area(world, hid)):
 		for k in help:
 			var r := _rank(info, String(k))   # (1.1: by a catch's time, so a net counts for its catch: the same order as the pace for every other tool)
-			if r < best_m and Inventory.count(s.storage, String(k)) > 0:
-				best = [s, String(k)]
-				best_m = r
+			if r > best_m or (r == best_m and (best.is_empty() or String(best[1]) != String(k))) or Inventory.count(s.storage, String(k)) <= 0:
+				continue
+			if r == best_m and Arms.finest(s.storage, String(k)) <= Arms.finest(best[0].storage, String(k)):
+				continue   # 1.3 (fetch_best): the same tool in two stores, the finer one
+			best = [s, String(k)]
+			best_m = r
 	return best
 
 
@@ -598,7 +615,7 @@ static func _hand_better(world, defs, home_id: String, people: Array, x: Diction
 
 
 ## The best item of `fam` better than `than` (a labour multiplier) that one of `people` could forge
-## now, or "". 1.2 (steel): the family's best is steel, which only a smith of 20 forges; an iron one is
+## now, or "". 1.2 (steel): the family's best is steel, which only a smith of 30 forges (1.3 steel_level_30; 20 in 1.2); an iron one is
 ## the next best, as before.
 static func _someone_forges(world, defs, home_id: String, people: Array, fam: Dictionary, than := INF) -> String:
 	var Places = Lazy.l("res://sim/systems/places.gd")
@@ -676,7 +693,7 @@ static func _forge_pid(world, defs, e, home: Rect2i, store, item: String) -> Str
 	if Smithing.forge_at(world, defs, home) == null or not Lazy.l("res://sim/systems/work.gd").knows_skill(defs, e, String(d.get("skill", ""))):
 		return ""
 	if float(e.skills.get(String(d.get("skill", "")), 0.0)) < float(d.get("requires", NONE).get("skill_level", 0.0)):
-		return ""   # 1.2 (steel): a steel tool is a master smith's (level 20); below it, the iron one is the best they forge
+		return ""   # 1.2 (steel): a steel tool is a master smith's (level 30; 1.3 steel_level_30); below it, the iron one is the best they forge
 	if not Lazy.l("res://sim/systems/knowledge.gd").can_make(defs, e, pid):   # 0.68: a recipe they know
 		return ""
 	return pid if Smithing._inputs_to_hand(defs, e, Lazy.l("res://sim/systems/places.gd").stock_from(world, defs, home, store), pid) else ""   # 0.58: every store at home
@@ -915,26 +932,82 @@ static func wear_out(world, defs, e, d: Dictionary, rounds := 1) -> String:
 	return wear(world, defs, e, item, rounds, String(d.get("id", "")))
 
 
-## 1.2: `item` carried by `e` worn by `rounds` uses: broken with 1 - (1 - p)^rounds (one draw, only
-## for an item with `breaks_in_use`). Returns the item when it broke, else "".
+## 1.2: `item` carried by `e` worn by `rounds` uses. Returns the item when one broke, else "".
+## 1.3 (wear_on_card; the designer: "If I long press an equipped axe it doesn't tell me how worn it
+## is", and picked real wear over words): a tool is worn through after `life` uses (1 / its
+## `breaks_in_use`, the uses it lasted on average when it broke by chance), counted on its stack's
+## `spoil` (uses worn, a unit's average: what doesn't rot has no other spoil, and it carries through
+## every take, give, and merge as spoil does). It breaks when worn through, never by a draw. The
+## stack worn is the best of the item carried (the one in use).
 static var tally = null   # tools only (the industry census): {item: uses} worn, when a Dictionary
 
-static func wear(world, defs, e, item: String, rounds := 1, process := "") -> String:
-	var p := float(defs.get_def("items", item).get("breaks_in_use", 0.0))
-	if p <= 0.0 or rounds <= 0 or Inventory.count(e.inventory, item) <= 0:
+static func wear(world, defs, e, item: String, rounds := 1, process := "", data := {}) -> String:
+	var whole := life(defs, item)
+	if whole <= 0 or rounds <= 0 or Inventory.count(e.inventory, item) <= 0:
 		return ""
 	if tally != null:
 		tally[item] = int(tally.get(item, 0)) + rounds
 		tally["u:%s:%d" % [item, int(e.id)]] = true
-	var chance := 1.0 - pow(1.0 - p, rounds)
-	if world.rng.randf() >= chance:
+	var s := in_use(e.inventory, item)
+	var worn := float(s.get("spoil", 0.0)) * int(s.qty) + float(rounds)
+	var broke := 0
+	while worn >= float(whole) - 1e-6 and broke < int(s.qty):
+		worn -= float(whole)
+		broke += 1
+	if broke == 0:
+		s.spoil = worn / float(s.qty)
 		return ""
-	Inventory.take(e.inventory, item, 1)
-	world.ledger_change(item, -1)
+	s.qty = int(s.qty) - broke
+	if int(s.qty) <= 0:
+		e.inventory.erase(s)
+	else:
+		s.spoil = maxf(0.0, worn) / float(s.qty)
+	world.ledger_change(item, -broke)
 	if String(e.ai.get(SLOT, "")) == item and Inventory.count(e.inventory, item) <= 0:
 		e.ai.erase(SLOT)
-	world.record("tool_broke", [e.id], {"item": item, "process": process})
+	var ev := {"item": item, "process": process}
+	ev.merge(data)
+	world.record("tool_broke", [e.id], ev)
 	return item
+
+
+## 1.3 (wear_on_card): the uses `item` lasts before it is worn through (0 for one that never wears).
+static func life(defs, item: String) -> int:
+	var p := float(defs.get_def("items", item).get("breaks_in_use", 0.0))
+	return 0 if p <= 0.0 else maxi(1, roundi(1.0 / p))
+
+
+## 1.3 (wear_on_card): the stack of `item` in use among `stacks`: the best grade, the first of it.
+static func in_use(stacks: Array, item: String) -> Dictionary:
+	var best: Dictionary = {}
+	for st in stacks:
+		if String(st.item) == item and int(st.qty) > 0 and (best.is_empty() or int(st.get("q", 0)) > int(best.get("q", 0))):
+			best = st
+	return best
+
+
+## 1.3 (wear_on_card): how worn one of `item` is, for its card: "" for a thing that doesn't wear;
+## with `st` (the stack carried), how worn it is and the uses left in it, else how long one lasts.
+## Written to docs/WRITING.md (1.3, the small screen fixes): the word first ("Well worn"), then the
+## one number the player goes by, in the sentence: no "50 of 125", nothing in brackets.
+static func wear_words(defs, item: String, st = null) -> String:
+	var whole := life(defs, item)
+	if whole <= 0:
+		return ""
+	if not st is Dictionary or (st as Dictionary).is_empty():
+		return "Wears out after about %d uses." % whole
+	var used := float(st.get("spoil", 0.0))
+	var left := maxi(1, roundi(float(whole) - used))
+	var each := " in each" if int(st.get("qty", 1)) > 1 else ""
+	if used < 0.5:
+		return "Unused: about %d uses%s." % [whole, each]
+	return "%s: about %d uses left%s." % [wear_word(left, whole), left, each]
+
+
+## 1.3 (wear_on_card): how worn, in a word, by the share of its life left.
+static func wear_word(left: int, whole: int) -> String:
+	var f := float(left) / float(maxi(1, whole))
+	return "Barely worn" if f > 0.75 else ("Worn" if f > 0.5 else ("Well worn" if f > 0.25 else ("Badly worn" if f > 0.1 else "Nearly worn through")))
 
 
 ## 1.2 (tools_wear; the coordinator: "weapons and shields wear in fights, so bands want arms too"): a

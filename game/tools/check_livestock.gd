@@ -600,8 +600,8 @@ func the_day_step_tends_the_herd() -> String:
 	var goats: int = _herd(w, "brackenford", "goat").size()
 	if goats < 2:
 		return "the village starts with two goats, has %d" % goats
+	w.ledger_change("hay", 6 * goats - Inventory.take(store.storage, "hay", 999).qty)   # (1.3.2: a market round may have brought some)
 	Inventory.add(store.storage, "hay", 6 * goats)
-	w.ledger_change("hay", 6 * goats)
 	Chronicle.run_days(w, defs, 5)
 	var hay := _count(store.storage, "hay")
 	if hay > 4 * goats or hay < goats:

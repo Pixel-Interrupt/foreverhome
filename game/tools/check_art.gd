@@ -21,7 +21,7 @@ func _initialize() -> void:
 	var failed := 0
 	for name in ["the_sheets_load", "the_table_names_real_tiles", "every_terrain_has_a_look", "structures_fit_their_footprints", "the_new_buildings_have_looks",
 			"fires_show_lit_and_out", "crop_stages_differ", "animals_and_people", "variants_are_spread",
-			"a_map_is_painted_with_banks", "unknown_content_still_draws", "no_sheets_still_draws", "pixels_stay_sharp",
+			"a_map_is_painted_with_banks", "unknown_content_still_draws", "no_sheets_still_draws", "dead_reeds_stand_out_in_the_snow", "a_pit_in_winter", "pixels_stay_sharp",
 			"every_ore_tile_shows_ore", "a_broken_ford_repaints_as_water"]:
 		TileArt._sheets.clear()
 		TileArt._cache.clear()
@@ -79,10 +79,12 @@ func the_table_names_real_tiles() -> String:
 			return "tag %s points at %s, which isn't in the table" % pair
 	for id in TileArt.BLOBS:
 		var b: Dictionary = TileArt.BLOBS[id]
-		var tiles: Array = [b.nw, b.ne, b.sw, b.se, b.under]
-		for dy in 3:
-			for dx in 3:
-				tiles.append(b.slice + Vector2i(dx, dy))
+		var tiles: Array = [b.under]
+		if not b.has("drawn"):   # 1.3 (pit_look): a drawn family (the pit) has no sheet pieces, only what's under it
+			tiles.append_array([b.nw, b.ne, b.sw, b.se])
+			for dy in 3:
+				for dx in 3:
+					tiles.append(b.slice + Vector2i(dx, dy))
 		for at in tiles:
 			if _blank(TileArt.LAND, at):
 				return "blob %s: tile %s is blank or off the sheet" % [id, at]
@@ -405,6 +407,62 @@ func no_sheets_still_draws() -> String:
 	var cells := layer.get_used_cells().size()
 	layer.free()
 	return "" if cells == w.map.width * w.map.height else "the map isn't painted without the sheets"
+
+
+func dead_reeds_stand_out_in_the_snow() -> String:   # 1.3.2 (reeds_in_winter)
+	var look: Dictionary = TileArt.TERRAIN["reeds"]
+	var water := {"blob": "water", "v": [[TileArt.W0]]}
+	for v in TileArt.VARIANTS:
+		var pads: bool = TileArt.LILY in look.v[v]
+		for mask in [0, 1, 6]:
+			var dead: Image = TileArt._seasonal(TileArt._withered(look, v, mask), "winter")
+			var bare: Image = TileArt._terrain_image(water, 0, mask)
+			var full: Image = TileArt._terrain_image(look, v, mask)
+			var brown := 0
+			var green := 0
+			for y in TileArt.TILE:
+				for x in TileArt.TILE:
+					var c := dead.get_pixel(x, y)
+					var b := bare.get_pixel(x, y)
+					if c.r > c.b * 1.6 and c.r > c.g * 1.1:
+						brown += 1   # a stalk, its own dead brown
+						if full.get_pixel(x, y).is_equal_approx(b):   # (no plant there: bank or water)
+							return "variant %d, edge %d: the bank went brown at %d, %d" % [v, mask, x, y]
+					elif c.g > c.r * 1.05 and c.g > c.b * 1.05:
+						green += 1
+			if brown < 20:
+				return "variant %d, edge %d: %d pixels of dead stalk to see" % [v, mask, brown]
+			if mask == 0 and green > 0:
+				return "variant %d: green reeds in winter" % v
+			if mask == 0 and pads and brown > 60:
+				return "variant %d: a lily pad left, browned (%d pixels)" % [v, brown]
+	return ""
+
+
+func a_pit_in_winter() -> String:   # 1.3.2 (pit_in_winter)
+	for v in TileArt.VARIANTS:
+		for mask in [0, 1, 6, 15]:
+			var summer: Image = TileArt._terrain_image(TileArt.TERRAIN["spoil"], v, mask)
+			var winter: Image = TileArt._seasonal(summer, "winter")
+			var caps := 0
+			var dark := 0
+			var green := 0
+			for y in TileArt.TILE:
+				for x in TileArt.TILE:
+					var c := winter.get_pixel(x, y)
+					var lum := c.get_luminance()
+					if c.a < 1.0:
+						return "variant %d, edge %d: see-through at %d, %d" % [v, mask, x, y]
+					if c.g > c.r * 1.15 and c.g > c.b * 1.15:
+						green += 1
+					if TileArt.pit_zone(mask, x, y) == TileArt.PIT_FLOOR_ZONE:
+						caps += int(lum > 0.75)
+						dark += int(lum < 0.5)
+			if green > 8:
+				return "variant %d, edge %d: %d green pixels round a pit in winter" % [v, mask, green]
+			if mask == 0 and (caps < 8 or dark < 80):
+				return "variant %d: %d pixels of snow on the stones, %d of dark between" % [v, caps, dark]
+	return ""
 
 
 func pixels_stay_sharp() -> String:

@@ -71,7 +71,8 @@
       "ask_lapsed": {"traits": {"lazy": 2}, "one": "ask left unanswered", "many": "asks left unanswered"},
       "steady_day": {"traits": {"steady": 1}, "one": "steady day's work", "many": "steady days' work"},
       "worshipped": {"traits": {"devout": 2}, "one": "day of prayer kept", "many": "days of prayer kept"},
-      "prayed": {"traits": {"devout": 1}, "one": "prayer at a shrine", "many": "prayers at a shrine"}
+      "prayed": {"traits": {"devout": 1}, "one": "prayer at a shrine", "many": "prayers at a shrine"},
+      "lonely_day": {"traits": {"solitary": 1}, "one": "day spent alone", "many": "days spent alone"}
     }
   }
 }

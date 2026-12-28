@@ -469,10 +469,33 @@ static func progress(world) -> Array:
 
 
 ## The banner's words for a step.
+## 1.3 (dream_time_words; a newcomer's playtest: "Night is coming" at 10:05, "The night passes" at
+## 16:20): the dream's words about the time of day follow its clock. The sleep step's opening, by the
+## hour against the season's sunrise and sunset.
+static func sleep_opening(world, defs) -> String:
+	var dl: Array = Clock.daylight_hours(world.time, defs.config.calendar)
+	var h := float(world.time % Clock.DAY) / Clock.HOUR
+	if h >= float(dl[1]) or h < float(dl[0]):
+		return "Night has fallen."
+	if h >= float(dl[1]) - 3.0:
+		return "Night is coming."
+	return "Time for a sleep."
+
+
+## The card after a night's last step: "The night passes" once woken in the morning, else the dream
+## moves on (a daytime nap is no night).
+static func passes_words(world, defs) -> String:
+	var dl: Array = Clock.daylight_hours(world.time, defs.config.calendar)
+	var h := float(world.time % Clock.DAY) / Clock.HOUR
+	return "The night passes" if h >= float(dl[0]) - 1.0 and h < float(dl[0]) + 4.0 else "The dream moves on"
+
+
 static func words(world, defs, s: Dictionary) -> String:
 	var t := String(s.get("words", ""))
 	var id := String(s.get("id", ""))
-	if id == "answer":
+	if id == "sleep" and t.begins_with("Night is coming."):
+		t = sleep_opening(world, defs) + t.trim_prefix("Night is coming.")
+	elif id == "answer":
 		var asker = _asker(world)
 		t = t % (String(asker.name) if asker != null else "Someone")
 		if asker != null and world.pc_entity().ai.has("offer"):

@@ -398,6 +398,16 @@ static var _gathered_defs = null
 static var _gathered_cache := {}
 
 
+## 1.3 (fetch_best): the best grade of `item` among `avail` (0 plain, 1 good, 2 fine): which one to
+## take when it is to be used, the one `want` weighed. Every tier takes this one.
+static func finest(avail: Array, item: String) -> int:
+	var q := 0
+	for s in avail:
+		if String(s.item) == item and int(s.qty) > 0:
+			q = maxi(q, int(s.get("q", 0)))
+	return q
+
+
 ## The best weapon of a kind in `avail` by their grip (an item id, "" none), and its value.
 static func _best_in(defs, e, avail: Array, kind: String) -> Array:
 	var g := grip_of(defs, e)
@@ -644,6 +654,8 @@ static func _tool_take(defs, e, avail: Array) -> Dictionary:
 		var a: String = at[0]
 		if float(e.skills.get(at[1], 0.0)) < TOOL_SKILL:
 			continue
+		if Lazy.l("res://sim/systems/tools.gd").shared(defs, a):
+			continue   # 1.3: a net is the household's, fetched when they fish (Tools.fetch) and put back: carried as an aid it went straight back, over and over
 		if Inventory.count(e.inventory, a) == 0 and Inventory.count(avail, a) > 0:
 			return {"item": a, "pid": "", "lesser": true}
 	return NONE
@@ -764,7 +776,8 @@ static func take_from(world, defs, e, store) -> void:
 			w = _head_take(defs, e, stock)   # something to make first: a cap is still taken
 		if w.is_empty() or String(w.pid) != "":
 			return
-		var from = Places.store_with(world, defs, home, String(w.item), null, store) if home.size != Vector2i.ZERO else store
-		if from == null or Inventory.move(from.storage, e.inventory, String(w.item), 1, Inventory.BEST).qty <= 0:
+		var q := finest(stock, String(w.item))   # 1.3: the finest at home, not the first store's
+		var from = Places.store_with(world, defs, home, String(w.item), null, store, q) if home.size != Vector2i.ZERO else store
+		if from == null or Inventory.move(from.storage, e.inventory, String(w.item), 1, q).qty <= 0:
 			return
 		stock = Places.stock_from(world, defs, home, store) if home.size != Vector2i.ZERO else store.storage

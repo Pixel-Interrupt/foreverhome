@@ -331,6 +331,7 @@ static func _group1(world, defs, Sim, prof: bool, t: int) -> void:
 	Sim._beds_day(world, defs)
 	if prof: t = Sim._lap("night beds, tidy", t)
 	Lazy.l("res://sim/systems/body.gd").day(world, defs)
+	Lazy.l("res://sim/systems/cartography.gd").day(world, defs)   # 1.3: each village with a watchtower marks its cartographer (Maps.day lets them roam) and shares its posted maps
 	Lazy.l("res://sim/systems/purpose.gd").day(world, defs)
 	if prof: t = Sim._lap("night body, purpose", t)
 	Lazy.l("res://sim/systems/gods.gd").day(world, defs)   # 0.81: faith weighed, offerings from the stores, answered prayers
@@ -345,6 +346,7 @@ static func _group2(world, defs, Sim, Work, prof: bool, t: int) -> void:
 	Lazy.l("res://sim/systems/stances.gd").day(world, defs)
 	Lazy.l("res://sim/systems/casting.gd").day(world, defs)   # 0.58: casters read a staff-maker's writing, imbue their staff or idol
 	Lazy.l("res://sim/systems/calligraphy.gd").day(world, defs)   # 0.68: a household reads a plan of something none of them knows
+	Lazy.l("res://sim/systems/dyes.gd").day(world, defs)   # 1.3: a household hangs a wall hanging from its stores on a bare wall
 	Lazy.l("res://sim/systems/enchant.gd").day(world, defs)   # 0.64: enchantments whose time is up fade
 	Lazy.l("res://sim/systems/wear.gd").day(world, defs)
 	Work.Share.day(world, defs)

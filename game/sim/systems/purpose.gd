@@ -250,6 +250,24 @@ static func _skill_for(world, defs, e, id: String, skill: String) -> String:
 	return skill
 
 
+## 1.3 (personal_news_first; a newcomer's playtest: "Purpose 'Know your way: 3/3' sat in the panel
+## all day before it was marked done"): the player's aim is done the moment its progress is whole,
+## read every ten game minutes (Sim's almanac look), not only at the day's turn. Villagers' aims are
+## still read at the day's turn: nobody watches theirs fill, and reading everyone's every ten minutes
+## would cost the step. Ties and cost: Purpose.progress and _reached, as the day's turn uses them;
+## one person's progress every ten game minutes (a bond or child count at most). Not while skipping.
+static func reached_now(world, defs) -> void:
+	if world.skipping or defs.ids("goals").is_empty():
+		return
+	var e = world.entities.get(world.pc)
+	if e == null or not e.alive or e.kind != "person":
+		return
+	var g := goal_of(e)
+	if g.is_empty() or progress(world, defs, e, g) < 1.0:
+		return
+	_reached(world, defs, e, g)
+
+
 ## Once a day for everyone (live and the day step): a villager without a goal takes one up;
 ## anyone whose goal is reached is recorded and moves on.
 static func day(world, defs) -> void:

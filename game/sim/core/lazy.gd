@@ -20,6 +20,8 @@ static func l(path: String):
 ## purpose, traits...), and those came as hitches in the first minutes of play.
 ## tests/test_snap047.py holds that every Lazy.l path in sim/ is listed here.
 const WARM := [
+	"res://sim/systems/cold.gd",   # 1.3.2: chilled through away from home (systems/cold.gd)
+	"res://sim/systems/age_skills.gd",   # 1.3 (skill_pace_retrofit): older worlds' villagers lifted to their years, once
 	"res://sim/systems/help_dreams.gd",   # 1.2: help dreams on waking (systems/help_dreams.gd)
 	"res://sim/systems/kill_share.gd",   # 1.1: big game brought home (systems/kill_share.gd); missed from the list in 1.1
 	"res://sim/systems/parties.gd",   # 1.2: work parties (systems/parties.gd)
@@ -64,6 +66,7 @@ const WARM := [
 	"res://sim/systems/strike.gd",   # 0.67: when a refused band strikes, and the watch (systems/strike.gd)
 	"res://sim/systems/flags.gd",   # 0.67: flags on the map (systems/flags.gd)
 	"res://sim/systems/calligraphy.gd", "res://sim/systems/hemp.gd",   # 0.68: written plans, the scribes; hemp retted in water
+	"res://sim/systems/dyes.gd", "res://sim/systems/cartography.gd",   # 1.3: dyes and hangings; the cartographer and the tower's maps
 	"res://sim/systems/pricing.gd",   # 0.71: pricing by need, a lot unit by unit (systems/pricing.gd)
 	"res://sim/systems/cards.gd",   # 0.75: the player's stance cards (systems/cards.gd)
 	"res://sim/systems/culture.gd",   # 0.78: draw, borders, a village eaten (systems/culture.gd)
@@ -80,6 +83,7 @@ const WARM := [
 	"res://sim/systems/tend.gd",   # 0.92: a healer's trip
 	"res://sim/systems/pacts.gd",   # 0.69: pacts and fealty between villages, tithes (systems/pacts.gd)
 	"res://sim/systems/rounds.gd",   # 0.85: villages' own traders (systems/rounds.gd)
+	"res://sim/systems/mercantile.gd", "res://sim/systems/consign.gd",   # 1.3: market day, the carrying trade, partners, the warehouse; goods left to sell
 	"res://sim/systems/couples.gd", "res://sim/systems/start_cards.gd", "res://sim/systems/kin.gd",   # 0.70: a couple in every village (kin: never paired); the villages a new character may start in
 	"res://sim/systems/defend.gd",   # 0.69: defending pact partners, and levies (systems/defend.gd)
 	"res://sim/systems/sleep.gd",   # 0.67: (trip.gd: a band out sleeps where it is)
@@ -210,6 +214,7 @@ const WARM := [
 	"res://sim/systems/work.gd",
 	"res://sim/systems/years.gd", "res://sim/systems/groups.gd",   # 0.50
 	"res://sim/systems/mint.gd",   # 0.97: silver, the die, the mint, and coin struck
+	"res://sim/systems/charring.gd",   # 1.3: a loaded smelter chars firewood
 ]
 
 

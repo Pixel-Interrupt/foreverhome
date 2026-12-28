@@ -64,9 +64,20 @@ func _free_tile(from: Vector2i, dist: int) -> Vector2i:
 
 
 ## Every label's and button's text in the sheet, in order.
+## The list's rows, a grid's cells counted as rows (1.3, talk_sheet_redo: Talk's asks two to a line).
+func _row_items() -> Array:
+	var out := []
+	for c in m.sheet._rows.get_children():
+		if c is GridContainer:
+			out.append_array(c.get_children())
+		else:
+			out.append(c)
+	return out
+
+
 func _sheet_text() -> String:
 	var out := PackedStringArray()
-	for c in m.sheet._rows.get_children():
+	for c in _row_items():
 		if c.is_queued_for_deletion():
 			continue
 		if c is Label or c is Button:
@@ -81,7 +92,7 @@ func _sheet_text() -> String:
 
 
 func _press(text_start: String) -> bool:
-	for c in m.sheet._rows.get_children():
+	for c in _row_items():
 		if c is Button and c.text.begins_with(text_start) and not c.disabled and not c.is_queued_for_deletion():
 			c.pressed.emit()
 			return true
@@ -131,7 +142,7 @@ func _process(_delta: float) -> bool:
 			check("starting the fight closes the sheet", not m.sheet.visible)
 		7:
 			check("a fight shows the fight's screen", m.hud.in_fight_mode() and m.hud.fight_stance_button.is_visible_in_tree(), "")
-			check("the hold button says Fight or Pause, the fight running itself (0.70)", m.hud.hold_button.text in ["Fight", "Pause"], m.hud.hold_button.text)
+			check("the hold button says Fight or Pause, the fight running itself (0.70)", m.hud.hold_button.text in ["Fight", "Tap to pause"], m.hud.hold_button.text)
 			# 0.65 (phase 2): the status says who (0.80: the log's words until something is said)
 			check("the status says who's being fought, and not the stance or HP", "fighting the wolf" in m.hud._status.text.to_lower() and not "aggressive" in m.hud._status.text.to_lower() and not "HP " in m.hud._status.text, m.hud._status.text)
 			m.hud.fight_stance_button.pressed.emit()

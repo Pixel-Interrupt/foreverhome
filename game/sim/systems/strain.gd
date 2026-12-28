@@ -49,6 +49,7 @@ const WORDS := ["at rest", "uneasy", "strained", "sour", "sick"]   # by severity
 const NEAR_CASTER := 4    # tiles: who the land may draw on beside a caster (Dark.WITNESS_WITHIN's reach)
 const RISEN_HP := 6
 const DAWN_HOUR := 6
+const SEEN_BY_ALL := 0.25   # 1.3: soured land past a quarter shows to anyone (reading_words' rule)
 
 
 static func cfg(defs) -> Dictionary:
@@ -305,6 +306,25 @@ static func known_severity(world, defs, e, place_id: String) -> float:
 		if String(it.get("k", "")) == "strained" and String(it.get("p", "")) == place_id and News.fresh(world, it):
 			best = maxf(best, float(int(it.get("n", 0))) / 100.0)
 	return best
+
+
+## 1.3 (century_strain): how much strain `e` knows the land of `place_id` to bear, in strain units:
+## a reader reads it whole, from the first ("faintly worn" counts, before anything is felt); anyone
+## else knows it from the word they carry (`known_severity`) or, once the land has soured past a
+## quarter, from what anyone can see (as `reading_words` shows it): felt_from and on, by severity.
+static func known_strain(world, defs, e, place_id: String) -> float:
+	if place_id == "" or e == null:
+		return 0.0
+	if reads(defs, e):
+		return strain_of(world, place_id)
+	var sev := known_severity(world, defs, e, place_id)
+	var seen := severity(world, defs, place_id)
+	if seen >= SEEN_BY_ALL:
+		sev = maxf(sev, seen)
+	if sev <= 0.0:
+		return 0.0
+	var c := cfg(defs)
+	return float(c.felt_from) + sev * (float(c.full_at) - float(c.felt_from))
 
 
 ## A household that knows its land strained casts only for need (a hurt, a fight): not

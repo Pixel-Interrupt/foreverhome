@@ -30,7 +30,7 @@ const PETITIONS := "res://sim/systems/petitions.gd"
 const KEY := "end"
 const GO := "go"               # set as the trip is let go (finish then ends it)
 const KIND := "trip_end"
-const ASK := ["hunted", "searched", "long", "traded", "quiet", "explored", "found", "nothing", "nothing_there", "tended", "not_found"]
+const ASK := ["hunted", "searched", "long", "traded", "no_deal", "quiet", "explored", "found", "nothing", "nothing_there", "tended", "not_found"]
 const HOURS := 12              # the petition waits this long; then home
 const BEHIND_HOURS := 24       # a band whose word waits behind another petition waits this long at most
 const ON_NEAR := 12            # tiles: other ground to go on to is at least this far from where they are
@@ -258,6 +258,8 @@ static func words(world, defs, p: Dictionary) -> String:
 			done = "The band has been out %d days." % maxi(1, (world.time - int(tr.get("out", world.time))) / Clock.DAY)
 		"traded":
 			done = "The trading at %s is done." % nm
+		"no_deal":   # 1.3.2 (caravan_alone)
+			done = "The band found nothing to trade at %s." % nm
 		"quiet":
 			done = "Nobody to fight at %s." % nm
 		"explored":

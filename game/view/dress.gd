@@ -21,6 +21,7 @@ const Pouch := preload("res://sim/systems/pouch.gd")
 const Belt := preload("res://sim/systems/belt.gd")   # 0.92: the potion belt
 const GearArt := preload("res://view/gear_art.gd")
 const Hollow := preload("res://sim/systems/hollow.gd")   # 0.86: the hollow mark shows on the figure
+const Dyes := preload("res://sim/systems/dyes.gd")   # 1.3: a dyed tunic
 const ScreenSettings := preload("res://view/screen_settings.gd")   # 0.99: the player's head gear hidden, if they choose
 
 const NO_GLOW := Color(0, 0, 0, 0)
@@ -104,7 +105,8 @@ static func of(world, defs, e) -> Dictionary:
 		if belt != "":
 			_add(world, defs, e, parts, ctx, belt)
 	var hb: int = Hollow.band(e) if e.kind == "person" else 0   # 0.86: greyed by the hollow (skin and hair), redrawn as it deepens
-	return {"key": GearArt.key_of(parts) + ("|h%d" % hb if hb > 0 else ""), "parts": parts, "until": int(ctx.until)}
+	var dyed: String = Dyes.tunic_hex(defs, e) if e.kind == "person" else ""   # 1.3: a dyed tunic is drawn afresh (Pictures.figure)
+	return {"key": GearArt.key_of(parts) + ("|h%d" % hb if hb > 0 else "") + ("|d" + dyed if dyed != "" else ""), "parts": parts, "until": int(ctx.until)}
 
 
 ## One piece, if anything of it is drawn, with its glow when the stack it is (the worn one for a

@@ -218,15 +218,15 @@ func _night_over() -> void:
 		return
 	m._stop_time()
 	if night == "shore":
-		m.sheet.open("The night passes")
-		m.sheet.note("You've walked, gathered, eaten and drunk, seen what your needs are, built a fire and tended it, and slept. The isle fades.", Palette.TEXT)
+		m.sheet.open(Dreaming.passes_words(m.world, m.defs))   # 1.3 (dream_time_words): by the hour
+		m.sheet.note("You've walked, gathered, eaten, drunk, seen what your needs are, built a fire and tended it, and slept. The isle fades.", Palette.TEXT)   # 1.3 (and_more_oxford)
 		m.sheet.note("Before the next dream: what were you apprenticed in?", Palette.MUTED)
 		m.sheet.back_to("Go on", func():
 			m.sheet.close()
 			_apprenticeship(), false)
 		m.sheet.fit()
 	elif night == "hearth":
-		m.sheet.open("The night passes")
+		m.sheet.open(Dreaming.passes_words(m.world, m.defs))
 		m.sheet.note("You've talked, done a good turn, answered someone, had a lesson, chosen what you live for, and tried what you know. The village fades.", Palette.TEXT)
 		m.sheet.note("One more dream, only to watch: what the wide world holds.", Palette.MUTED)
 		m.sheet.back_to("Go on", func():
@@ -533,7 +533,7 @@ class Guide extends Control:
 
 	func set_step(s: Dictionary, text: String, progress: Array) -> void:
 		target = String(s.get("target", ""))
-		words.text = text if text != "" else "That's everything. The night passes..."
+		words.text = text if text != "" else "That's everything. The dream moves on..."   # 1.3 (dream_time_words): whatever the hour
 		count.text = "Dreaming · step %d of %d" % [mini(int(progress[0]) + 1, int(progress[1])), int(progress[1])] if not s.is_empty() else "Dreaming"
 		step_button.visible = s.has("button")
 		if s.has("button"):

@@ -15,6 +15,8 @@ extends RefCounted
 ##    (a building or a beast in sight of the road); a site not searched out (the old ways); someone
 ##    who thinks well of them (bonds, a family, regard); someone better at the aim's skill (any
 ##    skill aim, a building, trade: someone to learn from). Nothing for an end to magic or faith.
+##    1.3 (omen_says_why; the designer: "Why is the omen hawk circling Ghrask"): the event carries why it
+##    points at someone (`skill`: better than you at it; `fond`: thinks well of you), and the words say it.
 ##  - **A dream** (`dream`, from Sleep.maybe_wake for the player's night, not a nap): at most every
 ##    DREAM_EVERY nights, on DREAM_CHANCE in a hundred of them, with an aim: of the aim's next step
 ##    (its `dream` words; a fork's, one of them), else of the place an omen would point to. Event
@@ -77,7 +79,11 @@ static func show(world, defs, pc, t: Dictionary) -> bool:
 		return false
 	var sign := String(SIGNS.get(String(t.what), "hawk"))
 	pc.ai["omen"] = {"x": int(t.x), "y": int(t.y), "sign": sign, "until": world.time + LINGER}
-	world.record("omen", [pc.id], {"sign": sign, "what": String(t.what), "name": String(t.get("name", "")), "x": int(t.x), "y": int(t.y)})
+	var data := {"sign": sign, "what": String(t.what), "name": String(t.get("name", "")), "x": int(t.x), "y": int(t.y)}
+	for k in ["skill", "fond"]:   # 1.3 (omen_says_why): why it points at someone, for the words
+		if t.has(k):
+			data[k] = t[k]
+	world.record("omen", [pc.id], data)
 	return true
 
 
@@ -224,7 +230,7 @@ static func _fond(world, defs, pc) -> Dictionary:
 		var v: float = Social.opinion(world, o.id, pc.id)
 		if v > bv:
 			bv = v
-			best = {"what": "person", "name": o.name, "x": o.pos.x, "y": o.pos.y}
+			best = {"what": "person", "name": o.name, "x": o.pos.x, "y": o.pos.y, "fond": 1}
 	return best
 
 

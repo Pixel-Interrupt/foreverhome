@@ -182,10 +182,12 @@ func _run() -> void:
 	m._open_pack()
 	await _frames(10)
 	txt = _all_text(m.sheet)
-	check("the_pack_shows_the_hold", txt.contains("Longship"), txt.left(300))
+	check("the_pack_offers_the_hold", txt.contains("Storage"), txt.left(300))   # 1.3 (store_tab_storage): the tab says Storage, whatever holds it
 	m._pack_tab = "store"
 	m._open_pack()
 	await _frames(10)
+	txt = _all_text(m.sheet)
+	check("the_pack_shows_the_hold", txt.contains("The longship's hold") and txt.contains("Dried berries ×3"), txt.left(300))
 	await _shot("sea_hold")
 	m.sheet.close()
 	await _frames(5)
@@ -219,7 +221,7 @@ func _run() -> void:
 			break
 	await _frames(10)
 	check("the_status_says_sailing", sailing_said.contains("Sailing east"), sailing_said)
-	check("the_button_says_pause_and_the_line_sailing", button_said == "Pause" and sailing_said.to_lower().contains("sail"), "%s / %s" % [button_said, sailing_said])   # 0.99 (wait_button_words): running, the button says Pause
+	check("the_button_says_pause_and_the_line_sailing", button_said == "Tap to pause" and sailing_said.to_lower().contains("sail"), "%s / %s" % [button_said, sailing_said])   # 0.99 (wait_button_words): running, the button says Pause
 	check("it_stopped_at_the_fork", stopped and pc.pos == o + Vector2i(14, -3), "%s" % pc.pos)
 	var toast: String = m.hud._toast.text
 	check("the_toast_says_why", toast.contains("forks"), toast)

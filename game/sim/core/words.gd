@@ -20,3 +20,23 @@ static func and_list(items, conj := "and") -> String:
 
 static func or_list(items) -> String:
 	return and_list(items, "or")
+
+
+## 1.3 (and_more_oxford; a newcomer's playtest: "Water, Berries and 10 more"): the first of a list and
+## how many more, the "N more" as the list's last item, serial comma and all: "a, b, c, and 10 more",
+## "a and 2 more"; with nothing more, the list itself.
+static func and_more(shown, more: int, conj := "and") -> String:
+	var a: Array = []
+	for x in shown:
+		a.append(String(x))
+	if more > 0:
+		a.append("%d more" % more)
+	return and_list(a, conj)
+
+
+## 1.3: a count in words, capitalised for the start of a line ("Ten"), to twenty; past that, the figure.
+const COUNTS := ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
+		"Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty"]
+
+static func count_word(n: int) -> String:
+	return COUNTS[n] if n >= 0 and n < COUNTS.size() else str(n)

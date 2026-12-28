@@ -81,8 +81,8 @@ func _button(start: String) -> Button:
 	return null
 
 
-func _tabs() -> Array:
-	return _buttons().filter(func(b): return b.toggle_mode).map(func(b): return [String(b.text), b.button_pressed])
+func _tabs() -> Array:   # 1.3 (do_tab_icons): the bar at the sheet's foot
+	return m.sheet.tab_buttons().map(func(b): return [String(b.text), b.button_pressed])
 
 
 func _folds() -> Array:

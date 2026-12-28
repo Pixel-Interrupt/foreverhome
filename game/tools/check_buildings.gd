@@ -441,7 +441,7 @@ func the_smokehouse_smokes_in_any_season() -> String:
 func a_workshop_makes_better_and_faster() -> String:
 	var w := _world(7, false)
 	var pc := w.pc_entity()
-	pc.skills["crafting"] = 5.0
+	pc.skills["crafting"] = 6.0   # (1.3: good work from 5, at 1.5% a level)
 	var away := Work.labour_seconds(defs, pc, "make_club", w)
 	var ws := _put(w, "homestead", "workshop")
 	pc.pos = _beside(w, ws)
@@ -457,8 +457,8 @@ func a_workshop_makes_better_and_faster() -> String:
 	pc.pos = w.map.spawn + Vector2i(0, 30)
 	for i in 400:
 		good_away += 1 if Quality.roll(w, defs, pc, "crafting") > 0 else 0
-	# crafting 5: 16% good away; as level 9 beside it: 48%.
-	if not (good_near > good_away * 2 and good_near > 150 and good_away < 100):
+	# crafting 6: 1.5% good away; as level 10 beside it: 7.5% (1.3's curve: good from 5, at 1.5% a level).
+	if not (good_near > good_away * 2 and good_near >= 15 and good_away < 20):
 		return "better work beside it: %d vs %d of 400" % [good_near, good_away]
 	# Live: a club made beside it is made in the shorter time.
 	pc.pos = _beside(w, ws)

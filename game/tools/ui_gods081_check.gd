@@ -142,7 +142,7 @@ func _run() -> void:
 			other = e
 			break
 	if other != null:
-		m._open_talk(other)
+		m._open_talk(other, "about")   # (1.3, talk_sheet_redo: their worship is on the About tab)
 		await _frames(10)
 		t = _sheet_text(true)
 		var word := Gods.label(defs, Gods.of(other)) if Gods.of(other) != "" else "No god"

@@ -231,7 +231,7 @@ func talk_rows(who, near: bool) -> void:
 			m.sheet.note("Of your band.", Palette.GOOD, Pictures.stat("people"))
 			return
 		var why: String = CampBand.ask_refusal(world, defs, pc, who)
-		m.sheet.sure_compact({"icon": Pictures.stat("people"), "words": "Join my band?", "chips": [{"id": "belonging", "text": "%d" % roundi(Social.opinion(world, who.id, pc.id)), "tone": ""}],
+		m.sheet.sure_compact({"icon": _tent_icon(), "words": "Join my band?", "chips": [{"id": "belonging", "text": "%d" % roundi(Social.opinion(world, who.id, pc.id)), "tone": ""}],
 				"enabled": why == "", "note": why, "note_colour": Palette.WHY, "title": "Ask %s to join %s" % [who.name, mine.name],
 				"sub": why if why != "" else "They'd leave home for the camp, their partner and grown children asked too.",
 				"act": func():
@@ -255,6 +255,15 @@ func talk_rows(who, near: bool) -> void:
 						var won: bool = bool(ev.get("data", {}).get("won", false))
 						m.hud.toast("You lead %s now." % theirs.name if won else "The band stands with %s." % world.entities[who_id].name, Palette.GOOD if won else Palette.TEXT, 6.0)
 					m._open_talk(world.entities[who_id])})
+
+
+## 1.3 (talk_sheet_redo; the designer: every Talk button its own picture): the camp's, a tent.
+static var _tent: Texture2D = null
+
+static func _tent_icon() -> Texture2D:
+	if _tent == null and ResourceLoader.exists("res://art/icons/FH_tent.png"):
+		_tent = load("res://art/icons/FH_tent.png")
+	return _tent if _tent != null else Pictures.stat("band")
 
 
 ## Band status, for a band the player leads for good: the camp's state and everyone of it.

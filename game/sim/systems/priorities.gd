@@ -98,6 +98,18 @@ static func of(world, defs, e) -> Dictionary:
 	return out
 
 
+## 1.3 (report_reasons; the debug day log): the home's wants as already worked out this hour (else
+## the hour before), or null when neither is: a read of the cache only, never working them out (so
+## the log can't change what the cache holds, or when).
+static func peek(world, home_id: String):
+	var hour: int = world.time / Clock.HOUR
+	for h in [hour, hour - 1]:
+		var key := "%d|%s|%d" % [world.get_instance_id(), home_id, h]
+		if _cache.has(key):
+			return _cache[key]
+	return null
+
+
 ## 0.72.1 (speed): a household's wants, worked out ahead of the call that wants them, at the same
 ## moment as far as anything they read goes (Sim.step_some: in a turn, between its frames, with
 ## nothing done in between). `begin` gives the work (null when this hour's are already worked
@@ -390,6 +402,14 @@ static func work_step(world, defs, w: Work) -> bool:
 			if not ww.is_empty():
 				out["write"] = ww
 			_pp = Prof.lap("pri write", _pp)
+			# 1.3 (systems/dyes.gd, systems/cartography.gd): dye plants for the vat; maps for the watchtower
+			var dyw: Dictionary = Lazy.l("res://sim/systems/dyes.gd").want(world, defs, home, people, w.stacks)
+			if not dyw.is_empty():
+				out["dyes"] = dyw
+			var mw: Dictionary = Lazy.l("res://sim/systems/cartography.gd").want(world, defs, home, people, w.stacks)
+			if not mw.is_empty():
+				out["maps"] = mw
+			_pp = Prof.lap("pri dyes maps", _pp)
 		12:
 			# 0.68 (systems/sward.gd): a herd that eats hay all winter, too little put by and too little hay
 			# ground about home: fescue sown in the household's pens
@@ -702,6 +722,19 @@ static func held_in_hearths(world, defs, home: Rect2i) -> float:
 		var per: float = float(defs.get_def("structures", s.type).burns.fuel_per_hour)
 		held += maxf(0.0, float(s.get("fuel", 0.0)) - per * HEARTH_KEEPS_HOURS)
 	return held / maxf(0.0001, float(defs.get_def("items", "firewood").get("properties", {}).get("fuel", 1.0))) if defs.has("items", "firewood") else held
+
+
+## 1.3 (charcoal_unattended): what the home's hearths alone want in store now, as the fuel want's
+## `hearths` reckons it (their days and the season's share of the winter), without word of hard times:
+## for Charring.spare when the household isn't short (no fuel want to read it from).
+static func hearths_want(world, defs, home: Rect2i) -> float:
+	var cal: Dictionary = defs.config.calendar
+	var season := Clock.season(world.time, cal)
+	var days := float(cal.season_days)
+	var share: float = float(WINTER_SHARE.get(season, 0.0))
+	if season == "winter":
+		share = maxf(0.0, (days - float(Clock.day_of_season(world.time, cal))) / days)
+	return burn_per_day(world, defs, home) * (FUEL_DAYS + days * share)
 
 
 ## What the home's fires in use burn in a day (the hearths people sleep by; not a forge,
@@ -1050,7 +1083,10 @@ static func _stone_search(world, defs, home: Rect2i, type: String) -> Vector2i:
 	var Building = Lazy.l("res://sim/systems/building.gd")
 	var d: Dictionary = defs.get_def("structures", type)
 	var fp: Array = d.footprint
-	var tags: Array = d.get("works_on", [])
+	# 1.3 (pit_head): dug-out ground lets a quarry stand there, but it is no reason for a village to
+	# raise one: they look for the stone (found by the suite: Eastmere raised a quarry by its pits
+	# instead of weaving)
+	var tags: Array = d.get("works_on", []).filter(func(t): return String(t) != "spoil")
 	var mid := home.get_center()
 	var look := home.grow(Places.OUTSKIRTS - 1)
 	var best := Vector2i(-1, -1)

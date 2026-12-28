@@ -2,11 +2,11 @@
   "schema": 1,
   "structures": [
     { "id": "quarry", "label": "Quarry works",
-      "notes": "0.54 (systems/bent.gd; themed villages): Wedges, sledges, a dressing floor, and a cart track out to the face: quarrying and mining near it yield half as much again. Its plan must be learned or studied.",
+      "notes": "0.54 (systems/bent.gd; themed villages): Wedges, sledges, a dressing floor, and a cart track out to the face: quarrying and mining near it yield half as much again. Its plan must be learned or studied. 1.3: it may stand at a pit, a tile over the dug ground, as it stands over a rock face: a pit head, where digging the ground out goes half as fast again.",
       "footprint": [2, 2],
       "build": { "inputs": [ { "item": "poles", "qty": 10 }, { "item": "stone", "qty": 8 } ], "labour_hours": 20, "skill": "construction",
         "plan": true, "min_level": 4, "study_level": 18, "study_hours": 3 }, "wear": { "years": 30, "ruin": "ruined_shed" },
-      "effects": { "works": 1.5 }, "works_on": ["rock", "ore", "rubble"] },
+      "effects": { "works": 1.5 }, "works_on": ["rock", "ore", "rubble", "spoil"] },
     { "id": "market_stall", "label": "Market stall",
       "notes": "0.54 (systems/bent.gd): A counter under an awning where the village sets out what it has to spare. Traders give a better price to a village with one.",
       "footprint": [2, 1],

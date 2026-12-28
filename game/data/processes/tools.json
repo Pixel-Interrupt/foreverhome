@@ -248,7 +248,7 @@
       "recipe": "default",
       "skill": "smithing",
       "labour_minutes": 150,
-      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "requires": { "station": "forge", "taught": true, "skill_level": 30 },
       "inputs": [
         { "item": "steel", "qty": 1 },
         { "item": "poles", "qty": 1 }
@@ -264,7 +264,7 @@
       "recipe": "default",
       "skill": "smithing",
       "labour_minutes": 120,
-      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "requires": { "station": "forge", "taught": true, "skill_level": 30 },
       "inputs": [
         { "item": "steel", "qty": 1 },
         { "item": "poles", "qty": 1 }
@@ -280,7 +280,7 @@
       "recipe": "default",
       "skill": "smithing",
       "labour_minutes": 120,
-      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "requires": { "station": "forge", "taught": true, "skill_level": 30 },
       "inputs": [
         { "item": "steel", "qty": 1 },
         { "item": "poles", "qty": 1 }
@@ -296,7 +296,7 @@
       "recipe": "default",
       "skill": "smithing",
       "labour_minutes": 120,
-      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "requires": { "station": "forge", "taught": true, "skill_level": 30 },
       "inputs": [
         { "item": "steel", "qty": 1 },
         { "item": "poles", "qty": 1 }

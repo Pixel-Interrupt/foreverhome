@@ -239,8 +239,10 @@ static func can_do(world, defs, e, pid: String, home: Rect2i) -> bool:
 		return false
 	if req.has("skill_level") and float(e.skills.get(String(d.get("skill", "")), 0.0)) < float(req.skill_level):
 		return false
-	if req.has("station") and Places.station_in(world, defs, home, String(req.station)) == null:
-		return false
+	if req.has("station"):
+		var st = Places.station_in(world, defs, home, String(req.station))
+		if st == null or (st.has("char") and not st.char.has("idle")):   # 1.3 (charcoal_unattended): a smelter charring smelts nothing
+			return false
 	if req.has("season") and not Clock.season(world.time, defs.config.calendar) in req.season:
 		return false
 	return true

@@ -434,6 +434,8 @@ static func refusal(world, defs, asker, target) -> String:
 		return "%s is asleep." % target.name
 	if target.hostile or not target.combat.is_empty():
 		return "%s wants nothing to do with you." % target.name
+	if Lazy.l("res://sim/systems/mercantile.gd").open_to_all(world, defs, target):
+		return ""   # 1.3 (market_day): on market day everyone there trades with anyone
 	var shun: String = Lazy.l("res://sim/systems/repute.gd").shun_words(world, defs, target, asker)   # 0.59: a stranger who has heard ill of you
 	if shun != "":
 		return shun
@@ -581,6 +583,7 @@ static func appraise(world, defs, asker, target, give: Dictionary, take: Diction
 					why = "%s: %s" % [key_words(defs, item, int(table[item])), String(l.words)]
 	var factor := 1.0 - Social.opinion(world, target.id, asker.id) / float(cfg.opinion_divisor)
 	factor *= deal_mult(world, defs, target)   # 0.54: a trading village, a market stall at home
+	factor *= Lazy.l("res://sim/systems/mercantile.gd").ask_mult(world, defs, asker, target)   # 1.3: market day, trading partners
 	var need := tv * factor
 	var ok: bool = gv + 1e-9 >= need
 	var verdict := "fair"

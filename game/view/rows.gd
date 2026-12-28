@@ -459,7 +459,7 @@ static func side_button(tex: Texture2D, words := "") -> Button:
 
 
 ## A need's bar as the top bar draws it, the number at its end: [picture] Rest ▬▬▬▬▬ 90/100.
-static func bar_line(tex: Texture2D, title: String, value: float, most: float, colour: Color) -> HBoxContainer:
+static func bar_line(tex: Texture2D, title: String, value: float, most: float, colour: Color, shown := "") -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	h.custom_minimum_size.y = 44
@@ -484,7 +484,7 @@ static func bar_line(tex: Texture2D, title: String, value: float, most: float, c
 	fill.bg_color = colour
 	bar.add_theme_stylebox_override("fill", fill)
 	h.add_child(bar)
-	var n := UI.label("%d/%d" % [roundi(value), roundi(most)], 15, Palette.TEXT)
+	var n := UI.label(shown if shown != "" else "%d/%d" % [roundi(value), roundi(most)], 15, Palette.TEXT)
 	n.add_theme_font_override("font", UI.font(700))
 	n.autowrap_mode = TextServer.AUTOWRAP_OFF
 	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

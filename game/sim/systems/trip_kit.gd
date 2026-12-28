@@ -35,6 +35,11 @@ extends RefCounted
 ##    or tend (`NO_PACK`), first, so the food and the goods after it have the room it gives. The place
 ##    entity is marked (`ai.trip_at`, the time) so its household keeps two packs made for a month
 ##    (HomeCrafts' `kept_after_trips`).
+## 1.3 (band_companion_food; the designer: "someone setting off in a band with an animal companion
+## joining them brings enough food for the companion as well, food it can eat (dogs don't eat
+## cabbage)"): a member with a companion also draws its meals for the days out (`_companion_food`: one
+## a day, of what the companion's own kind eats, the longest-keeping first), by the same caps; away
+## from home its keeper feeds it from the pack (Companion._villagers).
 ## Cost: once per member as the band sets out (a read of the home's stores). No world.rng.
 
 const Lazy := preload("res://sim/core/lazy.gd")
@@ -54,6 +59,7 @@ const FIGHTS := ["raid", "patrol"]
 const OVERNIGHT_HOURS := 12.0     # 0.94: a trip this long (or beyond a gate) sleeps out: a tent from home
 const NO_TENT := ["raid", "defend"]   # those press on through the night (Orders.NPC_PRESS_ON)
 const TENT := "tent"
+const TORCH := "torch"            # 1.3 (band_raze): a raid takes one each
 const NONE := {}
 const NO_LIST := []
 
@@ -108,9 +114,12 @@ static func draw(world, defs, tr: Dictionary, e, going: Dictionary) -> Dictionar
 	if not k in NO_PACK:
 		_pack(world, defs, e, area, got)
 	_food(world, defs, e, area, staying, hours_out(world, defs, e, k, at, tr.has("far")), got)
+	_companion_food(world, defs, e, area, staying, hours_out(world, defs, e, k, at, tr.has("far")), got)   # 1.3 (after their own: what the companion eats isn't counted as theirs)
 	_water(world, defs, e, area, staying, got)
 	if k in FIGHTS:
 		_arms(world, defs, e, area, staying, got)
+	if k == "raid" and defs.has("items", TORCH) and Inventory.count(e.inventory, TORCH) == 0:
+		_take(world, defs, e, area, TORCH, 1, got)   # 1.3 (band_raze): a torch a head, for the order to raze
 	var Trip = Lazy.l("res://sim/systems/trip.gd")
 	if Trip.gathers(k):
 		_tools(world, defs, e, area, Trip.GATHERS.get(k, NO_LIST), got)
@@ -202,7 +211,8 @@ static func _take(world, defs, e, area: Rect2i, item: String, n: int, got: Dicti
 	n = mini(n, Inventory.room_for(defs, e, item))
 	if n <= 0:
 		return 0
-	var t: int = Places.fetch_at(world, defs, area, item, n, e.inventory, null, Inventory.BEST)
+	var which: int = Lazy.l("res://sim/systems/arms.gd").finest(Places.stock(world, defs, area), item) if n == 1 else Inventory.BEST   # 1.3: one piece of gear, the finest at home
+	var t: int = Places.fetch_at(world, defs, area, item, n, e.inventory, null, which)
 	if t > 0:
 		got[item] = int(got.get(item, 0)) + t
 	return t
@@ -238,6 +248,40 @@ static func _food(world, defs, e, area: Rect2i, staying: int, hours: float, got:
 		var n := int(ceil(minf(need, spare) / nut))
 		var t := _take(world, defs, e, area, item, n, got)
 		need -= t * nut
+		spare -= t * nut
+
+
+## 1.3 (band_companion_food): a meal a day for `e`'s animal companion for the days out (at least
+## LEAST_FOOD_DAYS, at most MOST_DAYS), of what its kind eats (`tames.eats`: a dog takes meat and fish,
+## never cabbage), the longest-keeping first, less what of it they carry already; never below KEEP_DAYS
+## a head for those staying, as their own food.
+static func _companion_food(world, defs, e, area: Rect2i, staying: int, hours: float, got: Dictionary) -> void:
+	var Companion = Lazy.l("res://sim/systems/companion.gd")
+	var a = Companion.companion_of(world, e)
+	if a == null:
+		return
+	var eats: Array = Companion.tames(defs, a).get("eats", NO_LIST)
+	if eats.is_empty():
+		return
+	var need: int = ceili(clampf(hours / 24.0, LEAST_FOOD_DAYS, MOST_DAYS))
+	for item in eats:
+		need -= Inventory.count(e.inventory, String(item)) - int(got.get(String(item), 0))   # (what they carry of it from before; what was drawn just now is theirs)
+	if need <= 0:
+		return
+	var per_day: float = Lazy.l("res://sim/systems/raids.gd").per_day_food(defs)
+	var spare: float = Places.food_at(world, defs, area) - float(staying) * per_day * KEEP_DAYS
+	var order: Array = eats.duplicate()
+	order.sort_custom(func(x, y):
+		var kx := _keeps(defs, String(x))
+		var ky := _keeps(defs, String(y))
+		return kx > ky if kx != ky else String(x) < String(y))
+	for item in order:
+		if need <= 0 or spare <= 0.0:
+			break
+		var nut := maxf(0.01, float(defs.get_def("items", String(item)).get("properties", NONE).get("nutrition", 0.0)))
+		var n := mini(need, int(ceil(spare / nut)))
+		var t := _take(world, defs, e, area, String(item), n, got)
+		need -= t
 		spare -= t * nut
 
 

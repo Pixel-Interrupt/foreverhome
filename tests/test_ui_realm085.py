@@ -1,4 +1,4 @@
-"""0.85 (realm): a row for each fuel (firewood first, charcoal kept for smelting); your own village
+"""0.85 (realm): the fire's firewood row (charcoal is no fire's fuel); your own village
 at the top of Realm (people, head, drive in plain words, covenant, food, defences) and its roster
 (gear and stance a row, Talk for those in sight); prayers themed by god; Craft's materials first
 (game/tools/ui_realm085_check.gd). Under xvfb-run where installed, else headless."""

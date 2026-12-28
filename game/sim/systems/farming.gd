@@ -20,6 +20,7 @@ extends RefCounted
 
 const Nature := preload("res://sim/core/nature.gd")   # 0.99 (nature_jitter)
 const Lazy := preload("res://sim/core/lazy.gd")   # 0.32+: cached script lookups
+const Why := preload("res://sim/core/why.gd")   # 1.3 (report_parity): the debug tally of work done
 const SALT := "res://sim/systems/salt.gd"
 const Clock := preload("res://sim/core/clock.gd")
 const Weather := preload("res://sim/systems/weather.gd")
@@ -813,9 +814,16 @@ static func _sow_meta(defs) -> Array:
 	if is_same(_sow_meta_of[0], defs):
 		return _sow_meta_of[1]
 	var out := []
+	var dyes := []   # 1.3: a dye crop (its harvest tagged "dye") comes after the other crops kept to a few fields: cloth before colour
 	for pid in sow_processes(defs):
 		var crop := String(defs.get_def("processes", pid).plants)
-		out.append([pid, crop, int(defs.get_def("crops", crop).get("max_fields", 0)) > 0])
+		var row := [pid, crop, int(defs.get_def("crops", crop).get("max_fields", 0)) > 0]
+		var ys: Array = defs.get_def("crops", crop).get("yields", [])
+		if not ys.is_empty() and "dye" in defs.get_def("items", String(ys[0].item)).get("tags", []):
+			dyes.append(row)
+		else:
+			out.append(row)
+	out.append_array(dyes)
 	_sow_meta_of = [defs, out]
 	return out
 
@@ -1030,6 +1038,8 @@ static func member_day(world, defs, e, home: Rect2i, store, hours: float, board 
 			world.record("made", [e.id], {"process": pid, "made": made})
 		Work.Tools.wear_out(world, defs, e, d, 1)   # 1.2 (tools_wear): the hoe or sickle wears with the job, as in the bubble (Work._complete); one draw
 		Work.grow_skill(defs, e, d.get("skill", ""), labour)
+		if Why.on:   # 1.3 (report_parity, debug builds only): the day step's sowing and tending record no event
+			Why.by(world, e, d)
 		used += labour
 	return used
 

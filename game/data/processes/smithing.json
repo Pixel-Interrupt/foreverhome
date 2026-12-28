@@ -111,13 +111,14 @@
       "recipe": "default",
       "skill": "crafting",
       "labour_minutes": 180,
-      "notes": "Firewood burned slow under turf at a fire. Four logs to two charcoal: lighter, and what a smelt wants. 0.97 (the designer: \"Everyone knows it\"): everyone knows how, as with firewood.",
+      "notes": "Firewood burned slow under turf at a fire. Four logs to two charcoal: lighter, and what a smelt wants. 0.97 (the designer: \"Everyone knows it\"): everyone knows how, as with firewood. 1.3 (smelter_charcoal; the designer: \"I should be able to craft charcoal at the smelter like I can at the forge\"): at a lit smelter too.",
       "villagers_keep": 2,
       "feeds": "smelt_iron",
       "not_pc_home": true,
       "keep_score": 0.3,
       "requires": {
-        "station": "fire"
+        "station": "fire",
+        "also_station": "smelter"
       },
       "inputs": [
         {
@@ -191,6 +192,26 @@
           "item": "axe",
           "qty": 1
         }
+      ]
+    },
+    {
+      "id": "forge_handaxe",
+      "label": "Forge a handaxe",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "smithing",
+      "labour_minutes": 90,
+      "notes": "1.3: A short axe for one hand, a weapon first.",
+      "requires": {
+        "station": "forge",
+        "taught": true
+      },
+      "inputs": [
+        { "item": "iron", "qty": 1 },
+        { "item": "poles", "qty": 1 }
+      ],
+      "outputs": [
+        { "item": "handaxe", "qty": 1 }
       ]
     },
     {
@@ -377,9 +398,10 @@
         "terrain_tag": "forest",
         "tool_any": {
           "steel_axe": 0.85, "axe": 1.0,
-          "stone_axe": 1.4
+          "stone_axe": 1.4, "handaxe": 2.0
         }
       },
+      "tool_yield": { "handaxe": 0.6 },
       "inputs": [],
       "outputs": [
         {
@@ -505,17 +527,17 @@
     },
     {
       "id": "make_steel",
-      "label": "Make steel",
+      "label": "Smelt steel",
       "kind": "craft",
       "recipe": "default",
       "skill": "smithing",
       "labour_minutes": 240,
-      "notes": "Iron worked hard with charcoal at a lit forge, four hours of it: one bar of steel. Only a smith of twenty or more can.",
+      "notes": "Iron worked hard with charcoal at a lit forge, four hours of it: one bar of steel. Only a smith of thirty or more can (1.3: was twenty).",
       "villagers_keep": 2,
       "not_pc_home": true,
       "keep_score": 0.3,
       "material": true,
-      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "requires": { "station": "forge", "taught": true, "skill_level": 30 },
       "inputs": [
         { "item": "iron", "qty": 2 },
         { "item": "charcoal", "qty": 2 }
@@ -531,7 +553,7 @@
       "recipe": "default",
       "skill": "smithing",
       "labour_minutes": 150,
-      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "requires": { "station": "forge", "taught": true, "skill_level": 30 },
       "inputs": [
         { "item": "steel", "qty": 1 },
         { "item": "poles", "qty": 1 }
@@ -547,7 +569,7 @@
       "recipe": "default",
       "skill": "smithing",
       "labour_minutes": 90,
-      "requires": { "station": "forge", "taught": true, "skill_level": 20 },
+      "requires": { "station": "forge", "taught": true, "skill_level": 30 },
       "inputs": [
         { "item": "steel", "qty": 1 }
       ],
@@ -584,7 +606,7 @@
       "labour_minutes": 480,
       "piles_when_full": true,
       "wrecks": true,
-      "notes": "A day's hard digging for the stone under grass, meadow, or rock: far more than quarrying gives, and now and then ore. The ground is left as spoil, where nothing grows or stands for decades, and the land about it is strained by it.",
+      "notes": "A day's hard digging for the stone under grass, meadow, or rock: far more than quarrying gives, and now and then ore or a seam of coal. The ground is left as spoil, where nothing grows and no building stands for decades, and the land about it is strained by it.",
       "requires": { "terrain_tag": "dig" },
       "tools": { "steel_pickaxe": 0.64, "pickaxe": 0.75, "stone_pickaxe": 0.9 },
       "inputs": [],
@@ -592,7 +614,8 @@
         { "item": "stone", "qty": 14 }
       ],
       "finds": [
-        { "item": "iron_ore", "share": 0.25, "chance": 0.6, "qty": [2, 4], "beside": { "tag": "ore", "share": 0.9 } }
+        { "item": "iron_ore", "share": 0.25, "chance": 0.6, "qty": [2, 4], "beside": { "tag": "ore", "share": 0.9 } },
+        { "item": "charcoal", "share": 0.25, "chance": 0.6, "qty": [2, 4], "told": "from a seam of coal" }
       ],
       "clears_to": "spoil"
     }

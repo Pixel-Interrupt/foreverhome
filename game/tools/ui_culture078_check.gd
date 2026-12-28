@@ -186,25 +186,30 @@ func _run() -> void:
 	Trouble.place_entity(w, small).ai[Culture.KEY]["rb"] = {"on": big, "t": w.time, "w": 0, "seen": w.time}
 	m._refresh_hud()
 	await _frames(10)
-	m._open_realm()
+	# 1.3 (realm_tabs): home's border and draw on Your village, the others' on Elsewhere
+	m._open_realm("home")
+	await _frames(10)
+	var t_home := _sheet_text()
+	var hc := _stat_chips(Places.label(w, home))
+	var card: String = await _tapped(Places.label(w, home))
+	m._open_realm("elsewhere")
 	await _frames(10)
 	var t := _sheet_text()
-	check("realm_has_borders_and_draw", t.to_lower().contains("borders and draw"), t.left(300))
+	var bc := _stat_chips(Places.label(w, big))
+	check("realm_has_borders_and_draw", t_home.to_lower().contains("border and draw") and t.to_lower().contains("borders and draw"), t_home.left(300) + " || " + t.left(300))
+	t = t_home + " | " + t
 	for pid in [home, "hermitage", big, small]:
 		check("a_row_for_" + pid, t.contains(Places.label(w, pid)), t.left(600))
 	# 0.82 (the designer: Realm "all that text man. Use more icons and colour"): under each row's bar,
 	# chips in place of the words: the border's reach in tiles beside the range picture, each of the
 	# top reasons as its picture and its points; the words, and what would raise home's draw, are in
 	# the card a tap on the row shows
-	var hc := _stat_chips(Places.label(w, home))
-	var bc := _stat_chips(Places.label(w, big))
 	check("rows_say_the_border_in_tiles", hc.any(func(c): return c[0] == "range" and c[1] == "21") and bc.any(func(c): return c[0] == "range" and c[1] == "15"),
 			"%s %s | %s" % [_said(hc), _said(bc), t.left(800)])
 	check("rows_say_the_reasons", hc.any(func(c): return c[1] == "18" and _same(c[2], m._reason_picture("wealth")))
 			and hc.any(func(c): return c[1] == "15" and _same(c[2], m._reason_picture("kinds of building"))), "%s | %s" % [_said(hc), t.left(800)])
-	var card: String = await _tapped(Places.label(w, home))
 	check("home_says_what_would_raise_it", card.contains("To raise it:") and card.contains("wealth") and card.contains("21 tiles"), card)
-	m._open_realm()   # (the card put away: the sheet as it opens)
+	m._open_realm("elsewhere")   # (the card put away: the sheet as it opens)
 	await _frames(10)
 	check("a_status_rebelling", t.contains("Rebelling against"), t.left(900))
 	var trends := 0
@@ -215,7 +220,7 @@ func _run() -> void:
 			trends += 1
 		for c in nd.get_children():
 			stack.append(c)
-	check("each_row_has_a_trend_arrow", trends >= 4, "%d" % trends)
+	check("each_row_has_a_trend_arrow", trends >= 3, "%d" % trends)   # (1.3: home's row is on its own tab)
 	check("the_realm_fits", _fits() == "", _fits())
 	await _shot("realm_borders")
 	# scroll to the borders' rows for the picture
@@ -305,9 +310,12 @@ func _run() -> void:
 	await _shot("petition_stay")
 	m.sheet.close()
 	await _frames(3)
-	m._open_realm()
+	m._open_realm("home")
 	await _frames(10)
 	t = _sheet_text()
+	m._open_realm("elsewhere")
+	await _frames(10)
+	t += " | " + _sheet_text()
 	check("realm_says_home_is_a_quarter", t.contains("A quarter of"), t.left(900))
 	await _shot("realm_quarter")
 	_end()

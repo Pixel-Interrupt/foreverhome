@@ -513,12 +513,14 @@ func villagers_work_it_below_chores() -> String:
 	var before_labour := float(pl.labour)
 	# The day step: chores first, the project with the spare hours.
 	# (1.1: a plan of the household's own comes first, as it should: Brackenford may lay a pen and
-	# raise it over a few days before the spare hours reach the project, so up to a week)
+	# raise it over a few days before the spare hours reach the project, so up to a week; 1.3, skill_pace:
+	# learning slows sooner, so the pen's gathering runs a day longer: day 8 on this world, so ten days; 1.3.2: and a stone house of their own
+	# before it, so twenty)
 	var pl2 = pl
 	var moved := false
 	var days := 0
 	w.skipping = true
-	while days < 7 and not moved:
+	while days < 20 and not moved:
 		Chronicle.run_days(w, defs, 1)
 		days += 1
 		pl2 = Building.get_plan(w, int(pl.id))
@@ -526,7 +528,7 @@ func villagers_work_it_below_chores() -> String:
 	w.skipping = false
 	w.pc_entity().tier = 1   # (as a skip's end has it: the day step leaves the player out of the bubble)
 	if not moved:
-		return "a week of the day step should have worked the project's plan (%s)" % [pl2]
+		return "twenty days of the day step should have worked the project's plan (%s)" % [pl2]
 	print("   the day step, %d days: the %s %s" % [days, String(p.x), "is built" if pl2 == null else "has %s delivered, %.1f h of labour" % [pl2.delivered, float(pl2.labour) / 3600.0]])
 	# A food project: gathering at the project's score.
 	var w2 := _world()

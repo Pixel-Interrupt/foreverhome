@@ -212,6 +212,8 @@ static func _lie_of(map, g: AStarGrid2D) -> Dictionary:
 		_spec(L, i, true)
 	for i: int in map.path_costs():
 		_spec(L, i, true)
+	for i: int in map.edge_costs():   # 1.3 (pit_slow): a pit's edge costs more than its terrain
+		_spec(L, i, true)
 	g.set_meta("lie", L)
 	return L
 
@@ -246,7 +248,7 @@ static func patched(map, g: AStarGrid2D, tiles: Array) -> void:
 		if p.x < 0 or p.y < 0 or p.x >= int(L.w) or p.y >= int(L.h):
 			continue
 		var i: int = p.y * int(L.w) + p.x
-		_spec(L, i, over.has(i) or pcs.has(i))
+		_spec(L, i, over.has(i) or pcs.has(i) or map.edge_costs().has(i))
 		var bi: int = (p.y / B) * int(L.bw) + p.x / B
 		if bi < int(L.done):
 			L.dirty[bi] = true
@@ -393,7 +395,7 @@ static func _read_block(map, L: Dictionary, bi: int, over: Dictionary, pcs: Dict
 			var t: int = cells[i]
 			var wk: bool = walk[t]
 			var c: float = cost[t]
-			if odd and (over.has(i) or pcs.has(i)):
+			if odd and (over.has(i) or pcs.has(i) or map.edge_costs().has(i)):
 				var p := Vector2i(x0 + lx, y0 + ly)
 				wk = map.walkable(p)
 				c = map.move_cost(p) if wk else 0.0

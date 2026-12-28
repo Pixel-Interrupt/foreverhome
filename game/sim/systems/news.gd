@@ -38,12 +38,16 @@ const Social := preload("res://sim/systems/social.gd")
 const Repute := preload("res://sim/systems/repute.gd")   # 0.59
 
 const MAX_CARRIED := 24         # pieces one person carries; the stalest go first
-const CHAT_TELLS := 2           # pieces each side passes in a chat
+const CHAT_TELLS := 2           # pieces each side draws out in a chat, at Social 0
+const CHAT_TELLS_BEST := 4      # 1.3 (social_information): ...and at the best Social (Social.knack 1), evenly between
 const CALLER_TELLS := 3         # a calling friend
-const STRANGER_TELLS := 2       # "Ask what's new" of someone who doesn't know you well
-const TELL_ALL_AT := 30.0       # ...and of someone who thinks this well of you: all of it
+const STRANGER_TELLS := 1       # "Ask what's new" of someone who doesn't know you well, at Social 0 (1.3: was 2 for everyone)
+const STRANGER_POWER := 2.0     # 1.3: ...rising as the knack squared, so to all of it (MAX_CARRIED) at the best Social: about 2 at Social 5, 5 at 10, 9 at 15
+const TELL_ALL_AT := 30.0       # someone who thinks this well of you tells all of it, at Social 0 (and matters: someone close)
+const TELL_ALL_AT_BEST := 10.0  # 1.3: ...falling evenly to this at the best Social
 const MENTION_WITHIN := 3       # tiles: someone this close may mention something
-const MENTION_REST := Clock.DAY # each person mentions something unasked once a day
+const MENTION_REST := Clock.DAY # each person mentions something unasked once a day, to a player of Social 0
+const MENTION_SOONER := 0.5     # 1.3: ...that day shortened by up to this part at the best Social (twice a day)
 const SEE_WITHIN := 8           # tiles: who saw it happen (a death, a raid)
 const SIGHT_WITHIN := 20        # tiles: who saw wolves or a camp
 const NEAR_HOME := 60           # tiles from home: a threat this close matters
@@ -81,6 +85,7 @@ const KEEP_DAYS := {
 	"master": 120,   # 0.99: word of a master of an apprentice's skill (systems/apprentice.gd)
 	"repute": 120,   # 0.59: what someone is known for (systems/repute.gd): fades sooner by its strength
 	"founded": 20,   # 0.83: someone struck out and founded a village of their own (systems/strikeout.gd)
+	"market": 5,   # 1.3: a village's next market day (systems/mercantile.gd): {d: the day it falls on}
 }
 
 const NONE := {}
@@ -92,7 +97,7 @@ static var off := false   # benchmarks only: a world with no news at all
 
 ## Standing conditions: one piece per place, kept current (a fresher reading replaces the
 ## old one quietly, and is news only the first time).
-const STANDING := ["master", "prices", "store_empty", "far_hard", "far_empty", "far_abandoned", "site", "strained", "year", "ways", "repute", "old_ways", "ore", "seam"]   # (1.2: seam; 0.96: ore; 0.86: old_ways; 0.40: site; 0.50: strained, year; 0.54: ways; 0.59: repute)
+const STANDING := ["master", "prices", "store_empty", "far_hard", "far_empty", "far_abandoned", "site", "strained", "year", "ways", "repute", "old_ways", "ore", "seam", "market"]   # (1.3: market; 1.2: seam; 0.96: ore; 0.86: old_ways; 0.40: site; 0.50: strained, year; 0.54: ways; 0.59: repute)
 
 
 static func key(it: Dictionary) -> String:
@@ -135,6 +140,9 @@ static func knows(e, k: String) -> bool:
 static func learn(world, e, it: Dictionary, by := -1) -> bool:
 	if e == null or not e.alive or e.kind != "person" or e.ai.has("undead") or not fresh(world, it):
 		return false
+	if int(it.get("f", 0)) == 1 and (String(it.k) == "site" or String(it.k) == "ore") and not knows(e, key(it)) \
+			and Lazy.l("res://sim/systems/tales.gd").sees_through(world, world._defs, e, it, by):
+		return false   # 1.3 (social_information): a false tale seen through is not taken in (tales.gd)
 	if e.id == world.pc:   # 0.72: the household remembers the gist of what it hears of other villages (Menu → Realm)
 		Lazy.l("res://sim/systems/known.gd").heard(world, it)
 	var k := key(it)
@@ -305,22 +313,55 @@ static func share(world, a, b) -> void:
 ## A chat (Social.chatted, both tiers): the freshest pieces each way. 0.99 (chat_wears): `w`, what
 ## the chat counts for (a third chat with someone today a quarter): CHAT_TELLS x it, at least one;
 ## the prices of home only on a chat that counts in full.
+## 1.3 (social_information): each side draws out more with its own Social (`chat_tells`).
 static func chatted(world, defs, a, b, w := 1.0) -> void:
 	if world.skipping or off or w <= 0.0:
 		return
-	var n: int = maxi(1, roundi(CHAT_TELLS * w))
-	tell(world, defs, a, b, n)
-	tell(world, defs, b, a, n)
+	var na := chat_tells(defs, a, w)   # what a hears
+	var nb := chat_tells(defs, b, w)   # what b hears
+	var ha := Places.home_id(world, a)
+	var hb := Places.home_id(world, b)
+	if ha != "" and hb != "" and ha != hb and Lazy.l("res://sim/systems/mercantile.gd").partners(world, ha, hb):
+		na = MAX_CARRIED   # 1.3 (trading_partners): partners' people tell each other everything
+		nb = MAX_CARRIED
+	tell(world, defs, a, b, nb)
+	tell(world, defs, b, a, na)
 	Repute.chatted(world, defs, a, b, w)   # 0.59: and what people are known for
 	if w >= 1.0:
 		_prices_of_home(world, defs, a, b)
 		_prices_of_home(world, defs, b, a)
 
 
-## "Ask what's new": a stranger tells a couple of things, someone who thinks well of you
-## all of it. The number told.
+## 1.3 (social_information): the pieces `hearer` draws out of a chat that counts for `w`: CHAT_TELLS
+## at Social 0, rising evenly with Social.knack to CHAT_TELLS_BEST; times `w`, at least one.
+static func chat_tells(defs, hearer, w := 1.0) -> int:
+	var per := float(CHAT_TELLS) + float(CHAT_TELLS_BEST - CHAT_TELLS) * Social.knack(defs, hearer)
+	return maxi(1, roundi(per * w))
+
+
+## 1.3 (social_information; the designer: "Make ask what's new more effective with higher social level
+## and less effective with lower"): what a stranger tells `asker`: STRANGER_TELLS at Social 0, rising as
+## the knack to STRANGER_POWER to all they know (MAX_CARRIED) at the best.
+static func stranger_tells(defs, asker) -> int:
+	var k := Social.knack(defs, asker)
+	return STRANGER_TELLS + roundi(float(MAX_CARRIED - STRANGER_TELLS) * pow(k, STRANGER_POWER))
+
+
+## 1.3: the regard at which someone tells `asker` all of it: TELL_ALL_AT at Social 0, falling evenly
+## to TELL_ALL_AT_BEST at the best.
+static func tell_all_at(defs, asker) -> float:
+	return lerpf(TELL_ALL_AT, TELL_ALL_AT_BEST, Social.knack(defs, asker))
+
+
+## Whether `teller` tells `asker` everything they know when asked (the Talk sheet's count reads it too).
+static func opens_up(world, defs, teller, asker) -> bool:
+	return Social.opinion(world, teller.id, asker.id) >= tell_all_at(defs, asker)
+
+
+## "Ask what's new": a stranger tells a thing or two (more with the asker's Social), someone who
+## thinks well of you all of it (sooner with it). The number told.
 static func ask(world, defs, asker, target) -> int:
-	var most := MAX_CARRIED if Social.opinion(world, target.id, asker.id) >= TELL_ALL_AT else STRANGER_TELLS
+	var most := MAX_CARRIED if opens_up(world, defs, target, asker) else stranger_tells(defs, asker)
 	var n := tell(world, defs, target, asker, most)
 	if _prices_of_home(world, defs, target, asker):
 		n += 1
@@ -409,6 +450,8 @@ static func matters(world, defs, pc, it: Dictionary) -> bool:
 		return true
 	if k == "site" or k == "ore" or k == "seam":   # 0.40: a site the household hasn't seen yet is worth saying aloud (0.96: and ore)
 		return not Lazy.l("res://sim/systems/explore.gd").seen(world, defs, where(world, it))
+	if k == "market":   # 1.3: a market day is told quietly (the News sheet has it)
+		return false
 	var home := Places.home_id(world, pc)
 	if k == "ways":   # 0.54: worth saying aloud to a caster, of somewhere turned against magic
 		return String(it.get("p", "")) != home and "anti_magic" in String(it.get("s", "")).split(",") and not pc.spells.is_empty()
@@ -555,7 +598,7 @@ static func _from_event(world, defs, ev: Dictionary) -> void:
 					learn(world, m, it)
 		"trip_over":   # 0.67: a band's trip, told at its leader's home and by whoever saw it end
 			var tl = world.entities.get(int(who[0])) if not who.is_empty() else null
-			if tl == null or String(d.get("outcome", "")) in ["called_off", "never_out"]:
+			if tl == null or String(d.get("outcome", "")) in ["called_off", "never_out", "arrived"]:
 				return
 			var tit := {"k": "trip", "p": String(d.get("place", "")), "t": t, "a": tl.id, "nm": tl.name, "s": String(d.get("outcome", "")),
 					"n": int(d.get("n", 0)), "o": String(d.get("k", "")), "wn": String(d.get("nm", ""))}
@@ -804,6 +847,10 @@ static func day(world, defs) -> void:
 			for e in people:
 				learn(world, e, wp)
 		var pr := prices_of(world, defs, id)
+		var mk: Dictionary = Lazy.l("res://sim/systems/mercantile.gd").market_news(world, defs, id)   # 1.3: its next market day
+		if not mk.is_empty():
+			for e in people:
+				learn(world, e, mk)
 		var store = Raids.store_in(world, p.area)
 		var empty: bool = store != null and Places.food_at(world, defs, p.area) < people.size() * Raids.per_day_food(defs)
 		for e in people:
@@ -959,6 +1006,7 @@ static func _mention(world, defs) -> void:
 	var pc = world.pc_entity()
 	if pc == null or not pc.alive or pc.pos == null or (pc.action != null and pc.action.type == "sleep"):
 		return
+	var rest := mention_rest(defs, pc)   # 1.3 (social_information): sooner to a player good with people
 	for e in world.living_people():   # 0.46: the living, in id order (World.living_people)
 		if e.id == pc.id or e.kind != "person" or not e.alive or e.pos == null or e.tier != 1 or e.hostile:
 			continue
@@ -966,10 +1014,16 @@ static func _mention(world, defs) -> void:
 			continue
 		if e.action != null and e.action.type == "sleep":
 			continue
-		if world.time - int(e.ai.get("mentioned_at", -MENTION_REST)) < MENTION_REST:
+		if world.time - int(e.ai.get("mentioned_at", -MENTION_REST)) < rest:
 			continue
 		if Social.opinion(world, e.id, pc.id) < 0.0:
 			continue
 		if tell(world, defs, e, pc, 1) > 0:
 			e.ai["mentioned_at"] = world.time
 			return
+
+
+## 1.3 (social_information): how long someone waits before mentioning something unasked again to
+## `hearer`: MENTION_REST, shortened by up to MENTION_SOONER of it with their Social.
+static func mention_rest(defs, hearer) -> int:
+	return roundi(float(MENTION_REST) * (1.0 - MENTION_SOONER * Social.knack(defs, hearer)))

@@ -14,6 +14,8 @@ static func tick(world, defs, seconds: int) -> void:
 	var hours := float(seconds) / Clock.HOUR
 	var changed := []
 	for s in world.burners(defs):   # 0.57 (perf057): the burning kinds, in the structures' order, kept while they stand
+		if s.has("char"):
+			Lazy.l("res://sim/systems/charring.gd").step(world, defs, s, seconds)   # 1.3 (charcoal_unattended): a loaded smelter chars by itself, lit or not
 		if s.get("fuel", 0.0) <= 0.0:
 			continue
 		s.fuel = maxf(0.0, s.fuel - burn_for(world, defs, s, hours))
@@ -77,6 +79,17 @@ static func burn_working(world, defs, s: Dictionary, hours: float) -> bool:
 		world.rewarm(defs, [s])
 		return true
 	return false
+
+
+## 1.3 (forge_fuel_words; the designer: "14 logs lasted four days of smelting"): how long the fuel in a
+## burner that banks lasts at each burn, hours: [banked, at work] ([] for one that never banks). The
+## words say both ("about 21 days banked, or about 2 days of work at it"), as the forge burns either.
+static func lasts(defs, s: Dictionary) -> Array:
+	var b: Dictionary = defs.get_def("structures", s.type).get("burns", {})
+	if not b.has("banked_per_hour"):
+		return []
+	var fuel := float(s.get("fuel", 0.0))
+	return [fuel / maxf(0.0001, float(b.banked_per_hour)), fuel / maxf(0.0001, float(b.fuel_per_hour))]
 
 
 ## Work at a burner that banks keeps it at full burn for `seconds` more from now.
@@ -161,7 +174,7 @@ static func next_fuel(defs, e, f = null) -> String:
 	for id in defs.ids("items"):
 		if only != "" and id != only:
 			continue
-		if float(defs.get_def("items", id).get("properties", {}).get("fuel", 0.0)) > 0.0 and Inventory.count(e.inventory, id) > 0:
+		if _places().fuel_per(defs, String(id), only) > 0.0 and Inventory.count(e.inventory, id) > 0:   # (1.3: charcoal for a lantern only)
 			return String(id)
 	return ""
 
@@ -177,8 +190,9 @@ static func store_for(world, defs, e, f, item := ""):
 	if home.size == Vector2i.ZERO or e.pos == null:
 		return null
 	var best = null
+	var only := _only(defs, f)
 	for s in Lazy.l("res://sim/systems/places.gd").stores(world, defs, home):
-		if not touches(defs, s, e.pos) or not home.has_point(Vector2i(int(s.pos[0]), int(s.pos[1]))) or not _holds_fuel(defs, s, item):
+		if not touches(defs, s, e.pos) or not home.has_point(Vector2i(int(s.pos[0]), int(s.pos[1]))) or not _holds_fuel(defs, s, item, only):
 			continue
 		if f != null and s == f:
 			return s
@@ -195,16 +209,65 @@ static func store_at_hand(world, defs, e, f, item := ""):
 	if s != null:
 		return s
 	for o in Lazy.l("res://sim/systems/work.gd").at_hand(world, defs, e):
-		if o != f and _holds_fuel(defs, o, item):
+		if o != f and _holds_fuel(defs, o, item, _only(defs, f)):
 			return o
 	return null
 
 
-static func _holds_fuel(defs, s: Dictionary, item: String) -> bool:
+## 1.3 (fuel_store): the `feed_fire` command that feeds a fire with `qty` from its own building's
+## store (a forge's, a smelter's), the plainest fuel there first (firewood before charcoal: the charcoal
+## is kept for smelting), or {} when its store holds none. A smith with nothing in the pack lights the
+## forge this way, as the player's Add firewood does from the same store.
+static func own_feed(defs, f, qty: int) -> Dictionary:
+	if f == null or not f.has("storage"):
+		return {}
+	var only := String(defs.get_def("structures", f.type).get("burns", {}).get("fuel", ""))
+	var best := ""
+	var best_per := INF
+	for st in f.storage:
+		var per: float = _places().fuel_per(defs, String(st.item), only)
+		if f.has("char") and _for_charring(defs, f, String(st.item)):
+			continue   # 1.3.2 (smelter_sheet)
+		if per > 0.0 and int(st.qty) > 0 and (per < best_per or (per == best_per and String(st.item) < best)):
+			best = String(st.item)
+			best_per = per
+	if best == "":
+		return {}
+	return {"type": "feed_fire", "qty": qty, "fire": int(f.id), "from": int(f.id), "item": best}
+
+
+static func _holds_fuel(defs, s: Dictionary, item: String, only := "") -> bool:
 	for st in s.storage:
-		if (item == "" or String(st.item) == item) and float(defs.get_def("items", String(st.item)).get("properties", {}).get("fuel", 0.0)) > 0.0 and int(st.qty) > 0:
+		if (item == "" or String(st.item) == item) and _places().fuel_per(defs, String(st.item), only) > 0.0 and int(st.qty) > 0:
+			if s.has("char") and _for_charring(defs, s, String(st.item)):
+				continue
 			return true
 	return false
+
+
+## 1.3.2 (smelter_sheet; the designer put wood in a smelter to char and fed it to the fire): while a
+## smelter's charring is on, the wood in it is kept for that: no fire is fed from it, by anyone.
+static func _for_charring(defs, s: Dictionary, item: String) -> bool:
+	return s.has("char") and Lazy.l("res://sim/systems/charring.gd").holds_wood(defs, s, item)
+
+
+## 1.3 (charcoal_unattended): why `item` won't go on a fire whose one fuel is `only` ("" any).
+static func refusal_words(defs, item: String, only: String) -> String:
+	var d: Dictionary = defs.get_def("items", item)
+	if only != "":
+		return "It burns %s and nothing else." % String(defs.get_def("items", only).get("label", only)).to_lower()
+	if float(d.get("properties", {}).get("lamp_fuel", 0.0)) > 0.0:
+		return "%s doesn't go on a fire: it's for smelting and lanterns." % String(d.get("label", item))
+	return "That doesn't burn."
+
+
+## 1.3: the one fuel burner `f` takes ("" any, or no burner given).
+static func _only(defs, f) -> String:
+	return "" if f == null else String(defs.get_def("structures", f.type).get("burns", {}).get("fuel", ""))
+
+
+static func _places():
+	return Lazy.l("res://sim/systems/places.gd")
 
 
 ## 0.79 (cheaper warmth; the designer: "fires last longer"): `from`, a store (a structure with
@@ -221,14 +284,16 @@ static func feed(world, defs, e, qty: int, into = null, from = null, item := "")
 	if bool(burns.get("magic", false)):   # 0.77: a glow-lantern is charged by a cast, never fed
 		return "It burns on magic, not fuel: cast Hearthglow or Glimmer into it."
 	var only := String(burns.get("fuel", ""))   # 0.77: a standing lantern takes charcoal only
+	if item != "" and _places().fuel_per(defs, item, only) <= 0.0:
+		return refusal_words(defs, item, only)
 	var fed := 0
 	var hours := 0.0
 	for id in defs.ids("items"):
-		var per: float = defs.get_def("items", id).get("properties", {}).get("fuel", 0.0)
-		if per <= 0.0 or fed >= qty or (only != "" and id != only) or (item != "" and id != item):
+		var per: float = _places().fuel_per(defs, String(id), only)   # (1.3: charcoal on a lantern only)
+		if per <= 0.0 or fed >= qty or (item != "" and id != item):
 			continue
 		var got: int = Inventory.take(e.inventory, id, qty - fed).qty
-		if from != null and fed + got < qty:
+		if from != null and fed + got < qty and not _for_charring(defs, from, String(id)):   # (1.3.2: not the wood put in to be charred)
 			got += int(Inventory.take(from.storage, id, qty - fed - got).qty)   # (0.79: the rest from the woodpile beside)
 		world.ledger_change(id, -got)
 		fed += got

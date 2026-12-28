@@ -100,6 +100,21 @@ static func worn(defs, e) -> String:
 	return best
 
 
+## 1.3 (belt_swap): the grade of the pouch worn: the chosen one's, else the best carried of the one
+## worn (0 none). The slot and the pack read it, so a good one worn shows as itself.
+static func worn_q(defs, e) -> int:
+	var it := worn(defs, e)
+	if it == "":
+		return 0
+	var pick: Array = Lazy.l("res://sim/systems/needs.gd").chosen(e, SLOT)
+	if not pick.is_empty() and String(pick[0]) == it:
+		return int(pick[1])
+	var best := 0
+	for s in e.inventory:
+		if String(s.item) == it and int(s.qty) > 0:
+			best = maxi(best, int(s.get("q", 0)))
+	return best
+
 ## The coin the worn pouch holds at most (0 with none).
 static func room(defs, e) -> int:
 	var p := worn(defs, e)

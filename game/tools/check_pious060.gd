@@ -18,6 +18,7 @@ const Sim := preload("res://sim/sim.gd")
 const Chronicle := preload("res://sim/systems/chronicle.gd")
 const Bent := preload("res://sim/systems/bent.gd")
 const Worship := preload("res://sim/systems/worship.gd")
+const EventText := preload("res://view/event_text.gd")
 const Social := preload("res://sim/systems/social.gd")
 const Places := preload("res://sim/systems/places.gd")
 const Priorities := preload("res://sim/systems/priorities.gd")
@@ -52,7 +53,7 @@ func _initialize() -> void:
 			"the_player_prays_and_joins", "a_village_of_faith_raises_a_shrine", "the_aim_to_keep_the_faith",
 			"it_holds_them_at_home", "word_of_it_gets_about", "no_draws_and_nothing_at_night",
 			"the_woods_live_on_less", "stone_and_iron_make_finer_gear",
-			"it_saves_and_loads", "old_worlds_load"]
+			"it_saves_and_loads", "old_worlds_load", "the_player_hears_the_call"]
 	if args.has("only"):
 		names = [String(args.only)]
 	for name in names:
@@ -609,3 +610,45 @@ func old_worlds_load() -> String:
 		n += 1
 	print("  %d old worlds load and turn" % n)
 	return ""
+
+
+## 1.3 (prayer_call; playtest: "I've never heard any kind of call to prayer"): the call goes out to the
+## player of that village, once a day of prayer, awake; never asleep, and never to another village's.
+func the_player_hears_the_call() -> String:
+	var w := _world()
+	var pc = w.pc_entity()
+	var home := Places.home_id(w, pc)
+	if _shrine(w, home).is_empty():
+		return "(no room for a temple at home)"
+	var folk := [_who(w, "Hale"), _who(w, "Tamsin")]
+	_pious(w, folk)
+	_set_bent(w, home, {"pious": 0.4})
+	for e in folk:
+		e.ai["view"] = Bent._thousandths({"pious": 0.6, "hearth": 0.4})
+	pc.pos = Places.area(w, home).get_center() + Vector2i(0, 2)
+	_to_prayer_day(w, home)
+	var n0 := _events(w, "prayer_called").size()
+	for i in 12:
+		Sim.run(w, defs, 600)
+	var heard := _events(w, "prayer_called")
+	if heard.size() != n0 + 1:
+		return "the call is heard once on the day: %d" % (heard.size() - n0)
+	var ev: Dictionary = heard[-1]
+	if not ev.who.has(pc.id) or String(ev.data.get("place", "")) != home or int(ev.data.get("until", 0)) <= int(ev.t):
+		return "the call names the player, home, and when it ends: %s" % [ev]
+	var said: String = EventText.told(ev, w, defs)
+	if said == "" or not said.contains("call to prayer"):
+		return "the call has its sentence: %s" % said
+	var where: String = Worship.where_words(w, defs, home)
+	if not where.begins_with("at "):
+		return "where they gather: %s" % where
+	# Asleep on the next day of prayer: no call heard.
+	_to_prayer_day(w, home)
+	var n1 := _events(w, "prayer_called").size()
+	Commands.apply(w, defs, {"type": "sleep"})
+	for i in 12:
+		Sim.run(w, defs, 600)
+	if pc.action != null and String(pc.action.type) == "sleep" and _events(w, "prayer_called").size() != n1:
+		return "asleep, the call isn't heard"
+	print("  heard: %s (%s)" % [said, where])
+	return _problems(w)

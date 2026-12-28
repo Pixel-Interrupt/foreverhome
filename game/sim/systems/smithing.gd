@@ -420,13 +420,14 @@ static func _forge_day(world, defs, e, home: Rect2i, store, pid: String, hours: 
 	var forge = forge_at(world, defs, home) if at_forge else null
 	if at_forge and (forge == null or (not Fire.lit(forge) and not light(world, defs, e, forge, store))):
 		return used  # nothing to burn today
+	var over_q: int = Quality.over_grade(defs, d, e.inventory)   # 1.3.2: a thing made over comes out no plainer
 	var saved := Quality.spend_inputs(world, defs, e, d, e.inventory)  # 0.30: as Work._complete
 	var made := {}
 	var grades := {}
 	var mix := {}
 	for o in d.outputs:
 		var n := Work._yield(world, defs, e, d, int(o.qty))
-		var q := Quality.add_made(world, defs, e, d, e.inventory, o.item, n, mix)
+		var q := Quality.add_made(world, defs, e, d, e.inventory, o.item, n, mix, over_q)
 		if q > 0:
 			grades[o.item] = q
 		world.ledger_change(o.item, n)

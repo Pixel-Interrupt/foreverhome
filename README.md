@@ -39,11 +39,11 @@ A copy built by someone else won't, and Android will refuse it rather than repla
 
 ### Check it yourself
 
-This release's APK has the SHA-256 `6aeafe48667d980e6a50659a2efae0252c6ab3ec209923789acbb5de3edd02f2`. Every release is signed by the
+This release's APK has the SHA-256 `a557586b395dcfdf1b2d13fe1cd1e69f222ee4584bf1fd92e978cb9e208e86f1`. Every release is signed by the
 certificate with this SHA-256 fingerprint, which never changes:
 `c8bd396ac7912882da572399c90354e955296a137f8c94d080efade3f8d1b4ea`.
 
-1. **[VirusTotal](https://www.virustotal.com/)**: [this release's report](https://www.virustotal.com/gui/file/6aeafe48667d980e6a50659a2efae0252c6ab3ec209923789acbb5de3edd02f2).
+1. **[VirusTotal](https://www.virustotal.com/)**: [this release's report](https://www.virustotal.com/gui/file/a557586b395dcfdf1b2d13fe1cd1e69f222ee4584bf1fd92e978cb9e208e86f1).
 2. **Permissions and signer**: `aapt dump permissions` on the APK prints only the package name,
    because nothing is requested (on the phone: Settings → Apps → Foreverhome → Permissions).
    Then [`apksigner verify --print-certs`](https://developer.android.com/tools/apksigner) on the
@@ -85,7 +85,7 @@ the SIL Open Font License. All of them allow commercial use.
 
 You need:
 
-- Godot 4.7.2 (standard build), with its Android export templates
+- Godot 4.8 (standard build), with its Android export templates
 - the Android SDK and JDK 17
 - Python 3, for the tests and the scripts (CI uses 3.14)
 
@@ -122,7 +122,7 @@ python3 -m venv venv
 ./venv/bin/python run_tests.py --all    # everything, including the long simulations
 ```
 
-Most tests drive Godot headless, so put Godot 4.7.2 on your `PATH` as `godot`, or set
+Most tests drive Godot headless, so put Godot 4.8 on your `PATH` as `godot`, or set
 `GODOT` to its path. Without it, those tests are skipped. Run `godot --headless --path game
 --import` once first, so the assets are imported.
 

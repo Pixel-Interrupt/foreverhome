@@ -600,7 +600,7 @@ func _raze(w: World) -> String:
 	while not w.map.walkable(pc.pos) or w.structure_at(pc.pos) != null:
 		pc.pos += Vector2i(1, 0)
 	_give(w, pc, "torch", 1)
-	var why := Commands.apply(w, defs, {"type": "raze"})
+	var why := Burning.raze(w, defs, pc, "brackenford")   # (1.3, band_raze: the one-tap command went; the band's order sets each alight, so the whole village at once is the band hook's)
 	if why != "":
 		return "raze: %s" % why
 	for s in w.fires:

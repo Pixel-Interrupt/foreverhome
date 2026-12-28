@@ -122,6 +122,7 @@ static func _life_day(world, defs) -> void:
 	if profiling: lt = _lap("day life body.day", lt)
 	Lazy.l("res://sim/systems/companion.gd").day(world, defs)   # a companion not fed today thinks less of you
 	if profiling: lt = _lap("day life companion.day", lt)
+	Lazy.l("res://sim/systems/cartography.gd").day(world, defs)   # 1.3: each village with a watchtower marks its cartographer (Maps.day lets them roam) and shares its posted maps
 	Lazy.l("res://sim/systems/purpose.gd").day(world, defs)   # life goals taken up and reached
 	if profiling: lt = _lap("day life purpose.day", lt)
 	Lazy.l("res://sim/systems/gods.gd").day(world, defs)   # 0.81: faith, offerings, answered prayers
@@ -136,6 +137,7 @@ static func _life_day(world, defs) -> void:
 	Lazy.l("res://sim/systems/stances.gd").day(world, defs)   # 0.41: villagers fight as suits them (or as they agreed)
 	Lazy.l("res://sim/systems/casting.gd").day(world, defs)   # 0.58: casters read a staff-maker's writing, imbue their staff or idol
 	Lazy.l("res://sim/systems/calligraphy.gd").day(world, defs)   # 0.68: a household reads a plan of something none of them knows
+	Lazy.l("res://sim/systems/dyes.gd").day(world, defs)   # 1.3: a household hangs a wall hanging from its stores on a bare wall
 	if profiling: lt = _lap("day life stances.day", lt)
 	Lazy.l("res://sim/systems/magic.gd").day(world, defs)   # 0.42: a quickening of a home field by casters away from the player
 	if profiling: lt = _lap("day life magic.day", lt)
@@ -556,6 +558,7 @@ static func _phase(world, defs, st: Step) -> void:
 				Lazy.l("res://sim/systems/arena.gd").minute(world, defs)   # 0.67.1: an Arena match is fought out (nobody left standing about)
 			if world.time % ALMANAC_EVERY == 0:
 				Lazy.l("res://sim/systems/almanac.gd").look(world, defs)  # 0.28: what the player has come across goes in the almanac
+				Lazy.l("res://sim/systems/purpose.gd").reached_now(world, defs)  # 1.3 (personal_news_first): the player's aim done as it is reached
 				if profiling: st.pt = _lap("almanac", st.pt)
 			if not st.hour:
 				st.phase = LAST_PHASE

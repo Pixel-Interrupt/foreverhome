@@ -164,7 +164,7 @@ func _run() -> void:
 	m._refresh_hud()
 	await _frames(5)
 	# Talk on one of them.
-	m._open_talk(one)
+	m._open_talk(one, "about")   # (1.3, talk_sheet_redo: orders to those sent are on the About tab)
 	await _frames(10)
 	var t := _text_of(m.sheet)
 	var from_nm: String = Places.label(w, String(Trip.state(g).get("p", "")))

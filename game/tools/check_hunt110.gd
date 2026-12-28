@@ -132,7 +132,7 @@ func _banks(w: World, n: int, apart: int, least := 0.5) -> Array:
 	for y in range(2, w.map.height - 2):
 		for x in range(2, w.map.width - 2):
 			var p := Vector2i(x, y)
-			if Snares.ground(w, p, FISH) < least or w.structure_at(p) != null or not _far_from_places(w, p, 20):
+			if not w.map.walkable(p) or Snares.ground(w, p, FISH) < least or w.structure_at(p) != null or not _far_from_places(w, p, 20):   # (1.3: a bank, stood on: the water itself works too now)
 				continue
 			var near := false
 			for q in out:
@@ -404,9 +404,10 @@ func a_fish_trap_is_set_on_the_bank() -> String:
 	pc.pos = bank
 	var led := int(w.ledger.get(FISH, 0))
 	Work._complete(w, defs, pc, "set_fish_trap", null)
-	var s = Snares.at(w, bank)
+	var all: Array = Snares.all(w, FISH)   # 1.3 (fish_trap_water): into the water beside them, not where they stand
+	var s = all[0] if all.size() == 1 and Snares._open(w, Snares.pos_of(all[0])) and maxi(absi(Snares.pos_of(all[0]).x - bank.x), absi(Snares.pos_of(all[0]).y - bank.y)) == 1 else null
 	if s == null or String(s.type) != FISH or Inventory.count(pc.inventory, FISH) != 0 or int(w.ledger.get(FISH, 0)) != led - 1:
-		return "set: a fish trap where they stand, out of the pack and the ledger"
+		return "set: a fish trap in the water beside them, out of the pack and the ledger"
 	if Snares.state(s) != "set" or int(s.get("by", -1)) != pc.id:
 		return "set, and theirs"
 	if not Snares.all(w).is_empty():
@@ -559,8 +560,8 @@ func villagers_keep_fish_traps_by_the_water() -> String:
 		return "about home, outside the village: %s" % p
 	w.time += Clock.DAY
 	Snares._lines(w, defs)
-	if Snares.all(w, FISH).filter(func(s): return String(s.get("owner", "")) == hid).size() > Snares.TRAPS_EACH:
-		return "a fisher keeps %d" % Snares.TRAPS_EACH
+	if Snares.all(w, FISH).filter(func(s): return String(s.get("owner", "")) == hid).size() > int(Snares.MOST_EACH[FISH]):   # (1.3: as many as pay, to a ceiling)
+		return "a fisher keeps at most %d" % int(Snares.MOST_EACH[FISH])
 	# out of season, taken up into the store
 	w.time += 2 * int(defs.config.calendar.season_days) * Clock.DAY
 	Snares._lines(w, defs)

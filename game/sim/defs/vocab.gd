@@ -127,13 +127,14 @@ const BOON_KINDS := ["learn", "yield", "pace", "need", "sight"]
 ## 0.54 (systems/bent.gd): what a village's themes do, summed over its themes by strength
 ## (config themes.list[].effects; data/config/themes.json says what each does). Checked by
 ## Bent.check_data (from check_themes054).
+const FIELDS_LIE := ["rows", "outside", "plots"]   # 1.5 (plant_style): how a way of life lays out its fields (systems/layout.gd)
 const THEME_EFFECTS := ["store", "fields", "arms", "watch", "trade", "spells", "hostile", "strain_guard",
 		"ward", "care", "welcome", "hunt", "keep", "clear", "plant",
 		"worship",   # 0.60 (systems/worship.gd): the village's day of prayer: how many come, a god's shrine raised (0.87: was a chapel).
 		"frugal", "craft_levels", "craft_pace",
 		"host"]   # 0.88 (systems/hospitality.gd head_day): how open its head keeps the village's beds, store and well to travellers   # 0.60 (systems/bent.gd): its people's food and warmth run down this share slower (themes.frugal_needs); its crafts (a theme's `crafts`) made as this many levels better, this share faster. 0.54.1: plant (systems/saplings.gd: berry bushes and woods planted about home x 1 + it, none at -1)
 ## 0.54.2: the deeds that earn the player their nature (systems/nature.gd; config nature.deeds).
-const NATURE_DEEDS := ["fight_stood", "fight_started", "hunted_danger", "raid_foiled", "stood_firm", "rallied",
+const NATURE_DEEDS := ["fight_stood", "fight_started", "hunted_danger", "raid_foiled", "robbed", "stood_firm", "rallied",
 		"fled", "morale_broke", "gave_ground", "paid_tribute", "handed_over",
 		"treated", "dosed", "mended_theirs", "gave_food", "gift", "hosted", "fostered", "took_in", "pledge_kept", "kept_word", "lent_a_hand", "plea_given",
 		"explored", "discovered", "searched_ruin", "learned_plan", "learned_spell", "learned_lore", "learned_skill", "lesson", "experimented",

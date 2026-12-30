@@ -55,6 +55,7 @@ const Work := preload("res://sim/systems/work.gd")
 const Building := preload("res://sim/systems/building.gd")
 const Places := preload("res://sim/systems/places.gd")
 
+const ORCHARD := "res://sim/systems/orchard.gd"   # 1.5: what is only a fruit tree's
 const OAK := "res://sim/systems/oaksong.gd"   # 0.95: Oaksinging's stump song
 const REACH := 16             # tiles round a home's area that are "about home"
 const TAKE_REACH := 40        # ...and how far a household goes for a sapling or cuttings (away: any such ground this near will do)
@@ -79,7 +80,7 @@ const NO_LIST := []
 static var _cfg_for = null
 static var _cfg := {}
 
-## {types: [structure ids with grows], kinds: {"berries"|"woods": {type, item, take, food, fuel}},
+## {types: [structure ids with grows], kinds: {"berries"|"woods"|a fruit's ("apples"): {type, item, take, takes, food, fuel}},
 ## of: {type: kind}, tend: the tending process id or ""}. `food`: nutrition a tile of what it
 ## grows into bears a year (its `bears` gathering: qty x nutrition x its season's days over its
 ## regrowth); `fuel`: fuel items a tile gives back a year (the gathering of that ground that
@@ -99,15 +100,22 @@ static func cfg(defs) -> Dictionary:
 		out.types.append(id)
 		var tags: Array = defs.get_def("terrain", String(d.grows.into)).get("tags", NO_LIST)
 		var kind := "berries" if "berries" in tags else ("woods" if "forest" in tags else "")
+		if "fruit" in tags:   # 1.5 (systems/orchard.gd): by the fruit, its ground's own tag
+			for t in tags:
+				if String(t) != "fruit":
+					kind = String(t)
 		var item := String(d.build.inputs[0].item) if not d.build.inputs.is_empty() else ""
-		var take := ""
+		var takes := []
 		for pid in defs.ids("processes"):
 			var pd: Dictionary = defs.get_def("processes", pid)
 			if String(pd.get("kind", "")) == "take" and pd.outputs.any(func(o): return String(o.item) == item):
-				take = pid
-				break
+				if pd.requires.has("wild_share"):   # 1.5: a wild fruit tree, when there is none grown
+					takes.append(String(pid))
+				else:
+					takes.push_front(String(pid))
+		var take := String(takes[0]) if not takes.is_empty() else ""
 		if kind != "" and item != "" and take != "" and not out.kinds.has(kind):
-			out.kinds[kind] = {"type": id, "item": item, "take": take, "food": _yearly(defs, d, tags, "nutrition"), "fuel": _yearly(defs, d, tags, "fuel")}
+			out.kinds[kind] = {"type": id, "item": item, "take": take, "takes": takes, "food": _yearly(defs, d, tags, "nutrition"), "fuel": _yearly(defs, d, tags, "fuel")}
 			out.of[id] = kind
 	_cfg = out
 	_cfg_for = defs
@@ -140,7 +148,7 @@ static func _yearly(defs, d: Dictionary, tags: Array, prop: String) -> float:
 				if float(defs.get_def("items", String(o.item)).get("properties", NO).get("fuel", 0.0)) > 0.0:
 					per += float(o.qty)
 		var days := float(req.get("season", cal.seasons).size() * int(cal.season_days))
-		return per * days / float(pd.depletes_source.regrows_after_days)
+		return per * maxf(1.0, days / float(pd.depletes_source.regrows_after_days))   # (1.5: a crop once a year is a whole one)
 	return 0.0
 
 
@@ -154,12 +162,16 @@ static func is_planting(defs, type: String) -> bool:
 ## -1.5), from the strengths as its people's sayings push them (Bent.pushed: woodsmen missing
 ## the trees plant more), never below 0: a village of stone and iron at strength 2/3 or more
 ## plants nothing. The same for both kinds ("berries" or "woods").
-static func bent_mult(world, defs, place_id: String, _kind: String) -> float:
+## 1.5: and the effect a planting's `want.ways` names (fruit: `fields`, so farming villages have orchards).
+static func bent_mult(world, defs, place_id: String, kind: String) -> float:
+	var c := cfg(defs)
+	var ways := String(defs.get_def("structures", String(c.kinds[kind].type)).grows.get("want", NO).get("ways", "")) if c.kinds.has(kind) else ""
 	var Bent = Lazy.l("res://sim/systems/bent.gd")
 	var st: Dictionary = Bent.pushed(world, defs, place_id)
 	var v := 0.0
 	for th in st:
-		v += float(st[th]) * float(Bent._tdefs.get(th, NO).get("effects", NO).get("plant", 0.0))
+		var fx: Dictionary = Bent._tdefs.get(th, NO).get("effects", NO)
+		v += float(st[th]) * (float(fx.get("plant", 0.0)) + (maxf(0.0, float(fx.get(ways, 0.0))) if ways != "" else 0.0))
 	return maxf(0.0, 1.0 + v)
 
 
@@ -289,6 +301,7 @@ static func day(world, defs) -> void:
 		world.record("planting_grew", who, {"type": String(s.type), "into": String(g.into), "x": at.x, "y": at.y, "by": by})
 	if not gone.is_empty():
 		world.index_structures(defs)
+	Lazy.l(ORCHARD).day(world, defs)   # 1.5: a late frost on the fruit trees' blossom
 
 
 ## 0.57 (a hook for wildlife that eats young plantings: herd057's rabbits and deer): `s` is lost
@@ -763,11 +776,22 @@ static func _want(world, defs, place_id: String) -> Dictionary:
 		var short: int = target(world, defs, place_id, "berries") - int(counts.berries) - int(counts.young_berries)
 		if short > 0 and int(counts.berry_source) > 0:
 			return _with(c.kinds.berries, "berries", short)
+	# 1.5 (systems/orchard.gd): fruit against the woods, whichever it is shorter of for what it wants (the
+	# hearth's wood first when they are even), so a village short of sixty trees still sets out an orchard
+	var fruit := NO
+	var fruit_short := 0.0
+	var outer := area.grow(TAKE_REACH).intersection(Rect2i(0, 0, world.map.width, world.map.height))
+	for kind in Lazy.l(ORCHARD).cfg(defs).kinds:
+		var wants: int = target(world, defs, place_id, String(kind))
+		var short: int = wants - int(counts[kind]) - int(counts["young_" + String(kind)])
+		if short > 0 and float(short) / wants > fruit_short and Lazy.l(ORCHARD).source_in(world, defs, String(kind), outer):
+			fruit = _with(c.kinds[kind], String(kind), short)
+			fruit_short = float(short) / wants
 	if c.kinds.has("woods"):   # 0.54.1: its hearths' firewood and the woods' other gifts, not a fixed 60, nor only what it felled
 		var short: int = target(world, defs, place_id, "woods") - int(counts.standing) - int(counts.young_woods)
-		if short > 0 and int(counts.wood_source) > 0:
+		if short > 0 and int(counts.wood_source) > 0 and float(short) / maxi(1, target(world, defs, place_id, "woods")) >= fruit_short:
 			return _with(c.kinds.woods, "woods", short)
-	return NO
+	return fruit
 
 
 static func _with(k: Dictionary, kind: String, short: int) -> Dictionary:
@@ -830,6 +854,9 @@ static func count_about(world, defs, place_id: String) -> Dictionary:
 				if inner.has_point(p) and m.terrain_at(p) == "grass":
 					out.grubbed += 1
 	var c := cfg(defs)
+	for kind in Lazy.l(ORCHARD).cfg(defs).kinds:   # 1.5
+		out[kind] = Lazy.l(ORCHARD).within(world, defs, String(kind), inner).size()
+		out["young_" + String(kind)] = 0
 	for s in world.structures:
 		var k := String(c.of.get(String(s.type), ""))
 		if k != "" and inner.has_point(Vector2i(int(s.pos[0]), int(s.pos[1]))):
@@ -865,12 +892,14 @@ static func _site(world, defs, place_id: String, kind: String, type: String) -> 
 	if area.size == Vector2i.ZERO or Building.season_refusal(world, defs, type) != "":
 		return Vector2i(-1, -1)
 	var mp = world.map
-	var box := area.grow(REACH).intersection(Rect2i(1, 1, mp.width - 2, mp.height - 2))
+	var fruit: bool = Lazy.l(ORCHARD).is_fruit(defs, kind)   # 1.5: set out in rows, a tile between (Orchard.APART)
+	var ring: int = Lazy.l(ORCHARD).APART if fruit else 1
+	var box := area.grow(REACH).intersection(Rect2i(ring, ring, mp.width - 2 * ring, mp.height - 2 * ring))
 	var village: Rect2i = Lazy.l("res://sim/systems/graves.gd").village(world, defs, place_id).grow(1)
 	var grounds := {}
 	for t in defs.get_def("structures", type).build.get("on", NO_LIST):
 		grounds[mp.terrain_ids.find(String(t))] = true
-	var tag := "berries" if kind == "berries" else "forest"
+	var tag := "berries" if kind == "berries" else ("fruit" if fruit else "forest")
 	var tagged := PackedByteArray()
 	for tid in mp.terrain_ids:
 		tagged.append(1 if tag in defs.get_def("terrain", tid).get("tags", NO_LIST) else 0)
@@ -882,13 +911,14 @@ static func _site(world, defs, place_id: String, kind: String, type: String) -> 
 	# sums three across (`kin3`, `hard3`), so a tile's eight neighbours are three rows' sums less
 	# its own. The candidates are sorted as whole numbers, the score first, highest first, then
 	# the tile's index, lowest first: the order the pairs had.
-	var bx := box.grow(1)
+	var bx := box.grow(ring)
 	var bw: int = bx.size.x
 	var n: int = maxi(0, bw * bx.size.y)
 	var w: int = mp.width
 	var taken := PackedByteArray()
 	var kin1 := PackedInt32Array()
 	var hard1 := PackedInt32Array()
+	var c_of: Dictionary = cfg(defs).of
 	taken.resize(n)
 	kin1.resize(n)
 	hard1.resize(n)
@@ -902,7 +932,7 @@ static func _site(world, defs, place_id: String, kind: String, type: String) -> 
 		var i: int = (q.y - bx.position.y) * bw + q.x - bx.position.x
 		var st = world._structure_at[q]
 		taken[i] = 1
-		if String(st.type) == type:
+		if String(st.type) == type or (fruit and Lazy.l(ORCHARD).is_fruit(defs, String(c_of.get(String(st.type), "")))):
 			kin1[i] += 1   # (bushes in a clump, trees in a stand)
 		elif not is_planting(defs, String(st.type)):
 			hard1[i] = 1
@@ -927,6 +957,10 @@ static func _site(world, defs, place_id: String, kind: String, type: String) -> 
 			var kin: int = kin3[i - bw] + kin3[i] + kin3[i + bw] - kin1[i]
 			if kind == "woods" and kin == 0:
 				continue
+			if fruit:   # 1.5: none hard by, and as many as may be a row's step away
+				if kin + kin1[i] > 0:
+					continue
+				kin = kin1[i - 2] + kin1[i + 2] + kin1[i - 2 * bw] + kin1[i + 2 * bw] + kin1[i - 2 * bw - 2] + kin1[i - 2 * bw + 2] + kin1[i + 2 * bw - 2] + kin1[i + 2 * bw + 2]
 			var gap: int = maxi(maxi(area.position.x - x, x - (area.end.x - 1)), maxi(area.position.y - y, y - (area.end.y - 1)))
 			cands.append(((SITE_RANK - (kin * 10 - gap)) << 32) | (y * w + x))
 	cands.sort()
@@ -936,6 +970,20 @@ static func _site(world, defs, place_id: String, kind: String, type: String) -> 
 		if Building.placement_problem(world, defs, type, p) == "":
 			return p
 	return Vector2i(-1, -1)
+
+
+## 1.5 (Orchard.populate): whether a row's next tree could stand at `p`: open ground it takes, outside the
+## village's footprint, nothing built and no tree hard by.
+static func orchard_ground(world, defs, place_id: String, type: String, p: Vector2i) -> bool:
+	if not world.map.in_bounds(p) or Building.placement_problem(world, defs, type, p) != "" \
+			or Lazy.l("res://sim/systems/graves.gd").village(world, defs, place_id).grow(1).has_point(p):
+		return false
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var q := p + Vector2i(dx, dy)
+			if world.structure_at(q) != null or (world.map.in_bounds(q) and world.map.has_tag(q, "fruit")):
+				return false
+	return true
 
 
 ## The first planting plan laid out for a home (its area or outskirts), or null.
@@ -1076,16 +1124,14 @@ static func act(world, defs, e, goal: Dictionary) -> void:
 		elif not AI._walk(world, defs, e, p):
 			AI._idle(world, defs, e)
 		return
-	var pid := take_for(defs, item)
-	if pid == "":
-		AI._idle(world, defs, e)
-		return
-	if Work.check(world, defs, e, pid).why == "":
-		AI._do(world, defs, e, {"type": "work", "process": pid, "repeat": false})
-		return
-	var spot := source_near(world, defs, e.pos, pid)
-	if spot.x < 0 or not AI._walk(world, defs, e, spot):
-		AI._idle(world, defs, e)
+	for pid: String in takes_for(defs, item):   # (1.5: a grown fruit tree's grafts, else a wild one's)
+		if Work.check(world, defs, e, pid).why == "":
+			AI._do(world, defs, e, {"type": "work", "process": pid, "repeat": false})
+			return
+		var spot := source_near(world, defs, e.pos, pid)
+		if spot.x >= 0 and AI._walk(world, defs, e, spot):
+			return
+	AI._idle(world, defs, e)
 
 
 ## 0.94 (the designer: saplings and berry cuttings "should really only be spring"): whether the take
@@ -1112,6 +1158,14 @@ static func take_for(defs, item: String) -> String:
 	return ""
 
 
+## 1.5: every "take" that gives `item`, the likeliest first (a grown fruit tree before a wild one).
+static func takes_for(defs, item: String) -> Array:
+	for k in cfg(defs).kinds.values():
+		if String(k.item) == item:
+			return k.takes
+	return NO_LIST
+
+
 ## A tile to stand on beside ground `pid` (a take) can be done on now, nearest first (the AI's
 ## gathering spot lists, checked against the ground as it is now), or (-1, -1).
 static func source_near(world, defs, from: Vector2i, pid: String) -> Vector2i:
@@ -1121,6 +1175,9 @@ static func source_near(world, defs, from: Vector2i, pid: String) -> Vector2i:
 	if tag == "":
 		return Vector2i(-1, -1)
 	var standing: Array = req.get("standing", NO_LIST)
+	var grown: Vector2i = Lazy.l(ORCHARD).spot_near(world, defs, from, tag, pid, AI.FAR_NEAR)   # 1.5: one grown since the map was read
+	if grown.x >= 0:
+		return grown
 	for radius in [AI.NEAR, AI.FAR_NEAR]:
 		var key := "%s|%s|%d,%d|%d" % [world.map_id, tag, from.x / 8, from.y / 8, radius]
 		if not AI._candidates.has(key):
@@ -1130,7 +1187,7 @@ static func source_near(world, defs, from: Vector2i, pid: String) -> Vector2i:
 			if world.structure_at(p) != null:
 				continue
 			for q in cand[1]:
-				if world.map.has_tag(q, tag) and not Work.depleted(world, q, pid) and not standing.any(func(sp): return Work.depleted(world, q, String(sp))):
+				if world.map.has_tag(q, tag) and Lazy.l(ORCHARD).wild_at(defs, pid, q) and not Work.depleted(world, q, pid) and not standing.any(func(sp): return Work.depleted(world, q, String(sp))):
 					return p
 	return Vector2i(-1, -1)
 
@@ -1192,6 +1249,8 @@ static func _plant(world, defs, e, d: Dictionary, seconds: int) -> float:
 		if short <= 0:
 			continue
 		var pid := take_for(defs, String(item))
+		if Lazy.l(ORCHARD).is_fruit(defs, String(d.kind)) and Lazy.l(ORCHARD).within(world, defs, String(d.kind), Places.area(world, Places.home_id(world, e)).grow(TAKE_REACH)).is_empty():
+			pid = String(takes_for(defs, String(item)).back())   # 1.5: no tree of theirs yet: a wild one's
 		if pid == "" or not take_in_season(world, defs, String(item)):   # 0.94: a take out of its season (spring) can't be had from the land
 			return hours
 		Inventory.add(e.inventory, String(item), short)

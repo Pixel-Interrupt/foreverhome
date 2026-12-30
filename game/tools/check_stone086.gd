@@ -225,6 +225,7 @@ func _setup(kind: String, near: bool, days := 3) -> Dictionary:
 	for o in _members(w):
 		last[o.id] = Inventory.count(o.inventory, "stone")
 	var last_d := 0
+	var was_other := false   # (the hour a torch goes up, its fetcher's goal is still the fetching)
 	var tier := 0
 	for i in int(days * Clock.DAY / step):
 		Sim.run(w, defs, step)
@@ -237,13 +238,17 @@ func _setup(kind: String, near: bool, days := 3) -> Dictionary:
 			if i == 0:   # (where the household starts: one fetching from 40 tiles may leave the bubble after)
 				tier = maxi(tier, int(o.tier))
 			var held := Inventory.count(o.inventory, "stone")
-			if String(o.ai.get("goal", "")) == "supply_plan":
+			# (1.5: not one with stone to bring after all, off a trader or a ruin, nor one supplying another plan, such as a torch's poles)
+			var other: bool = held > 0 or d > last_d or Inventory.count(Places.stock(w, defs, _home(w)), "stone") > 0 \
+					or w.plans.any(func(q): return int(q.id) != pid and Building.of_home(w, q, _home(w)))
+			if String(o.ai.get("goal", "")) == "supply_plan" and not ((other or was_other) and kind in ["rock40", "none"]):
 				supply += 1
 				# idle: at the goal and nothing doing (the bubble: no action; away: an hour that moved no stone)
 				if (near and o.action == null) or (not near and held == int(last.get(o.id, 0)) and d == last_d):
 					idle += 1
 			last[o.id] = held
 		last_d = d
+		was_other = w.plans.any(func(q): return int(q.id) != pid and Building.of_home(w, q, _home(w)))
 	var rounds := 0
 	var made := 0
 	var dropped := false

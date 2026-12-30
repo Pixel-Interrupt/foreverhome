@@ -2,7 +2,7 @@
   "schema": 1,
   "terrain": [
     {"id": "grass", "label": "Grass", "char": ".", "walkable": true, "tags": ["dig"], "colour": "#6f8f4e"},
-    {"id": "meadow", "label": "Meadow", "char": ",", "walkable": true, "tags": ["meadow", "dig"], "colour": "#8ca35a"},
+    {"id": "meadow", "label": "Meadow", "char": ",", "walkable": true, "tags": ["meadow", "dig"], "pasture": 125, "colour": "#8ca35a"},
     {"id": "forest", "label": "Forest", "char": "T", "walkable": true, "move_cost": 1.5, "tags": ["forest"], "colour": "#2f5e44"},
     {"id": "berry_thicket", "label": "Berry thicket", "char": "b", "walkable": true, "move_cost": 1.5, "tags": ["berries", "forest"], "colour": "#4f6b3a"},
     {"id": "reeds", "label": "Reeds", "char": "r", "walkable": true, "move_cost": 1.5, "tags": ["reeds", "water"], "colour": "#9a9a58", "properties": {"hydration": 100},
@@ -13,20 +13,24 @@
     {"id": "path", "label": "Path", "char": "#", "walkable": true, "move_cost": 0.8, "colour": "#a08a62"},
     {"id": "rock", "label": "Rock", "char": "^", "walkable": false, "tags": ["rock", "dig"], "colour": "#77736b", "worked_out_to": "rubble",
      "notes": "Boulders and the north-east ridge: not crossed, but stone is quarried from beside them (Slice 6). A rock quarried is rubble from then on (0.35)."},
-    {"id": "rubble", "label": "Rubble", "char": "x", "walkable": true, "move_cost": 3, "tags": ["rubble", "dig"], "colour": "#8a857b",
-     "notes": "0.35 (playtest: \"stone picked clean should be difficult terrain, not impossible\"): what a quarried rock becomes. Slow going, and stone can still be quarried from it once it has had time."},
+    {"id": "rubble", "label": "Rubble", "char": "x", "walkable": true, "move_cost": 3, "tags": ["rubble", "dig"], "colour": "#8a857b", "worked_out_to": "grass",
+     "notes": "0.35 (playtest: \"stone picked clean should be difficult terrain, not impossible\"): what a quarried rock becomes. Slow going. 1.5 (rubble_runs_out): it holds two pickings of stone, then it is plain ground."},
     {"id": "ore_outcrop", "label": "Ore outcrop", "char": "%", "walkable": true, "move_cost": 2, "tags": ["rock", "ore"], "colour": "#6b6660",
      "notes": "Broken rock with iron in it (Slice 6): three outcrops in the north-east, drawn by scripts/make_slice_map.py. Slow going; stone is quarried and ore mined on it."},
     {"id": "village_ground", "label": "Village ground", "char": "_", "walkable": true, "move_cost": 0.8, "colour": "#9c8a6c"},
     {"id": "fescue_sown", "label": "Sown fescue", "char": ";", "walkable": true, "colour": "#7f9a52",
      "notes": "0.68 (playtest: \"Ability to propagate grass for hay growing\"): pen ground sown with meadow fescue (Sow fescue, systems/sward.gd). Never drawn on a map: only sown. It comes up as a fescue meadow after a season's growing (winter days don't count)."},
-    {"id": "fescue", "label": "Fescue meadow", "char": "*", "walkable": true, "tags": ["meadow"], "colour": "#93ad55",
+    {"id": "fescue", "label": "Fescue meadow", "char": "*", "walkable": true, "tags": ["meadow"], "pasture": 150, "colour": "#93ad55",
      "notes": "0.68: meadow fescue grown in a pen: hay ground like any meadow (Cut hay, in summer and autumn), and fescue seed to gather from it. In spring and summer it creeps out to the pen's open ground beside it, never past the hurdles (systems/sward.gd). The herd in the pen grazes it as it grazes anywhere."},
     {"id": "forest_floor", "label": "Forest floor", "char": "f", "walkable": true, "tags": ["floor"], "colour": "#3d6a47",
      "notes": "0.95 (the designer: \"Forests slowly expand\", \"a field or grass tile between two trees has a chance to become forest floor\"): the woods' own dark ground, leaf litter and shade, where open ground between trees goes back (systems/wilding.gd). It is the step before the trees: given years beside the woods, young trees come up on it. Walked on as open ground (no quicker), built and planted on as grass is; drawn as ground grubbed out of a wood is."},
     {"id": "silver_vein", "label": "Silver vein", "char": "$", "walkable": false, "tags": ["silver"], "colour": "#8f979e",
      "notes": "0.97 (systems/mint.gd): a vein of silver in the rock deep in the hills, one or two to a map (and none on some), as far from the villages as the rock allows: not crossed, mined from beside it with an iron pickaxe (Mine silver). Placed by Mint.sites from the map's seed, on a made map when it is made and on an older one once on load."},
     {"id": "spoil", "label": "Spoil", "char": "w", "walkable": true, "move_cost": 1.2, "edge_move_cost": 2.0, "tags": ["spoil"], "colour": "#6e5c48",
-     "notes": "Ground dug out for its stone and left churned and bare: nothing grows on it, no building can stand on it (a tent, a torch, a campfire, or the like can), and nothing is gathered from it. Over decades it greens back to grass. Ground dug out side by side is one pit: slow going at its edge, climbing in and out, and less so on its floor."}
+     "notes": "Ground dug out for its stone and left churned and bare: nothing grows on it, no building can stand on it (a tent, a torch, a campfire, or the like can), and nothing is gathered from it. Over decades it greens back to grass. Ground dug out side by side is one pit: slow going at its edge, climbing in and out, and less so on its floor."},
+    { "id": "apple_tree", "label": "Apple tree", "char": "A", "walkable": true, "move_cost": 1.2, "tags": ["fruit", "apples"], "colour": "#4c7a3c",
+      "notes": "1.5 (systems/orchard.gd): a grafted apple tree, grown from a young one. Never drawn on a map: only planted. In blossom in spring, and picked once each autumn." },
+    { "id": "plum_tree", "label": "Plum tree", "char": "P", "walkable": true, "move_cost": 1.2, "tags": ["fruit", "plums"], "colour": "#50743f",
+      "notes": "1.5 (systems/orchard.gd): a grafted plum tree, grown from a young one. Never drawn on a map: only planted. In blossom in spring, and picked once each summer." }
   ]
 }

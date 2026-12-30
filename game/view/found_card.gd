@@ -50,6 +50,7 @@ func open(from_realm := false) -> void:
 	var r: Dictionary = Strikeout.reckon(world, defs, pc)
 	m._stop_time()
 	m.sheet.open("A village here?")
+	m.sheet.half()   # 1.5 (sheet_two_sizes)
 	var why: String = Strikeout.refusal(world, defs, pc, r)
 	var suits: String = Strikeout.suits(world, defs, r.at)   # 0.93: what kind of village the spot suits (a hint: the choice is free)
 	if why != "":
@@ -174,4 +175,10 @@ func realm_row() -> void:
 	if why == "":
 		why = Strikeout.head_refusal(world, r)   # 0.85: someone else would head it: theirs to found
 	m.sheet.heading("Striking out")
+	# 1.5 (realm_already_village; the designer, in the middle of their village: "A village here? Not yet"):
+	# the spot is where you last slept, and "here" is where you stand
+	var stands: String = Strikeout.village_at(world, pc.pos)
+	if stands != "":
+		m.sheet.note("%s already stands here. A new village needs ground outside every border." % Places.label(world, stands), Palette.MUTED)
+		return
 	m.sheet.nav("Found a village here" if why == "" else "A village here? Not yet", "Draw %d/%d" % [int(r.draw), Strikeout.FOUND_DRAW], true, func(): open(true), why, Pictures.stat("people"))

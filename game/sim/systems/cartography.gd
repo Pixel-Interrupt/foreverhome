@@ -269,10 +269,14 @@ static func read_tower(world, defs, e, s) -> String:
 static func tower_beside(world, defs, e):
 	if e.pos == null:
 		return null
+	var beside = null
 	for s in world.structures:
 		if is_tower(defs, s) and Places.touches(defs, s, e.pos):
-			return s
-	return null
+			if Places.on(defs, s, e.pos):   # 1.5 (underfoot_first)
+				return s
+			if beside == null:
+				beside = s
+	return beside
 
 
 # --- the cartographer ----------------------------------------------------------------------------

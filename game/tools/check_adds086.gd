@@ -40,7 +40,7 @@ const UTC := "2026-12-12T00:00:00Z"
 
 var defs: Defs
 const NAMES := ["grubbing_a_full_pack_spills", "the_open_map_is_over_the_toasts",
-		"game_at_home_is_a_chore_and_hunted", "away_the_hour_hunts_it", "no_weapon_no_hunt",
+		"game_at_home_is_a_chore_and_hunted", "away_the_hour_hunts_it", "nothing_near_you_dies_by_the_hour", "no_weapon_no_hunt",
 		"traders_stand_by_the_market_stall", "a_shrine_taken_down_displeases_its_god",
 		"a_villager_taking_one_down_too", "a_shrine_burned_angers_its_god",
 		"the_fire_in_the_building_goes_out", "music_plays_on_through_a_fight", "a_goat_hide_is_tanned",
@@ -297,6 +297,7 @@ func away_the_hour_hunts_it() -> String:
 	_give(w, hunter, "sling", 1)
 	var since: int = w.time
 	var meat: int = Inventory.count(hunter.inventory, "raw_meat")
+	g.rabbit.tier = 2   # (1.5: away from the player, all of it)
 	Tiers.step_do(w, defs, hunter, {"name": "hunt_game", "target": int(g.rabbit.id), "score": HuntChore.SCORE})
 	print("  rabbit %s; meat %d -> %d" % ["dead" if not g.rabbit.alive else "alive", meat, Inventory.count(hunter.inventory, "raw_meat")])
 	if g.rabbit.alive:
@@ -304,6 +305,23 @@ func away_the_hour_hunts_it() -> String:
 	if _events(w, "hunted", since).size() != 1 or Inventory.count(hunter.inventory, "raw_meat") <= meat:
 		return "its meat into the hunter's pack, and a hunted event"
 	return _problems(w)
+
+
+## 1.5 (the designer: "rabbit dropped dead next to me for no reason, no notifications"): one living by the
+## hour, across the village, neither kills nor sets out for a rabbit about the player; one there does.
+func nothing_near_you_dies_by_the_hour() -> String:
+	var w := _world(true)
+	var g := _game_at_home(w)
+	var hunter = g.folk[0]
+	_give(w, hunter, "sling", 1)
+	hunter.tier = 2
+	Tiers.step_do(w, defs, hunter, {"name": "hunt_game", "target": int(g.rabbit.id), "score": HuntChore.SCORE})
+	if not g.rabbit.alive:
+		return "it dropped dead beside the player"
+	if HuntChore.within_reach(w, hunter, int(g.rabbit.id)):
+		return "nor is it theirs to go for"
+	hunter.tier = 1
+	return "" if HuntChore.within_reach(w, hunter, int(g.rabbit.id)) else "one who is there goes for it"
 
 
 ## Nobody unarmed goes (the board says why), and game off the home's ground is nobody's chore.

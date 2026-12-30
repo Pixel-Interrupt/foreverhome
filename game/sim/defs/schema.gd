@@ -59,6 +59,7 @@ const KINDS := {
 		"?fine": "bool",                                                               # 0.57: better clothing: worn by whoever has it, but households don't set out to make it (systems/textiles.gd)
 		"?slot": "text",                                                               # 0.28: where clothing is worn ("body", "cloak"): one thing a slot counts, the warmest
 		"?icon": "text",                                                               # a file name in art/icons (the screen's business; unknown or missing draws none)
+		"?finery": "int:0..",                                                          # 1.5 (sim/systems/finery.gd): how fine a piece of clothing is to look at
 		"?armour": "int:0..",                                                          # taken off every hit
 		"?light": {"radius": "int:1..", "hours": "number:>0", "?fuel": "ref:items", "?consumed": "bool"},   # lit by the light command (systems/light.gd)
 		"?teaches_plan": "ref:structures",
@@ -187,7 +188,7 @@ const KINDS := {
 			"?stock_worth": "number:0..",   # 0.60 (Trade.animal_worth): what one grown is worth as stock besides its product and its meat (years of fleece, lambs)
 			"?mouser": "number:0..1",        # 0.50 (systems/vermin.gd): each grown one kept at home takes this share off the mice's growth
 			"?unpenned": "bool",             # 0.50: it keeps about the home, never a pen (a cat)
-			"?room": "number:0..",           # 0.57 (systems/pens.gd): the room one takes in a pen (a goat 1, a hen a quarter; default 1)
+			"?room": "int:0..",              # 0.57 (systems/pens.gd), 1.5 (pasture_units): the pasture one takes in a pen (a hen 1, a goat 4, a cow 8; default 4)
 			"?self_feeds": "bool",           # 0.57: hungry, it eats a round of its feed from the stores at home itself (a cat: fish or meat)
 			"?forages": {"tag": "tag:terrain", "within": "int:1.."},   # 0.70 (systems/cattle.gd): it grazes in its seasons only within `within` tiles of this ground (a pig: the woods)
 			"?eats_scraps": "bool",          # 0.70: food rotting in a store at home goes to the hungry of it instead of nowhere (a pig)
@@ -229,10 +230,13 @@ const KINDS := {
 			"?felled_also": ["ref:processes"],   # 0.85: and ground any of these left bare (a stump is a stump)
 			"?felled": "ref:processes",      # 0.53: only on terrain_tag ground that process has left bare (grubbing stumps where a tree was felled)
 			"?standing": ["ref:processes"],  # 0.54: only on terrain_tag ground none of these has left bare (a sapling from standing woods, cuttings from a bush not picked bare)
+			"?wild_share": "number:0..1",    # 1.5 (systems/orchard.gd): only on this share of that ground, picked by a hash of the place: the wild fruit trees among the woods
 		},
 		"inputs": ["@stack"],
 		"outputs": ["@stack"],
+		"?ruins": "bool",                     # 1.5 (systems/stone.gd): worked beside a ruin with stone left in it too
 		"?depletes_source": {"regrows_after_days": "number:>0",
+			"?uses": "int:1..",                   # 1.5 (systems/stone.gd): the tile holds this many rounds, no rest between, then becomes its terrain's `worked_out_to`
 			"?also": ["ref:processes"]},          # 0.57: the tile is left bare for these too, each for its own regrowth (cuttings take the berries with the canes)
 		"?piles_when_full": "bool",          # 0.91.1: starts on a full pack; what won't fit goes on a pile at the worker's feet (Work.piles_anyway)
 		"?clears_to": "ref:terrain",         # 0.53: the source tile becomes this terrain for good (Work.work_out: grubbed stumps are grass)
@@ -326,13 +330,17 @@ const KINDS := {
 				"?only_tags": ["id"],       # 0.40 (systems/buildings.gd): it takes only items with one of these tags (a granary: "field")
 				"?keeps": ["id"]},          # 0.58 (Places.keeps): what it keeps first, and only that (with its only_tags): item tags, or Vocab.STORE_KEEPS words ("work_forge", "weapon")
 		"?station_tags": ["id"],
-		"?pen_room": "number:>0",            # 0.57 (systems/pens.gd): the room a pen has for animals (a 3 x 3 pen: 6 goats); pens side by side add theirs
+		"?pen_room": "int:1..",              # 0.57 (systems/pens.gd), 1.5 (pasture_units): the pasture a pen gives on plain grass (a 3 x 3 pen: 16); pens side by side add theirs
 		"?effects": "building_effects",      # 0.40 (systems/buildings.gd): what it does for those beside it, in it, or at its home
 		"?serves": ["ref:skills"],           # 0.40: the skills its craft effects are for (a workshop: crafting)
 		"?works_on": ["id"],                 # 0.54 (systems/bent.gd): the terrain tags whose gatherings its `works` effect is for (a quarry: rock)
 		"?burns": {"fuel_per_hour": "number:>0", "warmth_c": "number",
 				"?fuel": "ref:items",       # 0.77 (systems/burning.gd): fed this item only (a standing lantern: charcoal)
+				"?night_only": "bool",      # 1.5 (lanterns_out_by_day): out from sunrise to sunset by itself, its fuel kept
 				"?magic": "bool",           # 0.77: never fed: a cast charges it (a glow-lantern: Hearthglow or Glimmer cast into the staff)
+				# 1.5 (systems/smelter_heat.gd): lit it warms, cold to hot in `hours`, and out it cools in
+				# `cool_hours`; hot, a round at it gives x `yield`, and it burns `hot_per_hour` with nobody at it
+				"?heat": {"hours": "number:>0", "cool_hours": "number:>0", "hot_per_hour": "number:0..", "yield": "number:1.."},
 				"?banked_per_hour": "number:0.."},   # 0.91.1 (systems/fire.gd): what it burns while nobody works at it (a forge banked down)
 		"?chars": "ref:processes",           # 1.3 (charcoal_unattended, systems/charring.gd): loaded with this process's input and set going, it works the process's round by itself, its store giving and taking, until the input runs out (a smelter charring firewood); nothing else is worked at it meanwhile
 		"?climb_rounds": "int:1..",          # 0.77 (systems/cover.gd): rounds of a fight to climb it from outside (a palisade short, a stone wall long): the climber can't fight and is easy to hit
@@ -350,6 +358,7 @@ const KINDS := {
 		"?god_shrine": "int:1..3",           # 0.81 (systems/gods.gd): a shrine to one of the gods (`god` on the structure): its level, sticks 1, shrine 2, temple 3; raised by its worshippers
 		"?upgrades_to": "ref:structures",    # 0.46 (systems/upgrades.gd): raised in place to this better kind (a hut to a stone house)
 		"?gate": "bool",                     # 0.95 (World.index_structures): a gate in a wall line: its tile is open to all but hostiles (built on a wall tile, or beside one)
+		"?caps": "ref:structures",           # 1.5 (wall_end_caps): a post for that kind of wall: raised on a tile of it (Building.cap_problem) or on open ground, drawn over it (map_view), and no more than the wall is
 		"?turned": "ref:structures",         # 0.62: this kind is that one turned a quarter (a palisade running north-south): the same thing, its footprint the other way
 		"?searches": "int:1..",              # 0.34 ruins (systems/ruins.gd): how many searches before it's picked over
 		"?glows": "colour",                  # 0.95 (view only): a soft light of this colour plays about it at night, a shimmer by day, while it holds something (a cairn: systems/maps.gd)
@@ -357,20 +366,22 @@ const KINDS := {
 		"?told_as": "string",                # 0.40 sites (systems/explore.gd): how rumour names it ("an old mill by the stream")
 		"?sight": "int:1..",                 # 0.40: tiles the player sees from beside it (a tower's top)
 		"?tent": {"item": "ref:items", "pitch_minutes": "number:>0", "strike_minutes": "number:>0"},   # 0.62 (systems/tents.gd): pitched from that carried item where its owner stands, struck back into it; its pitcher's to sleep in (Doors)
-		"?raft": {"move_cost": "number:>0", "reach": "int:1..", "?crew": "int:1..3", "?steers": "bool"},   # 0.62 (systems/rafts.gd): boarded and taken over water (move_cost a tile, x tile_walk_seconds) and a tile onto land; built within `reach` tiles of water; 0.77: `crew` aboard at most (the helm and the rest), `steers` holds a heading (a longship)
+		"?raft": {"move_cost": "number:>0", "reach": "int:1..", "?crew": "int:1..3", "?steers": "bool", "?draws": "ref:animals", "?carries": "number:>0"},   # 0.62 (systems/rafts.gd): boarded and taken over water (move_cost a tile, x tile_walk_seconds) and a tile onto land; built within `reach` tiles of water; 0.77: `crew` aboard at most (the helm and the rest), `steers` holds a heading (a longship)
 		"?bridge": {"max_span": "int:1..", "move_cost": "number:>0"},   # 0.44 (systems/bridges.gd): raised over water, a tile a section, up to max_span tiles bank to bank; walkable at move_cost once built
 		"?wear": {"years": "number:>0", "?ruin": "ref:structures"},   # 0.47 (systems/wear.gd): years from sound to fallen, untended; what it falls to (else nothing is left)
 		"?fallen": "bool",                   # 0.47: what's left of a building nobody mended: searched for what it kept, cleared, never mended
+		"?ruin_stone": "int:1..",            # 1.5 (systems/stone.gd): the stone one of the map's old ruins holds (a fallen building's is worked out from what it was)
 		"?demolish_hours": "number:>0",      # 0.47: labour to clear it away (a fallen building, a plain ruin picked over): it gives nothing back
 		"?grows": {"into": "ref:terrain", "days": "number:>0",   # 0.54 (systems/saplings.gd): a planting: after `days` it is that ground for good (Work.work_out) and the structure is gone
 				"?frost": {"below_c": "number", "per_degree": "number:0..", "until_days": "number:>0"},   # while younger than until_days, each winter day it dies with chance per_degree x the degrees the night's low is below below_c
 				"?bears": {"process": "ref:processes", "from": "enum:SEASONS"},   # grown, that gathering waits there until the next such season begins (a new thicket bears from the summer after)
+				"?blossom": {"days": "int:1..", "below_c": "number", "per_degree": "number:0.."},   # 1.5 (systems/orchard.gd): what it grows into flowers for the last `days` of spring; each night then, a tree loses the year's crop with chance per_degree x the degrees the low is below below_c
 				# 0.54.1: while younger than until_days it wants a hand every every_days (rain waters it, a summer drought shortens it: as a field's crop; not in winter); past that it grows at half pace,
 				# and each day it dies with chance per_day x the days overdue + per_degree x the day's warmest above hot_c x how dry the spell is
 				"?tending": {"every_days": "number:>0", "until_days": "number:>0", "wither": {"per_day": "number:0..", "hot_c": "number", "per_degree": "number:0.."}},
 				# 0.54.1: how much of it a household wants about home (Saplings.target): `share` of its eating from what grows into it (a bush: its `bears` gathering),
 				# `fuel` x the hearths' burning a year over what a tile gives back (chop_firewood), and `a_head` tiles for each mouth (poles, forage, game)
-				"?want": {"?share": "number:0..", "?fuel": "number:0..", "?a_head": "number:0.."}},
+				"?want": {"?share": "number:0..", "?fuel": "number:0..", "?a_head": "number:0..", "?ways": "enum:THEME_EFFECTS"}},   # 1.5: `ways`: a village's themes weigh it by this effect too (fruit: `fields`)
 	},
 	"skills": {
 		"id": "id", "label": "string", "?notes": "text",
@@ -451,6 +462,7 @@ const KINDS := {
 		"?tags": ["id"],
 		"colour": "colour",
 		"?properties": "props",   # what the ground itself gives: a stream's hydration means you can drink there
+		"?pasture": "int:100..",   # 1.5 (pasture_ground): what a tile of it gives the animals in a pen, in hundredths of plain grass (100 if not said)
 		"?worked_out_to": "ref:terrain",   # 0.35: a depleting gather on this ground turns it into that terrain for good (rock -> rubble)
 	},
 }
@@ -524,7 +536,8 @@ const SUB := {
 			"driver": "enum:NEED_DRIVERS",
 			"base": "number:0..100", "per_regard": "number:0..", "respect_at": "number:-100..100",
 			"per_admirer": "number:0..", "admirers_max": "number:0..100", "per_level": "number:0..", "mastery_max": "number:0..100",
-			"?per_dyed": "number:0..", "?dyed_max": "number:0..100",   # 1.3 (sim/systems/dyes.gd): dyed clothes worn, a little respect each, to a most
+			"?per_dyed": "number:0..", "?dyed_max": "number:0..100", "?per_finery": "number:0..", "?finery_max": "number:0..100",   # (1.5: systems/finery.gd)
+			   # 1.3 (sim/systems/dyes.gd): dyed clothes worn, a little respect each, to a most
 			"approach_per_hour": "number:>0",
 		},
 		"from_comfort": {                           # 0.39 (systems/comfort.gd): tier 4, expectations by the home's prosperity band
@@ -822,6 +835,13 @@ const CONFIG := {
 		"before_weight": "number:0..1",      # and the one before it at this
 		"lack_weight": "number:1..",         # and a crop whose food the household has none of at home at this
 		"spread_weight": "number:0..1",      # and x this for each field at home already growing it
+		"seed_line": {                       # 1.5 (systems/seeds.gd): plain, good, and fine seed; grades in thousandths
+			"yield_per_grade": "number:0..",  # a crop from seed a grade better yields this much more
+			"gain": "number:0..",             # the seed a tended crop gives back is this much better than what was sown
+			"gain_per_level": "number:0..",   # and this more a level of the reaper's farming
+			"slip": "number:0..",             # less this much a grade it already has (fine seed takes a skilled farmer to breed)
+			"neglect_loss": "number:0..",     # and this much worse for a crop left to itself half its days
+		},
 		"seed": ["@stack"],                  # every village with a store is given these seeds once, an older world on load and a new one at founding; a paddy crop's only where water is near its fields
 	},
 	"blight": {                              # systems/blight.gd: fields of one crop together are open to blight
@@ -831,6 +851,14 @@ const CONFIG := {
 		"wet": "number:0..",                 # x on a wet day
 		"grows": "int:0..",                  # a blighted crop's blight a day, per mille (at 1000 it fails; a harvest yields x(1 - blight))
 		"tend": "int:0..",                   # a tending pulls this much out
+		"reach": "number:>0",                # 1.5: a blight's hold on a field halves every this many tiles between them
+		"reach_step": "number:0..",          # ...and reaches this much further each step its strain has adapted
+		"pace_step": "number:0..",           # ...and grows and carries this much faster a step
+		"cross": "number:0..1",              # what of its hold it has on a field of another crop (there it starts afresh)
+		"line": "number:0..",                # x(1 + this) a grade the seed of both fields shares (systems/seeds.gd)
+		"wake_per_day": "number:0..1",       # the daily chance a strain left in the ground wakes in its own crop, sown there again
+		"fade_crop": "int:0..",              # steps a strain in the ground loses to a crop of another kind
+		"most_steps": "int:1..",             # a strain adapts no further than this
 		"run_mult": "number:0..",            # each crop of the same running on a field adds this x to its chance
 	},
 	"raids": {                               # hungry neighbours raid a store that has food (Slice 4)
@@ -1495,7 +1523,7 @@ const CONFIG := {
 				"eased": "number:0..100", "eased_household": "number:0..100"},   # grumbles and contentments (Bent.sayings)
 		"?frugal_needs": ["id"],               # 0.60: the needs the `frugal` effect slows (food, warmth: living off the land)
 		"opposed": [{"a": "id", "b": "id", "w": "number:0.."}],
-		"list": [{"id": "id", "label": "string", "folk": "string", "ways": "string", "?notes": "text",
+		"list": [{"id": "id", "label": "string", "folk": "string", "ways": "string", "?notes": "text", "?fields_lie": "enum:FIELDS_LIE",
 				"traits": "map:number:0..", "?skills": "map:number:0..", "?land": "map:number:0..",
 				"?effects": "map:number", "?buildings": ["ref:structures"], "?env": "map:number",
 				"?grumble": "@theme_said", "?content": "@theme_said", "?crafts": ["ref:skills"],

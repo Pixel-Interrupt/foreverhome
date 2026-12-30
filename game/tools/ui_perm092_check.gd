@@ -133,6 +133,7 @@ func _run() -> void:
 	await _frames(4)
 	var perm = _button("Make it permanent")
 	check("the band's sheet has Make it permanent, with an icon and how many", perm != null and not perm.disabled and Rows.chips(perm).any(func(c): return String(c[0]) == "people"), _texts())
+	check("its picture is one person leaving many, not sleep", perm.get_meta("icon_of", null) == load("res://art/stats/FH_stat_leave_home.png"), str(perm.get_meta("icon_of", null)))   # 1.5
 	perm.pressed.emit()
 	await _frames(2)
 	check("one tap asks again", Trip.band_of(w, pc) != null and CampBand.led_by(w, defs, pc) == null, "%s" % [CampBand.led_by(w, defs, pc)])

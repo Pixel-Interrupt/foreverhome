@@ -16,6 +16,8 @@ static func tick(world, defs, seconds: int) -> void:
 	for s in world.burners(defs):   # 0.57 (perf057): the burning kinds, in the structures' order, kept while they stand
 		if s.has("char"):
 			Lazy.l("res://sim/systems/charring.gd").step(world, defs, s, seconds)   # 1.3 (charcoal_unattended): a loaded smelter chars by itself, lit or not
+		if s.has("heat") or (s.get("fuel", 0.0) > 0.0 and defs.get_def("structures", s.type).burns.has("heat")):
+			warm(world, defs, s, seconds)   # 1.5 (smelter_heat)
 		if s.get("fuel", 0.0) <= 0.0:
 			continue
 		s.fuel = maxf(0.0, s.fuel - burn_for(world, defs, s, hours))
@@ -47,14 +49,26 @@ static func hours_left(defs, s: Dictionary, world = null) -> float:
 # its full burn runs to, a whole number on the structure). Banked it is still lit: it warms, and
 # cooks, as before (only the fuel it takes changes).
 const STOKED := "stoked"
+const HEAT := "res://sim/systems/smelter_heat.gd"
 const STOKE_SECONDS := 120   # a tick's stoking keeps it at full burn this long (Fire.tick reads once a minute)
 
 ## Fuel an hour `s` takes now: its `banked_per_hour` while unstoked, else its `fuel_per_hour`.
 static func rate(world, defs, s: Dictionary) -> float:
 	var b: Dictionary = defs.get_def("structures", s.type).burns
 	if b.has("banked_per_hour") and world.time >= int(s.get(STOKED, 0)):
-		return float(b.banked_per_hour)
+		return banked_rate(defs, s, b)
 	return float(b.fuel_per_hour)
+
+
+## 1.5 (smelter_heat): what it burns with nobody at it: `banked_per_hour`, more the hotter a smelter is.
+static func banked_rate(defs, s: Dictionary, b: Dictionary) -> float:
+	return float(b.banked_per_hour) if not b.has("heat") else float(Lazy.l(HEAT).banked(defs, s, float(b.banked_per_hour)))
+
+
+## 1.5 (smelter_heat): `seconds` of a smelter's warming while its fire lasts, and cooling after.
+static func warm(world, defs, s: Dictionary, seconds: int) -> void:
+	var fuel := float(s.get("fuel", 0.0))
+	Lazy.l(HEAT).step(defs, s, seconds, mini(seconds, roundi(hours_left(defs, s, world) * Clock.HOUR)) if fuel > 0.0 else 0)
 
 
 ## The fuel `s` takes over the next `hours`: at full burn while stoked, banked after (a burner that
@@ -62,10 +76,45 @@ static func rate(world, defs, s: Dictionary) -> float:
 static func burn_for(world, defs, s: Dictionary, hours: float) -> float:
 	var b: Dictionary = defs.get_def("structures", s.type).burns
 	var own: float = Nature.mult(int(s.get("id", 0)), 1, Nature.BURN)   # 0.99 (nature_jitter): each fire at its own pace
+	if bool(b.get("night_only", false)):
+		hours = dark_of(world, defs, hours)
 	if not b.has("banked_per_hour"):
 		return float(b.fuel_per_hour) * hours * own
 	var full := clampf(float(int(s.get(STOKED, 0)) - int(world.time)) / Clock.HOUR, 0.0, hours)
-	return (float(b.fuel_per_hour) * full + float(b.banked_per_hour) * (hours - full)) * own
+	return (float(b.fuel_per_hour) * full + banked_rate(defs, s, b) * (hours - full)) * own
+
+
+## 1.5 (lanterns_out_by_day; the designer: "lanterns should go out at sunrise, just make that magically
+## automatic... Only lanterns though, not torches", and the glow-lanterns, sung or cast: "then only need
+## re-spelling/re-singing half as often"): a burner with `night_only` keeps its fuel from sunrise to
+## sunset, and shines again by itself. It still has fuel, so nothing that asks whether a fire is lit changes.
+static func by_day(world, defs) -> bool:
+	var hrs: Array = Clock.daylight_hours(world.time, defs.config.calendar)
+	var h := float(world.time % Clock.DAY) / Clock.HOUR
+	return h >= float(hrs[0]) and h < float(hrs[1])
+
+
+## Whether `s` shines now: it has fuel, and it isn't a lantern by day.
+static func shining(world, defs, s: Dictionary) -> bool:
+	return lit(s) and not (bool(defs.get_def("structures", s.type).get("burns", {}).get("night_only", false)) and by_day(world, defs))
+
+
+## Of the next `hours`, those that are dark: a day's share of a long step, else all or none by the clock.
+static func dark_of(world, defs, hours: float) -> float:
+	if hours < 12.0:
+		return 0.0 if by_day(world, defs) else hours
+	var hrs: Array = Clock.daylight_hours(world.time, defs.config.calendar)
+	return hours * (24.0 - float(hrs[1]) + float(hrs[0])) / 24.0
+
+
+## `hours` of a lantern's light as nights, for words not about one lantern now ("about 6 nights").
+static func as_nights(hours: float) -> int:
+	return maxi(1, roundi(hours / 12.0))
+
+
+## The nights a lantern's fuel lasts, at this season's night.
+static func nights_left(world, defs, s: Dictionary) -> int:
+	return roundi(hours_left(defs, s) / maxf(1.0, dark_of(world, defs, 24.0)))
 
 
 ## 0.91.1: `hours` of work at `s` made at once (the day step's forge round): what its full burn
@@ -74,7 +123,7 @@ static func burn_working(world, defs, s: Dictionary, hours: float) -> bool:
 	var b: Dictionary = defs.get_def("structures", s.type).get("burns", {})
 	if not b.has("banked_per_hour") or float(s.get("fuel", 0.0)) <= 0.0:
 		return false
-	s.fuel = maxf(0.0, float(s.fuel) - (float(b.fuel_per_hour) - float(b.banked_per_hour)) * hours)
+	s.fuel = maxf(0.0, float(s.fuel) - (float(b.fuel_per_hour) - banked_rate(defs, s, b)) * hours)
 	if s.fuel <= 0.0:
 		world.rewarm(defs, [s])
 		return true
@@ -89,7 +138,7 @@ static func lasts(defs, s: Dictionary) -> Array:
 	if not b.has("banked_per_hour"):
 		return []
 	var fuel := float(s.get("fuel", 0.0))
-	return [fuel / maxf(0.0001, float(b.banked_per_hour)), fuel / maxf(0.0001, float(b.fuel_per_hour))]
+	return [fuel / maxf(0.0001, banked_rate(defs, s, b)), fuel / maxf(0.0001, float(b.fuel_per_hour))]
 
 
 ## Work at a burner that banks keeps it at full burn for `seconds` more from now.
@@ -99,12 +148,16 @@ static func stoke(world, defs, s, seconds: int) -> void:
 	s[STOKED] = maxi(int(s.get(STOKED, 0)), int(world.time) + seconds)
 
 
-## The nearest fire next to (or under) a tile, or null.
+## The fire under a tile, else (1.5, underfoot_first) the first beside it; null for none.
 static func fire_near(world, defs, pos: Vector2i):
+	var beside = null
 	for s in world.structures:
 		if defs.get_def("structures", s.type).has("burns") and touches(defs, s, pos):
-			return s
-	return null
+			if Lazy.l("res://sim/systems/places.gd").on(defs, s, pos):
+				return s
+			if beside == null:
+				beside = s
+	return beside
 
 
 ## 0.57: writing burns: what teaches a plan or a lore (a written plan, a poisoner's notes), which

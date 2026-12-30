@@ -5,7 +5,9 @@ const Words := preload("res://sim/core/words.gd")   # 0.93: lists take the seria
 ## so wording can change without touching anyone's history.
 
 const Clock := preload("res://sim/core/clock.gd")
+const WaysText := preload("res://view/ways_text.gd")
 const Dark := preload("res://sim/systems/dark.gd")   # slice 6: what being drained feels like
+const Fire := preload("res://sim/systems/fire.gd")   # 1.5: a lantern's light in nights
 const Places := preload("res://sim/systems/places.gd")   # 0.45: a home in words
 const Lazy := preload("res://sim/core/lazy.gd")   # 0.64: the enchantments' words (systems/enchant.gd)
 const Gods := preload("res://sim/systems/gods.gd")   # 0.81: the gods' names
@@ -402,6 +404,8 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 					"view": "people there think as they do", "driven_out": "driven out of their old home for casting",
 					"homesick": "they couldn't settle, and were homesick", "faith": "nobody at home followed their god, and many there do",
 					"hollow": "the land about home was going grey, and they wanted none of it"}.get(String(ev.data.get("why", "")), "life looked better there")   # (0.39: comfort; 0.50: turned out; 0.54: view, driven out)
+			if ev.data.has("with"):
+				why = "they went with %s, their partner" % _name(world, int(ev.data.with))   # 1.5
 			return "%s left %s for %s: %s." % [a, _place(world, ev.data.get("from", "")), _place(world, ev.data.get("to", "")), why]
 		"worshipped":  # 0.60: the day of prayer kept together (systems/worship.gd)
 			var names := PackedStringArray()
@@ -482,6 +486,10 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			return "%s broke down: %s." % [a, ev.data.get("why", "")]
 		"break_ended":
 			return "%s came back to themselves." % a
+		"cast_failed":   # 1.5 (systems/spoil.gd): the same, a spell's
+			return "%s's %s failed: the ground there has been dug up." % [a, spell_label(defs, String(ev.data.get("spell", ""))).to_lower()]
+		"song_failed":   # 1.5 (systems/spoil.gd): dug-out ground close by
+			return "%s's Oaksinging failed: the ground there has been dug up." % a
 		"sang_stump":   # 0.95: Oaksinging's basic song (systems/oaksong.gd)
 			return "%s sang a stump green: a young tree grows there now." % a
 		"sang_wall":   # 1.1 (thornwall, systems/oaksong.gd): a standing tree sung into a thornwall or a thorn gate
@@ -851,6 +859,8 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			return "%s of %s raided the store at %s and took %s." % [a, _place(world, ev.data.get("place", "")), _place(world, ev.data.get("from", "")), _items(defs, ev.data.get("taken", {}))]
 		# Groups and leaders (slice 6). A group is an entity: its name is in the data too, for when it's long gone.
 		"far_band":  # 0.19: hunger drove several out of a far place together
+			if String(ev.data.get("why", "")) == "greed":   # 1.5 (sim/systems/outlaws.gd)
+				return "%d people from %s have come onto the land by %s together, armed: they've heard there are riches here." % [int(ev.data.get("count", who.size())), String(ev.data.get("from_name", "far away")), _road(world, defs, String(ev.data.get("gate", "")))]
 			return "%d people from %s have come onto the land by %s together: hunger drove them out." % [int(ev.data.get("count", who.size())), String(ev.data.get("from_name", "far away")), _road(world, defs, String(ev.data.get("gate", "")))]
 		"band_formed":
 			if bool(ev.data.get("story", false)):   # 0.39: the storyteller's band (sim/systems/story.gd)
@@ -950,6 +960,10 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			return "%s came back through the gate from %s: sold %s; bought %s." % [a, String(ev.data.get("nm", "a far place")), _items_or(defs, ev.data.get("sold", {})), _items_or(defs, ev.data.get("bought", {}))]
 		"left_group":
 			return "%s left %s." % [a, _group(world, ev.data)]
+		"took_road":   # 1.5 (systems/outlaws.gd)
+			return ("%s left %s for the road, wanting what others have." if String(ev.data.get("why", "")) == "greed" else "%s, sent out of %s, took to the road with a band.") % [a, _place(world, ev.data.get("place", ""))]
+		"resents":
+			return "People in %s grumble that %s has plenty and shares none of it." % [_place(world, ev.data.get("place", "")), _place(world, ev.data.get("of", ""))]
 		"took_refuge":   # 0.63: a lean band's hungriest taken in by a village
 			if String(ev.data.get("name", "")) == "":   # a lone wanderer
 				return "%s, starving and alone, was taken in at %s." % [a, _place(world, ev.data.get("place", ""))]
@@ -1183,7 +1197,12 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			return "%s kept its word to %s." % [_cap(_place(world, ev.data.get("by", ""))), _place(world, ev.data.get("to", ""))]
 		"round_set":   # 0.85: a village's own trader (systems/rounds.gd); 0.88: what for, when it is a lack
 			var wf := _round_for(defs, ev.data)
-			return "%s set out from %s to %s at %s." % [a, _place(world, ev.data.get("from", "")), ("buy " + wf) if wf != "" else "trade", _place(world, ev.data.get("to", ""))]
+			if String(ev.data.get("drove", "")) != "":   # 1.5 (systems/droving.gd)
+				return "%s set out from %s to sell a %s at %s." % [a, _place(world, ev.data.get("from", "")), _animal(defs, {"animal": ev.data.drove}), _place(world, ev.data.get("to", ""))]
+			return "%s set out from %s %sto %s at %s." % [a, _place(world, ev.data.get("from", "")), "by oxcart " if int(ev.data.get("cart", 0)) == 1 else "",
+					("buy " + wf) if wf != "" else "trade", _place(world, ev.data.get("to", ""))]
+		"cart_fetched":   # 1.5: an oxcart left on the road (systems/haulage.gd)
+			return "%s went and brought home %s's oxcart, left standing on the road." % [a, _place(world, ev.data.get("place", ""))]
 		"round_asked_head":   # 1.3 (trade_errand_to_head): the head of the player's village asked, not the player
 			var wh := _round_for(defs, ev.data)
 			var hd := _name(world, who[1]) if who.size() > 1 else "the head"
@@ -1191,7 +1210,16 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 					("%s said yes." % hd) if int(ev.data.get("yes", 0)) == 1 else ("%s said not now." % hd)]
 		"round_called":
 			var wc := _round_for(defs, ev.data)
-			return "%s of %s has come to %s at %s." % [a, _place(world, ev.data.get("from", "")), ("buy " + wc) if wc != "" else "trade", _place(world, ev.data.get("to", ""))]
+			if String(ev.data.get("drove", "")) != "":
+				return "%s of %s has come to %s with a %s to sell." % [a, _place(world, ev.data.get("from", "")), _place(world, ev.data.get("to", "")), _animal(defs, {"animal": ev.data.drove})]
+			return "%s of %s has come to %s at %s." % [a, _place(world, ev.data.get("from", "")), ("buy " + wc) if wc != "" else "trade", _place(world, ev.data.get("to", ""))] + (" They came for the good road." if int(ev.data.get("road", 0)) == 1 else "")
+		"way_quicker":   # 1.5 (travel_time_shown): sim/systems/ways.gd
+			var wto := _place(world, ev.data.get("to", ""))
+			var wn := WaysText.hours(defs, float(ev.data.get("now", 0)) / 10.0)
+			var wb := WaysText.hours(defs, float(ev.data.get("was", 0)) / 10.0)
+			var wq := "The walk to %s is quicker now: %s, down from %s." % [wto, wn, wb] if wn != wb else ""
+			var wc2 := "An oxcart can get through to %s now." % wto if int(ev.data.get("cart", 0)) == 1 else ""
+			return wq + (" " if wq != "" and wc2 != "" else "") + (wc2 if wq == "" else ("An oxcart can get through now, too." if wc2 != "" else ""))
 		"round_dealt":
 			var sold: Dictionary = ev.data.get("sold", {})
 			var bought: Dictionary = ev.data.get("bought", {})
@@ -1360,6 +1388,8 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 				return "Over the season, %s made %s." % [a, _items(defs, ev.data.get("made", {}))]
 			if ev.data.has("tree"):   # 0.95: a sung work takes the living tree it was sung beside (systems/oaksong.gd)
 				return "%s sang %s from a living tree: it is a sapling now, to tend." % [a, _items(defs, ev.data.get("made", {}))]
+			if ev.data.has("for"):   # 1.5 (Orchard.picked): off another village's tree, so into their store
+				return "%s picked %s for %s." % [a, _items(defs, ev.data.get("made", {})), Places.label(world, String(ev.data["for"]))]
 			return "%s: %s made %s." % [defs.get_def("processes", ev.data.get("process", "")).get("label", "work"), a, _items_told(defs, String(ev.data.get("process", "")), ev.data.get("made", {}))]
 		"made_nothing":   # 1.3 (zero_harvest): a round of worked land that gave nothing (Work._complete)
 			return "%s: %s got nothing; the land there is worked hard." % [defs.get_def("processes", String(ev.data.get("process", ""))).get("label", "Work"), a]
@@ -1388,8 +1418,17 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			var into := String(ev.data.get("into", ""))
 			if into == "forest":
 				return "The young tree%s has grown into woods." % _at_words(world, ev.data)
+			if "fruit" in defs.get_def("terrain", into).get("tags", []):   # 1.5
+				var label := String(defs.get_def("terrain", into).label).to_lower()
+				return "The young %s%s is grown. It is picked in %s." % [label, _at_words(world, ev.data),
+						Words.or_list(PackedStringArray(defs.get_def("processes", String(Lazy.l("res://sim/systems/orchard.gd").cfg(defs).kinds[Lazy.l("res://sim/systems/saplings.gd").cfg(defs).of[String(ev.data.type)]].pick)).requires.season))]
 			return "The young berry bush%s is a thicket now." % _at_words(world, ev.data) if into == "berry_thicket" \
 					else "The %s has taken." % String(defs.get_def("structures", ev.data.get("type", "")).get("label", "planting")).to_lower()
+		"blossom_lost":   # 1.5 (systems/orchard.gd): a late frost
+			var trees := int(ev.data.get("n", 1))
+			var fruit := String(defs.get_def("items", String(ev.data.get("kind", "apples"))).get("label", "fruit")).to_lower()
+			return "A night's frost (%d°C) took the blossom of %s%s: no %s from %s this year." % [int(ev.data.get("c", 0)),
+					"one tree" if trees == 1 else "%d trees" % trees, (" at " + Places.label(world, String(ev.data.place))) if String(ev.data.get("place", "")) != "" else "", fruit, "it" if trees == 1 else "them"]
 		"planting_died":
 			var pl_label := String(defs.get_def("structures", ev.data.get("type", "")).get("label", "planting")).to_lower()
 			match String(ev.data.get("why", "frost")):   # 0.54.1: withered untended, or in the heat of a dry spell
@@ -1498,8 +1537,8 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			if ev.data.has("awry"):
 				return "%s's cast into the glow-lantern went awry." % a
 			if ev.data.has("song"):   # 0.98 (oak_lantern): woken by Oaksinging
-				return "%s sang the glow-lantern awake: it shines about %d hours." % [a, roundi(float(ev.data.get("hours", 0)))]
-			return "%s cast %s into the glow-lantern: it shines about %d hours." % [a, spell_label(defs, String(ev.data.get("spell", ""))), roundi(float(ev.data.get("hours", 0)))]
+				return "%s sang the glow-lantern awake: it has about %d nights of light." % [a, Fire.as_nights(float(ev.data.get("hours", 0)))]
+			return "%s cast %s into the glow-lantern: it has about %d nights of light." % [a, spell_label(defs, String(ev.data.get("spell", ""))), Fire.as_nights(float(ev.data.get("hours", 0)))]
 		"climbing":
 			return "%s is climbing the wall." % a
 		"climbed":
@@ -1693,7 +1732,9 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 				bits.append("%s was hurt" % _name(world, id))
 			return "The dead walked at %s in the night: %s." % [place, ", ".join(bits)]
 		"blighted":   # 0.50
-			return "Blight got into a field of %s%s." % [_crop(defs, ev.data), " from the next one" if bool(ev.data.get("spread", false)) else ""]
+			var bj := int(ev.data.get("strain", 0))
+			return "Blight got into a field of %s%s%s." % [_crop(defs, ev.data), " from another near it" if bool(ev.data.get("spread", false)) else "",
+					(", a strain that can jump %d tile%s" % [bj, "" if bj == 1 else "s"]) if bj > 0 else ""]
 		"vermin":   # 0.50 (systems/vermin.gd): mice in the stores
 			return "Mice and damp got into %s's stores: %s lost." % [_place(world, ev.data.get("place", "")), _items(defs, ev.data.get("lost", {}))]
 		"cat_came":
@@ -2655,6 +2696,10 @@ static func trip_outcome_words(outcome: String, k := "") -> String:
 		return "back from scouting the land beyond the gate"
 	if outcome == "hunted" and k in ["forage", "fish"]:   # 0.91: a foraging or fishing band's day out
 		return "the foraging is in" if k == "forage" else "the catch is in"
+	if outcome == "bridged":   # 1.5 (sim/systems/crossings.gd)
+		return "a bridge stands there now"
+	if outcome == "unbridged":
+		return "the bridge isn't finished"
 	if outcome == "hunted" and k == "quarry":   # 1.2: a work party home laden (sim/systems/parties.gd)
 		return "home laden"
 	return {"raided": "they came away with goods", "beaten_off": "driven off, nothing taken", "nothing_there": "nothing there to take",

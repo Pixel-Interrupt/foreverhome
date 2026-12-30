@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECT = ROOT / "scripts" / "expectations.json"
-ORDER = ["subsist", "beyond", "trade", "markets", "raids", "need", "reasons", "progress", "shared", "parity", "strain", "invariants"]
+ORDER = ["subsist", "beyond", "trade", "markets", "raids", "need", "reasons", "progress", "shared", "loops", "parity", "links", "strain", "invariants"]
 
 
 def _pct(x):
@@ -262,6 +262,24 @@ def shared(f, e):
     return v, "%.1f hours a day with three or more of a household on one chore and one target%s" % (per_day, (": " + named) if named else "")
 
 
+def loops(f, e):
+    """report_loops: someone doing and undoing the same thing, with nothing done with it in between."""
+    if not any("rk" in l for l in f.lines):
+        return "AMBER", "no lived days to judge: a save alone doesn't say what was taken up and put down again"
+    lp = {k: v for k, v in _sum(f, "lp").items() if k.split(": ")[-1] not in e["allow"]}
+    if not lp:
+        return "GREEN", "nobody did and undid the same thing over and over"
+    worst = max(lp.values())
+    v = "RED" if worst >= e["red_times"] else "AMBER"
+    labels = {}
+    for l in f.lines:
+        for k in l.get("lp", {}):
+            labels[k] = f.label(l["p"])
+    named = ", ".join("%s of %s, %d times" % (k.split(": ")[0], labels.get(k, "?") + " (" + k.split(": ")[-1].replace("_", " ") + ")", lp[k])
+                      for k in sorted(lp, key=lambda k: (-lp[k], k))[:5])
+    return v, "did and undid the same thing, nothing done with it between: %s" % named
+
+
 def _parity_split(par, allow):
     """(never done [(cat, id)], never had the chance [(cat, id, why)], the spells' one line or None).
     Older reports without the split count every missing item as never done."""
@@ -316,6 +334,59 @@ def parity(f, e):
         n, uni, n_allowed, (": " + "; ".join(parts)) if parts else "", tail)
 
 
+def _links_split(doc, e):
+    """(unnamed, open): sources and goals in the data nobody has accounted for, and those marked
+    partly or missing: [(key, entry, villagers without it or whose aim it is, or -1)]."""
+    got = doc.get("links", {})
+    tuning = set(e.get("tuning", []))
+    unnamed, unsought = [], []
+    for k, n in got.get("sources", {}).items():
+        x = e["sources"].get(k)
+        if x is None:
+            if k.split(".", 1)[1] not in tuning:
+                unnamed.append(k)
+        elif x["how"] in ("partly", "missing"):
+            unsought.append((k, x, n))
+    for k, n in got.get("goals", {}).items():
+        x = e["goals"].get(k)
+        if x is None:
+            unnamed.append("goal " + k)
+        elif x["how"] in ("partly", "missing"):
+            unsought.append(("goal " + k, x, n))
+    unsought.sort(key=lambda t: (t[1]["how"] != "missing", -t[2], t[0]))
+    return unnamed, unsought
+
+
+def links(f, e):
+    """report_links: what feeds a need, or is a life goal, that no villager goes after when short of it."""
+    if not f.doc.get("links"):
+        return "AMBER", "no links in this report"
+    unnamed, unsought = _links_split(f.doc, e)
+    if unnamed:
+        return "RED", "nobody has said who seeks %s (scripts/expectations.json, links)" % ", ".join(sorted(unnamed))
+    miss = [t for t in unsought if t[1]["how"] == "missing"]
+    if len(unsought) <= e["amber_most"]:
+        return "GREEN", "every source of every need has someone who seeks it"
+    names = [k for k, _, _ in miss[:int(e["name_most"])]]
+    return "AMBER", "%d sources of a need or life goals nobody seeks (%s%s), %d only partly" % (
+        len(miss), ", ".join(names), ", ..." if len(miss) > len(names) else "", len(unsought) - len(miss))
+
+
+def links_list(doc, expect):
+    e = expect.get("links")
+    if not e or not doc.get("links"):
+        return []
+    _, unsought = _links_split(doc, e)
+    if not unsought:
+        return []
+    people = doc["links"].get("people", 0)
+    out = ["", "### Needs nobody acts on", ""]
+    for k, x, n in unsought:
+        who = "" if n < 0 else (", the aim of %d of %d" % (n, people) if k.startswith("goal ") else ", %d of %d without" % (n, people))
+        out.append("- **%s** (%s%s): %s%s" % (k, x["how"], who, x["by"], " [%s]" % x["ask"] if x.get("ask") else ""))
+    return out
+
+
 def strain(f, e):
     yd = f.doc.get("year_days", 60)
     longest = (None, 0)
@@ -358,7 +429,7 @@ def invariants(f, e):
 
 
 CHECKS = {"subsist": subsist, "beyond": beyond, "trade": trade, "markets": markets, "raids": raids, "need": need, "reasons": reasons,
-          "progress": progress, "shared": shared, "parity": parity, "strain": strain, "invariants": invariants}
+          "progress": progress, "shared": shared, "loops": loops, "parity": parity, "links": links, "strain": strain, "invariants": invariants}
 
 
 def verdicts(doc, expect):
@@ -470,6 +541,7 @@ def render(doc, out, f, expect=None):
     lines += trends(f)
     lines += far_days(f)
     lines += parity_list(doc, expect or {})
+    lines += links_list(doc, expect or {})
     b = doc.get("bench")
     if b:
         lines += ["", "Day log cost on this world: a day's turn %.1f ms (most %.1f), an hour's sample %.1f ms, %d lines, %d bytes a day." % (

@@ -483,7 +483,7 @@ func the_waking_song_lights_a_glow_lantern(_dir: String) -> String:
 		var EventText = load("res://view/event_text.gd")
 		if not EventText.line(ev, w, defs).contains("sang the glow-lantern awake"):
 			return "the words: %s" % EventText.line(ev, w, defs)
-		if not Work.check(w, defs, pc, Oaksong.WAKE).why.begins_with("It shines already"):
+		if not Work.check(w, defs, pc, Oaksong.WAKE).why.begins_with("It has about"):
 			return "%s: sung awake again at once: %s" % [type, Work.check(w, defs, pc, Oaksong.WAKE).why]
 		s["fuel"] = 0.25 * 30.0   # 30 hours left: under half a waking's
 		if Work.check(w, defs, pc, Oaksong.WAKE).why != "":

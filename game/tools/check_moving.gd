@@ -25,7 +25,8 @@ func _initialize() -> void:
 		return
 	var failed := 0
 	for name in ["well_provided_people_stay", "an_empty_store_sends_someone_to_a_full_one", "regard_for_the_player_holds_them",
-			"nowhere_to_go_without_a_bed", "a_move_is_rare_and_then_they_settle", "the_player_and_bands_are_left_alone"]:
+			"nowhere_to_go_without_a_bed", "a_move_is_rare_and_then_they_settle", "the_player_and_bands_are_left_alone",
+			"partners_move_together_or_stay"]:
 		var msg: String = call(name)
 		print(("PASS " if msg == "" else "FAIL ") + name + ("" if msg == "" else ": " + msg))
 		if msg != "":
@@ -213,3 +214,52 @@ func _moving_day(w) -> void:
 	var P = load("res://sim/systems/petitions.gd")
 	if String(P.pending(w).get("kind", "")) == "settle":
 		P.answer(w, defs, "take_in")
+
+
+## 1.5 (partners_move_together): with nothing at home, Orrin and a partner go to the same place on the
+## same day and stay there; a partner who can't go holds him where he is; and one living elsewhere draws him.
+func partners_move_together_or_stay() -> String:
+	var w := _world()
+	_fill_all(w)
+	_food(w, "brackenford", 0)
+	var orrin = _who(w, "Orrin")
+	var bree = _who(w, "Bree")
+	for id in w.entity_ids():
+		w.opinions[Vector2i(orrin.id, id)] = 0.0
+		w.opinions[Vector2i(bree.id, id)] = 0.0
+	for b in Social.bonds_of(w, bree.id, "employer"):
+		Social.end(w, b, "test")
+	Social.form(w, "partner", orrin.id, bree.id)
+	bree.ai["commit"] = {"kind": "teach", "until": w.time + 400 * Clock.DAY}   # not free to go
+	var held := Moving.better_place(w, defs, orrin)
+	bree.ai.erase("commit")
+	var free := Moving.better_place(w, defs, orrin)
+	if free.is_empty() or float(held.get("gain", 0.0)) >= float(free.gain):
+		return "a partner who can't come should hold him: held %s, free %s" % [held, free]
+	var to := ""
+	for i in 200:
+		w.time += Clock.DAY
+		_food(w, "brackenford", 0)
+		_moving_day(w)
+		if Places.home_id(w, orrin) != Places.home_id(w, bree):
+			return "parted on day %d: %s and %s" % [i, Places.home_id(w, orrin), Places.home_id(w, bree)]
+		if Places.home_id(w, orrin) != "brackenford":
+			to = Places.home_id(w, orrin)
+			break
+	if to == "":
+		return "in two hundred hungry days they should have gone together"
+	if orrin.bed == null or bree.bed == null or orrin.bed == bree.bed:
+		return "a bed each at %s" % to
+	var moves: Array = w.events.filter(func(ev): return ev.kind == "moved")
+	if moves.size() != 2 or not moves[1].data.has("with"):
+		return "two moves, the second to be with the first: %s" % [moves]
+	var said: String = preload("res://view/event_text.gd").sentence(moves[1], w, defs)
+	if not said.contains("their partner"):
+		return "the words: %s" % said
+	var hale = _who(w, "Hale")
+	var before := Moving.pull(w, hale, "hermitage")
+	Social.form(w, "partner", hale.id, _who(w, "Maud").id)
+	if Moving.pull(w, hale, "hermitage") < before + Moving.PULL_PARTNER - 0.001:
+		return "a partner living elsewhere should draw him"
+	var p := Invariants.check(w, defs)
+	return "" if p.is_empty() else str(p)

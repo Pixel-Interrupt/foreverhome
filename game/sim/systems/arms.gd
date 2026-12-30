@@ -273,8 +273,8 @@ static func badge(w: Dictionary, q := 0) -> String:
 	return String(w.get("damage", "d4")) + ("+%d" % q if q > 0 else "")
 
 
-## The short words for what a weapon is besides its blow: ["reach"], ["two hands", "cleave"],
-## ["stun"], ["8 tiles", "two hands"].
+## The short words for what a weapon is besides its blow: ["reach"], ["two-handed", "cleave"],
+## ["stun"], ["8 tiles", "two-handed"].
 static func marks(w: Dictionary) -> Array:
 	var out := []
 	if String(w.get("kind", "melee")) == "ranged":
@@ -282,7 +282,7 @@ static func marks(w: Dictionary) -> Array:
 	elif int(w.get("range", 1)) > 1:
 		out.append("reach")
 	if hands(w) == 2:
-		out.append("two hands")
+		out.append("two-handed")
 	if int(w.get("pierce", 0)) > 0:
 		out.append("crushing")
 	for t in w.get("traits", NO_LIST):
@@ -309,8 +309,14 @@ static func words(w: Dictionary) -> String:
 		parts.append("crushing (each blow ignores %d point%s of armour)" % [int(w.pierce), "" if int(w.pierce) == 1 else "s"])
 	for t in w.get("traits", NO_LIST):
 		parts.append("%s (%s)" % [String(t), String(TRAIT_WORDS.get(t, ""))])
-	parts.append("two hands: no shield with it" if hands(w) == 2 else "one hand: a shield counts with it")
+	parts.append("%s: %s" % [hands_word(w), "no shield with it" if hands(w) == 2 else "a shield counts with it"])
 	return "; ".join(parts)
+
+
+## 1.5 (say_hands; the designer: "Weapon descriptions need to say if they are 1h or 2h"): the one word
+## for it, wherever a weapon is described.
+static func hands_word(w: Dictionary) -> String:
+	return "two-handed" if hands(w) == 2 else "one-handed"
 
 
 # --- wants: what they make or take next ---------------------------------------------------

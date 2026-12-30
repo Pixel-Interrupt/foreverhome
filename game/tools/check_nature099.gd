@@ -3,6 +3,7 @@ extends SceneTree
 ## tending, growing, etc. bit of randomness to reflect chaos and nature", only if it costs nothing
 ## noticeable). tests/test_nature099.py runs it. Prints PASS/FAIL per scenario, then "ALL PASS" or "FAILED n".
 
+const Clock := preload("res://sim/core/clock.gd")
 const Defs := preload("res://sim/defs/defs.gd")
 const World := preload("res://sim/state/world.gd")
 const Nature := preload("res://sim/core/nature.gd")
@@ -54,6 +55,7 @@ func _free_tiles(w: World, n: int) -> Array:
 func lamps_lit_together_go_out_apart() -> String:
 	var w := _world()
 	var spots := _free_tiles(w, 3)
+	w.time += 23 * Clock.HOUR - w.time % Clock.DAY   # (1.5: by night: a glow-lantern is out by day)
 	var per: float = float(defs.get_def("structures", "glow_lantern").burns.fuel_per_hour)
 	var hours := []
 	for p in spots:

@@ -210,7 +210,9 @@ static func fresh(defs, seed: int, days: int, years: int, map := "made", chains:
 	for d in days:
 		var pc = w.pc_entity()
 		for h in 24:
-			Sim.run(w, defs, Clock.HOUR)
+			for mi in 60:   # (1.5, report_loops: a look a game minute, as the screen has)
+				Sim.run(w, defs, 60)
+				dl.watch(w, defs)
 			if pc.alive:
 				for n in defs.ids("needs"):
 					pc.needs[n] = maxf(float(pc.needs[n]), 60.0)
@@ -241,7 +243,9 @@ static func live(w, defs, days: int) -> Array:
 	for d in days:
 		var pc = w.pc_entity()
 		for h in 24:
-			Sim.run(w, defs, Clock.HOUR)
+			for mi in 60:   # (1.5, report_loops: a look a game minute, as the screen has)
+				Sim.run(w, defs, 60)
+				dl.watch(w, defs)
 			if pc != null and pc.alive:
 				for n in defs.ids("needs"):
 					pc.needs[n] = maxf(float(pc.needs[n]), 60.0)
@@ -521,8 +525,65 @@ static func report(world, defs, lines: Array, chains: Chains, source: Dictionary
 	out.merge({"v": 1, "seed": int(world.world_seed), "day": Clock.day(world.time), "year_days": Clock.year_days(defs.config.calendar),
 			"villages": villages, "lines": all, "chains": chains.result(), "markets": markets(world, defs),
 			"invariants": {"count": probs.size(), "first": first, "ms": snappedf(inv_ms, 0.1)},
-			"parity": parity(world, defs, lines)})
+			"parity": parity(world, defs, lines), "links": links(world, defs)})
 	return out
+
+
+## 1.5 (report_links; the designer: "what other missing links between needs and items/behaviour are
+## there?", then "add that as a check to our world report"): what each need is fed by (every key of its
+## `change` in the data) and every kind of life goal, and how many villagers go without each now.
+## scripts/expectations.json `links` says who seeks each; one it doesn't name is a source nobody
+## has thought about. {sources: {"need.key": villagers without it, or -1: not counted}, goals: {kind:
+## villagers whose aim it is}, people}. Reads only.
+static func links(world, defs) -> Dictionary:
+	var Needs = Lazy.l("res://sim/systems/needs.gd")
+	var Standing = Lazy.l("res://sim/systems/standing.gd")
+	var Comfort = Lazy.l("res://sim/systems/comfort.gd")
+	var Pets = Lazy.l("res://sim/systems/pets.gd")
+	var sources := {}
+	for id in defs.ids("needs"):
+		for k in defs.get_def("needs", id).change:
+			sources["%s.%s" % [id, k]] = -1
+	var goals := {}
+	for id in defs.ids("goals"):
+		goals[String(defs.get_def("goals", id).kind)] = 0
+	var people := 0
+	for e in world.living_people():
+		var home := Places.home_id(world, e)
+		if e.id == world.pc or e.kind != "person" or home == "" or Places.is_group_home(home):
+			continue
+		people += 1
+		var g: Dictionary = e.ai.get("aim", {})
+		if defs.has("goals", String(g.get("id", ""))):
+			goals[String(defs.get_def("goals", String(g.id)).kind)] += 1
+		var c: Dictionary = defs.get_def("needs", "belonging").change
+		var without := {}
+		without["belonging.per_pet"] = not Pets.has_fed_pet(world, defs, e)
+		without["belonging.per_shared_view"] = float(e.ai.get("fit", 0)) <= 0.0
+		without["belonging.per_shared_land"] = float(e.ai.get("land_fit", 0)) <= 0.0
+		without["belonging.per_bond"] = not world.bond_index().get(e.id, []).any(func(b) -> bool:
+			var o = world.entities.get(b.b if b.a == e.id else b.a)
+			return o != null and o.alive and o.kind == "person" and world.opinions.get(Vector2i(e.id, o.id), 0.0) >= c.opinion_at_least)
+		var had: Array = Needs.together_parts(world, defs, e, c).map(func(part) -> String: return String(part[0]))
+		for pair in [["home", "per_housemate"], ["work", "per_work"], ["talk", "per_chat"], ["feast", "per_feast"]]:
+			without["belonging." + pair[1]] = not had.has(pair[0])
+		var safe: Dictionary = Standing.safety(world, defs, e, defs.get_def("needs", "safety").change)
+		for pair in [["shelter", "shelter"], ["fire", "fire"], ["walls", "security_per_point"], ["health", "health"]]:
+			without["safety." + pair[1]] = not safe.has(pair[0])
+		without["safety.light"] = int(Standing._place_facts(world, defs, home)[3]) == 0
+		var est: Dictionary = Standing.esteem(world, e, defs.get_def("needs", "esteem").change)
+		without["esteem.per_regard"] = float(est.avg) <= 0.0
+		without["esteem.per_admirer"] = int(est.admirers) == 0
+		without["esteem.per_dyed"] = float(est.dress) <= 0.0
+		var com: Dictionary = Comfort.parts(world, defs, e, defs.get_def("needs", "comfort").change)
+		for k in ["bed", "roof", "clothes", "variety", "feast"]:   # (expected at their home's standing, and lacking)
+			without["comfort." + k] = float(com.get(k, 0.0)) < 0.0
+		for k in ["paths", "hanging"]:   # (had, never expected)
+			without["comfort." + k] = not com.have.has(k)
+		for k in without:
+			if sources.has(k):
+				sources[k] = maxi(0, int(sources[k])) + (1 if without[k] else 0)
+	return {"sources": sources, "goals": goals, "people": people}
 
 
 ## 1.3.2 (day_log_phone; the designer: "its market day in ardbakk and I can't see anyone visiting"): each

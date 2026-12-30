@@ -30,7 +30,7 @@
       },
       "notes": "0.62: Two lengths of wool cloth: the warmer of the plain cloaks, 11 against a hide cloak's 9, though it turns no blow.",
       "icon": "FH_wool_cloak",
-      "slot": "cloak"
+      "slot": "cloak", "finery": 1
     },
     {
       "id": "reed_cape",
@@ -81,7 +81,7 @@
       },
       "notes": "Rabbit pelts sewn fur inward: a hunter's winter cloak, warmer than a hide cloak, though it turns no blow.",
       "icon": "FH_pelt_cloak",
-      "slot": "cloak",
+      "slot": "cloak", "finery": 1,
       "fine": true
     },
     {
@@ -99,7 +99,7 @@
       },
       "notes": "A hood of rabbit fur that keeps the snow off your ears. Worn where an iron cap would go.",
       "icon": "FH_fur_hood",
-      "slot": "head",
+      "slot": "head", "finery": 1,
       "fine": true
     },
     {
@@ -115,7 +115,7 @@
         "insulation": 8
       },
       "icon": "FH_wool_tunic",
-      "slot": "body",
+      "slot": "body", "finery": 1,
       "notes": "0.57 (playtest: \"more items to make with flax and wool, mainly clothes better than peasant clothes\"): A tunic and leggings of wool cloth. Warmer than peasant clothes.",
       "fine": true
     },
@@ -150,7 +150,7 @@
         "weatherproofing": 2
       },
       "icon": "FH_wool_cape",
-      "slot": "cloak",
+      "slot": "cloak", "finery": 1,
       "notes": "0.57: a short cape of wool cloth hemmed with linen thread: lighter than a cloak, not as warm, sheds the rain better.",
       "fine": true
     },
@@ -168,7 +168,7 @@
         "weatherproofing": 3
       },
       "icon": "FH_lined_cloak",
-      "slot": "cloak",
+      "slot": "cloak", "finery": 2,
       "notes": "0.57: A wool cloak lined with linen and faced with hide at the shoulders: the warmest cloak there is, and the best in rain. Made from a wool cloak; it turns no blow, so wear an iron cap with it for armour.",
       "fine": true
     },
@@ -185,7 +185,7 @@
         "insulation": 2
       },
       "icon": "FH_felt_boots",
-      "slot": "feet",
+      "slot": "feet", "finery": 1,
       "notes": "0.57: Raw wool felted into boots on hide soles. Worn on the feet: a little more against the cold.",
       "fine": true
     },
@@ -202,9 +202,21 @@
         "insulation": 1
       },
       "icon": "FH_wool_mittens",
-      "slot": "hands",
+      "slot": "hands", "finery": 1,
       "notes": "0.57: Knitted from yarn, no loom wanted. Worn on the hands: a little more against the cold.",
       "fine": true
-    }
+    },
+    { "id": "hide_boots", "look": {"layer": "feet", "shape": "boots", "colour": "#8a6a42"}, "label": "Hide boots", "one": "Pair of hide boots", "plural": "Pairs of hide boots",
+      "tags": ["clothing"], "weight": 2, "stack": 1, "properties": { "insulation": 3, "weatherproofing": 1 }, "slot": "feet", "fine": true, "icon": "FH_hide_boots",
+      "notes": "1.5 (hide_leather_hands_feet): raw hide, the hair turned in, laced to the shin. The warmest thing for the feet, and the heaviest." },
+    { "id": "hide_gloves", "look": {"layer": "hands", "shape": "mittens", "colour": "#8a6a42"}, "label": "Hide gloves", "one": "Pair of hide gloves", "plural": "Pairs of hide gloves",
+      "tags": ["clothing"], "weight": 0.6, "stack": 1, "properties": { "insulation": 2, "weatherproofing": 1 }, "slot": "hands", "fine": true, "icon": "FH_hide_gloves",
+      "notes": "1.5 (hide_leather_hands_feet): raw hide, the hair turned in, stitched with sinew. Warmer than mittens, and clumsier." },
+    { "id": "leather_boots", "look": {"layer": "feet", "shape": "boots", "colour": "#5e3d24"}, "label": "Leather boots", "one": "Pair of leather boots", "plural": "Pairs of leather boots",
+      "tags": ["clothing"], "weight": 1.5, "stack": 1, "properties": { "insulation": 2, "weatherproofing": 2 }, "armour": 1, "slot": "feet", "finery": 2, "fine": true, "icon": "FH_leather_boots",
+      "notes": "1.5 (hide_leather_hands_feet): stiff leather to the knee. As warm as felt, drier, and they turn a point of a blow; hide is warmer." },
+    { "id": "leather_gloves", "look": {"layer": "hands", "shape": "mittens", "colour": "#5e3d24"}, "label": "Leather gloves", "one": "Pair of leather gloves", "plural": "Pairs of leather gloves",
+      "tags": ["clothing"], "weight": 0.3, "stack": 1, "properties": { "insulation": 1, "weatherproofing": 2 }, "slot": "hands", "finery": 2, "fine": true, "icon": "FH_leather_gloves",
+      "notes": "1.5 (hide_leather_hands_feet): thin leather, cut close. As warm as mittens, and the rain stays off." }
   ]
 }

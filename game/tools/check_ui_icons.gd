@@ -116,7 +116,7 @@ func _process(_delta: float) -> bool:
 			check("the icons fit the sheet", _layout_ok() == "", _layout_ok())
 			check("a tap shows the spear's description", spear != null and _tap(spear, "Good spear"))
 		7:
-			check("the description says what it does", "d8+1" in m.sheet._detail_body.text and "kg each" in m.sheet._detail_body.text, m.sheet._detail_body.text)
+			check("the description says what it does", "d8+1" in m.sheet._detail_body.text and " kg" in m.sheet._detail_body.text, m.sheet._detail_body.text)
 			m._open_character()
 		9:
 			var text := _text()

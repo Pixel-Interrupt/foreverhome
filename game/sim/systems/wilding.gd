@@ -326,3 +326,4 @@ static func _change(world, defs, changes: Array) -> void:
 		home.ai["worked"] = list
 	if not tiles.is_empty():
 		Lazy.l("res://sim/systems/pathing.gd").patch_tiles(m, tiles, old_key)
+		Lazy.l("res://sim/systems/ways.gd").touch(world, tiles)

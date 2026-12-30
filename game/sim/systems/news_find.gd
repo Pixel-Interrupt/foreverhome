@@ -151,6 +151,36 @@ static func teachers_more(world, defs, pc) -> Dictionary:
 	return out
 
 
+## 1.5 (recipe_teachers; the designer: "is there a way ... for me to find out who knows how to make lanterns on my
+## current map?"): of the people the household has word of (as `find`), who knows each recipe and plan the
+## player doesn't: {key: [{id, name, place, at, home}]}, nearest first. Read once as the Recipes tab
+## opens: a look at what each of them has learned. Nothing changes.
+static func who_knows(world, defs, pc) -> Dictionary:
+	var out := {}
+	var Knowledge = Lazy.l("res://sim/systems/knowledge.gd")
+	var home: String = Places.home_id(world, pc)
+	var seen := {}
+	var folk := []
+	for pid in places_known(world, pc):
+		for m in Places.members(world, pid):
+			if m == null or m.kind != "person" or not m.alive or m.id == world.pc or seen.has(m.id) or m.ai.has("undead"):
+				continue
+			seen[m.id] = true
+			folk.append({"id": int(m.id), "name": String(m.name), "place": Places.label(world, pid), "at": m.pos, "home": pid == home, "e": m})
+	for row in _nearest(pc, folk):
+		var m = row.e
+		row.erase("e")
+		for lists in [[Knowledge.PROCESS, m.ai.get(Knowledge.RECIPES, [])], [Knowledge.STRUCTURE, m.ai.get(Knowledge.PLANS, [])]]:
+			for id in lists[1]:
+				var key: String = String(lists[0]) + String(id)
+				if Knowledge.knows(world, defs, pc, key):
+					continue
+				if not out.has(key):
+					out[key] = []
+				out[key].append(row)
+	return out
+
+
 static func _with_what(row: Dictionary, what: String) -> Dictionary:
 	var r := row.duplicate()
 	r["what"] = what

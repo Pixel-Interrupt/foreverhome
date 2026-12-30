@@ -32,6 +32,10 @@ extends RefCounted
 ##    (hardy: a `hardening` modifier on the player, help_dream_hardy); asking what's new, or seeing through
 ##    a tall tale (social, social_information: the asker, the hearer);
 ##  - **by a screen opened** (`meet`: the chore board): kept in state `m` {topic: when}, whole numbers.
+## 1.5 (help_dream_market, help_dream_pacing): a twenty-seventh, on markets; and help pages never stack up: at
+## most one a morning and never two mornings running (EVERY_DAYS, as ever), a new character's first-day
+## page counts as one (`paced`), and on a morning with another card to answer the page waits for the next
+## (main's `_dream_due`): what met it is kept for JUST_DAYS.
 ## One topic follows another (REQUIRES): finding goods is met by the trade events that meet Trading, but
 ## only on a day after Trading was shown, so the two pages come apart. Ties and cost: as above, and the
 ## player's own pack and needs read once a morning.
@@ -50,7 +54,7 @@ const HARDENING := "hardening"   # 1.3 (help_dream_hardy): Hardening.SOURCE, a n
 ## and the events that do.
 const TOPICS := ["wolves", "sickness", "wounds", "bands", "raids", "trading", "magic", "farming", "animals", "gods", "ruins", "water",
 		"find_goods", "needs_time", "change_life", "own_village", "waterways", "carrying", "stances", "exploring", "companions",
-		"oaksinging", "paths", "chores", "hardy", "social"]   # (1.3: the second twelve; then help_dream_hardy, and social_information's)
+		"oaksinging", "paths", "chores", "hardy", "social", "markets"]   # (1.5: help_dream_market)   # (1.3: the second twelve; then help_dream_hardy, and social_information's)
 const BY_BOOK := {
 	"wolves": ["animal:wolf"],
 	"sickness": ["disease:"],
@@ -62,6 +66,7 @@ const BY_BOOK := {
 	"ruins": ["structure:ruin"],
 	"water": ["structure:raft", "structure:coracle", "structure:longship"],
 	"carrying": ["item:handcart", "item:sumpter_pack"],
+	"markets": ["structure:market_stall"],   # 1.5 (help_dream_market): a stall first seen, or being told of a market (main's `_market_watch`, by `meet`)
 	"oaksinging": ["structure:thornwall", "structure:thorn_gate", "item:oaksung_longbow", "item:oaksung_glaive", "item:lantern_staff"],
 }
 const BY_EVENT := {
@@ -340,6 +345,17 @@ static func mark(world, topic: String) -> void:
 	var t: Dictionary = st.get("t", {})
 	t[topic] = Clock.day(world.time)
 	st["t"] = t
+	st["last"] = Clock.day(world.time)
+	home.ai[KEY] = st
+
+
+## 1.5 (help_dream_pacing): a help page the game showed by itself (a new character's first day) counts as
+## the day's: the next is no sooner than any other would be.
+static func paced(world) -> void:
+	var home = _home(world)
+	if home == null:
+		return
+	var st: Dictionary = state(world).duplicate(true)
 	st["last"] = Clock.day(world.time)
 	home.ai[KEY] = st
 

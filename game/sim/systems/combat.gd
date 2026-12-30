@@ -1651,6 +1651,8 @@ static func _person_round(world, defs, e) -> void:
 	if c.has("climb"):   # 0.77: on the way up a wall: nothing else this round
 		_climb_round(world, defs, e)
 		return
+	if e.ai.has("undead"):
+		Lazy.l("res://sim/systems/undead.gd").goes_in(world, e)   # 1.5: the risen with no master close and strike
 	var intent: Dictionary = defs.get_def("intents", e.stance.get("intent", "defensive"))
 	var hostiles := hostiles_near(world, defs, e)
 	var candidates := hostiles.duplicate()
@@ -1861,6 +1863,10 @@ static func _person_round(world, defs, e) -> void:
 			c.erase("hold")
 			_blow(world, defs, e, t, method)
 		else:
+			var nearest = null if stepping or e.action != null else _shot_by(world, defs, e, candidates)
+			if nearest != null:
+				Lazy.l(TEAM)._go_for(world, defs, e, nearest, method, range)
+				return
 			c["hold"] = true
 		if stepping and e.alive and not e.combat.is_empty():
 			_give_ground(world, defs, e, hostiles if not hostiles.is_empty() else candidates)
@@ -2046,6 +2052,21 @@ static func _note_method(world, defs, e, method: String, why: String, card := fa
 			break
 	world.record("took_up", [e.id], {"method": method, "from": was, "why": why if (method != own or card) else "clear",
 			"item": item, "spell": spell, "foe": near.id if near != null else -1}, false)
+
+
+## 1.5 (defensive_shot_at; the designer: "even in defensive stance it should have attacked me once i started
+## slinging it, surely?"; "charges the shooter or the nearest hostile - otherwise people will get shot from behind a
+## shield wall and try to walk through it"): one holding their ground and shot at from where they can't strike back
+## goes for the nearest foe still in the fight, the shooter or whoever stands before them. Null in cover (a palisade between, a roof, a fire), where they hold; and
+## when their side is the fewer, where running out one at a time is worse.
+static func _shot_by(world, defs, e, candidates: Array):
+	var at := candidates.filter(func(x): return x.kind == "person" and x.pos != null and int(x.combat.get("target", -1)) == e.id \
+			and dist(x.pos, e.pos) <= NEAR and Lazy.l(TEAM).in_fire(world, defs, e, [x]) and Cover.shot_cover(world, defs, x.pos, e.pos) <= 0.0)
+	if at.is_empty() or tile_is_refuge(world, defs, e.pos):
+		return null
+	if not Lazy.l(TEAM).allies(world, e).is_empty() and not Lazy.l(TEAM).outnumber(world, e, true):
+		return null
+	return _nearest(e, candidates.filter(func(x): return x.pos != null and x.alive and (x.kind == "person" or x.combat.has("target")) and Lazy.l(TEAM).able(x)))
 
 
 ## 0.43 (playtest: Defensive "steps back while still striking, never turning its back"): a

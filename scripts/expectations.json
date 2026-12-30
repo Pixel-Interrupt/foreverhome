@@ -114,6 +114,11 @@
       "come": "walking over when called"
     }
   },
+  "loops": {
+    "title": "Nobody undoes what they just did",
+    "red_times": 12,
+    "allow": {}
+  },
   "shared": {
     "title": "Work is shared out",
     "min_hours": 50,
@@ -143,6 +148,282 @@
     "red_most": 5,
     "name_most": 8,
     "allow": {}
+  },
+  "links": {
+    "title": "Somebody seeks what each need is fed by",
+    "amber_most": 0,
+    "name_most": 6,
+    "tuning": [
+      "driver",
+      "base",
+      "opinion_at_least",
+      "housemates_most",
+      "work_full",
+      "chat_half",
+      "feast_days",
+      "approach_per_hour",
+      "roof_proofing",
+      "clothes_insulation",
+      "variety_wanted",
+      "variety_days",
+      "meal_counts",
+      "sleep_restores_per_hour",
+      "boost_per_point",
+      "night",
+      "day_mult",
+      "comfortable_c",
+      "recover_per_hour",
+      "degrees_per_insulation",
+      "achieved_days",
+      "security_max",
+      "threat_within",
+      "light_full",
+      "rise_per_hour",
+      "fall_per_hour",
+      "respect_at",
+      "admirers_max",
+      "mastery_max",
+      "dyed_max",
+      "finery_max"
+    ],
+    "sources": {
+      "food.empty_after_hours": {
+        "how": "sought",
+        "by": "eating, gathering, farming, and trade"
+      },
+      "water.empty_after_hours": {
+        "how": "sought",
+        "by": "drinking and fetching water"
+      },
+      "rest.empty_after_hours": {
+        "how": "sought",
+        "by": "going to bed when tired"
+      },
+      "rest.boosted_by": {
+        "how": "sought",
+        "by": "a better bed (the household's beds)"
+      },
+      "warmth.loss_per_degree_hour": {
+        "how": "sought",
+        "by": "the fire, firewood, and winter clothes"
+      },
+      "belonging.per_bond": {
+        "how": "sought",
+        "by": "the lonely go and talk"
+      },
+      "belonging.per_place_bond": {
+        "how": "given",
+        "by": "having a home"
+      },
+      "belonging.per_shared_view": {
+        "how": "sought",
+        "by": "grumbles push the village's work; the unhappy move"
+      },
+      "belonging.per_shared_land": {
+        "how": "partly",
+        "by": "trees planted or cleared and buildings raised by the village's ways; nobody paves because they like stone",
+        "ask": "pave_the_village"
+      },
+      "belonging.per_worship": {
+        "how": "given",
+        "by": "the day of prayer"
+      },
+      "belonging.per_pet": {
+        "how": "missing",
+        "by": "strays are fed by a daily chance, whoever is lonely",
+        "ask": "stray_at_home"
+      },
+      "belonging.per_housemate": {
+        "how": "partly",
+        "by": "people move, but not for company at home",
+        "ask": "home_is_people"
+      },
+      "belonging.per_work": {
+        "how": "given",
+        "by": "a day's work for the household"
+      },
+      "belonging.per_chat": {
+        "how": "sought",
+        "by": "the lonely go and talk"
+      },
+      "belonging.per_feast": {
+        "how": "missing",
+        "by": "a feast is held for Comfort, never because people are lonely",
+        "ask": "feast_for_company"
+      },
+      "safety.shelter": {
+        "how": "sought",
+        "by": "the household's beds"
+      },
+      "safety.fire": {
+        "how": "sought",
+        "by": "the home fire is tended"
+      },
+      "safety.security_per_point": {
+        "how": "partly",
+        "by": "walls and a watchtower only on word of a band, not because people feel unsafe",
+        "ask": "walls_when_unsafe"
+      },
+      "safety.health": {
+        "how": "sought",
+        "by": "remedies and care"
+      },
+      "safety.threat": {
+        "how": "sought",
+        "by": "fighting or fleeing"
+      },
+      "safety.word": {
+        "how": "sought",
+        "by": "arms and walls on word of a band"
+      },
+      "safety.light": {
+        "how": "missing",
+        "by": "lights are kept lit, but no villager puts one up",
+        "ask": "village_lights"
+      },
+      "esteem.per_regard": {
+        "how": "missing",
+        "by": "gifts and help are given, but not by those who want to be thought well of",
+        "ask": "enough_then_craft"
+      },
+      "esteem.per_admirer": {
+        "how": "missing",
+        "by": "gifts and help are given, but not by those who want to be thought well of",
+        "ask": "enough_then_craft"
+      },
+      "esteem.per_level": {
+        "how": "missing",
+        "by": "skills grow by work and life aims, not by wanting respect",
+        "ask": "enough_then_craft"
+      },
+      "esteem.per_dyed": {
+        "how": "missing",
+        "by": "people put on the warmest thing they have, whatever its colour",
+        "ask": "dye_for_esteem"
+      },
+      "esteem.per_finery": {
+        "how": "partly",
+        "by": "of two things as warm they put on the finer, and buy fine clothes for more than plain ones; nobody makes them for the look of it",
+        "ask": "dye_for_esteem"
+      },
+      "comfort.bed": {
+        "how": "sought",
+        "by": "the household's beds"
+      },
+      "comfort.roof": {
+        "how": "sought",
+        "by": "the hut is raised to a stone house"
+      },
+      "comfort.clothes": {
+        "how": "partly",
+        "by": "clothes are made for winter's warmth, not for what a well-off home expects",
+        "ask": "enough_then_craft"
+      },
+      "comfort.variety": {
+        "how": "partly",
+        "by": "a trader values a new food; nobody gathers, grows, or cooks for a change",
+        "ask": "varied_table"
+      },
+      "comfort.feast": {
+        "how": "sought",
+        "by": "the household's feast"
+      },
+      "comfort.paths": {
+        "how": "partly",
+        "by": "home's paths are laid as a spare-time chore, not for comfort",
+        "ask": "paths_for_comfort"
+      },
+      "comfort.hanging": {
+        "how": "partly",
+        "by": "one made at home is hung; nobody buys or asks for one",
+        "ask": "hangings_wanted"
+      },
+      "purpose.per_progress": {
+        "how": "partly",
+        "by": "see the life goals",
+        "ask": "enough_then_craft"
+      },
+      "purpose.achieved": {
+        "how": "given",
+        "by": "a goal reached"
+      }
+    },
+    "goals": {
+      "skill": {
+        "how": "partly",
+        "by": "gathering and drill practise it; a craft made at a bench isn't practised for its own sake",
+        "ask": "enough_then_craft"
+      },
+      "skill_level": {
+        "how": "partly",
+        "by": "gathering and drill practise it; a craft made at a bench isn't practised for its own sake",
+        "ask": "enough_then_craft"
+      },
+      "skills_at": {
+        "how": "missing",
+        "by": "nobody takes up a second craft for it",
+        "ask": "second_craft"
+      },
+      "spell": {
+        "how": "sought",
+        "by": "they seek a teacher"
+      },
+      "spells_of": {
+        "how": "missing",
+        "by": "nobody seeks the spells it names",
+        "ask": "second_craft"
+      },
+      "bond": {
+        "how": "missing",
+        "by": "friends and partners come of regard, whoever wants one",
+        "ask": "seek_company"
+      },
+      "child": {
+        "how": "missing",
+        "by": "children come of partners, whoever wants a family",
+        "ask": "seek_company"
+      },
+      "built": {
+        "how": "missing",
+        "by": "nobody lays out a building because they long to raise one",
+        "ask": "villagers_do_more"
+      },
+      "wealth": {
+        "how": "missing",
+        "by": "nobody trades or saves because they long to be rich",
+        "ask": "long_to_be_rich"
+      },
+      "regard": {
+        "how": "missing",
+        "by": "nobody is kinder because they long to be loved",
+        "ask": "long_to_be_loved"
+      },
+      "worship": {
+        "how": "given",
+        "by": "the day of prayer"
+      },
+      "no_magic": {
+        "how": "given",
+        "by": "their view turns the village"
+      },
+      "explored": {
+        "how": "sought",
+        "by": "they roam"
+      },
+      "villages": {
+        "how": "sought",
+        "by": "they roam"
+      },
+      "caches": {
+        "how": "sought",
+        "by": "they roam"
+      },
+      "almanac": {
+        "how": "given",
+        "by": "the player's book"
+      }
+    },
+    "notes": "Who seeks each thing a need is fed by: sought (someone low on it goes after it), given (it comes of living, by design), partly, or missing. `ask` is its row in docs/ASKS.md. A source or kind of life goal in the data and not here turns the line RED: say who seeks it before adding it."
   },
   "strain": {
     "title": "Land strain heals",

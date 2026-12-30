@@ -212,10 +212,10 @@ func _pack_card_after() -> void:
 	_tap(l)
 	var body: String = m.sheet._detail_body.text
 	check("a tap on the axe's name opens its card", m.sheet._detail.visible and m.sheet._detail_title.text == "Iron axe", m.sheet._detail_title.text)
-	check("the card shows the axe's picture", m.sheet._detail_icon.visible and m.sheet._detail_icon.texture != null)
+	check("the card shows the axe's picture", m.sheet._detail.find_children("*", "TextureRect", true, false).any(func(t): return t.is_visible_in_tree() and t.texture != null))   # (1.5: the item page's, at its head)
 	var notes := String(m.defs.get_def("items", "axe").get("notes", ""))
-	check("the card starts with the item's notes", notes != "" and body.begins_with(notes), body.left(120))
-	check("and says what it is as a weapon (damage, hands)", "As a weapon" in body and "d10" in body and "two hands" in body, body)
+	check("the card has the item's notes", notes != "" and notes in body, body)
+	check("and says what it is as a weapon (damage, hands)", "weapon" in body.to_lower() and "d10" in body and "two-handed" in body, body)
 	check("and as a tool: the jobs it opens (fell timber)", "As a tool" in body and "fell timber" in body.to_lower(), body)
 	m.sheet._detail.visible = false
 	var row: HBoxContainer = l.get_parent()

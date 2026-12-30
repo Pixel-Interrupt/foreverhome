@@ -369,7 +369,7 @@ static func act(world, defs, e, goal: Dictionary) -> void:
 	e.ai[AT] = [target.x, target.y]
 	var pid := String(j.pid)
 	if Lazy.l("res://sim/systems/tools.gd").fetch_step(world, defs, e, pid):
-		return   # the household's pickaxe or maul from the store first
+		return   # the household's pickaxe from the store first
 	var AI = Lazy.l("res://sim/systems/ai.gd")
 	if e.pos == Vector2i(j.stand) and Lazy.l("res://sim/systems/work.gd").check(world, defs, e, pid).why == "":
 		AI._do(world, defs, e, {"type": "work", "process": pid, "repeat": false})

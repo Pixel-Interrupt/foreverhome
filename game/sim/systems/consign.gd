@@ -132,9 +132,9 @@ static func refusal(world, defs, e, pid: String, key: String, qty: int) -> Strin
 		return "Coin is coin: there's nothing to sell."
 	if d.has("spoilage"):
 		return "The keeper takes only what keeps."
-	if key.contains("@") or key.contains("#"):
-		return "The keeper won't sell that for you."
-	if Inventory.count_exact(e.inventory, item, Inventory.key_grade(key), Inventory.NO_EN) < qty:
+	if key.contains("@"):
+		return "The keeper won't take enchanted things."
+	if Inventory.count_exact(e.inventory, item, Inventory.key_grade(key), Inventory.NO_EN, Inventory.key_plan(key)) < qty:   # 1.5 (leave_writings): a plan, map, or scroll by what is written on it
 		return "You don't have that many."
 	var mine := left_of(world, pid, e.id)
 	if not mine.has(key) and mine.size() >= KINDS_MOST:
@@ -151,7 +151,7 @@ static func leave(world, defs, e, pid: String, key: String, qty: int) -> String:
 	if why != "":
 		return why
 	var item := Inventory.key_item(key)
-	var got := Inventory.take(e.inventory, item, qty, Inventory.key_grade(key), Inventory.NO_EN)
+	var got := Inventory.take(e.inventory, item, qty, Inventory.key_grade(key), Inventory.NO_EN, Inventory.key_plan(key))
 	var n := int(got.get("qty", 0))
 	if n <= 0:
 		return "You don't have that many."
@@ -167,7 +167,8 @@ static func leave(world, defs, e, pid: String, key: String, qty: int) -> String:
 
 ## `e` takes back from `pid`'s keeper the coin owed them and what is still unsold ({coin, goods}).
 ## Owners may collect for their household: a carrier collects for anyone of their home.
-static func collect(world, defs, e, pid: String, household := false) -> Dictionary:
+## 1.5 (collect_coin): `what` is "coin" (the goods stay on sale), "goods" (the coin stays), or "" for both.
+static func collect(world, defs, e, pid: String, household := false, what := "") -> Dictionary:
 	var pe = _pe(world, pid)
 	var out := {"coin": 0, "goods": {}}
 	if pe == null or e == null:
@@ -179,7 +180,7 @@ static func collect(world, defs, e, pid: String, household := false) -> Dictiona
 			owners.append(int(m.id))
 	var coin := String(Lazy.l(FAR)._coin(defs))
 	var owed: Dictionary = pe.ai.get("owed", {})
-	for o in owners:
+	for o in (owners if what != "goods" else []):
 		var c := int(owed.get(str(o), 0))
 		if c > 0 and coin != "":
 			Inventory.add(e.inventory, coin, c)
@@ -188,7 +189,7 @@ static func collect(world, defs, e, pid: String, household := false) -> Dictiona
 			owed.erase(str(o))
 	if owed.is_empty():
 		pe.ai.erase("owed")
-	if not household:   # (the owner themself takes back what is unsold; a carrier leaves a household's goods to sell on)
+	if not household and what != "coin":   # (the owner themself takes back what is unsold; a carrier leaves a household's goods to sell on)
 		var book: Dictionary = pe.ai.get("consign", {})
 		for k in book.keys():
 			if not String(k).begins_with("%d%s" % [e.id, SEP]):
@@ -196,7 +197,7 @@ static func collect(world, defs, e, pid: String, household := false) -> Dictiona
 			var key := String(k).substr(String(k).find(SEP) + 1)
 			var n := int(book[k])
 			var item := Inventory.key_item(key)
-			Inventory.add(e.inventory, item, n, 0.0, Inventory.key_grade(key))
+			Inventory.add(e.inventory, item, n, 0.0, Inventory.key_grade(key), Inventory.NO_EN, Inventory.key_plan(key))
 			world.ledger_change(item, n)
 			out.goods[key] = n
 			book.erase(k)
@@ -238,6 +239,8 @@ static func sell(world, defs, pid: String, pack: Array, limit: float, units_fn: 
 		if n <= 0:
 			continue
 		var ask: float = float(Trade.base_worth(defs, item)) * float(Quality.worth_mult(Inventory.key_grade(key)))
+		if key.contains("#"):   # 1.5 (leave_writings): a writing at what it is worth to someone who has read it, as a village parts with its spare ones (Calligraphy.trader_deal)
+			ask = float(Trade.base_worth(defs, key)) * float(Lazy.l("res://sim/systems/calligraphy.gd").KNOWN_MULT)
 		var asks := []
 		for i in n:
 			asks.append(ask)
@@ -258,7 +261,7 @@ static func sell(world, defs, pid: String, pack: Array, limit: float, units_fn: 
 		if n <= 0 or pay <= 0 or pay > purse:
 			continue
 		# the goods: off the book, onto the ledger in the visitor's pack
-		Inventory.add(pack, item, n, 0.0, Inventory.key_grade(key))
+		Inventory.add(pack, item, n, 0.0, Inventory.key_grade(key), Inventory.NO_EN, Inventory.key_plan(key))
 		world.ledger_change(item, n)
 		book[k] = have - n
 		if int(book[k]) <= 0:

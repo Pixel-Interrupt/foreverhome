@@ -426,6 +426,8 @@ func pigs_breed_in_litters() -> String:
 	var w := _world()
 	_to_day(w, _season_day("summer") + 2)
 	var place := _place(w, "eastmere")
+	for a in Livestock.owned(w, "eastmere"):   # (1.5: a pen feeds 16: the pigs have it to themselves)
+		load("res://sim/systems/animals.gd").remove(w, a)
 	var sizes := {}
 	for i in 200:
 		for a in _of(w, "eastmere", "pig"):

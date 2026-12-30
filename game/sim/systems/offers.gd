@@ -45,6 +45,35 @@ const REST := 30 * Clock.DAY     # ...for this long (or until accepted, or asked
 const QUIET := 3 * Clock.HOUR
 
 
+## 1.5 (teach_less; the designer: "villagers are a bit too enthusiastic about teaching the player stuff.
+## Dial that down a bit across the board (make it less likely to occur) and then make it dependent on
+## personality"): how much `e` wants to come over with an offer, against the day's other wants (AI's
+## `offer` goal). A hand, or a hand wanted, as ever: SCORE. A lesson nobody asked for is wanted less: once
+## they have come over (`offered_at`) the wish is next to nothing, and climbs back to what it was over
+## TEACH_DAYS, sooner or later by their nature (TEACH_BY) and by how short they are of company and regard,
+## which is what a lesson given brings them. The strongest want of the day wins, so a wish held a little
+## under the chores for good would never be acted on at all: hence days, not a lower ceiling. It was once a
+## day for anyone; now about every two or three for a caring one, four for most, and a week for a timid or
+## a lazy one. Asking for a lesson (Requests), and villagers teaching each other (Fellowship), are untouched.
+const SCORE := 0.34
+const TEACH_DAYS := 4.0
+const TEACH_BY := {"caring": 1.6, "curious": 1.15, "ambitious": 0.9, "timid": 0.6, "lazy": 0.6, "solitary": 0.6}
+
+## Days until `e`'s wish to teach unasked is whole again.
+static func teach_wait(defs, e) -> float:
+	var keen := 1.0
+	for t in Lazy.l("res://sim/systems/traits.gd").of(defs, e):
+		keen *= float(TEACH_BY.get(String(t), 1.0))
+	var short: float = 1.0 - clampf(minf(float(e.needs.get("belonging", 100.0)), float(e.needs.get("esteem", 100.0))) / 100.0, 0.0, 1.0)
+	return TEACH_DAYS / (keen * (0.75 + 0.6 * short))
+
+
+static func score(world, defs, e, offer: Dictionary) -> float:
+	if String(offer.get("what", "")) != "teach" or not e.ai.has("offered_at"):
+		return SCORE
+	return SCORE * clampf(float(world.time - int(e.ai.offered_at)) / (teach_wait(defs, e) * Clock.DAY), 0.0, 1.0)
+
+
 ## Everything `e` could offer the player right now (0.43: listed, for the checks).
 static func candidates(world, defs, e) -> Array:
 	var pc = world.pc_entity()
@@ -237,6 +266,9 @@ static func candidate(world, defs, e) -> Dictionary:
 		return {}
 	if String(options[0].get("what", "")) == "join":
 		return options[0]   # 0.67: keen to come with the band before it sets out: that first (no draw)
+	var rather: Array = options.filter(func(o): return String(o.get("what", "")) != "teach")   # 1.5 (teach_less): a hand, or a hand wanted, before a lesson nobody asked for
+	if not rather.is_empty():
+		options = rather
 	return options[world.rng.randi_range(0, options.size() - 1)]
 
 

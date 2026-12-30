@@ -298,8 +298,22 @@ static func pen_group(world, defs, pen: Dictionary) -> Array:
 	return group
 
 
+## 1.5 (pasture_marker): every pen in the world, in its order (the kept list: not to be changed).
+static func pens(world, defs) -> Array:
+	_pens_fresh(world, defs)
+	return world._pens
+
+
 ## Whether `pen` is one of the world's pens (the list made afresh whenever the structures changed).
 static func _own_pen(world, defs, pen: Dictionary) -> bool:
+	_pens_fresh(world, defs)
+	for s in world._pens:
+		if is_same(s, pen):
+			return true
+	return false
+
+
+static func _pens_fresh(world, defs) -> void:
 	var key := [world.structures_gen, world.structures.size()]
 	if world._pens_key != key:
 		world._pens_key = key
@@ -309,10 +323,6 @@ static func _own_pen(world, defs, pen: Dictionary) -> bool:
 			if is_pen(defs, s):
 				pens.append(s)
 		world._pens = pens
-	for s in world._pens:
-		if is_same(s, pen):
-			return true
-	return false
 
 
 ## Every tile of the joined pen, `pen`'s own first (row by row), then the others'. 0.57: kept
@@ -373,7 +383,7 @@ static func _other_pen_at(world, defs, pen: Dictionary, p: Vector2i) -> bool:
 static func yield_ready(world, defs, e) -> bool:
 	if int(e.ai.get("yielded_day", -1)) == Clock.day(world.time):
 		return false   # 0.79 (speed): given today (each way below says no then: yearly, taken this year)
-	if not e.alive or hungry(e) or not block(defs, e).has("product") or young(world, e) or e.ai.has("sitting"):
+	if not e.alive or hungry(e) or not block(defs, e).has("product") or young(world, e) or e.ai.has("sitting") or e.ai.has("hitched"):   # (1.5: nor one pulling a cart)
 		return false   # (0.38 playtest: the young give nothing yet; a sitting hen lays nothing)
 	if yearly(defs, e.animal):   # 0.54: a fleece, once a year in the shearing season
 		return yield_season(world, defs, e.animal) and not yielded_this_year(world, defs, e)
@@ -703,7 +713,7 @@ static func near(world, defs, e, kind: String) -> Array:
 	if owner_id < 0 or e.pos == null:
 		return out
 	for a in world.bubble():   # 0.79 (speed): the bubble's, in id order (the tier-1 of everyone, as the test below keeps)
-		if a.kind != "animal" or not a.alive or int(a.owner) != owner_id or a.animal != kind or a.pos == null or a.tier != 1:
+		if a.kind != "animal" or not a.alive or int(a.owner) != owner_id or a.animal != kind or a.pos == null or a.tier != 1 or a.ai.has("hitched"):   # (1.5: one pulling a cart is let be)
 			continue
 		if Combat.dist(a.pos, e.pos) <= 1:
 			out.append(a)
@@ -893,7 +903,7 @@ static func _live(world, defs, e, seconds: int, drained: bool) -> bool:
 			e.name = String(defs.get_def("animals", e.animal).label)
 	var d: Dictionary = defs.get_def("animals", e.animal)
 	var drain: float = 100.0 / float(d.food_need_hours) * seconds / float(Clock.HOUR)
-	if grazing(world, defs, ld) and Cattle.forage_ok(world, defs, e, ld):   # (0.70: a pig forages only near the woods)
+	if grazing(world, defs, ld) and Cattle.forage_ok(world, defs, e, ld) and (not e.ai.has("hitched") or Lazy.l(OXCARTS).grass(world, e)):   # (0.70: a pig forages only near the woods; 1.5: a cow pulling a cart, only standing on grass)
 		# 0.57 (systems/pens.gd): in a pen over its room it finds only room / used of its grass
 		# (`ai.crowd`, set once a day); the rest it wants from the store, even in summer.
 		var crowd := int(e.ai.get("crowd", 1000))
@@ -933,7 +943,9 @@ static func _feed_itself(world, defs, e) -> void:
 	e.ai["sought"] = hour
 	if keeperless(world, defs, e):   # (a place nobody lives in any more feeds nobody's animals)
 		return
-	var larders := feed_sources(world, defs, place_area(world, e))
+	if e.ai.has("driven"):   # (1.5: on the road there is only the grass)
+		return
+	var larders: Array = feed_sources(world, defs, place_area(world, e)) if not e.ai.has("hitched") else Lazy.l(OXCARTS).larders(world, defs, e, place_area(world, e))   # (1.5: from the cart it pulls)
 	if larders.is_empty():
 		return
 	for fpid in feed_processes(defs, e.animal):
@@ -971,6 +983,10 @@ static func ai_tick(world, defs, e) -> void:
 		return
 	if not e.combat.is_empty() or e.ai.has("sitting"):
 		return   # (0.38 playtest: a hen sitting on a clutch stays put)
+	if e.ai.has("hitched") and Lazy.l(OXCARTS).keep(world, e):   # 1.5: with the cart
+		return
+	if e.ai.has("driven") and Lazy.l("res://sim/systems/droving.gd").tick(world, defs, e):   # 1.5: on its way to market
+		return
 	var d: Dictionary = defs.get_def("animals", e.animal)
 	var tiles: int = Animals.tiles_a_minute(d)   # (0.50.3: its pace going about)
 	if e.ai.has("led_by") and _led(world, defs, e, tiles):   # 0.50.3: on a rope, ahead of the pen's rules
@@ -1124,7 +1140,8 @@ static func day_change(world, defs) -> void:
 			# 0.57: a loose one beyond home and its outskirts (pens stand there too); one kept about the
 			# home (a cat) only when it's hungry (playtest: "A cat strayed and was lost": a fed cat
 			# that had pottered a tile past the area at midnight was lost a quarter of the time).
-			var loose: bool = pen_at(world, defs, a.pos) == null and not Places.on_outskirts(world, area, a.pos) and not a.ai.has("led_by")
+			var loose: bool = pen_at(world, defs, a.pos) == null and not Places.on_outskirts(world, area, a.pos) and not a.ai.has("led_by") and not (a.ai.has("driven") and Lazy.l("res://sim/systems/droving.gd").keep(world, a)) \
+					and not (a.ai.has("hitched") and Lazy.l(OXCARTS).keep(world, a))   # 1.5 (harnessed_strays): one in the shafts isn't loose, wherever its cart stands
 			if loose and bool(block(defs, a).get("unpenned", false)) and not hungry(a):
 				loose = false
 			if loose and world.rng.randf() < STRAY_CHANCE:
@@ -1177,12 +1194,29 @@ static func _births(world, defs, place: Dictionary, herd: Array) -> void:
 		if world.rng.randf() >= float(ld.breeds.chance_per_day) * PLAIN_BIRTH * room:  # (0.79: the plain rate; care is gone)
 			continue
 		var parent = group[0]
+		for a in group:   # (1.5: its mother: one of the grown and fed)
+			if not hungry(a) and not young(world, a):
+				parent = a
+				break
 		var n: int = mini(Cattle.litter(world, ld), int(ld.breeds.max_herd) - group.size())   # 0.70: a pig's litter
 		for i in n:
-			var kid := keep(world, defs, kind, place.id, herd_spot(world, defs, place.id, parent.pos, kind), parent.tier)   # (0.61: in its kind's pen, whose room let it be born)
+			var kid := keep(world, defs, kind, place.id, birth_spot(world, defs, place.id, parent, kind), parent.tier)
+			for key in ["led_by", "led_from", "led"]:   # (its mother on her way home: it follows whom she follows)
+				if parent.ai.has(key):
+					kid.ai[key] = int(parent.ai[key])
 			_newborn(world, defs, kid)
 			group.append(kid)
 			world.record("born_animal", [kid.id], {"animal": kind, "place": place.id, "litter": n} if n > 1 else {"animal": kind, "place": place.id}, _is_home(world, place.id) and i == 0)
+
+
+## Where a kid is born: beside its mother. One in a pen has hers in it (0.61: its kind's pen, whose room let it be
+## born). 1.5 (born_beside_mother; the designer, bringing sheep home: "the new lamb magically appeared in the pen
+## before i'd got the sheep home"): out of a pen, it is on the ground by her, wherever she is.
+static func birth_spot(world, defs, place_id: String, mother, kind: String) -> Vector2i:
+	if mother.pos == null or pen_at(world, defs, mother.pos) != null:
+		return herd_spot(world, defs, place_id, mother.pos, kind)
+	var p := Places.free_beside(world, Rect2i(mother.pos, Vector2i.ONE), mother.pos)
+	return p if p.x >= 0 else mother.pos
 
 
 ## The day step (Chronicle._settlement_day): a place's whole day with its animals, from the
@@ -1220,6 +1254,9 @@ static func day(world, defs, place: Dictionary, members: Array, store, live := {
 			a.t2["t3"] = world.time
 		a.action = null
 		a.ai.erase("led_by")   # 0.50.3: nobody leads one through a day at once
+		if (a.ai.has("hitched") and Lazy.l(OXCARTS).keep(world, a)) or (a.ai.has("driven") and Lazy.l("res://sim/systems/droving.gd").keep(world, a)):   # 1.5: with the cart, or its drover
+			_live(world, defs, a, span, false)
+			continue
 		var own = pen_at(world, defs, a.pos)   # 0.50.3: one already in a pen of its own keeps to it (hens led to one pen, goats to another)
 		if own != null and roams(defs, a):   # 0.68: a cat found in a pen at the day's turn goes out about the home
 			a.pos = _open_tile(world, home)
@@ -1443,6 +1480,7 @@ static func _nearest_keeper(world, e, place: String) -> Variant:
 # `led_animal`, `let_go_animal` {why}. Villagers don't, but the command is everyone's.
 
 const LEAD_MOST := 12
+const OXCARTS := "res://sim/systems/oxcarts.gd"
 
 ## Why `e` can't take `a` on a rope now ("" if they can).
 static func lead_refusal(world, defs, e, a) -> String:
@@ -1453,6 +1491,10 @@ static func lead_refusal(world, defs, e, a) -> String:
 		return "That %s isn't your household's to lead." % label(defs, a.animal)
 	if a.ai.has("sitting"):
 		return "She's sitting on a clutch: leave her be."
+	if a.ai.has("driven"):   # 1.5 (systems/droving.gd)
+		return "It's being taken to market."
+	if a.ai.has("hitched"):   # 1.5 (systems/oxcarts.gd)
+		return "She's hitched to a cart: unhitch her first."
 	if a.tier != 1 or a.pos == null or e.pos == null or not _within_reach(world, defs, e, a):
 		return "Go up to it first."
 	if int(a.ai.get("led_by", -1)) == int(e.id):
@@ -1549,6 +1591,8 @@ static func _led(world, defs, e, tiles: int) -> bool:
 ## Where a promoted animal stands: its place's pen if it was penned when it left the
 ## bubble, else where the hours left it.
 static func placement(world, defs, e) -> Vector2i:
+	if (e.ai.has("hitched") and Lazy.l(OXCARTS).keep(world, e)) or (e.ai.has("driven") and Lazy.l("res://sim/systems/droving.gd").keep(world, e)):   # 1.5
+		return e.pos
 	var area := place_area(world, e)
 	if e.t2.get("penned", false) and not roams(defs, e):   # (0.68: a cat is never put back in one)
 		var pen = pen_at(world, defs, e.pos)   # 0.50.3: the pen it was in, before the nearest
@@ -1747,7 +1791,7 @@ static func next_job(world, defs, e, home: Rect2i, store, board = null, only := 
 	# one on a rope to them goes to its pen first; then any of the household's out of place
 	# (loose at home, or penned with another kind while its own pen has room: systems/pens.gd).
 	for a in herd:
-		if int(a.ai.get("led_by", -1)) == int(e.id):
+		if int(a.ai.get("led_by", -1)) == int(e.id) and not Lazy.l("res://sim/systems/haulage.gd").on(e):   # (1.5: not one led to the cart)
 			return {"kind": "pen", "animal": a.id, "score": Pens.SCORE_PEN}
 	if (only == "" or only == "pen") and e.id != world.pc:
 		for a in Pens.out_of_place(world, defs, place, e.tier):
@@ -2325,7 +2369,7 @@ static func claim_strays(world, defs, live: bool) -> void:
 			if place.id == pc_home or not lived.has(place.id) or not world.place_ids.has(place.id):
 				continue
 			var d := _dist_to(place.area, a.pos)
-			if d < best_d and _below_cap(world, defs, String(place.id), String(a.animal)) and (unpenned or (nearest_pen(world, defs, place.area, place.area.get_center()) != null and Pens.room_left(world, defs, String(place.id), String(a.animal)) >= Pens.room_of(defs, String(a.animal)) - 1e-6)):   # (0.61: and room in its kind's pen)
+			if d < best_d and _below_cap(world, defs, String(place.id), String(a.animal)) and (unpenned or (nearest_pen(world, defs, place.area, place.area.get_center()) != null and Pens.room_left(world, defs, String(place.id), String(a.animal)) >= Pens.room_of(defs, String(a.animal)))):   # (0.61: and room in its kind's pen)
 				best = place
 				best_d = d
 		if best == null:
@@ -2388,7 +2432,12 @@ static func sellable_count(world, _defs, seller, kind: String) -> int:
 static func _sellable_counts(world, seller) -> Dictionary:
 	var counts := {}
 	var place := Places.home_id(world, seller)
-	if place == "" or seller.pos == null or not Places.area(world, place).has_point(seller.pos):
+	if place == "" or seller.pos == null:
+		return counts
+	var mine = Lazy.l("res://sim/systems/droving.gd").animal_of(world, seller)   # 1.5: the one they have brought to sell
+	if mine != null and mine.tier == 1:
+		return {String(mine.animal): MIN_KEPT + 1}
+	if not Places.area(world, place).has_point(seller.pos):
 		return counts
 	for a in owned(world, place):
 		if a.tier == 1 and _sellable(world, a):   # 0.38 playtest: grown, and not sitting on eggs
@@ -2401,6 +2450,10 @@ static func _sellable_counts(world, seller) -> Dictionary:
 ## `to`'s place's, is set down beside them out of any pen, and follows them home. `paid` is
 ## what the table gave for it, for the event. Returns the animal, or null.
 static func hand_over(world, defs, from, to, kind: String, paid: Dictionary, a = null) -> Entity:
+	if a == null:
+		a = Lazy.l("res://sim/systems/droving.gd").animal_of(world, from)   # 1.5: the one they brought
+		if a != null and (String(a.animal) != kind or a.tier != 1):
+			a = null
 	if a == null:
 		var herd := owned(world, Places.home_id(world, from)).filter(func(o): return o.animal == kind and o.tier == 1 and _sellable(world, o))
 		if herd.is_empty():
@@ -2463,7 +2516,7 @@ static func _newborn(world, defs, e) -> void:
 
 
 static func _sellable(world, a) -> bool:
-	return not young(world, a) and not a.ai.has("sitting")
+	return not young(world, a) and not a.ai.has("sitting") and not a.ai.has("hitched")
 
 
 ## What one is called now: "chick" while young, else "hen".
@@ -2651,9 +2704,9 @@ static func _hatch(world, defs, s: Dictionary, hen, kind: String, hb: Dictionary
 	world.ledger_change(item, -n)
 	var room: int = maxi(0, int(hb.max_flock) - _flock(world, place, kind))
 	var Pens = Lazy.l("res://sim/systems/pens.gd")
-	var u: float = Pens.room_of(defs, kind)
-	if u > 0.0:   # 0.61: and no more chicks than the flock's pen has room for
-		room = mini(room, floori(minf(Pens.room_left(world, defs, place, kind), 1e6) / u + 1e-6))
+	var u: int = Pens.room_of(defs, kind)
+	if u > 0:   # 0.61: and no more chicks than the flock's pen has room for
+		room = mini(room, Pens.room_left(world, defs, place, kind) / u)
 	var at := Vector2i(s.pos[0], s.pos[1])
 	var chicks := 0
 	for i in n:
@@ -2808,12 +2861,35 @@ static func block_of(defs, kind: String) -> Dictionary:
 	return defs.get_def("animals", kind).get("livestock", NONE)
 
 
-## Where a household's nest goes: a free tile touching the pen at home (nearest the pen's
-## middle), or (-1, -1).
-static func nest_site(world, defs, home: Rect2i, type: String) -> Vector2i:
+## Where a household's nest goes: a free tile touching a pen at home (nearest the pen's middle), or
+## (-1, -1). 1.5 (pasture_ground): the pen its hens are kept in (`place_id` given), else the one nearest
+## the middle of home: beside another kind's pen no hen may be near enough to sit.
+static func nest_site(world, defs, home: Rect2i, type: String, place_id := "") -> Vector2i:
+	for s in _hatching_pens(world, defs, place_id, type):
+		var at := _beside_pen(world, defs, home, type, s)
+		if at.x >= 0:
+			return at
 	var pen = nearest_pen(world, defs, home, home.get_center())
-	if pen == null:
-		return Vector2i(-1, -1)
+	return _beside_pen(world, defs, home, type, pen) if pen != null else Vector2i(-1, -1)
+
+
+## The pens (one joined pen's) a place keeps the kind that sits on `type` in; [] with none.
+static func _hatching_pens(world, defs, place_id: String, type: String) -> Array:
+	if place_id == "":
+		return []
+	var p: Dictionary = Lazy.l("res://sim/systems/pens.gd").plan(world, defs, place_id)
+	for kind in p.assign:
+		if String(hatching(defs, kind).get("nest", "")) == type:
+			return p.groups[p.assign[kind]].structs
+	return []
+
+
+## Whether a nest at `at` is one hens kept in `pens` could sit on (any tile of theirs near enough).
+static func _nest_in_reach(defs, pens: Array, at: Vector2i) -> bool:
+	return pens.any(func(s): return _rect(defs, s).grow(SIT_WITHIN).has_point(at))
+
+
+static func _beside_pen(world, defs, home: Rect2i, type: String, pen: Dictionary) -> Vector2i:
 	var Building = Lazy.l("res://sim/systems/building.gd")
 	var fp: Array = defs.get_def("structures", pen.type).footprint
 	var r := Rect2i(pen.pos[0], pen.pos[1], fp[0], fp[1])
@@ -2847,11 +2923,18 @@ static func nest_wanted(world, defs, place_id: String, home: Rect2i) -> String:
 		if grown.size() < 2:
 			continue
 		var type := String(hb.nest)
-		if world.structures.any(func(s): return s.type == type and home.has_point(Vector2i(s.pos[0], s.pos[1]))):
-			continue
+		var nests: Array = world.structures.filter(func(s): return s.type == type and home.has_point(Vector2i(s.pos[0], s.pos[1])))
+		var site := Vector2i(-1, -1)
+		if not nests.is_empty():   # 1.5 (pasture_ground): one no hen of theirs can reach from their pen is no nest to them
+			var pens := _hatching_pens(world, defs, place_id, type)
+			if pens.is_empty() or nests.any(func(s): return _nest_in_reach(defs, pens, Vector2i(s.pos[0], s.pos[1]))):
+				continue
+			site = nest_site(world, defs, home, type, place_id)
+			if not _nest_in_reach(defs, pens, site):
+				continue
 		if world.plans.any(func(pl): return pl.type == type and home.has_point(Vector2i(pl.pos[0], pl.pos[1]))):
 			continue
-		if nest_site(world, defs, home, type).x < 0:
+		if site.x < 0 and nest_site(world, defs, home, type, place_id).x < 0:
 			continue
 		return type
 	return ""

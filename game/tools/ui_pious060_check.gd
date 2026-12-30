@@ -99,7 +99,7 @@ func _after_prayer() -> void:
 	check("the prayer is kept", Worship.kept(w, defs, pc) > 0.3 and int(pc.ai.get(Worship.PRAYED, -1)) >= 0, str(pc.ai.get(Worship.KEY)))
 	m._open_need("belonging")
 	var t := _sheet_text()
-	check("the Belonging sheet says so", "You kept the day of prayer lately: +" in t, t.substr(0, 900))
+	check("the Belonging sheet says so", "keeping the day of prayer +" in t, t.substr(0, 900))
 	m.sheet.close()
 	pc.pos = Places.area(w, Places.home_id(w, pc)).get_center() + Vector2i(30, 30)
 	m._open_do()

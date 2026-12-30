@@ -8,7 +8,7 @@
     { "id": "defensive", "label": "Defensive", "target": "approaching", "risk": 0.5, "retreat_below_hp": 0.3, "retreat": "step_back",
       "focus": "hurt", "covers": true,
       "grip": { "block": 1.5, "cleave": 0.5, "stun": 0.5, "reach": 1.0, "two_hands": -1.0, "caster": 0.6 },
-      "notes": "Hold ground and strike whoever comes within reach, and go to the help of one of yours set upon nearby. Badly hurt, give ground a step at a time, still striking, toward walls, a fire, or a village. The stance everyone starts in." },
+      "notes": "Hold ground and strike whoever comes within reach; shot at from further off, go for the nearest foe unless in cover. Go to the help of one of yours set upon nearby. Badly hurt, give ground a step at a time, still striking, toward walls, a fire, or a village. The stance everyone starts in." },
     { "id": "protect", "label": "Protect", "target": "threat_to_ally", "risk": 0.8, "retreat_below_hp": 0.2, "retreat": "step_back",
       "focus": "charge", "guards": true,
       "grip": { "block": 2.0, "cleave": 0.5, "stun": 0.5, "reach": 0.5, "two_hands": -1.0, "caster": 0.5 },

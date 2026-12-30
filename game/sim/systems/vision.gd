@@ -370,6 +370,16 @@ static func tick(world, defs, e):
 		var s: Dictionary = steps[i]
 		if since < int(s.get("at", 0)):
 			return null
+		if String(s.get("type", "")) == "_sit" and not e.combat.is_empty():
+			return null   # (1.5: a wolf back for one more go: nobody sits down to that)
+		if String(s.get("type", "")) == "_sit" and int(v.get("again", 0)) < 4:   # 1.5: a walk dropped as the fight ended is finished before they sit (the wizard sat two tiles from the fire, and never cooked)
+			for j in range(i - 1, -1, -1):
+				if String(steps[j].get("type", "")) == "walk_to":
+					if e.pos != Vector2i(int(steps[j].x), int(steps[j].y)):
+						v["again"] = int(v.get("again", 0)) + 1
+						_apply(world, defs, e, steps[j])
+						return null
+					break
 		v["i"] = i + 1
 		_apply(world, defs, e, s)
 		return null

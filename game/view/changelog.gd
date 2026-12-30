@@ -9,6 +9,14 @@ extends RefCounted
 ## tools/check_patch_notes.gd holds the bullets to plain words (no version tags, no provenance).
 
 const RELEASES := [
+	{"version": "1.5", "name": "Ox and Furrow", "date": "2026-12-30", "bullets": [
+		"Build an oxcart, hitch a cow to it, and drive a heavy load along the roads. Woods, rock, and water stop a cart, so roads and bridges bring trade: villages build bridges, drive carts and animals to market, and pass goods on from one village to the next. News, under Prices, says how long the way is to each village on foot and by oxcart.",
+		"Farmers save good and fine seed for bigger harvests. A field sown with the same crop year after year breeds a blight that knows it. Plant fruit trees and orchards, and villages plant in their own way. A pen shows whether its pasture can feed the animals on it.",
+		"Loose rubble runs out, and then stone has to be dug or taken from ruins. Smelters run hot, and scarred land makes spells and Oaksinging fail. Hide and leather make boots and gloves, and a maul is a weapon only.",
+		"People turn bandit for a reason: greed, hunger, envy, or being cast out. Traders bring word of bands on the road. Sharing what you have keeps your neighbours honest.",
+		"Fine clothes raise how people see you, and villages light lamps at night. The sung lantern has a new picture, by Foreverhome AI, and Credits names who made each one.",
+		"Sell part of a stack, and sell maps, plans, and what you're wearing. Craft, Cast, and Build keep the filter you pick, need cards give each cause its own line, and villagers no longer stand about waiting to lay a field with no room for it. End a wall with a lookout or a turret, and a gate in a north-south wall stands open side on."
+	]},
 	{"version": "1.3", "name": "Market Day", "date": "2026-12-28", "bullets": [
 		"A village with a market stall holds a market day, and traders come from near and far. Leave goods with the stall keeper to sell while you're away, build a warehouse to keep them longer, and buy where a thing is cheap to sell where it's dear: the Prices sheet starts with your own village.",
 		"Villages that deal often become trading partners: better prices, shared news, and visits. Neighbouring villages' traders walk over and wait by your store, and mapmakers post their maps for others to learn from.",

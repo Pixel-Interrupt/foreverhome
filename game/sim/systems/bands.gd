@@ -460,7 +460,15 @@ static func _scatter(world, defs, g, people: Array, st: Dictionary) -> void:
 ## Someone a band could take in: grown, of a village (not the player, not its head), out of the
 ## player's sight, free (Moving's rule), no partner and no child at home, and unhappy there.
 static func discontented(world, defs, e, head_id: int) -> bool:
+	if not free_to_go(world, defs, e, head_id):
+		return false
 	var c: Dictionary = cfg(defs).recruit
+	return Needs.mood(defs, e) < float(c.mood_below) or float(e.needs.get("belonging", 100.0)) < float(c.belonging_below)
+
+
+## Whether someone could leave their village for the road at all: grown and settled, no partner, no young child,
+## not the head, not the player, nor before the player's eyes. (1.5: systems/outlaws.gd asks it too.)
+static func free_to_go(world, defs, e, head_id: int) -> bool:
 	if e.id == world.pc or e.kind != "person" or not e.alive or (e.tier == 1 and not world.skipping) or e.ai.has("undead") or e.ai.has("fugitive"):
 		return false
 	if not Lazy.l("res://sim/systems/moving.gd")._settled(world, e) or not Groups.bond_of(world, e.id).is_empty():
@@ -476,7 +484,7 @@ static func discontented(world, defs, e, head_id: int) -> bool:
 			var k = world.entities.get(int(b.b))
 			if k != null and k.alive and not Lazy.l(TROUBLE)._grown(world, defs, k):
 				return false
-	return Needs.mood(defs, e) < float(c.mood_below) or float(e.needs.get("belonging", 100.0)) < float(c.belonging_below)
+	return true
 
 
 ## A fed and winning band may take one in today: the most discontented within reach of its camp.

@@ -2,6 +2,7 @@ extends RefCounted
 ## The game's Theme and small builders, shared by the HUD and the menu.
 
 const Palette := preload("res://view/palette.gd")
+const Assets := preload("res://view/assets.gd")   # 1.4: an artist's picture in place of ours
 
 
 ## The typeface: Jersey (OFL, game/fonts; Sarah Cadigan-Fried), a pixel face that stays
@@ -30,8 +31,9 @@ static func icon(defs, item: String) -> Texture2D:
 	if name == "":
 		return null
 	if not _icons.has(name):
+		var made: Texture2D = Assets.texture("item:" + item)   # 1.4: an artist's (every item has an icon of its own)
 		var path := "res://art/icons/%s.png" % name
-		_icons[name] = load(path) if ResourceLoader.exists(path) else null
+		_icons[name] = made if made != null else load(path) if ResourceLoader.exists(path) else null
 	return _icons[name]
 
 

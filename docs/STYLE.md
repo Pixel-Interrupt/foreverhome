@@ -33,15 +33,23 @@ shadow, no anti-aliasing. Pixel art is drawn at whole-number scales with nearest
 
 The hand is at the bottom of the screen. Every new or redone sheet:
 
+- **Is one of two sizes** (1.5): full, up to the top bar, for tabs, long lists, and anything to read; or half
+  the screen, for a quick choice (are you sure, how many, a name, Equip). Both stand on the bottom of the
+  screen, so the buttons and Close are always in the same place. Every sheet is full unless it calls
+  `half()` after `open()`; a half one whose words don't fit when it opens is a full one instead. Cards that
+  come up by themselves (`centre_card()`) are not sheets, and are as tall as their words.
 - **Keeps one height** while it is open. A sheet that keeps resizing is worse than one with spare room.
 - **Reading starts at the top**: the name, the picture, the facts, and the words.
 - **Buttons sit at the bottom**, above Close, when there are only a few. Mostly, not always: a long
   list of rows, each with its own button, still runs from the top.
-- **Spare room falls between the two**, never at the top.
+- **Spare room falls between the two**, never at the top. `Sheet.fit()` does both of these by itself for a
+  sheet with six or fewer things to press, no sections, and no folds; `game/tools/ui_layout150_check.gd`
+  opens every sheet and measures it. A new sheet gets a line in its table.
 - **What can't be done is folded last**, under everything else (designer, 1.3.1).
 - **A tab opens at its top**, however far the last one was scrolled.
 - **Notifications wait behind an open sheet** and show when it closes (designer, 2026-12-28), but for the
-  urgent (about to collapse or die, under attack) and the answer to a tap in that sheet.
+  urgent (about to collapse or die, under attack) and the answer to a tap in that sheet. A card that
+  comes up by itself (a lesson offer, a request) sits over a notification already up and leaves it where it is.
 - **A fight starting closes the sheet.** One opened during the fight stays.
 - **A line stands over pinned rows** (1.3.2): anything pinned under the list (`foot()`) has a clear rule
   above it, so what scrolls and what stays are told apart.

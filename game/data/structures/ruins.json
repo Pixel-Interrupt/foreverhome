@@ -5,7 +5,7 @@
       "notes": "0.34 (design 4.2.2: the rare fantastic, rare discoveries; systems/ruins.gd): Tumbled walls from long before the villages, out in the wilds. Searching it takes a couple of hours, and it is soon picked over. It may hold old coin, a thing finely made, a spell in faded writing, nothing, or something that should have stayed buried.",
       "footprint": [3, 3],
       "station_tags": ["ruin"],
-      "searches": 3, "demolish_hours": 80,
+      "searches": 3, "demolish_hours": 80, "ruin_stone": 10,
       "finds": [
         { "what": "nothing", "weight": 30 },
         { "what": "coin", "weight": 30, "qty": [3, 9] },

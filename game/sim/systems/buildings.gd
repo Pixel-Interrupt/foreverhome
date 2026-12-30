@@ -616,7 +616,8 @@ static func want(world, defs, home_id: String, home: Rect2i, people: Array, warn
 	_pb = Prof.lap("bw known+have", _pb)
 	var Bent = Lazy.l("res://sim/systems/bent.gd")
 	if known.is_empty():
-		return Bent.building_want(world, defs, home_id, people, known, have)   # 0.54: what its ways call for, of what needs no plan
+		var bw: Dictionary = Bent.building_want(world, defs, home_id, people, known, have)
+		return bw if not bw.is_empty() else Lazy.l("res://sim/systems/haulage.gd").want(world, defs, home_id, home, people, WANT_U)   # 0.54: what its ways call for, of what needs no plan
 	# 0.86 (systems/supply.gd; the designer's save): a building wanting much stone, with none in a store
 	# at home or in reach, is passed over: the timber kind instead (a storehouse, a granary), or nothing
 	var Supply = Lazy.l("res://sim/systems/supply.gd")
@@ -730,6 +731,9 @@ static func want(world, defs, home_id: String, home: Rect2i, people: Array, warn
 	if not themed.is_empty():
 		return themed
 	# 0.44: last, a bridge where the river by home has no crossing near (systems/bridges.gd).
+	var cart: Dictionary = Lazy.l("res://sim/systems/haulage.gd").want(world, defs, home_id, home, people, WANT_U)   # 1.5: an oxcart, for more than a handcart holds
+	if not cart.is_empty():
+		return cart
 	var bridge: Dictionary = Lazy.l("res://sim/systems/bridges.gd").want(world, defs, home, known, WANT_U)
 	Prof.lap("bw bridge", _pb)
 	return {} if not bridge.is_empty() and Bent.against(world, defs, home_id, String(bridge.get("type", ""))) else bridge
@@ -882,6 +886,8 @@ static func purpose(defs, type: String) -> String:
 	var d: Dictionary = defs.get_def("structures", type)
 	if d.has("bridge"):   # 0.44
 		return Lazy.l("res://sim/systems/bridges.gd").purpose(defs, type) + "."
+	if d.has("caps"):   # 1.5 (wall_end_caps)
+		return "Goes on a %s or on open ground: at its end, on a corner, along it, or either side of a gate." % String(defs.get_def("structures", String(d.caps)).label).to_lower()
 	if d.has("raft"):   # 0.62 (systems/rafts.gd)
 		if int(d.raft.get("crew", 1)) > 1:   # 0.77: a longship
 			return "Carries %d (you at the helm, and your household or band) and a small hold over the water, a tile up onto a bank, and sails itself on a heading along the water." % int(d.raft.crew)
@@ -902,9 +908,9 @@ static func purpose(defs, type: String) -> String:
 		var mult := float(st.get("spoilage_mult", 1.0))
 		if mult < 1.0:
 			bits.append("Food keeps %s as long" % _times(1.0 / mult))
-	if "pen" in d.get("station_tags", []):   # 0.57 (systems/pens.gd): its room
+	if "pen" in d.get("station_tags", []):   # 0.57 (systems/pens.gd): its room; 1.5 (pasture_units): in pasture
 		var Pens = Lazy.l("res://sim/systems/pens.gd")
-		bits.append("Room for %s; pens side by side are one pen, their room added" % Pens.room_words(defs, Pens.pen_room(defs, {"type": type})))
+		bits.append("%d pasture on plain grass, %s. Pens side by side are one pen" % [Pens.pen_room(defs, {"type": type}), Pens.rich_words(defs)])
 	if "smoking" in d.get("station_tags", []):
 		bits.append("Smokes meat and fish, any season: keeps longer than dried")
 	var e: Dictionary = d.get("effects", NONE)

@@ -882,6 +882,14 @@ func making_to_sell_is_weighed_against_the_land() -> String:
 	var foods: Array = AI.food_processes(w, defs, e)
 	var g := Selling.land_rate(w, defs, e, a, foods)
 	print("   the land's best about %s: %.1f nutrition an hour; with it the choice is '%s'" % [a, g, Selling.choice(w, defs, e, home, foods)])
+	# (1.5: fruit is worth only what stands to be picked: an orchard, for land that gives more than the forge)
+	var set_out := 0
+	var about: Rect2i = home.grow(4)
+	for y in range(about.position.y, about.end.y):
+		for x in range(about.position.x, about.end.x):
+			if set_out < 10 and w.map.in_bounds(Vector2i(x, y)) and w.map.terrain_at(Vector2i(x, y)) == "grass" and w.structure_at(Vector2i(x, y)) == null:
+				Work.work_out(w, defs, Vector2i(x, y), "apple_tree")
+				set_out += 1
 	var rich := ""
 	for pid in foods:
 		if AI._food_rate(defs, pid) * 60.0 > float(best.r) * Selling.EDGE:

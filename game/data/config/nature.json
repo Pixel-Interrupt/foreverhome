@@ -63,6 +63,7 @@
       "built": {"traits": {"ambitious": 1}, "one": "building raised", "many": "buildings raised"},
       "aim_achieved": {"traits": {"ambitious": 6}, "one": "purpose in life reached", "many": "purposes in life reached"},
       "skill_milestone": {"traits": {"ambitious": 2}, "one": "skill milestone", "many": "skill milestones"},
+      "robbed": {"traits": {"greedy": 4}, "one": "village robbed", "many": "villages robbed"},
       "big_trade": {"traits": {"ambitious": 2}, "one": "big trade", "many": "big trades"},
       "idle_hour": {"traits": {"lazy": 1}, "one": "idle hour with work wanting", "many": "idle hours with work wanting"},
       "asked_share": {"traits": {"lazy": 3}, "one": "time asked to do your share", "many": "times asked to do your share"},

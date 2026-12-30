@@ -245,7 +245,7 @@
       "properties": {
         "insulation": 8
       },
-      "slot": "body",
+      "slot": "body", "finery": 1,
       "fine": true,
       "dye": "blue",
       "icon": "FH_blue_wool_tunic",
@@ -266,7 +266,7 @@
       "properties": {
         "insulation": 8
       },
-      "slot": "body",
+      "slot": "body", "finery": 1,
       "fine": true,
       "dye": "red",
       "icon": "FH_red_wool_tunic",
@@ -287,7 +287,7 @@
       "properties": {
         "insulation": 8
       },
-      "slot": "body",
+      "slot": "body", "finery": 1,
       "fine": true,
       "dye": "yellow",
       "icon": "FH_yellow_wool_tunic",

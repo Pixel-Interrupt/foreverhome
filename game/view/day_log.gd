@@ -32,6 +32,10 @@ extends RefCounted
 ##   nothing to show for it (no event of theirs, nothing in or out of their pack, their work or plan
 ##   no further on), wp {goal: hours} with more than two of a household on one goal and one target;
 ##   fw {want: hours} a far (tier 3, or skipped) village's day by the want each piece of work served.
+##   1.5 (report_loops; the designer: "take spear/put spear/take spear/put spear/etc"): lp {"name: thing": n}, the
+##   times someone undid what they had just done and nothing came of it between: a thing taken into the pack and
+##   put back (`watch`, looked at each game minute, tier 1 and 2 people, never the player), or a
+##   pair of doings that undo each other (OPPOSITES), from the third undoing within LOOP_HOURS on.
 ##   1.3 (report_parity): a line p "parity" when villagers (anyone not the player) did something new
 ##   that day: pr processes worked, bu structures built, sp spells cast (ids; the first time this log
 ##   saw each).
@@ -58,6 +62,14 @@ const HAD_CHUNK := 40   # entries a "had" line at most (lines stay short)
 const HAD_BYTES := 800  # and bytes: recipe and plan keys run ~30 bytes, so 40 of them passed 900 (check_report130)
 const Building := preload("res://sim/systems/building.gd")
 const STUCK_HOURS := 3            # a goal held this long with nothing to show for it is stuck (gs)
+const LOOP_HOURS := 4             # an undoing longer after the doing than this is a change of mind, not a loop
+const LOOP_LEAST := 3             # undoings in a row before they count (take, put, take, put)
+## Pairs of events that undo each other, by the same person.
+const OPPOSITES := {"hitched": "unhitched", "planned": "plan_cancelled", "pitched_tent": "struck_tent", "joined_group": "left_group",
+		"lit": "doused", "boarded_raft": "left_raft", "chore_taken": "chore_dropped"}
+## Events that are no use made of a thing in hand: its own moving about, and talk.
+const NO_USE := ["took", "stored", "picked_up", "set_down", "took_back", "dropped_where", "chore_taken", "chore_dropped", "goal_set", "eat_chosen",
+		"chatted", "heard", "stance_changed", "came_home", "need_stage", "need_met", "satisfied", "grumbled"]
 const CROWD := 3                  # this many of a household on one goal and one target is a pile-up (wp)
 const TOP_R := 8                  # reasons listed in rs (and wants in fw)
 ## Events that say someone did a process ("pr"), built ("bu"), or cast ("sp"): `did_ids` reads them.
@@ -65,7 +77,7 @@ const PARITY_DID := {"made": "pr", "made_nothing": "pr", "fed_animal": "pr", "fe
 		"enchanted": "sp", "lantern_charged": "sp", "sowed": "pr", "tended": "pr", "harvested": "pr", "field_cleared": "pr",
 		"slaughtered": "pr", "tamed_animal": "pr", "snare_set": "pr", "snare_collected": "pr", "snare_reset": "pr",
 		"searched_ruin": "pr", "tracks_found": "pr", "tracks_none": "pr", "buried_animal": "pr", "buried": "pr",
-		"coin_struck": "pr", "ford_begun": "pr", "tended_planting": "pr", "sowed_sward": "pr", "sang_stump": "pr", "sang_wall": "pr"}
+		"coin_struck": "pr", "ford_begun": "pr", "tended_planting": "pr", "sowed_sward": "pr", "sang_stump": "pr", "sang_wall": "pr", "song_failed": "pr"}
 static var _by_defs = null
 static var _proc_by := {}   # "<kind>:<detail>" -> process id, from the data (crop sown, animal work, snare work...)
 
@@ -101,6 +113,10 @@ var _ev_t := -1                   # events read up to (their time)
 var _acted := {}                  # person id -> the last time they had something to show for it
 var _marks := {}                  # person id -> [pack, work done, plan] at the last sample
 var _seen := {}                   # "pr:id" -> true: what villagers were seen doing (the parity line)
+var _packs := {}                  # person id -> [the pack's hash, {item: count}] at the last look (watch)
+var _loops := {}                  # person id -> {thing: [the last turn's sign, its time, undoings in a row]}
+var _loop_ev := -1                # how many events have been read (watch)
+var _minute := -1
 var _had := {}       # "<key>:<id>" -> what the "had" lines have said already (a skill: its whole level)
 
 
@@ -116,6 +132,10 @@ func reset() -> void:
 	_marks = {}
 	_seen = {}
 	_had = {}
+	_packs = {}
+	_loops = {}
+	_loop_ev = -1
+	_minute = -1
 	AI.why = {}
 	AI.why_far = {}
 	Why.did = {}
@@ -129,6 +149,8 @@ func tick(world, defs) -> Array:
 		reset()
 	AI.why_on = reasons and testing_build()
 	Why.on = AI.why_on
+	if AI.why_on:
+		watch(world, defs)
 	var h: int = world.time / Clock.HOUR
 	if h == _hour:
 		return []
@@ -167,7 +189,7 @@ func tick(world, defs) -> Array:
 func _bucket(place: String) -> Dictionary:
 	var b = tally.get(place)
 	if b == null:
-		b = {"ns": {}, "nc": {}, "gn": {}, "rk": {}, "rs": {}, "rm": {}, "gs": {}, "wp": {}}
+		b = {"ns": {}, "nc": {}, "gn": {}, "rk": {}, "rs": {}, "rm": {}, "gs": {}, "wp": {}, "lp": {}}
 		tally[place] = b
 	return b
 
@@ -233,6 +255,80 @@ func _read_events(world) -> void:
 		if not ev.who.is_empty():
 			_acted[int(ev.who[0])] = int(ev.t)
 	_ev_t = world.time
+
+
+## 1.5 (report_loops): once a game minute, who took up or put down what since the last look, and who did what an
+## earlier doing of theirs undoes. A turn back (the sign changed) within LOOP_HOURS, with no event of theirs
+## between that says the thing was put to use, is an undoing; LOOP_LEAST of them in a row and each counts.
+func watch(world, defs) -> void:
+	var m: int = world.time / 60
+	if m == _minute or world.skipping:
+		return
+	_minute = m
+	var used := {}   # person id -> true: they did something since the last look
+	var acts := []   # [person id, thing, sign]
+	var upto: int = world.events_purged + world.events.size()
+	if _loop_ev < 0:
+		_loop_ev = upto
+	for j in range(maxi(0, _loop_ev - int(world.events_purged)), world.events.size()):
+		var ev: Dictionary = world.events[j]
+		if ev.who.is_empty():
+			continue
+		var k := String(ev.kind)
+		var undoes := false
+		for a: String in OPPOSITES:
+			if k == a or k == OPPOSITES[a]:
+				acts.append([int(ev.who[0]), a + "/" + OPPOSITES[a], 1 if k == a else -1])
+				undoes = true
+		if not undoes and not k in NO_USE:
+			used[int(ev.who[0])] = true
+	_loop_ev = upto
+	for id in used:
+		_loops.erase(id)
+	for e in world.living_people():
+		if e.kind != "person" or not e.alive or int(e.tier) >= 3 or e.ai.has("trader") or e.ai.has("undead"):
+			continue
+		var h := 0
+		for st in e.inventory:
+			h = h * 31 + hash(st.item) + int(st.qty) * 7919
+		var was = _packs.get(e.id)
+		if was != null and was[0] == h:
+			continue
+		var now := {}
+		for st in e.inventory:
+			now[String(st.item)] = int(now.get(String(st.item), 0)) + int(st.qty)
+		_packs[e.id] = [h, now]
+		if was == null or used.has(e.id):
+			continue
+		for item in now:
+			if int(now[item]) != int(was[1].get(item, 0)):
+				acts.append([e.id, item, 1 if int(now[item]) > int(was[1].get(item, 0)) else -1])
+		for item in was[1]:
+			if not now.has(item):
+				acts.append([e.id, item, -1])
+	for a in acts:
+		_turn(world, defs, int(a[0]), String(a[1]), int(a[2]))
+
+
+func _turn(world, _defs, id: int, thing: String, sign: int) -> void:
+	var mine: Dictionary = _loops.get(id, {})
+	_loops[id] = mine
+	var was = mine.get(thing)
+	if was == null or world.time - int(was[1]) > LOOP_HOURS * Clock.HOUR:
+		mine[thing] = [sign, world.time, 0]
+		return
+	if int(was[0]) == sign:
+		was[1] = world.time   # (more of the same: a second armful)
+		return
+	mine[thing] = [sign, world.time, int(was[2]) + 1]
+	var n: int = mine[thing][2]
+	var e = world.entities.get(id)
+	if n < LOOP_LEAST or e == null or id == world.pc:
+		return
+	var home: String = Places.home_id(world, e)
+	if home == "" or Places.is_group_home(home):
+		return
+	_inc(_bucket(home).lp, "%s: %s" % [e.name, thing], LOOP_LEAST if n == LOOP_LEAST else 1)
 
 
 ## 1.3 (report_reasons): one person's goal of the moment, by the reason the AI noted when it chose it.
@@ -578,7 +674,7 @@ func lines(world, defs, from: int, to: int, day: int, span := 1) -> Array:
 		for k in ["ns", "nc", "gn", "rk"]:
 			if not b.get(k, {}).is_empty():
 				line[k] = b[k]
-		for k in ["rs", "rm", "gs", "wp"]:
+		for k in ["rs", "rm", "gs", "wp", "lp"]:
 			if not b.get(k, {}).is_empty():
 				line[k] = _top(b[k], TOP_R if k == "rs" else TOP)
 		var fw: Dictionary = AI.why_far.get(pid, {})

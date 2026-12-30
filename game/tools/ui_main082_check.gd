@@ -220,14 +220,21 @@ func _run() -> void:
 			off.append("%s: %.0f px off the middle" % [mb.text, mid - mb.size.x * 0.5])
 	check("2: menu words whole, clear of the picture, centred where there's room", off.is_empty(), str(off))
 	var sounds: Array = mp.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("sound"))
-	check("2: Music and Effects are two picture switches", sounds.size() == 2 and sounds.all(func(b): return b.text == "" and b.icon != null), "%d" % sounds.size())
-	check("2: small ones", sounds.all(func(b): return b.size.x <= 60.0 and b.size.y <= 60.0), "%s" % [sounds.map(func(b): return b.size)])
+	# 1.5 (settings_switches; the designer: "Make it an actual toggle, like in the smelter, and change any other
+	# settings toggles (like the helmet) to a toggle as well"): each setting is a sliding switch, and stands as its setting does
+	var switches: Array = mp._settings_page.find_children("*", "Button", true, false)
+	check("2: every_setting_is_a_sliding_switch", switches.size() >= 7 and switches.all(func(b): return b.has_meta("switch")), "%s" % [switches.map(func(b): return b.text)])
+	check("2: Music and Effects among them", sounds.size() == 2, "%d" % sounds.size())
 	if sounds.size() == 2:
-		var was: bool = sounds[0].on
+		var was: bool = sounds[0].button_pressed
 		sounds[0].pressed.emit()
 		await _frames(2)
-		check("2: a tap switches it, and the tooltip says it", sounds[0].on != was and String(sounds[0].tooltip_text).contains("Music"), sounds[0].tooltip_text)
+		check("2: a tap slides it, and its setting with it", sounds[0].button_pressed != was and String(sounds[0].text) == "Music: %s" % ("off" if was else "on"), sounds[0].text)
 		sounds[0].pressed.emit()
+		sounds[0].set_pressed_no_signal(not was)   # (as a drag begun on it leaves it: slid, and nothing heard)
+		mp._scroll.scroll_ended.emit()
+		await _frames(3)
+		check("2: a drag that began on one leaves it as its setting stands", sounds[0].button_pressed == was, sounds[0].text)
 	check("2: the menu fits 411 wide", _over(mp) == "", _over(mp))
 	check("6: the menu's card headings are full size", _small_heads(mp) == "", _small_heads(mp))
 	# 1.3.2 (menu_close_low): Close runs across the foot of the screen, out of the list, which still fits
@@ -244,6 +251,7 @@ func _run() -> void:
 	var sb: Rect2 = mp.settings_back.get_global_rect()
 	check("2: Settings: the way back and Close share the foot, half each", mp.settings_back.is_visible_in_tree() and sb.position.y == cr.position.y and sc.position.y == cr.position.y
 			and absf(sb.size.x - sc.size.x) <= 1.0 and sb.end.x < sc.position.x and sc.end.x == cr.end.x, "%s, %s" % [sb, sc])
+	check("2: Settings fits 411 wide, and the screen without scrolling", _over(mp) == "" and bar.max_value <= bar.page + 0.5, "%s %d of %d px" % [_over(mp), int(bar.page), int(bar.max_value)])
 	await _shot("main082_settings")
 	mp.settings_back.pressed.emit()
 	await _frames(3)

@@ -24,6 +24,11 @@ const WARM := [
 	"res://sim/systems/age_skills.gd",   # 1.3 (skill_pace_retrofit): older worlds' villagers lifted to their years, once
 	"res://sim/systems/help_dreams.gd",   # 1.2: help dreams on waking (systems/help_dreams.gd)
 	"res://sim/systems/kill_share.gd",   # 1.1: big game brought home (systems/kill_share.gd); missed from the list in 1.1
+	"res://sim/systems/stone.gd",   # 1.5: rubble that runs out, and a ruin's stone
+	"res://sim/systems/droving.gd",   # 1.5: animals driven to market
+	"res://sim/systems/seeds.gd",   # 1.5: good seed
+	"res://sim/systems/haulage.gd",   # 1.5: villagers' oxcarts (systems/haulage.gd)
+	"res://sim/systems/crossings.gd",   # 1.5: bridges a village's carts want (systems/crossings.gd)
 	"res://sim/systems/parties.gd",   # 1.2: work parties (systems/parties.gd)
 	"res://sim/systems/seams.gd",   # 1.2: new seams (systems/seams.gd)
 	"res://sim/systems/selling.gd",   # 1.2: making to sell (systems/selling.gd)
@@ -104,6 +109,9 @@ const WARM := [
 	"res://sim/systems/home_crafts.gd",   # 0.61: pelts stitched into hides
 	"res://sim/systems/tailoring.gd",   # 0.74: the better clothes made for the household
 	"res://sim/systems/saplings.gd",   # 0.54
+	"res://sim/systems/orchard.gd",   # 1.5
+	"res://sim/systems/oxcarts.gd",   # 1.5
+	"res://sim/systems/ways.gd",   # 1.5
 	"res://sim/systems/oaksong.gd",   # 0.95: Oaksinging
 	"res://sim/systems/sward.gd",   # 0.68: fescue sown in pens
 	"res://sim/systems/wilding.gd",   # 0.95: nature takes back what is left empty
@@ -214,6 +222,10 @@ const WARM := [
 	"res://sim/systems/work.gd",
 	"res://sim/systems/years.gd", "res://sim/systems/groups.gd",   # 0.50
 	"res://sim/systems/mint.gd",   # 0.97: silver, the die, the mint, and coin struck
+	"res://sim/systems/village_lights.gd",   # 1.5: lights a comfortable home puts up
+	"res://sim/systems/outlaws.gd",   # 1.5: greed, outcasts, and jealousy
+	"res://sim/systems/finery.gd",   # 1.5: how finely someone is dressed
+	"res://sim/systems/smelter_heat.gd",   # 1.5: a fed smelter grows hot
 	"res://sim/systems/charring.gd",   # 1.3: a loaded smelter chars firewood
 ]
 

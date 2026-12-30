@@ -47,7 +47,7 @@ const REGARD_OFF := 60.0      # the head's regard of the other head at which rai
 const REST_DAYS := 10
 const KEY := "foray"
 
-const TRAITS := {"bold": 1.6, "ambitious": 1.3, "caring": 0.5, "steady": 0.8, "timid": 0.3}
+const TRAITS := {"bold": 1.6, "greedy": 1.5, "ambitious": 1.3, "caring": 0.5, "steady": 0.8, "timid": 0.3}
 
 
 ## Once a day (live from Night's grudges job and Sim's life day, the day step in Chronicle.day):
@@ -136,8 +136,8 @@ static func weigh(world, defs, pid: String) -> Dictionary:
 		var th = Trouble.decider(world, defs, tid)
 		var regard: float = Social.opinion(world, head.id, th.id) if th != null else 0.0
 		var grudge := 2.0 if Culture.feuding(world, pid, tid) or _grudge_on(world, defs, party, tid) else 1.0
-		var v := odds * odds * minf(1.0, log(1.0 + goods / 300.0) / GOODS_FULL) / (1.0 + d / NEAR) \
-				* clampf(1.0 - regard / REGARD_OFF, 0.0, 1.5) * grudge
+		var v: float = odds * odds * minf(1.0, log(1.0 + goods / 300.0) / GOODS_FULL) / (1.0 + d / NEAR) \
+				* clampf(1.0 - regard / REGARD_OFF, 0.0, 1.5) * grudge * (1.0 + Lazy.l("res://sim/systems/outlaws.gd").envy(world, pid, tid))   # 1.5: jealous of a rich neighbour who shares nothing
 		if v > best_v:
 			best_v = v
 			best = {"to": tid, "store": store, "odds": odds}

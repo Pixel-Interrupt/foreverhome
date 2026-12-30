@@ -225,9 +225,8 @@ func _run() -> void:
 	check("a tap on it reads it", m.sheet.visible and String(m.sheet._title.text).contains(note), "'%s'" % m.sheet._title.text)
 	check("it can't be taken away: no Remove (it comes down by itself; 0.99's text pass dropped saying so)", _button("Remove flag") == null and t.contains("You said you'd help."), t.substr(0, 200))
 	await _shot("asked_flag_card")
-	var back := _button("Back to the map")
-	if back != null:
-		back.pressed.emit()
+	check("its button goes back to the map", m.sheet.close_button.text == "Back to the map", m.sheet.close_button.text)   # (1.5: in Close's place, as every page's)
+	m.sheet.close_button.pressed.emit()
 	await _frames(4)
 	check("back to the minimap", m.minimap.visible and not m.sheet.visible)
 	# kept: the player's hand on it

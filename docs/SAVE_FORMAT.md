@@ -11,6 +11,8 @@ document plus the definitions. `scripts/analyse_export.py` reads both.
 | world.json.tmp | a save in progress |
 | world.prev.json | the save before; read only if world.json is damaged |
 | backups/before-import-*.json | the world as it was before each import |
+| backups/replaced-*/ | the files of the world an import replaced |
+| import.new/, import.old/ | an import under way; found at start-up, it is undone |
 | wiped/<time>/ | worlds moved aside by "Wipe world" (debug builds only) |
 | ../exports/*.json | a copy of each export (also written to the Download folder) |
 

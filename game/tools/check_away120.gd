@@ -37,7 +37,7 @@ func _initialize() -> void:
 	var only := String(Args.parse().get("only", ""))
 	var failed := 0
 	for name in ["the_head_is_kept_while_away", "a_head_who_dies_still_passes_it_on", "the_chest_and_bed_are_kept_while_away",
-			"the_away_card_tells_of_war_parties_and_raids"]:
+			"the_away_card_tells_of_war_parties_and_raids", "the_away_card_tells_the_news_and_no_chores"]:
 		if only != "" and name != only:
 			continue
 		var t0 := Time.get_ticks_msec()
@@ -260,4 +260,63 @@ func the_away_card_tells_of_war_parties_and_raids() -> String:
 	for l in lines:
 		if fell != null and String(l).begins_with(String(fell.name) + " died of"):
 			return "the one who fell in the raid is told twice"
+	return ""
+
+
+## 1.5 (home_again_short): the food, who isn't well, and the news; a week's chores aren't told, nor another village's news.
+func the_away_card_tells_the_news_and_no_chores() -> String:
+	var got := _home_world()
+	if got[0] == null:
+		return got[1]
+	var w: World = got[0]
+	var home: String = got[1]
+	var folk := Places.members(w, home).filter(func(m): return m.id != w.pc)
+	var other := ""
+	for p in w.map.places:
+		if String(p.id) != home and Places.members(w, String(p.id)).size() >= 2:
+			other = String(p.id)
+			break
+	if folk.size() < 2 or other == "":
+		return "(too few people)"
+	var since := int(w.time)
+	var a = folk[0]
+	var b = folk[1]
+	var theirs := Places.members(w, other)
+	w.time += Clock.HOUR
+	for i in 5:
+		w.record("satisfied", [a.id], {"need": "food", "used": {"dried_meat": 1}})
+		w.record("fed_fire", [a.id], {})
+		w.record("made", [b.id], {"process": "chop_firewood", "made": {"firewood": 4}})
+		w.record("fire_out", [int(w.structures[0].id)], {})
+	for s in w.structures:
+		w.record("fire_out", [int(s.id)], {})
+	w.record("built", [b.id], {"type": "drying_rack"})
+	w.record("built", [b.id], {"type": "forge"})
+	w.record("born", [a.id, b.id], {"name": "Ysolt", "place": home, "child": -1}, true)
+	w.record("born", [theirs[0].id, theirs[1].id], {"name": "Elsewhere", "place": other, "child": -1}, true)
+	w.record("moved_in", [b.id, a.id], {"from": other, "to": home, "far": "", "s": 0}, true)
+	w.record("bond_formed", [a.id, b.id], {"type": "partner"}, true)
+	w.record("trader_at", [theirs[0].id], {"place": home, "home": "Sedgeham"})
+	for i in 2:
+		w.record("round_called", [theirs[0].id], {"from": other, "to": home, "name": theirs[0].name, "why": "sell", "item": "", "road": 0, "drove": ""})
+		w.record("livestock_starved", [theirs[0].id], {"animal": "hen", "place": home})
+	w.record("born_animal", [theirs[0].id], {"animal": "sheep", "place": home})
+	for n in defs.ids("needs"):
+		for m in folk:
+			m.needs[n] = 100.0
+	a.needs["food"] = 1.0
+	b.conditions = [{"id": "flux", "since": since, "stage": 0, "stage_since": since, "treated": false}]
+	var lines: Array = Array(AwaySummary.lines(w, defs, since, home))
+	var text := "\n".join(lines)
+	print("  " + text.replace("\n", "\n  "))
+	for want in ["You were away 1 hour.", "%s isn't well: " % a.name, "%s isn't well: the flux." % b.name, "Ysolt was born to", "%s came to live at" % b.name, "%s and %s are partners now." % [a.name, b.name],
+			"Built: a forge.", "Traders came from Sedgeham and %s." % Places.label(w, other), "Two hens starved for want of feed.", "A lamb was born."]:
+		if not text.contains(want):
+			return "the card should say \"%s\"" % want
+	for no in ["ate ", "fire", "wood", "ine now", "drying", "Elsewhere", w.pc_entity().name, "kept to themselves"]:
+		if text.contains(no):
+			return "the card says \"%s\"" % no
+	for m in folk:
+		if m != a and m != b and text.contains(String(m.name)):
+			return "%s is fine, and is told of" % m.name
 	return ""

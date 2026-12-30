@@ -37,6 +37,15 @@ static func master_of(world, e):
 	return m if m != null and m.alive and not Social.bonds_between(world, e.id, m.id, "thrall").is_empty() else null
 
 
+## 1.5 (guardian_fights; the designer, of an old guardian: "it just sort of stood there while I plinked it with
+## my sling"): the risen with nobody's will over them (a ruin's guardian, the restless dead, a thrall whose master
+## is gone) go at whoever they fight and never give ground. They fought in the stance everyone starts in, which
+## holds its ground until a foe is at arm's length, and backs off when hurt. A thrall fights as its master's.
+static func goes_in(world, e) -> void:
+	if e.hostile and not e.combat.get("panic", false) and String(e.stance.get("intent", "")) != "aggressive" and master_of(world, e) == null:
+		e.stance["intent"] = "aggressive"
+
+
 ## The thralls of a master.
 static func thralls_of(world, m) -> Array:
 	var out := []

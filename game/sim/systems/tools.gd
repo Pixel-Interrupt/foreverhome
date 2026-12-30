@@ -395,7 +395,10 @@ static func _swap(world, defs, e, store, item: String) -> void:
 	if old != "" and old != item and not _in_hand(defs, e, old):
 		var Places = Lazy.l("res://sim/systems/places.gd")
 		var into = Places.store_for(world, defs, e, Places.home_area(world, e), old)
-		Inventory.move(e.inventory, (into if into != null else store).storage, old, 1)
+		if into == null and Places.accepts(defs, store, old):
+			into = store
+		if into != null:   # 1.5 (found by check_decay047: a hammer left in the granary the hoe came from): nowhere takes it, it stays in the pack
+			Inventory.move(e.inventory, into.storage, old, 1)
 	e.ai[SLOT] = item
 
 
@@ -631,11 +634,11 @@ static func _someone_forges(world, defs, home_id: String, people: Array, fam: Di
 
 ## 1.2 (steel): the forge craft of the best item of `fam` better than `than` that `e` could do now
 ## (steel before iron), or "".
-static func _forge_best(world, defs, e, home: Rect2i, store, fam: Dictionary, than := INF) -> String:
+static func _forge_best(world, defs, e, home: Rect2i, store, fam: Dictionary, than := INF, leave := true) -> String:
 	for k in fam.order:
 		if float(fam.items[k]) >= than - 1e-9:
 			break
-		var fp := _forge_pid(world, defs, e, home, store, String(k))
+		var fp := _forge_pid(world, defs, e, home, store, String(k), leave)
 		if fp != "":
 			return fp
 	return ""
@@ -660,7 +663,7 @@ static func job(world, defs, e, home: Rect2i, store, stage := "need", household 
 		if lacking:
 			# (0.96, the designer: "If villagers aren't crafting tools like hammers and hoes, they should":
 			# a speed-up too is forged in iron where it can be, not made in stone first and iron after)
-			var fp := _forge_best(world, defs, e, home, store, fam)   # (1.2: steel where they can, else iron)
+			var fp := _forge_best(world, defs, e, home, store, fam, INF, not bool(fam.needed))   # (1.2: steel where they can, else iron; 1.5: one the work can't be done without is forged of iron a building waits for)
 			if fp != "":
 				return fp
 			for k in fam.order:
@@ -682,7 +685,8 @@ static func job(world, defs, e, home: Rect2i, store, stage := "need", household 
 
 
 ## The forge craft of `item` that `e` could do now (a forge at home, taught, iron to hand), or "".
-static func _forge_pid(world, defs, e, home: Rect2i, store, item: String) -> String:
+## 1.5: `leave`, the iron the household's buildings wait for is left for them (Smithing.kept_for_plans).
+static func _forge_pid(world, defs, e, home: Rect2i, store, item: String, leave := true) -> String:
 	var Smithing = Lazy.l("res://sim/systems/smithing.gd")
 	var pid: String = Smithing.tool_process(defs, item)
 	if pid == "":
@@ -696,7 +700,7 @@ static func _forge_pid(world, defs, e, home: Rect2i, store, item: String) -> Str
 		return ""   # 1.2 (steel): a steel tool is a master smith's (level 30; 1.3 steel_level_30); below it, the iron one is the best they forge
 	if not Lazy.l("res://sim/systems/knowledge.gd").can_make(defs, e, pid):   # 0.68: a recipe they know
 		return ""
-	return pid if Smithing._inputs_to_hand(defs, e, Lazy.l("res://sim/systems/places.gd").stock_from(world, defs, home, store), pid) else ""   # 0.58: every store at home
+	return pid if Smithing._inputs_to_hand(defs, e, Lazy.l("res://sim/systems/places.gd").stock_from(world, defs, home, store), pid, Smithing.kept_for_plans(world, defs, home) if leave else NONE) else ""   # 0.58: every store at home
 
 
 ## The craft of `item` by hand (no station) `e` could do now: the skill's level, and every input

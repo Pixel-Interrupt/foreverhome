@@ -25,6 +25,7 @@ signal changes_pressed       # 0.61: what changed, release by release (view/chan
 signal perf_log_toggled(on: bool)   # 0.79: the Performance log (view/perf_log.gd), off unless turned on
 signal speed_test_toggled   # 0.79.2: a speed test switched (PerfLog.tests)
 signal pc_green_toggled(on: bool)   # 0.91: the player's name drawn green (ScreenSettings)
+signal pen_numbers_toggled   # 1.5: the pens' pasture marks, always or only when over (ScreenSettings)
 signal almanac_pressed       # what has been come across (0.28)
 signal news_pressed          # 0.38: what you've heard, and prices
 var arena_button: Button   # 0.66 (0.99: no longer made: the menu has no Arena)
@@ -35,10 +36,12 @@ signal lead_pressed         # groups (slice 6): the sheet of a group the player 
 
 const Palette := preload("res://view/palette.gd")
 const UI := preload("res://view/ui_theme.gd")
+const Assets := preload("res://view/assets.gd")
 const Sound := preload("res://view/sound.gd")
 const PerfLog := preload("res://view/perf_log.gd")
 const ScreenSettings := preload("res://view/screen_settings.gd")   # 0.91
 const Pictures := preload("res://view/pictures.gd")   # 0.82: a picture on every button
+const Switch := preload("res://view/switch.gd")   # 1.5: Settings
 
 var story_button: Button    # its text names the player character: see name_story()
 var _home_card_head: Label  # 0.51: the village card's heading names the player's village: see name_home()
@@ -227,7 +230,7 @@ func build(insets: Vector2, debug: bool) -> void:
 	var how := _card("Game", [help, pic(UI.button("Changelog", func(): changes_pressed.emit()), "changelog"), pic(UI.button("Credits", func(): credits_pressed.emit()), "esteem"), settings_button], 2)
 	body.add_child(how)
 	var set_box := VBoxContainer.new()
-	set_box.add_theme_constant_override("separation", 8)
+	set_box.add_theme_constant_override("separation", 0)   # (each line is a thumb tall by itself)
 	_settings_page = VBoxContainer.new()
 	_settings_page.add_theme_constant_override("separation", 10)
 	_settings_page.visible = false
@@ -237,92 +240,43 @@ func build(insets: Vector2, debug: bool) -> void:
 		if visible:
 			show_settings(false))
 
-	var words := func(what: String, on: bool) -> String: return "%s: %s" % [what, "on" if on else "off"]
-	# 0.82 (the designer: "Music and effects settings: smaller buttons, as icons"): a square each, its
-	# picture lit when on and faded and struck through when off (its words are the tooltip and meta
-	# "sound"), on one row with the Performance log's switch
-	var mb := SoundToggle.new("music", words.call("Music", Sound.is_music_on()), Sound.is_music_on())
-	mb.pressed.connect(func():
-		Sound.set_music(not Sound.is_music_on())
-		mb.show_on(words.call("Music", Sound.is_music_on()), Sound.is_music_on()))
-	var eb := SoundToggle.new("effects", words.call("Effects", Sound.is_effects_on()), Sound.is_effects_on())
-	eb.pressed.connect(func():
-		Sound.set_effects(not Sound.is_effects_on())
-		eb.show_on(words.call("Effects", Sound.is_effects_on()), Sound.is_effects_on()))
-	var sound := HBoxContainer.new()
-	sound.add_theme_constant_override("separation", 8)
-	sound.add_child(mb)
-	sound.add_child(eb)
-	var how_box: VBoxContainer = set_box
-	how_box.add_child(sound)
+	# 1.5 (settings_switches; the designer: "Make it an actual toggle, like in the smelter, and change any other
+	# settings toggles (like the helmet) to a toggle as well"): a line each, its picture, its name, and the switch
+	_switches = []
+	_switch_row(set_box, "music", "Music", Sound.is_music_on, Sound.set_music).set_meta("sound", "music")
+	_switch_row(set_box, "effects", "Sound effects", Sound.is_effects_on, Sound.set_effects).set_meta("sound", "effects")
 	# 0.91 (the designer: "a toggle to draw the PC's name in green (the PC is hard to find at night)")
-	var gb := UI.button(words.call("Your name in green", ScreenSettings.is_pc_green()), Callable())
-	gb.pressed.connect(func():
-		ScreenSettings.set_pc_green(not ScreenSettings.is_pc_green())
-		gb.text = words.call("Your name in green", ScreenSettings.is_pc_green())
-		pc_green_toggled.emit(ScreenSettings.is_pc_green()))
-	gb.clip_text = true
-	gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pic(gb, "people")
-	gb.set_meta("pc_green", true)
-	pc_green_button = gb
-	how_box.add_child(gb)
+	pc_green_button = _switch_row(set_box, "people", "Your name in green", ScreenSettings.is_pc_green, func(on: bool):
+		ScreenSettings.set_pc_green(on)
+		pc_green_toggled.emit(on))
 	# 0.99 (hide_helmets; the designer: "so players can wear iron caps and get the benefits but still see their hair")
-	var hb := UI.button(words.call("Hide your helmet", ScreenSettings.is_helmet_hidden()), Callable())
-	hb.pressed.connect(func():
-		ScreenSettings.set_helmet_hidden(not ScreenSettings.is_helmet_hidden())
-		hb.text = words.call("Hide your helmet", ScreenSettings.is_helmet_hidden()))
-	hb.clip_text = true
-	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pic(hb, "armour")
-	hb.set_meta("hide_helmet", true)
-	helmet_button = hb
-	how_box.add_child(hb)
+	helmet_button = _switch_row(set_box, "armour", "Hide your helmet", ScreenSettings.is_helmet_hidden, ScreenSettings.set_helmet_hidden)
+	# 1.5 (pen_numbers_setting): off, a pen's number shows only while it is red
+	pen_numbers_button = _switch_row(set_box, "res://art/icons/FH_hay.png", "Always show pen numbers", ScreenSettings.is_pen_numbers_on, func(on: bool):
+		ScreenSettings.set_pen_numbers(on)
+		pen_numbers_toggled.emit(), "Off: only when a pen is overgrazed")
 	# 1.2 (help_dreams; the designer: "a setting, on by default")
-	var db := UI.button(words.call("Help dreams", ScreenSettings.is_help_dreams_on()), Callable())
-	db.pressed.connect(func():
-		ScreenSettings.set_help_dreams(not ScreenSettings.is_help_dreams_on())
-		db.text = words.call("Help dreams", ScreenSettings.is_help_dreams_on()))
-	db.clip_text = true
-	db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pic(db, "help")
-	db.set_meta("help_dreams", true)
-	help_dreams_button = db
-	how_box.add_child(db)
+	help_dreams_button = _switch_row(set_box, "help", "Help dreams", ScreenSettings.is_help_dreams_on, ScreenSettings.set_help_dreams)
+	# 0.79.2 (designer: "jerky as hell in the village"): the speed tests, shown only with the log on
+	var tests := VBoxContainer.new()
+	tests.add_theme_constant_override("separation", 0)
 	# 0.79 (designer: "turn off the profiler, add it as a toggle in the main menu")
-	var pb := UI.button(words.call("Performance log", PerfLog.is_on()), Callable())
-	pb.pressed.connect(func():
-		PerfLog.set_on(not PerfLog.is_on())
-		pb.text = words.call("Performance log", PerfLog.is_on())
-		perf_log_toggled.emit(PerfLog.is_on()))
-	pb.clip_text = true
-	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pic(pb, "time")
-	sound.add_child(pb)
-	# 0.79.2 (designer: "jerky as hell in the village"): the speed tests, two to a row.
-	var tg := GridContainer.new()
-	tg.columns = 2
-	tg.add_theme_constant_override("h_separation", 8)
-	tg.add_theme_constant_override("v_separation", 8)
+	_switch_row(set_box, "time", "Performance log", PerfLog.is_on, func(on: bool):
+		PerfLog.set_on(on)
+		perf_log_toggled.emit(on)
+		tests.visible = on)
 	for t in [["low_res", "Low-res"], ["no_lights", "Firelight"], ["no_fx", "Map effects"], ["no_idle_sleep", "Idle sleep"], ["real_lights", "Real lights"]]:
 		var key: String = t[0]
-		var label: String = t[1]
-		var shown := func() -> bool: return PerfLog.test_on(key) if key in ["low_res", "real_lights"] else not PerfLog.test_on(key)
-		var tb := UI.button(words.call(label, shown.call()), Callable())
-		tb.pressed.connect(func():
-			PerfLog.set_test(key, not PerfLog.test_on(key))
-			tb.text = words.call(label, shown.call())
+		var straight: bool = key in ["low_res", "real_lights"]   # (the others are named for what they turn off)
+		_switch_row(tests, "", t[1], func() -> bool: return PerfLog.test_on(key) == straight, func(on: bool):
+			PerfLog.set_test(key, on == straight)
 			speed_test_toggled.emit())
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tb.clip_text = true
-		tg.add_child(tb)
-	tg.visible = PerfLog.is_on()   # (only with the log on: the menu fits the screen without them)
-	pb.pressed.connect(func(): tg.visible = PerfLog.is_on())
-	how_box.add_child(tg)
+	tests.visible = PerfLog.is_on()
+	set_box.add_child(tests)
 	version_label = UI.label(build_words(), 13, Palette.MUTED)   # 1.3 (version_on_settings)
 	version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	version_label.set_meta("version", true)
-	how_box.add_child(version_label)
+	set_box.add_child(version_label)
 	# 0.42.1 (playtest: "I can see a scroll bar on the right but scrolling doesn't work"): as in
 	# the sheets (0.16), a button or a card swallowed the touch, so a drag never reached the
 	# scroller. Everything in the list passes it on; presses are ignored while it's dragged.
@@ -331,7 +285,9 @@ func build(insets: Vector2, debug: bool) -> void:
 		c.mouse_filter = Control.MOUSE_FILTER_PASS
 	margin.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll.scroll_started.connect(func(): _block_presses(true))
-	scroll.scroll_ended.connect(func(): _block_presses.call_deferred(false))
+	scroll.scroll_ended.connect(func():
+		_block_presses.call_deferred(false)
+		_sync_switches.call_deferred())   # 1.5: (a drag that began on a switch may have slid it with its word unheard)
 
 
 var _banner: Banner
@@ -343,6 +299,49 @@ var settings_button: Button   # 0.91
 var pc_green_button: Button   # 0.91
 var help_dreams_button: Button   # 1.2
 var helmet_button: Button   # 0.99
+var pen_numbers_button: Button   # 1.5
+var _switches := []   # 1.5: [[switch, name, what it stands at]]
+
+
+## 1.5 (settings_switches): one setting: its picture (`id`: a stat's, or a file's path, "" for none), its name, a word under it when it needs
+## one, and the smelter's switch. `now` says how it stands and `turn` sets it. The switch's own text, never drawn,
+## is "<name>: on" or "off", for the checks.
+func _switch_row(into: Container, id: String, title: String, now: Callable, turn: Callable, under := "") -> Button:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	var pic_box := TextureRect.new()
+	pic_box.texture = null if id == "" else load(id) if id.begins_with("res://") else Pictures.stat(id)
+	pic_box.custom_minimum_size = Vector2(ICON_PX, ICON_PX)
+	pic_box.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic_box.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic_box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	h.add_child(pic_box)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(UI.label(title, 15, Palette.TEXT))
+	if under != "":
+		v.add_child(UI.label(under, 13, Palette.NOTE))
+	h.add_child(v)
+	var sw: Button = Switch.new()
+	sw.pressed.connect(func():
+		turn.call(not bool(now.call()))
+		_sync_switches())
+	h.add_child(sw)
+	into.add_child(h)
+	_switches.append([sw, title, now])
+	_sync_switches()
+	return sw
+
+
+## Every switch as its setting stands.
+func _sync_switches() -> void:
+	for s in _switches:
+		var on := bool((s[2] as Callable).call())
+		(s[0] as Button).set_pressed_no_signal(on)
+		(s[0] as Button).text = "%s: %s" % [s[1], "on" if on else "off"]
+		(s[0] as Button).queue_redraw()
 
 
 ## 0.91: the Settings page in the menu's place (true), or the menu again (false). The menu opens on itself.
@@ -350,6 +349,7 @@ func show_settings(on: bool) -> void:
 	if _settings_page == null:
 		return
 	_settings_page.visible = on
+	_sync_switches()
 	settings_back.visible = on
 	_main_page.visible = not on
 	if _scroll != null:
@@ -469,48 +469,6 @@ func show_where(text: String) -> void:
 	_where.text = text
 
 
-## 0.82: a sound switch: a square button showing its picture, lit when on; off, faded with a line
-## struck through it. `text` stays empty (the picture says it); the words are its tooltip.
-class SoundToggle extends Button:
-	const Pictures := preload("res://view/pictures.gd")
-	const Palette := preload("res://view/palette.gd")
-	var on := true
-	var _strike: Control
-
-	func _init(id: String, words: String, is_on: bool) -> void:
-		custom_minimum_size = Vector2(48, 48)
-		focus_mode = Control.FOCUS_NONE
-		icon = Pictures.stat(id)
-		expand_icon = true
-		icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		add_theme_constant_override("icon_max_width", 30)
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		set_meta("sound", id)
-		_strike = Strike.new()
-		add_child(_strike)
-		show_on(words, is_on)
-
-	func show_on(words: String, is_on: bool) -> void:
-		on = is_on
-		tooltip_text = words
-		set_meta("words", words)
-		add_theme_color_override("icon_normal_color", Color(1, 1, 1, 1.0 if on else 0.35))
-		add_theme_color_override("icon_hover_color", Color(1, 1, 1, 1.0 if on else 0.35))
-		add_theme_color_override("icon_pressed_color", Color(1, 1, 1, 1.0 if on else 0.35))
-		add_theme_color_override("icon_focus_color", Color(1, 1, 1, 1.0 if on else 0.35))
-		_strike.visible = not on
-
-	class Strike extends Control:
-		const Palette := preload("res://view/palette.gd")
-
-		func _ready() -> void:
-			mouse_filter = Control.MOUSE_FILTER_IGNORE
-			set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-		func _draw() -> void:
-			draw_line(Vector2(10, size.y - 10), Vector2(size.x - 10, 10), Palette.TEXT, 3.0, true)
-
-
 ## The title's country (ansimuz's "Country Side", as on the title screen), drifting in a
 ## strip, darkening toward the foot so the words on it read.
 class Banner extends Control:
@@ -521,8 +479,8 @@ class Banner extends Control:
 	func _ready() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		clip_contents = true
-		_back = load("res://art/title/country-platform-back.png")
-		_forest = load("res://art/title/country-platform-forest.png")
+		_back = Assets.scene("res://art/title/country-platform-back.png")
+		_forest = Assets.scene("res://art/title/country-platform-forest.png")
 
 	func _process(delta: float) -> void:
 		if is_visible_in_tree():

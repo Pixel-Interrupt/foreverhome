@@ -291,6 +291,21 @@ func _run() -> void:
 	var ht := " | ".join(hb)
 	check("Health: the remedies for your cough named, from hacking on", ht.contains("Next, hacking (") and ht.contains("• Remedies: fever draught") and ht.contains("fever draught") and ht.contains("berry cordial"), ht.substr(ht.find("What helps"), 900))
 	check("Health: what helps right now is treatment before it turns, not bed rest or remedies", ht.contains("Right now (coughing):") and ht.contains("• Get treated before it turns to hacking") and ht.contains("Bed rest and remedies won't help yet") and ht.contains("Keep apart from the others"), ht.substr(ht.find("What helps"), 900))
+	check("keep_apart_says_what_it_does", ht.contains("Go about as you like, and pass it on a fifth as often at home. Your mood suffers."), ht.substr(0, 900))   # 1.5 (keep_apart_words)
+	check("treated_still_spreads: untreated", ht.contains("Others can catch a cough from you."), ht.substr(0, 900))
+	pc.conditions[-1]["treated"] = true
+	m._open_health()
+	await _frames(3)
+	var tb := PackedStringArray()
+	for c in m.sheet.find_children("*", "Label", true, false):
+		if not c.is_queued_for_deletion():
+			tb.append(c.text)
+	var tt := " | ".join(tb)
+	check("treated_still_spreads", tt.contains("Others can still catch a cough from you until it's gone, about half as easily now it's treated.")
+			and tt.contains("Treated: it won't get worse, and is gone in 3 days.") and tt.contains("A cough: treated. Nothing more to do but wait."), tt.substr(0, 900))
+	pc.conditions[-1]["treated"] = false
+	m._open_health()
+	await _frames(3)
 	check("Health: nothing about injuries or HP you don't have", not ht.contains("Injuries") and not ht.contains("HP: sleep"), ht)
 	pc.conditions.clear()
 	m.sheet.close()

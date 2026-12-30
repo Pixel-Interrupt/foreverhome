@@ -45,6 +45,7 @@ extends RefCounted
 ## people's price pieces, a few places x six staples); a tie is one dictionary entry a pair, touched on
 ## a deal. Nothing a tick or a think. `off` switches every piece off (the census's before).
 
+const WAYS := "res://sim/systems/ways.gd"   # 1.5: how long it is from village to village
 const Clock := preload("res://sim/core/clock.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
 const Places := preload("res://sim/systems/places.gd")
@@ -281,7 +282,7 @@ static func market_cost(world, defs, m: Dictionary, c, o: Dictionary) -> float:
 		return least
 	var Selling = Lazy.l("res://sim/systems/selling.gd")
 	var pace: float = maxf(1.0, float(Lazy.l("res://sim/systems/movement.gd").tiles_an_hour(defs, c)))
-	var away: float = 2.0 * (o.mid as Vector2).distance_to(m.mid) / pace + MARKET_STAY_HOURS
+	var away: float = 2.0 * float(Lazy.l(WAYS).cost(world, pid, String(o.id))) / pace + MARKET_STAY_HOURS
 	var day: float = float(defs.config.chronicle.work_hours_per_day)
 	var hours: float = minf(away, day) + maxf(0.0, away - 24.0) * day / 24.0
 	var Chron = Lazy.l("res://sim/systems/chronicle.gd")
@@ -531,7 +532,6 @@ static func carry_plan(world, defs, m: Dictionary, ms: Array) -> Dictionary:
 	var by_id := {}
 	for o in ms:
 		by_id[String(o.id)] = o
-	var home: Vector2 = m.mid
 	var purse: float = _purse(world, defs, pid, int(m.get("coin", 0)))
 	if purse <= 0.0:
 		return NONE
@@ -543,14 +543,14 @@ static func carry_plan(world, defs, m: Dictionary, ms: Array) -> Dictionary:
 	for a in places:
 		if a == pid or not by_id.has(a) or by_id[a].get("pc", false) or by_id[a].get("lone", false):
 			continue
-		var da: float = home.distance_to(by_id[a].mid)
+		var da: float = Lazy.l(WAYS).between(world, pid, a)
 		if da > Rounds.REACH:
 			continue
 		for b in places:
 			if b == a or b == pid or not by_id.has(b) or by_id[b].get("pc", false) or by_id[b].get("lone", false):
 				continue
-			var dab: float = (by_id[a].mid as Vector2).distance_to(by_id[b].mid)
-			var db: float = home.distance_to(by_id[b].mid)
+			var dab: float = Lazy.l(WAYS).between(world, a, b)
+			var db: float = Lazy.l(WAYS).between(world, pid, b)
 			if dab > Rounds.REACH or db > Rounds.FAR_REACH:   # (the dear end in reach of the cheap; home a long walk back at most)
 				continue
 			var ma := margin(world, defs, a, base, pid)
@@ -678,7 +678,7 @@ static func market_talk(world, defs, ms: Array) -> void:
 		var mine: Dictionary = News.prices_of(world, defs, pid)
 		for o in ms:
 			var oid := String(o.id)
-			if oid == pid or (o.mid as Vector2).distance_to(m.mid) > reach:
+			if oid == pid or Lazy.l(WAYS).between(world, pid, oid) > reach:
 				continue
 			var theirs: Array = Places.members(world, oid)
 			if theirs.is_empty():

@@ -1193,7 +1193,7 @@ static func npc_choice(world, defs, leader) -> String:
 		return ""
 	var now := word(leader)
 	var dark := night(world, defs)
-	if stage == "out":
+	if stage == "out" or (stage == "there" and Lazy.l("res://sim/systems/crossings.gd").is_bridge(String(tr.get("to", "")))):   # (1.5: days at a bridge: camped by it each night)
 		if dark and now != "camp" and now != "break":
 			return "camp"
 		if not dark and now == "camp":

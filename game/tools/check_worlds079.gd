@@ -62,7 +62,7 @@ func _initialize() -> void:
 		return
 	var names := ["a_new_world_of_summaries", "walking_off_an_edge", "wrapping_east_west", "the_ends_north_and_south",
 			"built_on_first_arrival", "frozen_and_caught_up_on_return", "one_file_per_map", "atomic_and_newest_complete",
-			"a_crossing_that_did_not_finish", "the_band_crosses", "leave_band", "a_home_on_another_map", "export_carries_every_map",
+			"a_crossing_that_did_not_finish", "the_band_crosses", "leave_band", "a_home_on_another_map", "export_carries_every_map", "an_import_is_whole_or_not_at_all",
 			"words_and_help", "a_young_world_builds_no_earlier_than_it_began", "the_designer_world"]
 	var only := String(args.get("only", ""))
 	if only != "":
@@ -698,6 +698,64 @@ func export_carries_every_map() -> String:
 	if back.world == null or back.world.map_id != w.map_id:
 		return "the imported frozen map"
 	return ""
+
+
+## 1.5 (import_swap): an import that fails, or is cut short, at any step leaves every file as it was.
+func an_import_is_whole_or_not_at_all() -> String:
+	var st := store("swap_from")
+	var r := cross(st, fresh(), Atlas.EAST)
+	st.save(r.world, defs, V)
+	var path := out_dir.path_join("swap.json")
+	Store.write_text(path, Codec.to_json(Export.build(r.world, defs, V, st.frozen_docs(r.world))))
+	var first := store("swap_mine")
+	var mine: World = cross(first, fresh(), Atlas.WEST).world
+	first.save(mine, defs, V)
+	first.save(mine, defs, V)
+	var was := _files(first.dir)
+	var seq: int = mine.save_seq
+	for kills in [false, true]:
+		var step := 0
+		while step < 40:
+			var to := store("swap_%s_%d" % [kills, step]).dir
+			for f in was:
+				DirAccess.make_dir_recursive_absolute(to.path_join(f).get_base_dir())
+				DirAccess.copy_absolute(first.dir.path_join(f), to.path_join(f))
+			var here := Store.new(to)
+			here.load_world(defs)   # (as the game has it: what the atlas last said, and the last save's number)
+			mine.save_seq = seq
+			var got := Store.read_world_file(path, defs)
+			here.imported_maps = got.maps
+			here.fault_at = step
+			here.fault_kills = kills
+			var err := here.replace_with(got.world, mine, defs, V, "{}")
+			if err == OK:
+				if step < 8:
+					return "only %d steps could fail" % step
+				var l := Store.new(here.dir).load_world(defs)
+				if l.world == null or l.world.cell != "1,1" or not Store.new(here.dir).has_map("0,1") or Store.new(here.dir).has_map("-1,1"):
+					return "imported, but %s" % (l.world.cell if l.world != null else l.fatal)
+				break
+			var after := Store.new(here.dir)   # (a killed import is undone as the store opens)
+			if _files(here.dir) != was:
+				return "failed at step %d%s: the files differ: %s, were %s" % [step, " (killed)" if kills else "", _files(here.dir).keys(), was.keys()]
+			var back := after.load_world(defs)
+			if back.world == null or back.world.cell != mine.cell or back.world.save_seq != seq:
+				return "failed at step %d: the world here doesn't open as it was" % step
+			if not kills and here.save(mine, defs, V) != OK:
+				return "failed at step %d: it can't be saved after" % step
+			step += 1
+	return ""
+
+
+## Every file of a world folder but its backups: path -> hash.
+func _files(path: String, under := "") -> Dictionary:
+	var out := {}
+	for f in DirAccess.get_files_at(path):
+		out[under + f] = FileAccess.get_md5(path.path_join(f))
+	for d in DirAccess.get_directories_at(path):
+		if d != "backups":
+			out.merge(_files(path.path_join(d), under + d + "/"))
+	return out
 
 
 func words_and_help() -> String:

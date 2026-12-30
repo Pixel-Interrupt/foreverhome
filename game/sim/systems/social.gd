@@ -160,7 +160,13 @@ static func end(world, bond: Dictionary, why: String) -> void:
 ## The chance someone honours an obligation to another: their opinion of them, from about
 ## a coin flip at 0 to near-certain at 90, rarely at -50 (design 4.6 worked example).
 static func honour_chance(world, obligor: int, other_id: int) -> float:
-	return clampf(0.5 + opinion(world, obligor, other_id) / 200.0, 0.05, 0.97)
+	return clampf(0.5 + (opinion(world, obligor, other_id) + _dressed(world, other_id)) / 200.0, 0.05, 0.97)
+
+
+## 1.5 (fine_clothes_social): the regard someone's clothes are heard as (systems/finery.gd).
+static func _dressed(world, id: int) -> float:
+	var o = world.entities.get(id)
+	return float(Lazy.l("res://sim/systems/finery.gd").regard(world._defs, o)) if o != null else 0.0
 
 
 ## Rolls whether an obligation is honoured; a failure shifts opinions and is remembered.
@@ -266,8 +272,9 @@ static func chatted(world, defs, a: int, b: int) -> void:
 		by += Lazy.l("res://sim/systems/peoples.gd").KIN_CHAT   # the peoples: two of one people among humans are kin among strangers
 	by *= Lazy.l("res://sim/systems/bent.gd").chat_mult(world, defs, ea, eb)   # 0.54: those who see things alike warm faster
 	by *= w
-	shift(world, a, b, by)
-	shift(world, b, a, by)
+	var Finery = Lazy.l("res://sim/systems/finery.gd")   # 1.5: warmer, sooner, to the finely dressed
+	shift(world, a, b, by * float(Finery.chat_mult(defs, eb)))
+	shift(world, b, a, by * float(Finery.chat_mult(defs, ea)))
 	for e in [ea, eb]:
 		add_moodlet(world, e, maxf(4.0 * w, _moodlet_value(e, "a good talk")), 6.0, "a good talk")   # (a lesser talk never lowers a better one's lift)
 		practised(defs, e, CHAT_PRACTICE * w)

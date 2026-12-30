@@ -26,6 +26,7 @@ const Graves := preload("res://sim/systems/graves.gd")
 const Chronicle := preload("res://sim/systems/chronicle.gd")
 const Skip := preload("res://sim/systems/skip.gd")
 const ChoreList := preload("res://sim/systems/chore_list.gd")
+const Smithing := preload("res://sim/systems/smithing.gd")
 const Codec := preload("res://sim/save/codec.gd")
 const Store := preload("res://sim/save/store.gd")
 
@@ -50,7 +51,7 @@ func _initialize() -> void:
 			"a_lean_to_grows_into_a_hut", "a_marker_becomes_a_headstone", "nothing_takes_it_away_mid_raise",
 			"giving_it_up_gives_back_the_materials", "a_raise_survives_a_reload",
 			"villagers_raise_their_own_when_they_do_well", "a_villager_lays_it_out_live", "not_when_short_or_lately", "not_at_the_players_home",
-			"the_day_step_raises_too", "playtest_world_raises_nothing_at_once",
+			"the_day_step_raises_too", "a_building_has_its_iron_before_axes", "playtest_world_raises_nothing_at_once",
 			# 2. the forge is learned
 			"no_forge_at_birth", "which_buildings_are_known_at_the_start", "the_smith_knows_and_teaches_it",
 			"a_written_forge_plan", "studying_brackenfords_forge", "old_worlds_keep_their_forge",
@@ -199,6 +200,7 @@ func the_pairs_are_in_the_data() -> String:
 			"timber_bridge": "stone_bridge",   # (0.57: a bridge raised to stone, span and all)
 			"watchtower": "stone_watchtower",   # (0.72: the timber watchtower raised to stone where it stands)
 			"palisade": "stone_wall", "palisade_ns": "stone_wall_ns",   # (0.77: a palisade raised to a stone wall, each way it runs)
+			"palisade_post": "stone_turret",   # (1.5, wall_end_caps: a lookout raised to a turret, as its wall is)
 			"god_sticks": "god_shrine", "god_shrine": "god_temple",   # (0.81: a god's sticks raised to a shrine, then a temple)
 			"stone_storehouse": "warehouse"}   # (1.3, warehouse_upgrade: the stone storehouse built up into the traders' warehouse)
 	for k in want:
@@ -663,6 +665,47 @@ func _the_day_step_raises_too() -> String:
 			return why
 		said.append(w.plans.map(func(p): return p.type))
 	return "in 60 days a prosperous village raises a hut, in one world of six (plans: %s)" % [said]
+
+
+## 1.5 (smelter_iron): a smelter at Brackenford waits for its two iron, and a bit of iron comes in every
+## other day. Its smith leaves it for the building (they forged an axe of every bit, and the smelter stood
+## unbuilt); hungry, or without a tool the work can't be done without, they don't.
+func a_building_has_its_iron_before_axes() -> String:
+	var w := _world(5, 9)
+	_prosper(w)
+	var area := Places.area(w, "brackenford")
+	var orrin = _who(w, "Orrin")
+	for st in Places.stock(w, defs, area) + orrin.inventory:
+		if String(st.item) == "iron":
+			w.ledger_change("iron", -int(st.qty))
+			st.qty = 0
+	for s in w.structures:
+		if s.has("storage"):
+			s.storage = s.storage.filter(func(st): return int(st.qty) > 0)
+	orrin.inventory = orrin.inventory.filter(func(st): return int(st.qty) > 0)
+	var at: Vector2i = Priorities.site_for(w, defs, area, "smelter")
+	var why := Building.place(w, defs, "smelter", at, orrin.id)
+	if why != "":
+		return "the smelter wasn't laid out: " + why
+	var pl: Dictionary = w.plans.back()
+	for inp in defs.get_def("structures", "smelter").build.inputs:
+		if String(inp.item) != "iron":
+			pl.delivered[String(inp.item)] = int(inp.qty)
+			w.ledger_change(String(inp.item), int(inp.qty))
+	if int(Smithing.kept_for_plans(w, defs, area).get("iron", 0)) != 2:
+		return "the smelter's iron isn't kept: %s" % [Smithing.kept_for_plans(w, defs, area)]
+	var forge = Smithing.forge_at(w, defs, area)
+	Skip.begin(w, defs)
+	for d in 20:
+		if d % 2 == 0:
+			Inventory.add(forge.storage, "iron", 1)
+			w.ledger_change("iron", 1)
+		Chronicle.day(w, defs)
+		if w.structures.any(func(s): return String(s.type) == "smelter"):
+			print("  the smelter stood on day %d, with %d iron sent" % [d + 1, d / 2 + 1])
+			return _problems(w) if d / 2 + 1 <= 2 else "a smelter of two iron stood after %d" % (d / 2 + 1)
+	var made := w.events.filter(func(ev): return ev.kind == "made" and String(ev.data.get("process", "")).begins_with("forge")).map(func(ev): return ev.data.process)
+	return "20 days, 10 iron, and no smelter (forged: %s; still wants %s)" % [made, w.plans.filter(func(p): return p.type == "smelter").map(func(p): return Building.missing(defs, p))]
 
 
 func playtest_world_raises_nothing_at_once() -> String:

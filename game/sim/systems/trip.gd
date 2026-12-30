@@ -70,6 +70,7 @@ const TRIP_END := "res://sim/systems/trip_end.gd"           # 1.2: the player's 
 const GATHERS := {"hunt": ["hunt_small_game"], "forage": ["forage_berries", "forage_mushrooms", "dig_roots"], "fish": ["catch_fish"],
 		"quarry": ["mine_silver", "mine_ore", "quarry_stone"]}   # (1.2: a work party digs, silver first: systems/parties.gd)
 const PARTIES := "res://sim/systems/parties.gd"
+const CROSSINGS := "res://sim/systems/crossings.gd"   # 1.5: a work party that builds a bridge
 const GAME := ["deer", "rabbit"]   # what a hunting band goes after (no boar at bay, no wolves, no ferals)
 ## 0.91 (the designer: Hale, in a hunting band, "seemed to forage instead of following"): one of a
 ## gathering band works within this many tiles of the leader; further, they come back to them.
@@ -819,6 +820,8 @@ static func set_out(world, defs, leader, stand_in := -1) -> String:
 	tr["stage"] = "out"
 	tr["out"] = world.time
 	tr["n"] = fs.size()
+	if Lazy.l(CROSSINGS).is_bridge(String(tr.to)):
+		Lazy.l(CROSSINGS).ready_trip(world, defs, tr, [leader] + fs)   # 1.5: what kind of bridge, and what of
 	Lazy.l(TRIP_KIT).pack(world, defs, tr, [leader] + fs)   # 0.92: each draws kit from home for what the trip is
 	if k == "trade":
 		for m in [leader] + fs:
@@ -996,6 +999,10 @@ static func arrive(world, defs, g, leader) -> void:
 					leader.id == world.pc)
 			finish(world, defs, g, "traded", {"sold": sold, "bought": bought})
 		"hunt", "forage", "fish", "tend", "quarry":
+			if Lazy.l(CROSSINGS).is_bridge(String(tr.to)):   # 1.5: laid as they reach it
+				if Lazy.l(CROSSINGS).lay(world, defs, tr, [leader] + fs) != "" and not Lazy.l(CROSSINGS).done(world, defs, Lazy.l(CROSSINGS).at_of(String(tr.to))):
+					finish(world, defs, g, "unbridged")
+					return
 			world.record("trip_there", [leader.id] + fs.map(func(f): return int(f.id)), {"k": k, "nm": String(tr.nm), "n": fs.size()}, leader.id == world.pc)
 		"explore":   # 0.92: a ruin searched (systems/explore_trip.gd), or on through the gate to scout the land beyond
 			if tr.has("far"):
@@ -1060,6 +1067,17 @@ static func _there(world, defs, g, leader) -> bool:
 				_raid_done(world, defs, g, leader)
 				return false
 		"hunt", "forage", "fish", "quarry":
+			if Lazy.l(CROSSINGS).is_bridge(String(tr.to)):   # 1.5 (cart_bridges)
+				var stands: bool = Lazy.l(CROSSINGS).done(world, defs, Lazy.l(CROSSINGS).at_of(String(tr.to)))
+				if stands or since >= int(Lazy.l(CROSSINGS).STAY_HOURS) * Clock.HOUR:
+					finish(world, defs, g, "bridged" if stands else "unbridged")
+					return false
+				if world.time - int(tr.get("lk", tr.at)) >= Clock.HOUR:
+					tr["lk"] = world.time
+					if Lazy.l(CROSSINGS).stuck(world, defs, [leader] + _following(world, leader), tr):   # (nothing more to be had for it: home, and back another day)
+						finish(world, defs, g, "unbridged")
+						return false
+				return true
 			if since >= stay_hours(String(tr.k)) * Clock.HOUR:
 				finish(world, defs, g, "hunted", {"got": _hunted(world, g, int(tr.at))})
 				return false
@@ -1234,7 +1252,7 @@ static func load_goods(world, defs, e) -> void:
 	if area.size == Vector2i.ZERO or not area.grow(LOAD_NEAR).has_point(e.pos):
 		return
 	var goods := {}
-	if defs.has("items", "handcart") and Inventory.count(e.inventory, "handcart") == 0 and Places.count_at(world, defs, area, "handcart") > 0:
+	if defs.has("items", "handcart") and not Inventory.extra.has(int(e.id)) and Inventory.count(e.inventory, "handcart") == 0 and Places.count_at(world, defs, area, "handcart") > 0:   # (1.5: not beside an oxcart)
 		Places.fetch_at(world, defs, area, "handcart", 1, e.inventory)
 	var heads: int = maxi(1, Places.members(world, home).size())
 	var per_day: float = Lazy.l(RAIDS).per_day_food(defs)
@@ -1503,6 +1521,8 @@ static func _hunt_minute(world, defs, e, leader, g) -> bool:
 		return true
 	var C = Lazy.l(COMBAT)
 	var k := String(state(g).get("k", "hunt"))
+	if k == "quarry" and Lazy.l(CROSSINGS).is_bridge(String(state(g).to)):   # 1.5
+		return Lazy.l(CROSSINGS).minute(world, defs, e, state(g), [leader] + _following(world, leader))
 	var pids: Array = GATHERS.get(k, Lazy.l(SEEK).WORK if k == "seek" else GATHERS.hunt)
 	var near: int = Lazy.l(SEEK).WORK_NEAR if k == "seek" else STAY_NEAR   # (0.96: a seeking band works about the village it is at)
 	if e != leader and leader.pos != null and e.pos != null and C.dist(e.pos, leader.pos) > near:
@@ -1764,6 +1784,9 @@ static func resolve_away(world, defs, g, now := false) -> void:
 				_add_to(bought, res.get("bought", NONE))
 			finish(world, defs, g, "traded", {"sold": sold, "bought": bought, "away": 1})
 		"hunt", "forage", "fish", "quarry":
+			if Lazy.l(CROSSINGS).is_bridge(String(tr.to)):   # 1.5
+				finish(world, defs, g, "bridged" if Lazy.l(CROSSINGS).toil(world, defs, band, tr, Lazy.l(CROSSINGS).STAY_HOURS) else "unbridged", {"away": 1})
+				return
 			var spot := Vector2i(int(tr.x), int(tr.y))
 			var Tiers = Lazy.l("res://sim/systems/tiers.gd")
 			for m in band:

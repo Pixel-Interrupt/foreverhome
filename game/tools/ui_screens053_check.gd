@@ -211,7 +211,7 @@ func _process(_delta: float) -> bool:
 			# 0.55 (playtest: "the menu sheet shunts down and I get a bunch of whitespace at the top"):
 			# a redraw that loses many rows above the tapped one is laid out afresh, no gap at the top.
 			m.sheet.close()
-			_tapper_to(6, 0)
+			_tapper_to(7, 1)   # (1.5: a line left to read: with none, the button goes to the foot, the room above it)
 		70:
 			_press("Tap me")
 		76:

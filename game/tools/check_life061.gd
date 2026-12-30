@@ -380,11 +380,11 @@ func _two_pens(w: World) -> Dictionary:
 		return {}
 	var g: Dictionary = p.groups[0]
 	var pen: Dictionary = g.structs[0]
-	var room := float(g.room)
-	var used := float(g.used)
-	while used < room - 1e-6:
+	var room := int(g.room)
+	var used := int(g.used)
+	while used < room:
 		Livestock.keep(w, defs, "goat", place, Livestock.pen_tile(w, defs, pen, Vector2i(int(pen.pos[0]), int(pen.pos[1]))), 2)
-		used += 1.0
+		used += Pens.room_of(defs, "goat")
 	Pens.forget(w, place)
 	var at := Pens.site(w, defs, home, Pens.plan(w, defs, place), 0, false)
 	if at.x < 0:
@@ -405,10 +405,10 @@ func a_full_pen_breeds_no_more_beside_a_roomy_one() -> String:
 		return "the goats keep to their pen: %s" % [p.assign]
 	var left := Pens.room_left(w, defs, t.place, "goat")
 	var br := Pens.breed_room(w, defs, t.place, "goat")
-	print("  goats' pen %s of %s; room left for a goat %.2f, breed room %.2f; a new kind's room %.2f" % [p.groups[gi].used, p.groups[gi].room, left, br, Pens.room_left(w, defs, t.place, "sheep")])
+	print("  goats' pen %s of %s; room left for a goat %d, breed room %.2f; a new kind's room %d" % [p.groups[gi].used, p.groups[gi].room, left, br, Pens.room_left(w, defs, t.place, "sheep")])
 	if br > 0.0:
 		return "the goats' own pen is full: no kids however empty the other pen (breed room %.2f)" % br
-	if Pens.room_left(w, defs, t.place, "sheep") < 6.0 - 1e-6:
+	if Pens.room_left(w, defs, t.place, "sheep") < 16:   # (1.5: a pen on plain grass gives 16)
 		return "a kind not kept there yet has the empty pen's room"
 	# a kid of a kind with room is set down in its kind's pen
 	var spot := Livestock.herd_spot(w, defs, t.place, Vector2i(int(t.other.pos[0]), int(t.other.pos[1])), "goat")
@@ -434,10 +434,10 @@ func chicks_only_as_many_as_the_pen_has_room() -> String:
 		var hen = hens[0]
 		var pen: Dictionary = p.groups[p.assign.hen].structs[0]
 		var pp := Vector2i(int(pen.pos[0]), int(pen.pos[1]))
-		while Pens.room_left(w, defs, place, "hen") >= 1.5 - 1e-6:   # (goats in the hens' pen: room left for two to five hens)
+		while Pens.room_left(w, defs, place, "hen") >= 6:   # (goats in the hens' pen: room left for two to five hens)
 			Livestock.keep(w, defs, "goat", place, Livestock.pen_tile(w, defs, pen, pp), 2)
 			Pens.forget(w, place)
-		room_hens = floori(Pens.room_left(w, defs, place, "hen") / Pens.room_of(defs, "hen") + 1e-6)
+		room_hens = Pens.room_left(w, defs, place, "hen") / Pens.room_of(defs, "hen")
 		flock_room = int(hb.max_flock) - Livestock.owned(w, place).filter(func(a): return String(a.animal) == "hen").size()
 		var at := Places.free_beside(w, Rect2i(pp, Vector2i(3, 3)), pp)
 		var nest := w.add_structure(defs, String(hb.nest), at)
@@ -468,7 +468,7 @@ func no_stray_is_claimed_into_a_full_pen() -> String:
 		return "Eastmere's pen"
 	var pen: Dictionary = p.groups[0].structs[0]
 	var pp := Vector2i(int(pen.pos[0]), int(pen.pos[1]))
-	while Pens.room_left(w, defs, east, "sheep") > 1e-6:   # (its sheep pen full to its hurdles)
+	while Pens.room_left(w, defs, east, "sheep") > 0:   # (its sheep pen full to its hurdles)
 		Livestock.keep(w, defs, "sheep", east, Livestock.pen_tile(w, defs, pen, pp), 2)
 		Pens.forget(w, east)
 	for m in Places.members(w, east):
@@ -481,7 +481,7 @@ func no_stray_is_claimed_into_a_full_pen() -> String:
 	goat.needs["food"] = 5.0   # (hungry: as easy to lure as it gets)
 	if not Livestock.keeperless(w, defs, goat):
 		return "the goat is nobody's"
-	print("  Eastmere: room left for a goat %.2f" % Pens.room_left(w, defs, east, "goat"))
+	print("  Eastmere: room left for a goat %d" % Pens.room_left(w, defs, east, "goat"))
 	for d in 40:
 		Livestock.claim_strays(w, defs, false)
 		if String(Livestock.place_of(w, goat)) == east:

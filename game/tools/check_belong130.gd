@@ -342,6 +342,8 @@ func solitary_is_drawn_rarely_and_reshuffles_nobody() -> String:
 		var got: Array = Traits.of(defs, e)
 		if got == [first, second]:
 			continue
+		if got[0] == first and got[1] == "greedy":
+			continue   # (1.5: the other rare one, drawn the same way)
 		if got[0] != first or got[1] != "solitary":
 			return "id %d: %s, before 1.3 %s: only the second may change, and only to solitary" % [id, str(got), str([first, second])]
 		if first == "caring":

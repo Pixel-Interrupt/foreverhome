@@ -447,6 +447,7 @@ func villagers_build_a_nest_and_set_eggs() -> String:
 	var built = null
 	for d in 12:
 		Chronicle.day(w, defs)
+		village = Places.area(w, "brackenford")   # (1.5: it grows with what is built)
 		for s in w.structures:
 			if s.type == "nest" and village.has_point(Vector2i(s.pos[0], s.pos[1])):
 				built = s
@@ -454,11 +455,11 @@ func villagers_build_a_nest_and_set_eggs() -> String:
 			break
 	if built == null:
 		return "the day step should plan and build a nest at Brackenford: plans %s" % [w.plans]
-	var pen = Livestock.nearest_pen(w, defs, village, village.get_center())
-	if not Places.touches(defs, built, Vector2i(pen.pos[0], pen.pos[1])) and Building.plan_at(w, defs, Vector2i(built.pos[0], built.pos[1])) == null:
-		var fp: Array = defs.get_def("structures", pen.type).footprint
-		if not Rect2i(pen.pos[0] - 1, pen.pos[1] - 1, fp[0] + 2, fp[1] + 2).has_point(Vector2i(built.pos[0], built.pos[1])):
-			return "the nest stands beside the pen: %s, pen %s" % [built.pos, pen.pos]
+	var beside := false   # (1.5: of the pen the hens are kept in, wherever that is)
+	for ps in Livestock._hatching_pens(w, defs, "brackenford", "nest"):
+		beside = beside or Livestock._rect(defs, ps).grow(1).has_point(Vector2i(built.pos[0], built.pos[1]))
+	if not beside:
+		return "the nest stands beside the hens' pen: %s" % [built.pos]
 	var store = Places.store(w, defs, _who(w, "Orrin"), village)
 	_give(w, store.storage, "egg", 6)   # eggs to spare
 	_give(w, store.storage, "dried_meat", 60)   # and food enough at home

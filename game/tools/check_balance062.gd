@@ -388,6 +388,10 @@ func sung(id: String) -> bool:
 	return bool(_sung.get(id, false))
 
 
+## 1.5 (hide_leather_hands_feet; the designer, 2026-12-27: "That balance looks good for 1.5"): on the feet and
+## hands hide is the warmest though it is cheap, and heavy; leather is dry and tough, felt and wool light.
+const HIDE_SLOTS := ["feet", "hands"]
+
 func no_dearer_piece_is_worse_in_its_slot() -> String:
 	var bad := PackedStringArray()
 	for slot in slots():
@@ -400,6 +404,8 @@ func no_dearer_piece_is_worse_in_its_slot() -> String:
 					continue
 				if holds(b) > holds(a):
 					continue   # 0.68: a pouch's worth in its slot is the coin it holds
+				if slot in HIDE_SLOTS and float(defs.get_def("items", b).weight) < float(defs.get_def("items", a).weight) - EPS:
+					continue   # 1.5: felt and wool are the light choice there
 				if Dyes.is_dyed(defs, b) and not Dyes.is_dyed(defs, a):
 					continue   # 1.3 (dyes): a dyed piece's worth beyond the plain one is its colour (esteem), not its slot
 				bad.append("%s (%.0f h, warmth %.1f, armour %d, holds %d) is no better than %s (%.0f h, warmth %.1f, armour %d, holds %d)" % [b, h(b), warmth(b), armour(b), holds(b), a, h(a), warmth(a), armour(a), holds(a)])
@@ -415,7 +421,7 @@ func the_dearest_piece_in_a_slot_is_its_warmest() -> String:
 	var bad := PackedStringArray()
 	for slot in slots():
 		var ids := clothing(slot)
-		if ids.size() < 2:
+		if ids.size() < 2 or slot in HIDE_SLOTS:
 			continue
 		ids.sort_custom(func(a, b): return h(a) > h(b))
 		var armoured := armour(ids[0]) > 0 and warmth(ids[0]) <= EPS and ids.all(func(o): return o == ids[0] or armour(o) < armour(ids[0]))
@@ -563,7 +569,7 @@ func the_ceilings_hold() -> String:
 	var target := float(defs.config.person.winter_insulation)
 	if land < target:
 		return "peasant clothes and a reed cape (%.0f) fall short of winter_insulation %.0f" % [land, target]
-	if best_warm > 26.0 or best_warm < 22.0:
-		return "the best of everything is %.0f insulation (keep it near 24)" % best_warm
+	if best_warm > 28.0 or best_warm < 22.0:   # (1.5: two more, hide on the feet and hands)
+		return "the best of everything is %.0f insulation (keep it near 26)" % best_warm
 	print("  armour at most %d of the cap %d; the land's clothes %.0f (winter_insulation %.0f); the best of everything %.0f (%s)" % [most, Needs.ARMOUR_MAX, land, target, best_warm, ", ".join(line)])
 	return ""

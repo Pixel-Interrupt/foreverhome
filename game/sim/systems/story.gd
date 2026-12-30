@@ -998,6 +998,11 @@ static func _band_gone(world, defs, place: String, on: Dictionary) -> void:
 ## Each hour, live: a told band's refused raid comes when its leader means it to (0.67: mostly by
 ## day, systems/strike.gd); one paid off, or tired of waiting, goes.
 static func _told_hour(world, defs, place: String, on: Dictionary) -> void:
+	# 1.5 (told_band_seen; the designer, at a village as its band struck: "a whole bunch of them just instantly
+	# dropped dead"): someone has come where they can see it, so the band is people at its camp from now on, and
+	# its attack is a fight
+	if seen(world, place) and make_real(world, defs, place, on):
+		return
 	var stage := String(on.stage)
 	if world.time - int(on.since) > STAY_DAYS * Clock.DAY and stage == "camped":
 		_log_outcome(world, place, int(on.id), "moved_on", true)

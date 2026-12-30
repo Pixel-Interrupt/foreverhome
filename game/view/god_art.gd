@@ -9,6 +9,7 @@ extends RefCounted
 ##   GodArt.card(id) 28 x 40 (`card2` the same at twice: the Follow rows, the shrine's sheet)
 ##   GodArt.constellation(id, level) level 1..3 (sticks, shrine, temple)
 
+const Assets := preload("res://view/assets.gd")   # 1.4: an artist's picture in place of ours
 const CW := 28
 const CH := 40
 const NUMERAL := {"sower": "III", "green": "XVII", "shield": "VIII", "quiet": "XIII", "anvil": "XI", "mender": "XIV"}
@@ -95,7 +96,8 @@ static var _stars := {}
 
 static func card(g: String) -> Texture2D:
 	if not _cards.has(g):
-		_cards[g] = ImageTexture.create_from_image(card_image(g)) if DISC.has(g) else null
+		var made := Assets.image("god:" + g)   # 1.4
+		_cards[g] = ImageTexture.create_from_image(made if made != null else card_image(g)) if DISC.has(g) else null
 	return _cards[g]
 
 

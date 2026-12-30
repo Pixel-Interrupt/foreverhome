@@ -156,6 +156,25 @@ func _run() -> void:
 	await _frames(8)
 	check("the land map opens with the home's ground on it", m.minimap.visible, "")
 	await _shot("02_land_map")
+	# 1.5 (rumour_tapped): a tap on a question mark says what they say is there, a false one as a true one does
+	var hearth = w.entities[w.homestead]
+	var was_tales = hearth.ai.get("tales", [])
+	var said := []
+	for tale in [[pc.pos.x + 30, pc.pos.y + 12, "ore", 0, ""], [pc.pos.x + 30, pc.pos.y + 12, "ore", 1, ""], [pc.pos.x - 30, pc.pos.y + 12, "site", 1, "hunters_lodge"]]:
+		hearth.ai["tales"] = [tale]
+		var qp: Vector2 = m.minimap.to_view(Vector2(int(tale[0]) + 0.5, int(tale[1]) + 0.5))
+		m.minimap._hold_input(true, qp + Vector2(4, 3), 1)
+		m.minimap._hold_input(false, qp + Vector2(4, 3), 0)
+		await _frames(2)
+		said.append(m.minimap.told())
+		var box: Rect2 = m.minimap._note.get_global_rect()
+		check("the note is a few lines, inside the map", box.size.y < 110.0 and m.minimap._view.get_global_rect().encloses(box), "%s in %s" % [box, m.minimap._view.get_global_rect()])
+		await _shot("02_rumour_%d" % said.size())
+	hearth.ai["tales"] = was_tales
+	m.minimap._hold_input(true, Vector2(5, 5), 1)
+	check("the note goes at the next touch", m.minimap.told() == "", m.minimap.told())
+	m.minimap._hold = {}
+	check("a_tapped_rumour_says_what_it_is", "ore in the ground" in said[0] and said[1] == said[0] and "lodge" in said[2] and "walk" in said[2], "%s" % [said])
 	m.minimap.toggle()
 	await _frames(2)
 

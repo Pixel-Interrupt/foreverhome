@@ -127,11 +127,13 @@ static func _share(pct: int) -> String:
 	return "%d%%" % pct
 
 
-## "Step 2 of 3" for goal `id` (a path's longest).
-static func step_words(defs, id: String) -> String:
+## "Work stone and iron: Step 2 of 3" for goal `id` (a path's longest), "" for a road of one step. 1.5
+## (step_says_what; the designer: "It also just says "Step 1 of 3" - it should say something like "Work
+## stone and iron: Step 1 of 3""): the road goes by its first step's name, the one `e` came by.
+static func step_words(defs, id: String, e = null) -> String:
 	var t := Aims.tier(defs, id)
 	var n := maxi(t, Aims.tiers_of(defs, id))
-	return "Step %d of %d" % [t, n] if n > 1 else ""
+	return "%s: Step %d of %d" % [String(defs.get_def("goals", Aims.road_of(defs, id, e)).get("label", "")), t, n] if n > 1 else ""
 
 
 ## "north-east" from `from` to `to` ("here" when close).

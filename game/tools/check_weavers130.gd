@@ -329,8 +329,9 @@ func dyed_clothes_show_and_earn_esteem() -> String:
 	if Dyes.tunic_hex(defs, pc) != String(Dyes.COLOURS.blue):
 		return "the blue tunic not shown: %s" % Dyes.tunic_hex(defs, pc)
 	var rise := float(after.target) - float(before.target)
-	if absf(rise - float(c.per_dyed)) > 0.01:
-		return "esteem rose %.2f, not %.2f" % [rise, float(c.per_dyed)]
+	var hopes := float(c.per_dyed) + float(c.get("per_finery", 0.0))   # (1.5: the wool's own finery too, one point: systems/finery.gd)
+	if absf(rise - hopes) > 0.01:
+		return "esteem rose %.2f, not %.2f" % [rise, hopes]
 	var hale = _who(w, "Hale")
 	for st in hale.inventory.duplicate():
 		if String(defs.get_def("items", String(st.item)).get("slot", "")) == "body":

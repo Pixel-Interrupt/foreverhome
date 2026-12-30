@@ -29,12 +29,13 @@
     },
     {
       "id": "pick_rubble",
+      "ruins": true,
       "piles_when_full": true,
       "label": "Pick stone from the rubble",
       "kind": "gather",
       "skill": "construction",
       "labour_minutes": 90,
-      "notes": "0.55 (playtest: \"I'm currently quarrying stone that looks like rubble\"): rock quarried once is rubble for good, and rubble isn't quarried as rock: the stone left in it is picked over, half a quarry's yield, and it is never used up (stone never runs out). A pickaxe makes it quicker.",
+      "notes": "0.55 (playtest: \"I'm currently quarrying stone that looks like rubble\"): rock quarried once is rubble for good, and rubble isn't quarried as rock: the stone left in it is picked over, half a quarry's yield. 1.5 (rubble_runs_out, ruin_salvage; systems/stone.gd): a tile holds two pickings, then it is plain ground, and the stone left in a ruin is picked over the same way. A pickaxe makes it quicker.",
       "requires": {
         "terrain_tag": "rubble"
       },
@@ -50,7 +51,7 @@
         }
       ],
       "depletes_source": {
-        "regrows_after_days": 30
+        "regrows_after_days": 30, "uses": 2
       }
     },
     {
@@ -362,18 +363,36 @@
       "clears_to": "grass"
     },
     {
+      "id": "fell_fruit_tree",
+      "label": "Fell the fruit tree",
+      "kind": "clear",
+      "skill": "construction",
+      "labour_minutes": 180,
+      "notes": "1.5 (systems/orchard.gd): an apple or plum tree felled and its roots dug out. The ground is open grass for good. The wood burns.",
+      "requires": {
+        "terrain_tag": "fruit"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "firewood",
+          "qty": 6
+        }
+      ],
+      "clears_to": "grass"
+    },
+    {
       "id": "break_ford",
       "label": "Break up the ford",
       "kind": "clear",
       "skill": "construction",
       "labour_minutes": 360,
-      "notes": "0.72.1 (playtest: \"I want to be able to build bridges over the river fords, just force me to break up the rocks first\"): the ford's stones beside you (or under you) prised up and broken, a tile of it a round: heavy work, quicker with an iron pickaxe, a maul or a stone pickaxe. Some of the stone is worth carrying off. The tile is the stream's open water for good, so the crossing is gone until a bridge stands there (systems/fords.gd): nobody is stranded on it, and nothing standing on it is broken under. Villagers do it only where they are about to bridge it and would not be cut off.",
+      "notes": "0.72.1 (playtest: \"I want to be able to build bridges over the river fords, just force me to break up the rocks first\"): the ford's stones beside you (or under you) prised up and broken, a tile of it a round: heavy work, quicker with a pickaxe, iron or stone. Some of the stone is worth carrying off. The tile is the stream's open water for good, so the crossing is gone until a bridge stands there (systems/fords.gd): nobody is stranded on it, and nothing standing on it is broken under. Villagers do it only where they are about to bridge it and would not be cut off.",
       "requires": {
         "terrain_tag": "ford"
       },
       "tools": {
         "steel_pickaxe": 0.51, "pickaxe": 0.6,
-        "maul": 0.7,
         "stone_pickaxe": 0.85
       },
       "inputs": [],

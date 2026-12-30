@@ -121,6 +121,60 @@
         "fresh_for_hours": 1440
       },
       "icon": "FH_dried_mushrooms"
+    },
+    {
+      "id": "apples",
+      "label": "Apples", "one": "Apple",
+      "tags": [
+        "food",
+        "raw"
+      ],
+      "weight": 0.15,
+      "stack": 50,
+      "properties": {
+        "nutrition": 2
+      },
+      "spoilage": {
+        "fresh_for_hours": 960
+      },
+      "notes": "Picked from an apple tree in autumn. They keep through the winter in a store.",
+      "icon": "FH_apples"
+    },
+    {
+      "id": "plums",
+      "label": "Plums", "one": "Plum",
+      "tags": [
+        "food",
+        "raw"
+      ],
+      "weight": 0.1,
+      "stack": 50,
+      "properties": {
+        "nutrition": 2
+      },
+      "spoilage": {
+        "fresh_for_hours": 72
+      },
+      "notes": "Picked from a plum tree in summer. They turn in a few days, so what you can't eat wants drying.",
+      "icon": "FH_plums"
+    },
+    {
+      "id": "dried_plums",
+      "label": "Dried plums", "one": "Dried plum",
+      "tags": [
+        "food",
+        "preserved"
+      ],
+      "weight": 0.05,
+      "stack": 100,
+      "properties": {
+        "nutrition": 2
+      },
+      "spoilage": {
+        "fresh_for_hours": 1440
+      },
+      "notes": "Plums dried on a rack. They keep for most of a year.",
+      "icon": "FH_dried_plums"
     }
   ]
 }

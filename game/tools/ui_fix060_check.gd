@@ -419,12 +419,11 @@ func _away() -> void:
 		check("7: (no housemate)", true)
 		return
 	var since: int = w.time
+	w.record("built", [mate.id], {"type": "hut"})   # (1.5, home_again_short: what took some building; a rack isn't told)
+	w.record("built", [mate.id], {"type": "hut"})
 	w.record("built", [mate.id], {"type": "drying_rack"})
-	w.record("built", [mate.id], {"type": "drying_rack"})
-	w.record("built", [mate.id], {"type": "campfire"} if m.defs.has("structures", "campfire") else {"type": "drying_rack"})
 	var lines := "\n".join(AwaySummary.lines(w, m.defs, since))
-	check("7: repeated deeds are merged (\"finished 2 drying racks\")", "finished 2 drying racks" in lines or "finished 3 drying racks" in lines, lines)
-	check("7: and not said twice", not "finished the drying rack, finished the drying rack" in lines, lines)
+	check("7: what was built is merged (\"Built: two huts.\"), and a rack isn't told", "Built: two huts." in lines and not "drying" in lines, lines)
 
 
 # --- 8 -------------------------------------------------------------------------------------------

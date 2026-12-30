@@ -2,7 +2,7 @@ extends SceneTree
 ## 0.72.1: fords broken up for bridges (sim/systems/fords.gd; playtest: "I want to be able to
 ## build bridges over the river fords, just force me to break up the rocks first").
 ## No bridge is planned over a ford's stones, and the refusal says so; breaking a ford tile is a
-## work beside it (heavy, quicker with a pickaxe or a maul) that yields stone and leaves the
+## work beside it (heavy, quicker with a pickaxe) that yields stone and leaves the
 ## stream's open water; nobody is left standing in it and a walk planned over it stops at its
 ## edge; then the bridge is planned, built from the bank out and walked; the water is kept by a
 ## save; routes and the spot lists learn the ford is gone; a village bridges its own ford only
@@ -189,8 +189,8 @@ func the_work_in_the_data() -> String:
 		return "the stream is the river's open water"
 	if not d.outputs.any(func(o): return String(o.item) == "stone"):
 		return "it yields stone"
-	if Tools.needs_tool(defs, d) or Tools.helping(defs, d).is_empty() or not Tools.helping(defs, d).has("maul") or not Tools.helping(defs, d).has("pickaxe"):
-		return "no tool needed; a pickaxe or a maul helps: %s" % [Tools.helping(defs, d)]
+	if Tools.needs_tool(defs, d) or Tools.helping(defs, d).is_empty() or Tools.helping(defs, d).has("maul") or not Tools.helping(defs, d).has("pickaxe"):   # (1.5: the maul is only a weapon)
+		return "no tool needed; a pickaxe helps: %s" % [Tools.helping(defs, d)]
 	if float(d.labour_minutes) < float(defs.get_def("processes", "quarry_stone").labour_minutes) * 3.0:
 		return "heavy work: %s minutes" % d.labour_minutes
 	# a ford's own words in the data, and the bridges'
@@ -276,7 +276,7 @@ func tools_make_it_quicker() -> String:
 	var maul := Tools.mult(defs, pc, d)
 	_give(w, pc.inventory, "pickaxe", 1)
 	var pick := Tools.mult(defs, pc, d)
-	if not (bare == 1.0 and maul < 1.0 and pick < maul):
+	if not (bare == 1.0 and maul == 1.0 and pick < maul):   # (1.5: the maul is no tool)
 		return "by hand, a maul, an iron pickaxe: %s %s %s" % [bare, maul, pick]
 	# and the pickaxe still quarries as it did, the axes as they were (the family keeps its best)
 	if Tools.family_of(defs, "pickaxe").get("id", "") != "steel_pickaxe":   # (1.2: steel heads it now; the maul never does)

@@ -106,9 +106,8 @@ static func study_options_beside(world, defs, e) -> Array:
 	if e.pos == null:
 		return out
 	var Fire = Lazy.l("res://sim/systems/fire.gd")
-	for s in world.structures:
-		if not Fire.touches(defs, s, e.pos):
-			continue
+	var near: Array = world.structures.filter(func(s): return Fire.touches(defs, s, e.pos))
+	for s in Lazy.l("res://sim/systems/places.gd").underfoot_first(defs, near, e.pos):   # 1.5 (underfoot_first)
 		if needs_plan(defs, s.type) and not knows(e, s.type):
 			out.append([s, String(s.type)])
 		for pl in site_plans(defs, String(s.type)):

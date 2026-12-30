@@ -421,22 +421,28 @@ func _ten_years(p_seed: int) -> String:
 	var all_gated := 0
 	var people := 0
 	var capable := {}
-	var leaned := 0
+	var bare := []   # (without leanings yet: just come, before the household's turn reached them)
 	for id in w.entity_ids():
 		var e = w.entities[id]
 		if e.kind != "person" or not e.alive or id == w.pc or e.ai.has("trader"):
 			continue
 		people += 1
-		if e.ai.has("lean"):
-			leaned += 1
+		if not e.ai.has("lean") and Fellowship._settled(w, e):
+			bare.append(id)
 		if gated.all(func(sk): return e.skills.has(sk)):
 			all_gated += 1
 		for sk in ["medicine", "smithing", "animal_handling", "crafting", "farming", "magic"]:
 			if float(e.skills.get(sk, 0.0)) >= Leanings.USEFUL:
 				capable[sk] = int(capable.get(sk, 0)) + 1
 	print("  ten years, seed %d: %d people, %d with every gated skill; capable (%d+): %s" % [p_seed, people, all_gated, int(Leanings.USEFUL), capable])
-	if leaned < people:
-		return "every settled villager should have leanings (%d of %d)" % [leaned, people]
+	if bare.size() * 4 > people:
+		return "nearly every settled villager should have leanings (%d of %d lack them)" % [bare.size(), people]
+	if not bare.is_empty():   # (weighed every SKIP_EVERY days in a skip: by then each has them)
+		Chronicle.run_days(w, defs, Fellowship.SKIP_EVERY)
+		for id in bare:
+			var e = w.entities.get(id)
+			if e != null and e.alive and Fellowship._settled(w, e) and not e.ai.has("lean"):
+				return "every settled villager should have leanings within %d days" % Fellowship.SKIP_EVERY
 	if all_gated * 4 > people:
 		return "few should carry every gated skill (%d of %d)" % [all_gated, people]
 	if int(capable.get("medicine", 0)) == 0:

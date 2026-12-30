@@ -182,7 +182,7 @@ static func cull_target(world, defs, place_id: String, herd: Array) -> Variant:
 			continue
 		var pick = null
 		for a in by_kind[kind]:
-			if L.young(world, a) or a.ai.has("led_by") or a.ai.has("sitting"):
+			if L.young(world, a) or a.ai.has("led_by") or a.ai.has("sitting") or a.ai.has("hitched"):
 				continue
 			if pick == null or a.id > pick.id:
 				pick = a

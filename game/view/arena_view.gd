@@ -785,6 +785,7 @@ func open_pause() -> void:
 	m._stop_time()
 	var sheet = m.sheet
 	sheet.open("Match %d" % bout)
+	sheet.half()   # 1.5 (sheet_two_sizes)
 	sheet.back_to("Back", func():   # 0.69.1: back to the fight
 		sheet.close()
 		_run_on())

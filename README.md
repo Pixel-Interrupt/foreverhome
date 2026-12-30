@@ -2,9 +2,10 @@
 
 - **All of the code is written by an LLM** (Claude Code, by Anthropic).
 - **The game is designed by a human**, who has put in about 80 hours of playtesting so far.
-- **Human-made art and music are used wherever possible**, and every artist is credited in
-  [CREDITS.md](CREDITS.md). The share of human-made assets will keep growing as development
-  goes on.
+- **About half of the pictures are made by AI**, including the animals, the spells, and most of
+  the items. The other half is human artists' work, most of it adapted for the game. The music,
+  the sounds, and the typefaces are all by people. Every artist is credited in
+  [CREDITS.md](CREDITS.md), and [every picture](https://assets.pixelinterrupt.nz/) says who made it.
 
 A single-player fantasy homestead RPG for Android phones, played in portrait. You live one
 life in a village that outlives you: you farm, build, trade, fight, learn magic, and make
@@ -39,11 +40,11 @@ A copy built by someone else won't, and Android will refuse it rather than repla
 
 ### Check it yourself
 
-This release's APK has the SHA-256 `a557586b395dcfdf1b2d13fe1cd1e69f222ee4584bf1fd92e978cb9e208e86f1`. Every release is signed by the
+This release's APK has the SHA-256 `d612daa0dd712da8a2b27a2aff5227fed874281c36bf1f5b86e80863b4fe450c`. Every release is signed by the
 certificate with this SHA-256 fingerprint, which never changes:
 `c8bd396ac7912882da572399c90354e955296a137f8c94d080efade3f8d1b4ea`.
 
-1. **[VirusTotal](https://www.virustotal.com/)**: [this release's report](https://www.virustotal.com/gui/file/a557586b395dcfdf1b2d13fe1cd1e69f222ee4584bf1fd92e978cb9e208e86f1).
+1. **[VirusTotal](https://www.virustotal.com/)**: [this release's report](https://www.virustotal.com/gui/file/d612daa0dd712da8a2b27a2aff5227fed874281c36bf1f5b86e80863b4fe450c).
 2. **Permissions and signer**: `aapt dump permissions` on the APK prints only the package name,
    because nothing is requested (on the phone: Settings → Apps → Foreverhome → Permissions).
    Then [`apksigner verify --print-certs`](https://developer.android.com/tools/apksigner) on the
@@ -62,8 +63,8 @@ The code, the data, the game's text, the original pixel art, and these docs were
 AI (Claude Code, by Anthropic), directed and playtested by the game's designer.
 
 The exceptions are the third-party assets made by human artists: the title and credits
-scenes, the map's tiles and people, the item icons, the music, the sound effects, and the
-typefaces. Each one is listed in [CREDITS.md](CREDITS.md) with its author and licence. They
+scenes, the tiles the ground, the people, and some of the buildings are made from, some of the
+item icons, the music, the sound effects, and the typefaces. Each one is listed in [CREDITS.md](CREDITS.md) with its author and licence. They
 are under Creative Commons licences (CC0, CC-BY 3.0, and CC-BY 4.0), and the typefaces under
 the SIL Open Font License. All of them allow commercial use.
 

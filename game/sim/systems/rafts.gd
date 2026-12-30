@@ -94,6 +94,7 @@ const DIRS8 := [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1),
 const ASHORE := "\u0001ashore"   # step_refusal: a step on over land from a beached raft (the caller steps off)
 const AGROUND := "The raft is aground here. Let go, and press again to step off and walk on."   # 0.63: walk_dir with stay_aboard
 const NONE := {}
+const Cart := preload("res://sim/systems/oxcarts.gd")   # 1.5: the one that goes over land
 const DIAGONAL := 1.41421356
 const LANDING_SEARCH := 4000    # water tiles looked at, at most, for the nearest bank (the AI's)
 const GROUND_SEARCH := 40       # tiles out, at most, for open ground to be set down on
@@ -166,6 +167,11 @@ static func long(defs, s) -> bool:
 	return s != null and capacity(defs, s) >= LONG_CREW
 
 
+## Drawn over three tiles, its middle the one tile it is on: a long boat, and 1.5 (oxcart_long) an oxcart.
+static func drawn_long(defs, s) -> bool:
+	return long(defs, s) or Cart.is_cart(s)
+
+
 ## 0.82: the way a boat lies (its last step's direction), east-west if it has none yet. 0.84
 ## (boats): north, south, east or west only (`square`): a facing saved on a diagonal before lies
 ## along its east-west part.
@@ -197,7 +203,7 @@ static func square(d: Vector2i, was: Vector2i) -> Vector2i:
 ## where it is moored, or `at` (a ridden boat's is its helm's tile: its `pos` is where it was boarded).
 static func hull_tiles(defs, s, at := Vector2i(-1, -1)) -> Array:
 	var c := at if at.x >= 0 else Vector2i(int(s.pos[0]), int(s.pos[1]))
-	if not long(defs, s):
+	if not drawn_long(defs, s):
 		return [c]
 	var f := face_of(s)
 	return [c, c + f, c - f]
@@ -208,7 +214,7 @@ static func hull_tiles(defs, s, at := Vector2i(-1, -1)) -> Array:
 static func hull_over(world, defs, p: Vector2i):
 	for d: Vector2i in DIRS8:
 		var s = world.structure_at(p - d)
-		if s != null and long(defs, s) and face_of(s) in [d, -d]:
+		if s != null and drawn_long(defs, s) and face_of(s) in [d, -d]:
 			return s
 	return null
 
@@ -241,6 +247,8 @@ static func beachable(world, defs, p: Vector2i) -> bool:
 ## Why a raft can't be built at `p` ("" if it can): beyond Building's own rules (open ground, the
 ## shallows count), within `reach` tiles of water.
 static func placement_refusal(world, defs, type: String, p: Vector2i) -> String:
+	if type == Cart.TYPE:   # 1.5: on ground it can be driven from
+		return Cart.bar(world, defs, p)
 	var reach := int(cfg(defs, type).get("reach", 1))
 	for dy in range(-reach, reach + 1):
 		for dx in range(-reach, reach + 1):
@@ -269,6 +277,8 @@ static func board_refusal(world, defs, e, s) -> String:
 	for o in world.living_people():
 		if o.id != e.id and o.kind == "person" and o.pos == at:
 			return "%s is standing on it." % o.name
+	if Cart.is_cart(s) and Cart.ox(world, s) == null:   # 1.5
+		return "It wants a cow to pull it: lead one of yours to the cart and hitch her."
 	return ""
 
 
@@ -395,6 +405,8 @@ static func board(world, defs, e, sid := -1, steal := false, for_e = null) -> St
 	s.erase(CREW)
 	e.ai[KEY] = s
 	e.pos = Vector2i(int(s.pos[0]), int(s.pos[1]))
+	if Cart.is_cart(s) and Cart.ox(world, s) != null:
+		Cart.ox(world, s).ai[Cart.DRIVER] = int(e.id)
 	e.action = null
 	world.record("boarded_raft", [e.id], {"structure": int(s.id), "x": e.pos.x, "y": e.pos.y})
 	lap_on(world, e)
@@ -402,6 +414,8 @@ static func board(world, defs, e, sid := -1, steal := false, for_e = null) -> St
 		s[TAKEN] = theirs
 		s[OWNER] = home_of(world, e)
 		Lazy.l("res://sim/systems/theft.gd").boat_taken(world, defs, e, s, theirs, robbed)
+		if Cart.is_cart(s):   # 1.5: the cow in the shafts goes with it
+			Cart.taken(world, e, s)
 	elif holder(world, defs, s) == "" or String(s.get(TAKEN, "")) == home_of(world, for_e if for_e != null else e) \
 			or String(s.get(OWNER, "")) == _own(for_e if for_e != null else e):   # (1.1: their own from a homeless stretch: their household's again)
 		s[OWNER] = home_of(world, for_e if for_e != null else e)   # a free boat boarded is the boarder's household's (a band's, its leader's); one taken back is theirs again
@@ -447,7 +461,7 @@ static func seat_refusal(world, defs, h, o, asked := true) -> String:
 	if not ((home != "" and Places.home_id(world, o) == home) or (g != null and og != null and int(g.id) == int(og.id))):
 		return "Only your household or your band will come aboard with you."
 	if Lazy.l("res://sim/systems/social.gd").opinion(world, o.id, h.id) < SEAT_REGARD:
-		return "%s won't sail with you." % o.name
+		return "%s won't %s with you." % [o.name, "ride" if Cart.is_cart(s) else "sail"]
 	return ""
 
 
@@ -539,7 +553,10 @@ static func moved(world, defs, h, from: Vector2i) -> void:
 	var s = h.ai.get(KEY)
 	if s == null:
 		return
-	if h.pos != null and h.pos != from and long(defs, s):
+	var cart: bool = Cart.is_cart(s)
+	if cart:
+		Cart.moved(world, h)
+	if h.pos != null and h.pos != from and (cart or long(defs, s)):
 		var d := square(Vector2i(signi(h.pos.x - from.x), signi(h.pos.y - from.y)), face_of(s))   # 0.84: square ways only
 		if face_of(s) != d or not s.has(FACE):
 			s[FACE] = [d.x, d.y]
@@ -631,6 +648,8 @@ static func crew_tick(world, defs, e) -> void:
 static func leave_spot(world, defs, e) -> Vector2i:
 	if e.pos == null:
 		return Vector2i(-1, -1)
+	if Cart.driving(e):
+		return e.pos if Cart.parkable(world, defs, e.pos) else Vector2i(-1, -1)
 	if not water(world, e.pos):
 		return e.pos
 	var Doors = Lazy.l("res://sim/systems/doors.gd")
@@ -654,6 +673,8 @@ static func leave_refusal(world, defs, e) -> String:
 		return "" if h == null else leave_refusal(world, defs, h)
 	if e.action != null and String(e.action.type) == "sleep":
 		return "%s is asleep." % e.name
+	if Cart.driving(e):   # 1.5
+		return "" if leave_spot(world, defs, e).x >= 0 else "The cart can't be left here: drive on to open ground first."
 	if e.pos != null and under_bridge(world, e.pos):   # 0.63
 		return "Not under the bridge: pole out from under it first."
 	if leave_spot(world, defs, e).x < 0:
@@ -697,7 +718,10 @@ static func land(world, defs, e) -> void:
 		return
 	var at: Vector2i = e.pos
 	_all_off(world, e, nearest_ground(world, at) if not world.map.walkable(at) else at)
-	if under_bridge(world, at):   # 0.63: never left under a bridge: on the nearest open water beside it
+	if Cart.driving(e):   # 1.5: on the nearest ground it can stand on
+		var park: Vector2i = Cart.park_near(world, defs, at, GROUND_SEARCH)
+		_set_down(world, defs, e, park if park.x >= 0 else at)
+	elif under_bridge(world, at):   # 0.63: never left under a bridge: on the nearest open water beside it
 		var free := _open_water_near(world, at)
 		if free.x < 0:
 			e.ai.erase(KEY)   # (nowhere on the water to leave it: lost; never seen)
@@ -823,6 +847,9 @@ static func _set_down(world, defs, e, at: Vector2i) -> void:
 	e.ai.erase(KEY)
 	s.erase(CREW)
 	s["pos"] = [at.x, at.y]
+	if Cart.is_cart(s) and Cart.ox(world, s) != null:
+		Cart.ox(world, s).ai.erase(Cart.DRIVER)
+		Cart.ox(world, s).pos = at
 	world.structures.append(s)
 	world.index_structures(defs)
 
@@ -865,6 +892,8 @@ static func nearest_ground(world, from: Vector2i) -> Vector2i:
 ## Why a raft can't go from `from` to the neighbouring `to` ("" if it can; ASHORE for a step on
 ## over land from a beached raft, which steps off).
 static func step_refusal(world, defs, e, from: Vector2i, to: Vector2i) -> String:
+	if Cart.driving(e):
+		return Cart.step_refusal(world, defs, e, from, to)
 	if not world.map.in_bounds(to):
 		return "That's beyond the edge of the land."
 	if from.x != to.x and from.y != to.y:
@@ -918,6 +947,8 @@ static func _of_convoy(world, e, o) -> bool:
 
 ## Game seconds for the raft's step from `from` to `to`.
 static func step_seconds(world, defs, e, from: Vector2i, to: Vector2i) -> int:
+	if Cart.driving(e):
+		return Cart.step_seconds(world, defs, e, to)
 	var r = raft_of(e)
 	var mc := float(cfg(defs, String(r.type)).get("move_cost", 1.0)) if r != null else 1.0
 	var s: float = float(defs.config.clock.tile_walk_seconds) * mc
@@ -928,6 +959,8 @@ static func step_seconds(world, defs, e, from: Vector2i, to: Vector2i) -> int:
 
 ## A route for the raft from where `e` is to `to`: [Vector2i] not counting the start, [] if none.
 static func route(world, defs, e, to: Vector2i) -> Array:
+	if Cart.driving(e):
+		return Cart.route(world, defs, e.pos, to)
 	return route_from(world, defs, e.pos, to)
 
 
@@ -1018,7 +1051,7 @@ static func walk_to(world, defs, e, to: Vector2i) -> String:
 		return "You're aboard: the helm steers."   # 0.77
 	var path := route(world, defs, e, to)
 	if path.is_empty():
-		return "The %s can't get there: it keeps to the water, and a tile up the bank." % word(defs, e.ai[KEY])
+		return "The cart can't get there: woods, rock, water, and fords stop it." if Cart.driving(e) else "The %s can't get there: it keeps to the water, and a tile up the bank." % word(defs, e.ai[KEY])
 	var steps := []
 	for p: Vector2i in path:
 		steps.append([p.x, p.y])
@@ -1035,6 +1068,8 @@ static func ai_tick(world, defs, e) -> void:
 		return
 	if e.ai.has("raid") and e.ai.raid.has("sea"):   # 0.77: a raider at the helm of their band's longship (systems/sea.gd)
 		Lazy.l("res://sim/systems/sea.gd").helm_tick(world, defs, e)
+		return
+	if Cart.driving(e) and Lazy.l("res://sim/systems/haulage.gd").drive(world, defs, e):   # 1.5: a village's trader at the reins
 		return
 	if e.ai.has("follow") and convoy_tick(world, defs, e):   # 0.84: one of a band taken to the boats, following the leader's
 		return

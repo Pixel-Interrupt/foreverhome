@@ -201,7 +201,7 @@ func old_saves_map_to_their_road() -> String:
 	Purpose._draw(w2, defs, e2)
 	if String(e2.ai.get("aim", {}).get("id", "")) != "master_craft_2":
 		return "an old reached master_craft didn't go on: %s" % [e2.ai.get("aim")]
-	if AimText.step_words(defs, String(pc2.ai.aim.id)) != "Step 1 of 3":
+	if AimText.step_words(defs, String(pc2.ai.aim.id)) != "Be a fighter of note: Step 1 of 3":   # (1.5, step_says_what)
 		return "an old held aim reads %s" % AimText.step_words(defs, String(pc2.ai.aim.id))
 	if not "trade_2" in Aims.continuations(w2, defs, pc2):
 		return "the player's old reached trade doesn't offer trade_2"

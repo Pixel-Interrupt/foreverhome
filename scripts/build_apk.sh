@@ -14,6 +14,7 @@ PUBLIC=0
 [ "${1:-}" = "--public" ] && PUBLIC=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -f "$ROOT/.env" ] && set -a && . "$ROOT/.env" && set +a
+[ -x "$ROOT/scripts/before_build.sh" ] && "$ROOT/scripts/before_build.sh" "$@"   # whoever builds may have a check of their own
 GODOT="${GODOT_BIN:-godot}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/opt/android-sdk}"
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"

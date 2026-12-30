@@ -30,7 +30,7 @@ const PETITIONS := "res://sim/systems/petitions.gd"
 const KEY := "end"
 const GO := "go"               # set as the trip is let go (finish then ends it)
 const KIND := "trip_end"
-const ASK := ["hunted", "searched", "long", "traded", "no_deal", "quiet", "explored", "found", "nothing", "nothing_there", "tended", "not_found"]
+const ASK := ["hunted", "searched", "long", "traded", "no_deal", "quiet", "explored", "found", "nothing", "nothing_there", "tended", "not_found", "bridged", "unbridged"]
 const HOURS := 12              # the petition waits this long; then home
 const BEHIND_HOURS := 24       # a band whose word waits behind another petition waits this long at most
 const ON_NEAR := 12            # tiles: other ground to go on to is at least this far from where they are
@@ -159,6 +159,8 @@ static func _can_stay(world, defs, g) -> bool:
 	var e: Dictionary = tr.get(KEY, NONE)
 	if String(e.get("o", "")) == "long":
 		return true
+	if String(e.get("o", "")) == "bridged":   # 1.5: it stands
+		return false
 	match String(tr.get("k", "")):
 		"explore":
 			var r = Lazy.l("res://sim/systems/explore_trip.gd").ruin_of(world, tr)

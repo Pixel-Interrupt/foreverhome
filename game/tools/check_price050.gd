@@ -4,7 +4,7 @@ extends SceneTree
 ## unreliable, draws on bystanders, sours crops and animals, and at the far end the dead walk.
 ## Anyone can tend the land or raise standing stones; a household that knows its land is
 ## strained casts less, tends it and raises stones. tests/test_price050.py runs it.
-##   godot --headless --path game --script res://tools/check_price050.gd [-- --only <name> ... | --slow]
+##   godot --headless --path game --script res://tools/check_price050.gd [-- --only <name> ...]   (a strained century: check_century140.gd)
 
 const Defs := preload("res://sim/defs/defs.gd")
 const World := preload("res://sim/state/world.gd")
@@ -57,11 +57,10 @@ func _initialize() -> void:
 			"anyone_can_tend_the_land_once_a_day", "standing_stones_heal_faster_and_double_a_rite",
 			"a_reader_knows_and_word_travels", "a_household_that_knows_casts_less",
 			"a_household_tends_its_land_and_raises_stones_in_the_day_step",
+			"anyone_sees_land_gone_sour_and_wants_stones",
 			"the_player_sees_it_where_it_matters",
 			# the world
 			"a_reload_keeps_the_strain"]
-	if args.has("--slow"):
-		names = ["a_strained_century_still_ends_with_living_villages"]
 	for name in names:
 		if args.size() > 0 and args[0] == "--only" and not name in args:
 			continue
@@ -594,6 +593,22 @@ func a_household_tends_its_land_and_raises_stones_in_the_day_step() -> String:
 	return ""
 
 
+## 1.5 (stones_seen): nobody in the village knows magic, and nobody was told: past a quarter soured they
+## can see it for themselves, and want standing stones; before that they don't know.
+func anyone_sees_land_gone_sour_and_wants_stones() -> String:
+	var w := _world(6)
+	var people := _home_of(w, "brackenford")
+	for e in people:
+		e.skills.erase("magic")
+		e.ai.erase("news")
+	_strain_to(w, "brackenford", _at(0.2))
+	if not Strain.shrine_want(w, defs, "brackenford", people).is_empty():
+		return "wanted stones before anyone could see the land was sour"
+	_strain_to(w, "brackenford", _at(0.6))
+	var want := Strain.shrine_want(w, defs, "brackenford", people)
+	return "" if String(want.get("type", "")) == String(c.shrine) else "nobody wanted stones on land 60%% soured: %s" % want
+
+
 func the_player_sees_it_where_it_matters() -> String:
 	var w := _world()
 	var pc := w.pc_entity()
@@ -629,26 +644,4 @@ func a_reload_keeps_the_strain() -> String:
 	var pe = w2.entities[int(w2.place_ids["homestead"])]
 	if typeof(pe.ai.strain) != TYPE_INT:
 		return "strain didn't come back a whole number"
-	return ""
-
-
-# --- slow --------------------------------------------------------------------------------------
-
-## A fresh world with the homestead and Brackenford at full strain, then a century skip:
-## the world goes on (villages with people in them at the end), and the land has healed.
-func a_strained_century_still_ends_with_living_villages() -> String:
-	var w := _world(6)
-	_with_graves(w, "brackenford", 6)
-	_strain_to(w, "homestead", 200.0)
-	_strain_to(w, "brackenford", 200.0)
-	Skip.skip_years(w, defs, 100)
-	var lived := 0
-	for pl in w.map.places:
-		if not Places.members(w, String(pl.id)).is_empty():
-			lived += 1
-	if lived < 2:
-		return "only %d villages have anyone living in them after the century" % lived
-	for pl in w.map.places:
-		if Strain.severity(w, defs, String(pl.id)) > 0.0:
-			return "%s is still strained after a century (%.1f)" % [pl.id, Strain.strain_of(w, String(pl.id))]
 	return ""

@@ -79,6 +79,7 @@ func offer() -> void:
 		return
 	m._stop_time()
 	m.sheet.open("Dream first?")
+	m.sheet.half()   # 1.5 (sheet_two_sizes)
 	m.sheet.note("Before you wake in the world, three short dreams, a night each: a quiet isle where you learn to look after yourself, a village of kind folk, and a vision of the wide world. Nothing there can hurt you.", Palette.TEXT)
 	m.sheet.note("Only your apprenticeship, chosen after the first night, comes back with you. Wake up whenever you like.", Palette.MUTED)
 	m.sheet.action("Dream first", "Needs, people, your skills, and a vision", true, func():
@@ -219,6 +220,7 @@ func _night_over() -> void:
 	m._stop_time()
 	if night == "shore":
 		m.sheet.open(Dreaming.passes_words(m.world, m.defs))   # 1.3 (dream_time_words): by the hour
+		m.sheet.half()
 		m.sheet.note("You've walked, gathered, eaten, drunk, seen what your needs are, built a fire and tended it, and slept. The isle fades.", Palette.TEXT)   # 1.3 (and_more_oxford)
 		m.sheet.note("Before the next dream: what were you apprenticed in?", Palette.MUTED)
 		m.sheet.back_to("Go on", func():
@@ -227,6 +229,7 @@ func _night_over() -> void:
 		m.sheet.fit()
 	elif night == "hearth":
 		m.sheet.open(Dreaming.passes_words(m.world, m.defs))
+		m.sheet.half()
 		m.sheet.note("You've talked, done a good turn, answered someone, had a lesson, chosen what you live for, and tried what you know. The village fades.", Palette.TEXT)
 		m.sheet.note("One more dream, only to watch: what the wide world holds.", Palette.MUTED)
 		m.sheet.back_to("Go on", func():
@@ -283,6 +286,7 @@ func open_pause() -> void:
 	if Dreaming.active(m.world) and not m.world.dreaming.get("seen", {}).has("wake"):
 		Dreaming.mark(m.world, "wake")   # 0.99.1: the first step (where waking is) done by finding it
 	m.sheet.open("Dreaming")
+	m.sheet.half()
 	m.sheet.note("Nothing here is real, and nothing here can hurt you, or comes back with you.", Palette.MUTED)
 	m.sheet.action("Wake up", "Into the world", true, func(): wake(), "", Pictures.stat("rest"))
 	m.sheet.back_to("Back to the dream", func(): m.sheet.close())

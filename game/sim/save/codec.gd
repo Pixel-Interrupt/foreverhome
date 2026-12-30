@@ -128,7 +128,7 @@ static func opinion_rows(opinions: Dictionary) -> Array:
 ## set later, `condition` or `kept`, would otherwise land after the others).
 const STRUCTURE_KEYS := ["id", "type", "pos", "fuel", "storage", "crop", "seeded", "kept", "missing", "alms_at",
 		"keep_until", "searched", "brood", "hen", "cold", "rumoured", "axis", "span", "guests", "share_food",
-		"share_water", "of", "raised", "poisoned", "condition", "left", "was", "mice", "grew", "grew_run", "before", "soil", "planted", "by", "tended", "watered", "neglect", "pitched_by", "pitched", "laid", "fire", "burned", "god", "face", "owner", "taken_from", "stoked", "wild", "bare", "opened", "sprung", "snared", "place", "hung", "maps", "char"]
+		"share_water", "of", "raised", "poisoned", "condition", "left", "was", "mice", "grew", "grew_run", "before", "soil", "planted", "by", "tended", "watered", "neglect", "pitched_by", "pitched", "laid", "fire", "burned", "god", "face", "owner", "taken_from", "stoked", "wild", "bare", "opened", "sprung", "snared", "place", "hung", "maps", "char", "ox", "strain_of", "strain", "salv", "heat"]
 
 static func _in_order(s: Dictionary) -> Dictionary:
 	var out := {}
@@ -254,6 +254,8 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 				st["left"] = _stacks(s.left, defs, out.problems)
 			if s.has("was"):  # 0.47: what a ruin was before it fell
 				st["was"] = String(s.was)
+			if s.has("salv"):  # 1.5: the stone already picked out of a ruin (systems/stone.gd)
+				st["salv"] = int(s.salv)
 			if s.has("mice"):  # 0.50: per mille, the mice in a store (systems/vermin.gd)
 				st["mice"] = int(s.mice)
 			if s.has("grew"):  # 0.50: what a field grew last, and how many of it running (systems/blight.gd)
@@ -283,6 +285,11 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 			for k in ["owner", "taken_from"]:   # 0.88: whose a boat is, and whose it was before it was taken (systems/rafts.gd)
 				if s.has(k):
 					st[k] = int(s[k]) if k == "owner" and bool(sd.get("chest", false)) else String(s[k])   # (0.99: a chest's owner is a person's id, systems/chest.gd)
+			if s.has("ox"):   # 1.5: the cow an oxcart is hitched to (systems/oxcarts.gd)
+				st["ox"] = int(s.ox)
+			if s.has("strain_of"):   # 1.5: the crop a blight in this ground knows, and how far it has adapted (systems/blight.gd)
+				st["strain_of"] = String(s.strain_of)
+				st["strain"] = int(s.get("strain", 0))
 			if s.has("stoked"):   # 0.91.1: a forge at full burn until then (systems/fire.gd: banked after)
 				st["stoked"] = int(s.stoked)
 			if s.has("sprung"):   # 0.96 (systems/snares.gd): a snare sprung ("rabbit", "fox", "spoiled", "broke"), and when it caught
@@ -298,6 +305,8 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 				st["hung"] = int(s.hung)
 			if s.has("maps"):   # 1.3 (systems/cartography.gd): the maps posted on a watchtower (one map key)
 				st["maps"] = String(s.maps)
+			if int(s.get("heat", 0)) > 0:   # 1.5 (systems/smelter_heat.gd): how long a smelter has warmed, seconds
+				st["heat"] = int(s.heat)
 			if s.has("char") and s.char is Dictionary:   # 1.3 (systems/charring.gd): a smelter charring: seconds into its round, made so far, who set it going
 				st["char"] = {"t": int(s.char.get("t", 0)), "n": int(s.char.get("n", 0)), "by": int(s.char.get("by", -1))}
 				if s.char.has("on") or int(s.char.get("by", -1)) == int(d.get("pc", -2)):   # 1.3.2: the player's switch, which stays on (one they set going before then too)
@@ -437,6 +446,8 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 		var grassed: Array = Lazy.l("res://sim/systems/regrass.gd").grass_empty(w, defs)   # 0.93: the empty villages' brown ground to grass
 		if not grassed.is_empty():
 			print("regrass %s: %s" % [String(d.get("cell", "")), Lazy.l("res://sim/systems/work.gd").list_words(grassed.map(func(g): return "%s %d tiles" % [g[1], g[2]]))])
+	for cow in Lazy.l("res://sim/systems/oxcarts.gd").give_back(w, defs):   # 1.5 (harnessed_strays): a cow lost out of a cart's shafts comes back to them, once
+		print("oxcarts: a cow of %s's back in the shafts (%d)" % cow)
 	if not d.has("temple094"):   # (a save from a build with 2x2 temples: one this build wrote has `temple094`)
 		var grown: int = Lazy.l("res://sim/systems/upgrades.gd").grow_old_temples(w, defs)   # 0.94: a 2x2 temple grows to 3x3 in place, once
 		if grown > 0:
@@ -534,6 +545,7 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 		if e.t2 is Dictionary and e.t2.get("work") is Dictionary and (not defs.has("processes", String(e.t2.work.get("process", ""))) \
 				or Livestock.is_feed(defs.get_def("processes", String(e.t2.work.get("process", ""))))):
 			e.t2.erase("work")
+	w.ways_live = true   # 1.5 (systems/ways.gd)
 	out.world = w
 	return out
 

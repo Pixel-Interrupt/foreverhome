@@ -400,6 +400,7 @@ func the_default_bolt_stops_short_then_the_bow() -> String:
 	pc.needs["warmth"] = 70.0
 	var held := [70.0]
 	_rounds(w, 24, {pc.id: ["warmth"]}, func(_i):
+		f.pos = at + Vector2i(4, 0)   # (1.5: shot at, they'd charge: kept off, a mark to shoot at)
 		held[0] = minf(held[0], float(pc.needs.warmth))
 		pc.needs["warmth"] = held[0]   # (held: the day would warm them back up)
 		return "")
@@ -480,6 +481,7 @@ func a_card_keeps_its_own_guard() -> String:
 	pc.needs["warmth"] = 70.0
 	var held := [70.0]
 	_rounds(w, 24, {pc.id: ["warmth"]}, func(_i):
+		f.pos = at + Vector2i(4, 0)   # (1.5: shot at, they'd charge: kept off, a mark to shoot at)
 		held[0] = minf(held[0], float(pc.needs.warmth))
 		pc.needs["warmth"] = held[0]
 		return "")

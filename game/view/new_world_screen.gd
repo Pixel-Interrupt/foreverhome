@@ -80,6 +80,7 @@ var _choices := {}            # "group:value" -> Callable that chooses it (tools
 var _cards := {}              # "group:value" -> the Control showing it, marked when chosen
 var _name_touched := false
 var _village_touched := false
+var _land_picked := false   # 1.5: a land tapped on the grid stays, whatever the seed
 var _cancel_armed_until := 0
 var _margin: MarginContainer
 var _base_insets := Vector2.ZERO
@@ -402,6 +403,8 @@ func cards_ready() -> bool:
 ## Another seed: another land. Its villages are listed once its map is made.
 func _seed_changed() -> void:
 	_map_wait = 0.0
+	if not _land_picked and choice.has("seed"):   # 1.5: a seed is the same start for everyone, whatever was on the screen before it
+		choice.cell = default_cell(int(choice.seed))
 	_show_world_pick()   # 0.79: another seed, another world
 	if map_ready():
 		return
@@ -932,6 +935,7 @@ func pick_cell(k: String) -> void:
 	if not world_atlas().get("maps", {}).has(k):
 		return
 	choice.cell = k
+	_land_picked = true
 	_seed_changed()
 	_show_world_pick()
 	_nav()
@@ -1196,7 +1200,8 @@ func _page_aim() -> void:
 				choice.aim_skill = _best_skill()
 			show_page(page, true)
 			if _cards.has("skill:" + String(choice.aim_skill)):   # the crafts open below it: bring them into view
-				_scroll.ensure_control_visible.call_deferred(_cards["skill:" + String(choice.aim_skill)]))
+				_scroll.ensure_control_visible.call_deferred(_cards["skill:" + String(choice.aim_skill)]),
+			[], Pictures.purpose(defs, gid, String(choice.aim_skill) if String(choice.aim_skill) != "" else _best_skill(), null, String(choice.get("god", ""))))   # 1.5 (purpose_icons)
 		if String(choice.aim) == gid and String(g.kind) == "skill_level":
 			_heading("Which craft")
 			var flow := _flow()
@@ -1371,7 +1376,7 @@ func _field(key: String, text: String, most: int, changed: Callable) -> LineEdit
 
 
 ## A choice as a card: its name and a line on what it means; tapped (not dragged) chooses it.
-func _card(group: String, value: String, heading: String, text: String, act: Callable, chips := []) -> void:
+func _card(group: String, value: String, heading: String, text: String, act: Callable, chips := [], pic: Texture2D = null) -> void:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	p.custom_minimum_size = Vector2(0, 56)
@@ -1380,7 +1385,23 @@ func _card(group: String, value: String, heading: String, text: String, act: Cal
 	box.add_theme_constant_override("separation", 2)
 	var h := UI.label(heading, 18, Palette.TEXT)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(h)
+	if pic != null:   # 1.5 (purpose_icons): a picture before the heading
+		var top := HBoxContainer.new()
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_theme_constant_override("separation", 8)
+		var tr := TextureRect.new()
+		tr.texture = pic
+		tr.custom_minimum_size = Vector2(28, 28)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(tr)
+		top.add_child(h)
+		box.add_child(top)
+	else:
+		box.add_child(h)
 	if not chips.is_empty():   # 0.70: a village's numbers, as the rows' chips
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE

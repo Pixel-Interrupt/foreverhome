@@ -90,7 +90,7 @@ static func check(world, defs) -> PackedStringArray:
 			var r = e.ai.raft
 			if not (r is Dictionary) or not defs.has("structures", String(r.get("type", ""))) or not defs.get_def("structures", String(r.type)).has("raft"):
 				out.append("%s is aboard something that isn't a raft" % e.name)
-			if not e.alive or e.tier != 1:
+			if not e.alive or (e.tier != 1 and not Lazy.l("res://sim/systems/oxcarts.gd").driving(e)):   # (1.5: a cart is driven on out of sight)
 				out.append("%s is aboard a raft %s" % [e.name, "dead" if not e.alive else "in tier %d" % e.tier])
 		elif e.ai.has("crew") and (not e.alive or e.tier != 1):
 			out.append("%s is one of a crew %s" % [e.name, "dead" if not e.alive else "in tier %d" % e.tier])
@@ -153,7 +153,7 @@ static func _check_grades(defs, stacks: Array, where: String, out: PackedStringA
 		var q := int(s.get("q", 0))
 		if s.has("q") and (q < 1 or q > 2):
 			out.append("%s holds %s with grade %s" % [where, s.item, s.q])
-		elif q > 0 and not Quality.gradable(defs, String(s.item)):
+		elif q > 0 and not Quality.graded(defs, String(s.item)):
 			out.append("%s holds a graded %s, which carries no grade" % [where, s.item])
 		if q > 0:
 			var k: String = Inventory.stack_key(s)   # (an enchanted or a written stack is its own: it never merges with a plain one)

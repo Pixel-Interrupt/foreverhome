@@ -3,7 +3,8 @@ extends SceneTree
 ## of); tapped, the ruin is a row; set and out, Band status shows what each drew from home for the
 ## trip (an item chip); 0.92.1: while it gathers the Band sheet offers the player "Take kit from home"
 ## (a torch here), taken with a tap; the Pack's Equipped has the belt, worn, and the draught marked on it; Help
-## has the exploring band, the kit and the potion belt.
+## has the exploring band, the kit and the potion belt. 1.5: every "where to" row says which way (pictures with
+## `--shots <dir>` and a display).
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/ui_explore092_check.gd -- --world-dir /abs/dir
 ## Prints PASS/FAIL per step, then "ALL PASS" or "FAILED n".
 
@@ -129,6 +130,31 @@ func _run() -> void:
 		await _frames(4)
 	var label := String(defs.get_def("structures", ruin.type).get("label", "ruin"))
 	check("Explore lists the ruin heard of", _title().begins_with("Explore") and _button(label.capitalize()) != null or _all_text().to_lower().contains(label.to_lower()), "%s: %s" % [_title(), _texts()])
+
+	# 1.5 (trip_direction): the hours, and which way from where you stand
+	var ways := {Vector2i(0, -150): "3h North", Vector2i(100, -100): "2h North East", Vector2i(50, 0): "1h East", Vector2i(-100, 100): "2h South West"}
+	var bad := []
+	var stood: Vector2i = pc.pos
+	pc.pos = Vector2i(200, 200)   # (well inside the map, so all four are on it)
+	for step in ways:
+		var got := String(m._walk_chip(maxi(absi(step.x), absi(step.y)), pc.pos + step).text)
+		if got != ways[step]:
+			bad.append("%s for %s" % [got, ways[step]])
+	pc.pos = stood
+	for kind in Trip.KINDS:
+		if Trip.targets(w, defs, pc, kind).is_empty():
+			continue
+		m._open_trip_targets(kind)
+		await _frames(4)
+		var said := _all_text()
+		for t in Trip.targets(w, defs, pc, kind):
+			var chip := String(m._trip_walk(t).text)
+			if not said.contains(chip) or not (chip.contains("North") or chip.contains("South") or chip.contains("East") or chip.contains("West")) and Vector2i(int(t.x), int(t.y)) != pc.pos:
+				bad.append("%s: %s" % [kind, chip])
+		if DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().has("--shots"):
+			var a := OS.get_cmdline_user_args()
+			root.get_texture().get_image().save_png(String(a[a.find("--shots") + 1]).path_join("where_to_%s.png" % kind))
+	check("where_to_says_which_way", bad.is_empty(), "%s" % [bad])
 
 	# a band out, a member with kit drawn: Band status shows it
 	var home := Places.home_id(w, pc)

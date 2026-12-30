@@ -15,7 +15,7 @@ extends RefCounted
 ##   - "sell": food beyond `SELL_DAYS` a head, to the village nearest that is short (likelier one that
 ##     can pay);
 ##   - "buy": short (under `SHORT_DAYS` a head), to the nearest with food to spare, with coin or goods;
-##   - "goods": coin to spend (`PURSE` x2) or things to spare, to the village whose wants are most
+##   - "goods": coin to spend (`PURSE` x2), or (1.5, `glut`) things to spare that another lacks, to the village whose wants are most
 ##     unlike its own (what one has plenty of, the other lacks);
 ##   - "stone" (0.86, systems/supply.gd): a plan at home waits on stone, none in store and none in
 ##     reach, to the nearest with stone in store (the carrier values it by the plan, so a deal buys it).
@@ -107,10 +107,13 @@ const REMEDIES := "res://sim/systems/remedies.gd"   # 0.89: the doses a village 
 const MERC := "res://sim/systems/mercantile.gd"   # 1.3: market day, the carrying trade, trading partners, the warehouse
 const CONSIGN := "res://sim/systems/consign.gd"   # 1.3: goods left with a market's stall keeper to sell
 const Merc := preload("res://sim/systems/mercantile.gd")
+const Drove := preload("res://sim/systems/droving.gd")   # 1.5 (drive_to_market): an animal sold on the hoof
+const Haul := preload("res://sim/systems/haulage.gd")   # 1.5 (oxcart_villagers): the oxcart, for more than a handcart holds
+const Ways := preload("res://sim/systems/ways.gd")   # 1.5 (travel_time_trade): how long it is from village to village
 
 const SET_HOUR := 7             # live: a village's trader sets out in the morning
 const REST_DAYS := 4            # a village sends one at most this often
-const REACH := 200.0            # tiles between villages' middles: within a round
+const REACH := 200.0            # tiles between villages: within a round (1.5: by the way there is, Ways.between, not as the crow flies)
 const FAR_REACH := 450.0        # 1.2: ...and for goods made to sell, or a tool nobody at home can make (a day's walk and more: a smith's buyers are few and far)
 const CHANCE := 0.3             # a day, for a village with a reason to trade
 const BENT_MULT := 0.5          # x(1 + this x the village's trade bent, 0..2)
@@ -129,7 +132,8 @@ const PACK_SHARE := 0.6         # a carrier sets out with goods to this share of
 const GAIN_LEAST := 4.0         # barter: a swap worth less than this to each side isn't worth the haggling
 const LOT_MOST := 80            # barter: at most this many of any one thing a round (each unit is priced: the cost)
 const TAKE_FLOOR := 0.85        # barter: what the village pays with is worth at least this x its own worth to the carrier
-const HOME_SHARE := 0.3         # live: a round with goods to sell calls at the player's home this often (when in reach)
+const HOME_SHARE := 0.3         # live: a round with goods to sell calls at the player's home this often (when in reach), were it as far as where it would go...
+const HOME_NEARER := [0.5, 2.5]  # 1.5: ...x how much further that is (at least, at most): a road to the player's village brings trade
 const STAY_HOURS := 8           # ...and waits there this long for the player to trade with them
 ## 1.3 (neighbour_traders): the wait is the errand's word, kept as a promise is (AI's commit, 0.55):
 ## over their own household's chores (0.27 to 0.42: they are away on business), over the night's
@@ -160,12 +164,15 @@ static func hour(world, defs) -> void:
 		return
 	_settle_late(world, defs, false)
 	if Clock.hour(world.time) == SET_HOUR:
+		Ways.tell(world, defs)   # 1.5 (travel_time_shown)
+		Haul.day(world, defs)
 		_day(world, defs, false)
 
 
 ## The day step (Chronicle.day): any round on the road settled at once, then the day's, each whole.
 static func day_step(world, defs) -> void:
 	_settle_late(world, defs, true)
+	Haul.day(world, defs)
 	_day(world, defs, true)
 
 
@@ -326,6 +333,7 @@ static func _day(world, defs, abstract: bool) -> void:
 		var why := _why(world, defs, m)
 		var carry := NONE
 		var to := ""
+		var home_roll := -1.0
 		var food: bool = why == "buy"
 		var trader_buys: bool = food and float(m.days) >= SHORT_DAYS and float(Lazy.l(BENT).strength(world, defs, pid, "mercantile")) > 0.0 and not bool(m.get("wares", false))
 		if trader_buys:   # 1.3 (carrying_trade): a traders' village not yet hungry buys its food with a carry's gain
@@ -337,6 +345,14 @@ static func _day(world, defs, abstract: bool) -> void:
 					continue   # (short of food with nobody to buy it from: its goods wait for a market, weighed above)
 				m.erase("want")
 				why = trade_reason(m)
+		if why == "" and to == "" and carry.is_empty() and glut(world, defs, m, ms):
+			why = "goods"   # 1.5 (cascading_trade): more of something than it needs, and a neighbour without
+		var drive := NONE
+		if to == "" and carry.is_empty():   # 1.5: a beast to spare, and somebody who wants it
+			drive = Drove.plan(world, defs, m, ms + [hm] if calls else ms)
+			if not drive.is_empty():
+				to = String(drive.to)
+				why = "sell" if why == "sell" else "goods"
 		if to == "" and carry.is_empty():   # for trade alone; 1.3 (carrying_trade): a carry weighed against it, never against a lack
 			carry = _carry(world, defs, m, ms, Merc.CARRY_SELL_OVER if why != "" else 1.0)
 		if to == "":
@@ -348,10 +364,13 @@ static func _day(world, defs, abstract: bool) -> void:
 			elif not bool(near.today):   # (1.3.2: today's market was weighed above, and wasn't worth the walk)
 				_pulls(world, defs, m, ms)
 				to = target(m, why, ms)
-				if calls and not abstract and _roll(pid, today, 2) < HOME_SHARE:   # live: now and then the player's home instead
+				if calls and not abstract:
+					home_roll = _roll(pid, today, 2)
+				if home_roll >= 0.0 and home_roll < _home_share(world, pid, String(hm.id), to):   # live: now and then the player's home instead
 					to = String(hm.id)
 		if to == "":
 			continue
+		var for_road: bool = home_roll >= HOME_SHARE and to == String(hm.get("id", ""))
 		var c = carrier(world, defs, pid)
 		if c == null:
 			continue
@@ -359,8 +378,10 @@ static func _day(world, defs, abstract: bool) -> void:
 		var want: Dictionary = m.get("want", NONE)
 		if not carry.is_empty():
 			want = {"k": Merc.CARRY, "item": String(carry.item), "n": int(carry.n)}
-		if not _set_out(world, defs, c, pid, to, why, NONE, want):
+		if not _set_out(world, defs, c, pid, to, why, NONE, want, drive.get("animal")):
 			continue
+		if for_road:
+			c.ai.round["road"] = 1   # 1.5: were the player's village as far as the other, it would have gone there
 		if not carry.is_empty():   # the second leg: where it is dear, and what was heard of it at both ends (tenths)
 			c.ai.round["then"] = String(carry.to)
 			c.ai.round["buy"] = roundi(float(carry.buy) * 10.0)
@@ -493,7 +514,7 @@ static func _markets_near(world, defs, m: Dictionary, ms: Array) -> Dictionary:
 	if Merc.off:
 		return out
 	for o in ms:
-		if String(o.id) == String(m.id) or (o.mid as Vector2).distance_to(m.mid) > REACH:
+		if String(o.id) == String(m.id) or Ways.between(world, String(m.id), String(o.id)) > REACH:
 			continue
 		var dd: int = Merc.days_to_market(world, defs, String(o.id))
 		if dd == 0:
@@ -507,6 +528,7 @@ static func _markets_near(world, defs, m: Dictionary, ms: Array) -> Dictionary:
 ## 1.3: each candidate's pull for `m`'s round (`pull`, read by `target`): a market on its day x
 ## MARKET_PULL, a trading partner of `m`'s x(1 + PARTNER_PULL).
 static func _pulls(world, defs, m: Dictionary, ms: Array) -> void:
+	aways(world, m, ms)
 	for o in ms:
 		var pull := 1.0
 		if not Merc.off and String(o.id) != String(m.id):
@@ -533,6 +555,7 @@ static func send(world, defs, pid: String) -> bool:
 		if e.ai.has("round") and String(e.ai.round.get("from", "")) == pid:
 			return false
 	var why := "sell"
+	aways(world, m, ms)
 	var to := target(m, why, ms)
 	if to == "":
 		why = "goods"
@@ -743,7 +766,25 @@ static func _calls_home(world, m: Dictionary) -> bool:
 	var home := Places.home_id(world, pc)
 	if home == "" or Places.is_group_home(home) or not world.place_ids.has(home) or Lazy.l(RAIDS).store_in(world, Places.area(world, home)) == null:
 		return false
-	return Vector2(Places.area(world, home).get_center()).distance_to(m.mid) <= REACH
+	return Ways.between(world, home, String(m.id)) <= REACH
+
+
+## 1.5 (travel_time_trade): how often a round for trade alone calls at the player's home `hid` rather than go
+## to `to` ("" for nowhere): HOME_SHARE, the more the sooner it is reached of the two.
+static func _home_share(world, pid: String, hid: String, to: String) -> float:
+	if to == "" or to == hid:
+		return HOME_SHARE
+	var there: float = Ways.between(world, pid, to)
+	return HOME_SHARE * clampf(there / maxf(1.0, Ways.between(world, pid, hid)), HOME_NEARER[0], HOME_NEARER[1])
+
+
+## 1.5: `m` given `away`: {market id: how far, by the way there is}, for `target`.
+static func aways(world, m: Dictionary, ms: Array) -> void:
+	var out := {}
+	for o in ms:
+		if String(o.id) != String(m.id) and world.place_ids.has(String(o.id)) and world.place_ids.has(String(m.id)):
+			out[String(o.id)] = Ways.between(world, String(m.id), String(o.id))
+	m["away"] = out
 
 
 ## The day's chance for a village, 0..1: a hash of its id, the day and what for (no draw on
@@ -797,7 +838,7 @@ static func target(m: Dictionary, why: String, ms: Array) -> String:
 	for o in ms:
 		if o.id == m.id or o.get("lone", false):
 			continue
-		var d: float = (o.mid as Vector2).distance_to(m.mid)
+		var d: float = m.away[String(o.id)] if m.get("away", NONE).has(String(o.id)) else (o.mid as Vector2).distance_to(m.mid)   # 1.5: by the way there is (aways)
 		if d > reach:
 			continue
 		var s := 0.0
@@ -811,6 +852,8 @@ static func target(m: Dictionary, why: String, ms: Array) -> String:
 					s = clampf(float(o.pays) / float(m.short_nut), 0.0, 1.5)
 			"goods":  # to the unlike: a fuller larder than ours, or one with coin to buy ours
 				s = absf(float(o.days) - float(m.days)) / SELL_DAYS + minf(float(o.coin), 30.0) / 60.0
+				if m.has("glut"):   # 1.5 (cascading_trade): to whoever lacks what this one has over
+					s = clampf(float(o.get("takes", 0.0)) / GLUT_FULL, 0.0, 1.5) + 0.2 * s if float(o.get("takes", 0.0)) > 0.0 else 0.0
 			"fuel", "seed", "arms", "plan", "stone", "remedy", "tool":   # 0.86 stone, 0.88 any lack (0.89: remedies; 1.2: a tool): to it in store, the more the likelier
 				var sp := float(o.get("spare", o.get("stone", 0) if why == "stone" else 0))
 				var need := float(m.get("want", NONE).get("n", 0))
@@ -834,6 +877,67 @@ static func target(m: Dictionary, why: String, ms: Array) -> String:
 ## to its target. `target` then weighs "buy" by pays / short_nut. A few Trade.value calls a market, on
 ## a buying village's roll day only.
 const GOODS_LOOKED := 6
+
+
+## What `pid`, a home of `heads`, has beyond its own use, food and fuel aside, as the caravan packs it (half of
+## a material, gear beyond one a head): [[worth at large x n, item, n]], the GOODS_LOOKED most worth first.
+## `counts` is filled with all it has.
+static func spare_goods(world, defs, pid: String, heads: int, counts := {}) -> Array:
+	var Trade = Lazy.l(TRADE)
+	for st in Places.stock(world, defs, Places.area(world, pid)):
+		counts[String(st.item)] = int(counts.get(String(st.item), 0)) + int(st.qty)
+	var goods := []
+	for item in counts:
+		var d: Dictionary = defs.get_def("items", String(item))
+		var props: Dictionary = d.get("properties", NONE)
+		var tags: Array = d.get("tags", [])
+		if float(d.get("carry_mult", 1.0)) > 1.0 or "seed" in tags or String(item).ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0 \
+				or float(props.get("nutrition", 0.0)) > 0.0 or float(props.get("hydration", 0.0)) > 0.0:
+			continue
+		var have: int = int(counts[item])
+		var n: int = have - maxi(1, heads) if Trade.is_kept_thing(defs, String(item)) else have / 2
+		if n > 0:
+			goods.append([Trade.base_worth(defs, String(item)) * n, String(item), n])
+	goods.sort_custom(func(a, b): return float(a[0]) > float(b[0]) or (float(a[0]) == float(b[0]) and String(a[1]) < String(b[1])))
+	return goods.slice(0, GOODS_LOOKED)
+
+
+## 1.5 (cascading_trade; the designer: "If I walk up the road and sell the next village more iron tools they
+## need, they should be trading their surplus to the next village for what they DO need, and so on"; measured:
+## a village that lacked nothing and had no coin sat on a pile of tools while the next had none): what `m` has
+## to spare, against what each market in `ms` in reach would give for it over what it is worth here. Each
+## gets `takes`; true when one is worth the walk (GLUT_LEAST). GLUT_LOT of a thing count: the tenth is worth
+## little anywhere. Read on a village's roll day only, and only when no lack sends it.
+## Driven by: what the other village lacks (Trade.value is its need), and what this one could have for it.
+## Over-optimised: a village that sells all it can spare has nothing by it when its own wear out.
+const GLUT_LOT := 3
+const GLUT_LEAST := 12.0      # worth gained, in coin's worth: a tool the next village has none of
+const GLUT_FULL := 60.0
+
+static func glut(world, defs, m: Dictionary, ms: Array) -> bool:
+	var pid := String(m.id)
+	var here: Array = Places.members(world, pid)
+	var goods := spare_goods(world, defs, pid, int(m.n))
+	if here.is_empty() or goods.is_empty():
+		return false
+	var Trade = Lazy.l(TRADE)
+	var home := goods.map(func(g): return float(Trade.value(world, defs, here[0], String(g[1]))))
+	var best := 0.0
+	for o in ms:
+		o.erase("takes")
+		if String(o.id) == pid or o.get("lone", false) or o.get("pc", false):
+			continue
+		var d: float = m.away[String(o.id)] if m.get("away", NONE).has(String(o.id)) else (o.mid as Vector2).distance_to(m.mid)
+		var folk: Array = Places.members(world, String(o.id)) if d <= REACH else []
+		if folk.is_empty():
+			continue
+		var t := 0.0
+		for i in goods.size():
+			t += mini(GLUT_LOT, int(goods[i][2])) * maxf(0.0, float(Trade.value(world, defs, folk[0], String(goods[i][1]))) - float(home[i]))
+		o["takes"] = t
+		best = maxf(best, t)
+	m["glut"] = true
+	return best >= GLUT_LEAST
 
 
 ## 1.2 (sell_to_eat): whether the craft `pid` makes to sell (its place's `ai.sell.p`, Selling) has piled
@@ -867,28 +971,11 @@ static func wares_item(world, defs, pid: String) -> String:
 
 static func pays(world, defs, m: Dictionary, ms: Array) -> void:
 	var pid := String(m.id)
-	var area := Places.area(world, pid)
 	var per: float = Lazy.l(RAIDS).per_day_food(defs)
 	m["short_nut"] = maxf(1.0, maxf(SHORT_DAYS, float(m.get("target", 0.0))) - float(m.days)) * float(m.n) * per
 	var Trade = Lazy.l(TRADE)
-	var heads := maxi(1, int(m.n))
-	var counts := {}
-	for st in Places.stock(world, defs, area):
-		counts[String(st.item)] = int(counts.get(String(st.item), 0)) + int(st.qty)
-	var goods := []   # [worth at home x n, item, n]
-	for item in counts:
-		var d: Dictionary = defs.get_def("items", String(item))
-		var props: Dictionary = d.get("properties", NONE)
-		var tags: Array = d.get("tags", [])
-		if float(d.get("carry_mult", 1.0)) > 1.0 or "seed" in tags or String(item).ends_with("_seed") or float(props.get("fuel", 0.0)) > 0.0 \
-				or float(props.get("nutrition", 0.0)) > 0.0 or float(props.get("hydration", 0.0)) > 0.0:
-			continue
-		var have: int = int(counts[item])
-		var n: int = have - heads if Trade.is_kept_thing(defs, String(item)) else have / 2
-		if n > 0:
-			goods.append([Trade.base_worth(defs, String(item)) * n, String(item), n])
-	goods.sort_custom(func(a, b): return float(a[0]) > float(b[0]) or (float(a[0]) == float(b[0]) and String(a[1]) < String(b[1])))
-	goods = goods.slice(0, GOODS_LOOKED)
+	var counts := {}   # (item -> how many it has)
+	var goods := spare_goods(world, defs, pid, int(m.n), counts)
 	var coin := _coin(defs)
 	if coin != "" and int(counts.get(coin, 0)) / 2 > 0 and not goods.any(func(g): return String(g[1]) == coin):
 		goods.append([0.0, coin, int(counts[coin]) / 2])   # (the purse always goes: half the coin)
@@ -946,7 +1033,7 @@ static func able(world, defs, m) -> bool:
 ## round from the player's village: what the player agreed to), those are packed from the stores
 ## instead of the caravan's packing; `want` (a lack: {k, item, n}) rides on the round, so the carrier
 ## values the thing wanted by it (Pricing's "round" shortfall) and the place dealt with may part with it.
-static func _set_out(world, defs, c, from: String, to: String, why: String, goods_in: Dictionary = NONE, want: Dictionary = NONE) -> bool:
+static func _set_out(world, defs, c, from: String, to: String, why: String, goods_in: Dictionary = NONE, want: Dictionary = NONE, beast = null) -> bool:   # (1.5: `beast`, the animal driven to market)
 	var kit := {}
 	for sk in c.inventory:
 		kit[String(sk.item)] = int(kit.get(String(sk.item), 0)) + int(sk.qty)
@@ -958,6 +1045,9 @@ static func _set_out(world, defs, c, from: String, to: String, why: String, good
 			c.pos = p
 	var goods: Dictionary
 	var wares := ""
+	var spot := _deal_spot(world, defs, to, c.pos)
+	var haul: Dictionary = Haul.take(world, defs, c, from, to, spot) if why != Merc.CARRY and beast == null else NONE   # 1.5
+	var hold: Dictionary = Haul.Cart.open(world, defs, c, haul.cart) if not haul.is_empty() else NONE
 	if goods_in.is_empty():
 		var first := {}
 		if why == "buy":   # 1.2 (sell_to_eat): what was made to sell goes first, and is the last put back (found by the census: the heaviest lot was put back first, so a pile of axes never left home)
@@ -976,12 +1066,16 @@ static func _set_out(world, defs, c, from: String, to: String, why: String, good
 	else:
 		goods = _pack(world, defs, c, from, goods_in)
 	_lighten(world, defs, c, goods, from, wares)
-	if goods.is_empty():
+	if not haul.is_empty():
+		Haul.shut(world, defs, c, hold)
+		_lighten(world, defs, c, goods, from, wares)   # (what the hold had no place for)
+	if goods.is_empty() and beast == null:
 		c.pos = at
 		return false
-	var spot := _deal_spot(world, defs, to, c.pos)
 	c.ai["round"] = {"from": from, "to": to, "x": spot.x, "y": spot.y, "stage": "out", "kit": kit, "why": why,
 			"until": world.time + DEADLINE, "set": world.time}
+	if not haul.is_empty():
+		Haul.begin(world, c.ai.round, haul)
 	if not want.is_empty():
 		c.ai.round["want"] = {"k": String(want.get("k", why)), "item": String(want.get("item", "")), "n": int(want.get("n", 1))}
 	if not goods_in.is_empty():
@@ -991,6 +1085,11 @@ static func _set_out(world, defs, c, from: String, to: String, why: String, good
 		data["item"] = String(want.item)
 	if not goods_in.is_empty():
 		data["asked"] = 1
+	if not haul.is_empty():
+		data["cart"] = 1
+	if beast != null:
+		c.ai.round["drove"] = int(beast.id)
+		data["drove"] = String(beast.animal)
 	world.record("round_set", [c.id], data, not goods_in.is_empty())
 	return true
 
@@ -1000,7 +1099,7 @@ static func _set_out(world, defs, c, from: String, to: String, why: String, good
 ## there and they have room for. {item: n packed}.
 static func _pack(world, defs, c, from: String, goods_in: Dictionary) -> Dictionary:
 	var area := Places.area(world, from)
-	if defs.has("items", "handcart") and Inventory.count(c.inventory, "handcart") == 0 and Places.count_at(world, defs, area, "handcart") > 0:
+	if defs.has("items", "handcart") and not Inventory.extra.has(int(c.id)) and Inventory.count(c.inventory, "handcart") == 0 and Places.count_at(world, defs, area, "handcart") > 0:
 		Places.fetch_at(world, defs, area, "handcart", 1, c.inventory)
 	var out := {}
 	var keys := goods_in.keys()
@@ -1281,6 +1380,7 @@ static func board_line(world, defs, pid: String) -> String:
 	if not hm.is_empty() and String(hm.id) != pid:
 		ms.append(hm)
 	_spares(world, defs, ms, why, m.get("want", NONE))
+	aways(world, m, ms)
 	var to := target(m, why, ms)
 	var w := want_words(defs, why, String(m.get("want", NONE).get("item", "")))
 	if to == "":
@@ -1342,6 +1442,12 @@ static func _store_spot(world, defs, pid: String, from: Vector2i) -> Vector2i:
 ## with its stores (they are the player's to trade); they wait STAY_HOURS by the store with their pack
 ## for the player to trade with (the trade sheet: a villager away from home offers what they carry).
 static func _reach(world, defs, e) -> void:
+	var o: Dictionary = Haul.open(world, defs, e, e.ai.round)   # 1.5: the oxcart's hold to deal out of
+	_deal_there(world, defs, e)
+	Haul.shut(world, defs, e, o)
+
+
+static func _deal_there(world, defs, e) -> void:
 	var r: Dictionary = e.ai.round
 	var to := String(r.to)
 	var pc = world.pc_entity()
@@ -1350,7 +1456,8 @@ static func _reach(world, defs, e) -> void:
 			r.stage = "staying"
 			r["leave"] = world.time + STAY_HOURS * Clock.HOUR
 			world.record("round_called", [e.id], {"from": String(r.from), "to": to, "name": e.name, "why": String(r.get("why", "")),
-					"item": String(r.get("want", NONE).get("item", ""))}, false)   # 0.88: what they came for
+					"item": String(r.get("want", NONE).get("item", "")), "road": int(r.get("road", 0)),
+					"drove": String(Drove.animal_of(world, e).animal) if Drove.animal_of(world, e) != null else ""}, false)   # 0.88: what they came for; 1.5: or for the good road
 			return
 		if String(r.stage) == "staying" and world.time < int(r.get("leave", 0)):
 			return
@@ -1373,6 +1480,7 @@ static func _reach(world, defs, e) -> void:
 	var coin := _coin(defs)
 	var before := Inventory.count(e.inventory, coin)
 	var res := {}
+	Drove.sell(world, defs, e, to)   # 1.5
 	if world.place_ids.has(to) and not Lazy.l(RAIDS).members(world, to).is_empty():
 		var Trade = Lazy.l(TRADE)
 		Trade.memo = {}
@@ -1730,6 +1838,14 @@ static func _mid(a: Array, b: Array, n: int) -> float:
 ## Home: what they bring into the stores (their own kit kept); the round is over.
 static func _home(world, defs, e) -> void:
 	var r: Dictionary = e.ai.get("round", NONE)
+	var o: Dictionary = Haul.open(world, defs, e, r)
+	_unpack(world, defs, e, r)
+	Haul.shut(world, defs, e, o)
+	Haul.put_up(world, defs, e, r)
+	Drove.home(world, defs, e, r)
+
+
+static func _unpack(world, defs, e, r: Dictionary) -> void:
 	e.ai.erase("round")
 	var from := String(r.get("from", ""))
 	var kit: Dictionary = r.get("kit", NONE)
@@ -1765,7 +1881,7 @@ static func _finish(world, defs, e) -> void:
 	if not e.ai.has("round"):
 		return
 	if not e.alive:
-		e.ai.erase("round")
+		e.ai.erase("round")   # (1.5: an oxcart of theirs stands where they left it: Haulage.day)
 		return
 	var legs := 0
 	while e.ai.has("round") and String(e.ai.round.stage) == "out" and legs < 3:   # (1.3: a carry has two legs)
@@ -1836,6 +1952,8 @@ static func act(world, defs, e) -> void:
 		# think and was back by the store only between)
 		e.ai["next_think"] = world.time + 20 * 60
 		return
+	if Haul.foot(world, defs, e) or Drove.foot(world, defs, e):
+		return
 	if _there(e, r):
 		_arrived(world, defs, e)
 		return
@@ -1859,9 +1977,13 @@ static func hour_away(world, defs, e) -> bool:
 		return true
 	if e.action != null and e.action.type == "sleep":
 		e.action = null
+	if Haul.hour(world, defs, e):
+		e.t2["activity"] = "travel"
+		return true
 	var to := Vector2i(int(r.x), int(r.y))
 	e.pos = Lazy.l(RAIDS)._toward(world, e.pos, to, maxi(WALK_LEAST, Lazy.l(MOVEMENT).tiles_an_hour(defs, e)), defs)
 	e.t2["activity"] = "travel"
+	Drove.hour(world, e)
 	if _there(e, r):
 		_arrived(world, defs, e)
 	return true

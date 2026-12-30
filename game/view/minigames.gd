@@ -11,6 +11,13 @@ extends Control
 ##    to set it down. What overhangs is lost, and the next beam is as wide as what's left. A round
 ##    is scored by how high the wall gets (1.1), not how wide it stays.
 ##
+## 1.5 (bad_spot_ends; the designer: "Hitting the bad spot in minigames (dull red for smithing, knot for
+## crafting, etc) should end the minigame with whatever xp you've got to that point"): the spot a game
+## says to leave (`bad`: from which tier it is there, and the words) ends the game when it is hit: the
+## dull red, the smoke, the knot, another archer's target, a stone in the row, a knocked pail, a bad or
+## green bush, a deer's track, and a feint. It scores what was done so far out of the whole game; the
+## lesson goes on (Again). A plain miss costs what it did.
+##
 ## The games are the screen's own (their chance is not the world's: nothing here touches
 ## world.rng). `round_done(score)` is emitted with 0..1; main.gd turns it into the lesson.
 ##
@@ -42,22 +49,27 @@ const GAMES := {
 				"A swinging beam, nine courses, and the wind sways the wall: set each beam where the wall is now."]},
 	"smithing": {"game": "strike", "name": "Strike while it's hot", "hint": "The hammer swings along the bar. Tap when it's over the glowing iron. The iron cools and narrows with every blow.",
 			"zone": "f08a2a", "marker": "5a5a5a", "rounds": 6, "scene": "forge",
+			"bad": [1, "Strike it and the game ends there."],
 			"more": ["A dull red spot is too cool to work: don't strike it.", "Two hot spots each heat: strike both. Leave the dull red.",
 				"Two hot spots each heat, and they wander as the iron turns. Leave the dull red."]},
 	"cooking": {"game": "strike", "name": "Off the fire", "hint": "The pot heats along the bar. Tap to take it off while it's just done: not raw, not burnt.",
 			"zone": "c9a23a", "marker": "b0402a", "rounds": 5, "scene": "pot",
+			"bad": [1, "Take one off in the smoke and the game ends there."],
 			"more": ["Where it smokes, it's catching: don't take it off there.", "Two dishes each time: take each off at its gold, never where it smokes.",
 				"Two dishes, never where it smokes, and the fire flares and dies, moving the moment."]},
 	"crafting": {"game": "strike", "name": "Cut to the mark", "hint": "The blade runs along the piece. Tap to cut when it's on the mark.",
 			"zone": "8a5a2b", "marker": "3a3a3a", "rounds": 5, "scene": "bench",
+			"bad": [1, "Cut the knot and the game ends there."],
 			"more": ["Cut at the dark knot and the piece splits: miss it.", "Two marks on each piece: cut at both, never at the knot.",
 				"Two marks, a knot to miss, and the piece shifts on the bench."]},
 	"ranged": {"game": "strike", "name": "Loose", "hint": "The target drifts. Tap to loose when your aim crosses it.",
 			"zone": "a04040", "marker": "2a2a2a", "rounds": 5, "moving": true, "scene": "range",
+			"bad": [1, "Hit it and the game ends there."],
 			"more": ["The white target is another archer's: leave it.", "Two targets: loose at each. Leave the white one.",
 				"Two targets, quicker on the wind. Leave the white one."]},
 	"farming": {"game": "beat", "name": "Sow the row", "hint": "Your hand moves down the furrow. Tap as it passes each mark to drop a seed there: even spacing grows best.",
 			"marks": 7, "passes": 2, "scene": "furrow",
+			"bad": [2, "Drop one there and the game ends."],
 			"more": ["The good soil comes in patches: the marks fall unevenly.", "Uneven marks, and stones in the row: no seed on a stone.",
 				"Uneven marks, stones, a longer row, and your hand's pace wanders."]},
 	# 0.99 (oak_minigame; the designer: "a tree (no tools in the background), encouraging shoots to grow
@@ -67,19 +79,23 @@ const GAMES := {
 	# coaxes a shoot out of the bark (longer and greener the truer the note). Meadow and sky behind.
 	"oaksinging": {"game": "grow", "name": "Sing with the tree", "hint": "Your song rises through the oak from its roots. Tap as it reaches each bud to coax a shoot out of the bark: the truer the note, the longer the shoot.",
 			"marks": 6, "passes": 2, "scene": "oak",
+			"bad": [2, "Sing at a knot and the game ends there."],
 			"more": ["The buds aren't evenly spaced now: watch each one.", "Uneven buds, and skip a knot in the bark: a note there jars the song.",
 				"Uneven buds, knots to skip, more of them, and your breath wanders."]},
 	"animal_handling": {"game": "beat", "name": "Milk in time", "hint": "Tap as the marker passes each mark. A steady hand keeps the goat calm.",
 			"marks": 6, "passes": 2, "scene": "milk",
+			"bad": [2, "Squeeze at one and the game ends there."],
 			"more": ["Her rhythm isn't even now: watch each pail.", "An uneven rhythm, and skip a pail knocked over: a squeeze then sets her kicking.",
 				"Uneven, knocked pails to skip, more of them, and she fidgets: your pace wanders."]},
 	"foraging": {"game": "pick", "name": "Good from bad", "hint": "Tap every bush with plain red berries. Leave the ones with pale spots: those are the kind that make you ill.",
+			"bad": [0, "Pick a bad one and the game ends there."],
 			"more": ["Some bad bushes hide it: one spotted berry is enough.", "More bushes, and one spotted berry is enough.",
 				"More bushes, one spot is enough, and green bushes ripen as you watch: leave them green, pick them red."]},
 	"medicine": {"game": "pairs", "name": "The right remedy", "hint": "Each ailment has its remedy: woundwort for a cut, a berry cordial for a fever, a binding for a broken bone, moonberries for a troubled mind. Turn two over at a time and find each pair.",
 			"more": ["Five pairs now: charcoal for a poison too.", "Six pairs now: charcoal for a poison, a fever draught for a chill.",
 				"Six pairs, charcoal for a poison and a fever draught for a chill, and each ailment shows itself now: match it to its remedy."]},
 	"hunting": {"game": "follow", "name": "Follow the trail", "hint": "Watch where the tracks go. When they've faded, tap the same tiles in the same order.",
+			"bad": [3, "Step on one and the game ends there."],
 			"more": ["Longer trails.", "A wider wood, longer trails, and it cuts corners.",
 				"A wider wood, trails that cut corners, and a deer crossed it too: its split hoofprints aren't your quarry."]},
 	# 1.1 (social_minigame; the designer: "A practice minigame for Social (it has none)"): `talk`, by a
@@ -94,6 +110,7 @@ const GAMES := {
 				"A breath to wait out, and read their face: laugh with a smile, comfort a frown, and soothe a scowl.",
 				"Breaths to wait out, faces to read, and they talk faster and wait less for you."]},
 	"melee": {"game": "guard", "name": "Guard", "hint": "The blow comes from the side that lights. Tap that side before the ring closes.",
+			"bad": [1, "Guard against a feint and the game ends there."],
 			"more": ["A pale flicker is a feint: wait for the real blow.", "Feints, and blows from two sides at once: guard both.",
 				"Feints, blows from two sides, and a thrust straight on: tap your shield."]},
 }
@@ -123,6 +140,9 @@ static func hint_for(skill: String, t: int) -> String:
 	var words := String(g.get("hint", ""))
 	if t > 0 and t <= more.size():
 		words += " " + String(more[t - 1])
+	var bad: Array = g.get("bad", [])
+	if not bad.is_empty() and t >= int(bad[0]):   # 1.5 (bad_spot_ends)
+		words += " " + String(bad[1])
 	return words
 
 
@@ -242,6 +262,11 @@ func _on_finished(score: float) -> void:
 	round_done.emit(score)
 
 
+## 1.5 (bad_spot_ends): whether the game just played was ended by its bad spot.
+func cut_short() -> bool:
+	return _board != null and _board.bad_spot
+
+
 ## 1.0: how far the whole lesson is (0..1) and what is left of it in words ("About 3 games left"),
 ## above the board; `share` < 0 hides it.
 func set_lesson(share: float, words: String) -> void:
@@ -273,6 +298,7 @@ class Board extends Control:
 	var waiting := false           # 0.99.1 (the designer: "we need 'tap to start'"): set by the screen; the first tap begins the round
 	var rng := RandomNumberGenerator.new()
 	var _flash := 0.0
+	var bad_spot := false   # 1.5: the spot to leave ended this game
 	var _scores: Array = []
 	var _t := 0.0
 
@@ -334,7 +360,6 @@ class Board extends Control:
 	var _hit: Array = []           # per mark this pass: the quality of the tap that took it (0..1), or -1
 	var _reach: Array = []         # 0.71: per mark, how near a tap must fall (half the gap; uneven marks, nearer)
 	var _rests: Array = []         # 0.71: per mark this pass, one to leave (a stone, a knocked pail: tier 2+)
-	var _rest_taps := 0            # rests tapped this pass
 	# grow (0.99): the shoots coaxed out so far, every pass: [mark, quality 0..1, the clock when sung]
 	var _shoots: Array = []
 
@@ -422,6 +447,7 @@ class Board extends Control:
 		playing = true
 		_scores = []
 		_flash = 0.0
+		bad_spot = false
 		_t = 0.0
 		match game:
 			"sigil":
@@ -547,10 +573,20 @@ class Board extends Control:
 		finished.emit(clampf(score, 0.0, 1.0))
 
 	func _mean() -> float:
+		return _sum() / float(maxi(1, _scores.size()))
+
+	func _sum() -> float:
 		var total := 0.0
 		for s in _scores:
 			total += float(s)
-		return total / float(maxi(1, _scores.size()))
+		return total
+
+	## 1.5 (bad_spot_ends): the spot to leave was hit: the game ends there, its score what was done so
+	## far (`done`) out of the `whole` game's rounds.
+	func _bad_spot(done: float, whole: int) -> void:
+		bad_spot = true
+		_flash = 0.25
+		_end(done / float(maxi(1, whole)))
 
 	func _process(delta: float) -> void:
 		if playing and is_visible_in_tree():
@@ -852,12 +888,17 @@ class Board extends Control:
 		var off: float = absf(_mark - float(near[0]))
 		var half: float = _zone_w * 0.5
 		var on_decoy: bool = off > half and _decoy >= 0.0 and absf(_mark - _decoy) <= half
+		if on_decoy:   # 1.5 (bad_spot_ends)
+			_last_hit = _mark
+			_hits.append(_mark)
+			_bad_spot(_sum(), int(opts.get("rounds", 5)) * (2 if _zone2 >= 0.0 else 1))
+			return
 		# In the zone: all of it, a little more for dead centre. Outside: something for a near miss
-		# (0.71: nothing on the spot to leave). Each tap takes the nearest zone still to strike.
-		_scores.append(0.0 if on_decoy else ((0.8 + 0.2 * (1.0 - off / half)) if off <= half else maxf(0.0, 0.5 - (off - half) / 0.2)))
+		# Each tap takes the nearest zone still to strike.
+		_scores.append((0.8 + 0.2 * (1.0 - off / half)) if off <= half else maxf(0.0, 0.5 - (off - half) / 0.2))
 		_struck[int(near[1])] = true
 		_last_hit = _mark
-		if _scene() == "range" and off <= half and not on_decoy:   # 1.1: it stays in the target
+		if _scene() == "range" and off <= half:   # 1.1: it stays in the target
 			var k: int = _stuck[int(near[1])].size()
 			_stuck[int(near[1])].append([clampf((_mark - float(near[0])) / maxf(0.001, half), -0.85, 0.85), float((k * 5 + 2) % 7 - 3) / 6.0])
 		else:
@@ -874,7 +915,6 @@ class Board extends Control:
 		_taps = []
 		_hit = []
 		_rests = []
-		_rest_taps = 0
 		for m in _marks:
 			_hit.append(-1.0)
 			_rests.append(false)
@@ -898,9 +938,9 @@ class Board extends Control:
 				best_d = d
 		var reach: float = float(_reach[best]) if best >= 0 else 0.0   # half the gap between marks
 		if best >= 0 and best_d <= reach and bool(_rests[best]):
-			_hit[best] = 0.0   # 0.71: a seed on a stone, a squeeze at a knocked pail
-			_rest_taps += 1
-			_flash = 0.2
+			_hit[best] = 0.0   # 0.71: a seed on a stone, a squeeze at a knocked pail; 1.5 (bad_spot_ends): it ends there
+			_taps.pop_back()
+			_bad_spot(_sum() + _pass_score(), int(opts.get("passes", 2)))
 		elif best >= 0 and best_d <= reach:
 			_hit[best] = 1.0 - 0.6 * best_d / reach
 			if game == "grow":
@@ -908,15 +948,17 @@ class Board extends Control:
 		else:
 			_flash = 0.15   # a seed wasted between marks
 
-	func _pass_over() -> void:
+	## What this pass has scored so far: its marks hit, less a little for each seed wasted.
+	func _pass_score() -> float:
 		var total := 0.0
 		for i in _hit.size():
 			if not bool(_rests[i]):
 				total += maxf(0.0, float(_hit[i]))
 		var real := _to_tap()
-		var wasted: int = maxi(0, _taps.size() - _rest_taps - real)
-		# 0.71: a rest tapped costs as much as a mark missed
-		_scores.append(maxf(0.0, (total - float(_rest_taps)) / float(real) - 0.08 * wasted))
+		return maxf(0.0, total / float(real) - 0.08 * maxi(0, _taps.size() - real))
+
+	func _pass_over() -> void:
+		_scores.append(_pass_score())
 		_pass += 1
 		if _pass >= int(opts.get("passes", 2)):
 			_end(_mean())
@@ -954,20 +996,20 @@ class Board extends Control:
 		if bool(_cells[i][0]) and _green(_cells[i]):
 			_cells[i][4] = true   # picked green: spoilt, and wrong
 		if not bool(_cells[i][0]) or bool(_cells[i][4]):
-			_flash = 0.2
+			_bad_spot(_found(), 1)   # 1.5 (bad_spot_ends)
 
-	func _pick_over() -> void:
+	## How much of the good fruit has been found, 0..1.
+	func _found() -> float:
 		var good := 0
 		var found := 0
-		var wrong := 0
 		for c in _cells:
 			if bool(c[0]):
 				good += 1
 				found += 1 if bool(c[1]) and not bool(c[4]) else 0
-				wrong += 1 if bool(c[4]) else 0
-			elif bool(c[1]):
-				wrong += 1
-		_end((float(found) - 1.5 * float(wrong)) / float(maxi(1, good)))
+		return float(found) / float(maxi(1, good))
+
+	func _pick_over() -> void:
+		_end(_found())
 
 	# --- the pairs --------------------------------------------------------------------------
 
@@ -1044,6 +1086,8 @@ class Board extends Control:
 			_stepped += 1
 			if _stepped == _trail.size():
 				_trail_over()
+		elif i in _deer:   # 1.5 (bad_spot_ends)
+			_bad_spot(_sum() + float(_stepped) / float(_trail.size()), TRAILS)
 		else:
 			_flash = 0.25
 			_trail_over()
@@ -1092,8 +1136,12 @@ class Board extends Control:
 		return 2 if v.y > 0.0 else 0
 
 	func _guard(side: int) -> void:
+		if _feint_left > 0.0 and side == _feint:   # 1.5 (bad_spot_ends)
+			_guarded = side
+			_bad_spot(_sum(), BLOWS)
+			return
 		var need := [_side] + ([_side2] if _side2 >= 0 else [])
-		var good: bool = side in need and not side in _got and not (_feint_left > 0.0 and side == _feint)
+		var good: bool = side in need and not side in _got
 		_guarded = side
 		if good:
 			_got.append(side)

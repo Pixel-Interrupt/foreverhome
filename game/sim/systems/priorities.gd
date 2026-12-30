@@ -368,6 +368,15 @@ static func work_step(world, defs, w: Work) -> bool:
 			_pp = Prof.lap("pri upgrades/plan", _pp)
 		8:
 			var Bent = w.Bent
+			# 1.5 (systems/village_lights.gd): a comfortable home's stores, pens, and huts lit at night, whatever
+			# else is planned (a torch is half an hour's work); `craft`, the lantern or lantern-staff it wants
+			# made first (the household's home craft, while nothing it keeps up is short)
+			var lit_w: Dictionary = Lazy.l("res://sim/systems/village_lights.gd").want(world, defs, home_id, home, people, w.stacks, out)
+			if lit_w.has("craft"):
+				out["home_craft"] = lit_w.craft
+			elif not lit_w.is_empty():
+				out["lights"] = lit_w
+			_pp = Prof.lap("pri lights", _pp)
 			# Keep: food starting to go off, worth more than the spell's food, and a caster at home.
 			if w.store != null and people.any(func(o): return KEEP in o.spells and can_keep(o) and not Lazy.l("res://sim/systems/strain.gd").holds_back(world, defs, o)):   # (0.50: not on land they know is strained; 0.54: nor in a village against magic)
 				var kt := keep_target(world, defs, home, people.size(), w.per_day, 1.0 + maxf(0.0, Bent.effect(world, defs, home_id, "keep")))
@@ -897,6 +906,8 @@ static func site_for(world, defs, home: Rect2i, type: String) -> Vector2i:
 		return _stone_site(world, defs, home, type)
 	if d.is_empty() or not d.has("build") or d.has("bridge") or home.size.x <= 0 or home.size.y <= 0:
 		return _site_for_slow(world, defs, home, type)
+	if bool(d.get("lamp", false)):   # 1.5: a light by what stands in the dark
+		return Lazy.l("res://sim/systems/village_lights.gd").site(world, defs, home, type)
 	var fp: Array = d.footprint
 	var fw := int(fp[0])
 	var fh := int(fp[1])
@@ -944,6 +955,7 @@ static func site_for(world, defs, home: Rect2i, type: String) -> Vector2i:
 	# grown by 3 (no field further out is within 3 of anywhere in it).
 	var near := PackedInt32Array()
 	var g := home.grow(3)
+	var fields: Dictionary = Layout.fields_about(world, defs, area) if type == FIELD else {}   # 1.5 (plant_style)
 	if type == FIELD:
 		near.resize((g.size.x + 1) * (g.size.y + 1))
 		var at_field := {}
@@ -985,7 +997,7 @@ static func site_for(world, defs, home: Rect2i, type: String) -> Vector2i:
 			if type == FIELD:
 				var gx := x - g.position.x
 				var gy := y - g.position.y
-				dist -= _rect_sum(near, g.size.x, gx - 3, gy - 3, gx + 4, gy + 4) * 20
+				dist += Layout.field_cost(fields, x, y, fw, fh, _rect_sum(near, g.size.x, gx - 3, gy - 3, gx + 4, gy + 4))
 				if not wet.is_empty() and _rect_sum(wet, g.size.x, gx - 1, gy - 1, gx + fw + 1, gy + fh + 1) > 0:
 					dist -= 1000   # (a paddy wins outright)
 			if dist < best_d:
@@ -1035,7 +1047,7 @@ static func _meeting(world, p: Vector2i, mid: Vector2i) -> bool:
 ## 0.85: the ground a building keeps a tile clear of (with its footprint): the roads; a field
 ## the village's own ground too.
 static func _keep_off(type: String) -> Array:
-	return ["path", "village_ground"] if type == FIELD else ["path"]
+	return ["path", "village_ground", "apple_tree", "plum_tree"] if type == FIELD else ["path", "apple_tree", "plum_tree"]   # (1.5: nor on an orchard)
 
 
 ## 0.85: the ground searched for a site: the home area; a field's reaches FIELD_OUT past it (kept to
@@ -1111,6 +1123,7 @@ static func _stone_search(world, defs, home: Rect2i, type: String) -> Vector2i:
 
 ## site_for as it was (bridges, and types that can't be built).
 static func _site_for_slow(world, defs, home: Rect2i, type: String) -> Vector2i:
+	var lie: Dictionary = Layout.fields_about(world, defs, home) if type == FIELD else {}
 	var Building = Lazy.l("res://sim/systems/building.gd")
 	var fp: Array = defs.get_def("structures", type).footprint
 	var mid := home.get_center()
@@ -1148,7 +1161,7 @@ static func _site_for_slow(world, defs, home: Rect2i, type: String) -> Vector2i:
 				for s in world.structures:
 					if s.type == FIELD and absi(int(s.pos[0]) - x) <= 3 and absi(int(s.pos[1]) - y) <= 3:
 						fields += 1
-				d -= fields * 20
+				d += Layout.field_cost(lie, x, y, int(fp[0]), int(fp[1]), fields)   # 1.5
 				if paddy_wanted:   # 0.70: a paddy wins outright (water touching it, as site_for)
 					var wet := false
 					for dy in range(-1, int(fp[1]) + 1):
@@ -1170,7 +1183,8 @@ static func plan(world, defs, e, type: String, on := -1, mend := false) -> Strin
 		var Wear = Lazy.l("res://sim/systems/wear.gd")
 		return Wear.lay_mend(world, defs, e, Wear.structure(world, on))
 	var home: Rect2i = Places.area(world, Places.home_id(world, e))
-	if home.size == Vector2i.ZERO or home_plan(world, defs, home) != null:
+	var lamp := bool(defs.get_def("structures", type).get("lamp", false))   # 1.5 (village_lights): beside whatever else is planned, one at a time
+	if home.size == Vector2i.ZERO or (Lazy.l("res://sim/systems/village_lights.gd").planned(world, defs, home) if lamp else home_plan(world, defs, home) != null):
 		return "nothing to plan"
 	if on >= 0:   # 0.46: raised over the building that stands there (systems/upgrades.gd)
 		var Upgrades = Lazy.l("res://sim/systems/upgrades.gd")
@@ -1202,7 +1216,7 @@ static func plan(world, defs, e, type: String, on := -1, mend := false) -> Strin
 		else:
 			at = site_for(world, defs, home, type)
 	else:
-		at = Livestock.nest_site(world, defs, home, type) if bool(defs.get_def("structures", type).get("nest", false)) else site_for(world, defs, home, type)
+		at = Livestock.nest_site(world, defs, home, type, Places.home_id(world, e)) if bool(defs.get_def("structures", type).get("nest", false)) else site_for(world, defs, home, type)
 	if at.x < 0 and not defs.get_def("structures", type).get("works_on", []).is_empty():
 		return "no stone near"   # 0.83.3: a quarry wants the stone, not room (no ruin cleared for it)
 	if at.x < 0:

@@ -81,7 +81,7 @@ func _process(_delta: float) -> bool:
 			in_hand = _titles(g, "In hand")
 			check("Protect · Magic: the idol and the shield together", in_hand.any(func(t): return "Firebolt idol" in t) and in_hand.any(func(t): return "Shield" in t), "%s" % [in_hand])
 			var words: String = m._item_words("staff_firebolt", 0)
-			check("the staff's card says what holding it does", "70% of its price" in words and "both hands" in words, words.substr(0, 400))
+			check("the staff's card says what holding it does", "70% of its price" in words and "two-handed" in words, words.substr(0, 400))
 		13:
 			var pc = w.pc_entity()
 			Inventory.add(pc.inventory, "idol_writing", 1)

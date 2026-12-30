@@ -16,6 +16,7 @@ const Fire := preload("res://sim/systems/fire.gd")
 const Needs := preload("res://sim/systems/needs.gd")
 const Places := preload("res://sim/systems/places.gd")
 const Quality := preload("res://sim/systems/quality.gd")
+const NONE := {}
 const Arms := preload("res://sim/systems/arms.gd")   # 0.42: the household's iron gear (arms_job)
 const Tools := preload("res://sim/systems/tools.gd")   # 0.54.2: tools in tiers; the household's (Tools.job)
 const Lazy := preload("res://sim/core/lazy.gd")   # 0.60
@@ -108,13 +109,14 @@ static func arms_job(world, defs, e, home: Rect2i, store, household = null) -> S
 	# hand (a heavy weapon) once. Every test is a reading, so asking them in another order
 	# picks the same first person and piece.
 	var makes := {}
+	var kept := kept_for_plans(world, defs, home)
 	for item in FORGED_ARMS + ["iron_cap"]:
 		var pid := tool_process(defs, item) if defs.has("items", item) else ""
 		if pid != "" and float(e.skills.get(SKILL, 0.0)) < float(defs.get_def("processes", pid).get("requires", {}).get("skill_level", 0.0)):
 			pid = ""   # 0.58: a greatsword wants smithing 5
 		if pid != "" and not Lazy.l("res://sim/systems/knowledge.gd").can_make(defs, e, pid):
 			pid = ""   # 0.68: nor one they don't know how to make
-		makes[item] = pid if pid != "" and _inputs_to_hand(defs, e, stock, pid) else ""
+		makes[item] = pid if pid != "" and _inputs_to_hand(defs, e, stock, pid, kept) else ""
 		if pid != "" and makes[item] == "":
 			var part := _part_to_make(defs, e, stock, pid)   # 0.58: a pike's haft, made by hand first
 			if part != "":
@@ -203,11 +205,32 @@ static func _part_to_make(defs, e, stock: Array, pid: String) -> String:   # (0.
 ## Every input in the pack or the store, or from the land with no tool (as wants_tool).
 ## 0.58: `stock`, the stacks of every store at home (Places.stock_from), not the bed's alone:
 ## the forge keeps the iron and the charcoal now.
-static func _inputs_to_hand(defs, e, stock: Array, pid: String) -> bool:
+## 1.5 (smelter_iron): `kept`, what is left alone for the household's buildings (kept_for_plans).
+static func _inputs_to_hand(defs, e, stock: Array, pid: String, kept := NONE) -> bool:
 	for i in defs.get_def("processes", pid).inputs:
-		if Inventory.count(e.inventory, i.item) + Inventory.count(stock, i.item) < int(i.qty) and gather_for(defs, i.item) == "":
+		if Inventory.count(e.inventory, i.item) + Inventory.count(stock, i.item) < int(i.qty) + int(kept.get(String(i.item), 0)) and gather_for(defs, i.item) == "":
 			return false
 	return true
+
+
+## 1.5 (smelter_iron; a smith made an axe of every bit of iron as it came, and the smelter waiting for its
+## last two stood unbuilt for weeks, with nothing else begun): {item: how many} the plans at home still
+## want of metal, for the smith to leave. Not when the household is short of food (what it can sell comes
+## first), and never asked for a tool the work can't be done without (Tools.job).
+static func kept_for_plans(world, defs, home: Rect2i) -> Dictionary:
+	var out := {}
+	var B = Lazy.l("res://sim/systems/building.gd")
+	for p in world.plans:
+		if not B.of_home(world, p, home):
+			continue
+		var miss: Dictionary = B.missing(defs, p)
+		for item in miss:
+			if "metal" in defs.get_def("items", String(item)).get("tags", []):
+				out[String(item)] = int(out.get(String(item), 0)) + int(miss[item])
+	if out.is_empty():
+		return NONE
+	var pl: Dictionary = world.map.place_at(home.get_center())
+	return NONE if food_short(world, defs, String(pl.get("id", "")), {}) else out
 
 
 ## What the smith should forge now: the settlement's axe, else the household's iron gear

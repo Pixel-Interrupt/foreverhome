@@ -46,7 +46,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var names := ["the_data_and_the_rule", "no_pickaxe_no_ore", "the_pickaxes_paces", "the_axes_paces",
-			"stone_tools_from_nothing_iron", "one_tool_held_at_a_time", "the_slot_saves",
+			"stone_tools_from_nothing_iron", "one_tool_held_at_a_time", "a_tool_nowhere_takes_stays_in_the_pack", "the_slot_saves",
 			"villagers_fetch_from_the_store", "the_bubble_walks_for_a_tool", "a_household_makes_a_stone_pickaxe",
 			"a_smith_forges_iron_for_stone", "the_hourly_tier_makes_and_fetches", "the_bubble_makes_its_tools",
 			"the_day_step_keeps_mining", "old_saves_get_a_stone_pickaxe_once"]
@@ -153,7 +153,7 @@ func _labour(e, pid: String, w: World) -> int:
 
 func the_data_and_the_rule() -> String:
 	var fams: Array = Tools.families(defs).map(func(f): return [String(f.id), f.order, bool(f.needed)])
-	if fams != [["steel_pickaxe", ["steel_pickaxe", "pickaxe", "maul", "stone_pickaxe"], true], ["steel_axe", ["steel_axe", "axe", "stone_axe", "handaxe"], true], ["steel_hoe", ["steel_hoe", "hoe", "stone_hoe"], false], ["steel_sickle", ["steel_sickle", "sickle", "stone_sickle"], false], ["iron_rod", ["iron_rod", "net", "stone_rod"], false], ["steel_hammer", ["steel_hammer", "hammer", "stone_hammer"], false]]:   # (1.3: the handaxe last among the axes, by a round's time over what it brings; 1.2: steel heads each family it was forged for, a step past iron; 1.1: a fishing net among the rods, between iron and stone by a catch's time; 0.64: the fishing rods; 0.72.1: breaking a ford takes a maul too; 0.85: hammers, for building; 0.91: the snare, for small game; 0.96: gone again, small game wants a sling or a bow, snares are set on the map)
+	if fams != [["steel_pickaxe", ["steel_pickaxe", "pickaxe", "stone_pickaxe"], true], ["steel_axe", ["steel_axe", "axe", "stone_axe", "handaxe"], true], ["steel_hoe", ["steel_hoe", "hoe", "stone_hoe"], false], ["steel_sickle", ["steel_sickle", "sickle", "stone_sickle"], false], ["iron_rod", ["iron_rod", "net", "stone_rod"], false], ["steel_hammer", ["steel_hammer", "hammer", "stone_hammer"], false]]:   # (1.3: the handaxe last among the axes, by a round's time over what it brings; 1.2: steel heads each family it was forged for, a step past iron; 1.1: a fishing net among the rods, between iron and stone by a catch's time; 0.64: the fishing rods; 0.72.1: breaking a ford takes a maul too; 0.85: hammers, for building; 0.91: the snare, for small game; 0.96: gone again, small game wants a sling or a bow, snares are set on the map)
 		return "the families, needed first: %s" % [fams]
 	var mine: Dictionary = defs.get_def("processes", "mine_ore")
 	if Tools.needed(defs, mine) != {"steel_pickaxe": 0.85, "pickaxe": 1.0, "stone_pickaxe": 2.0}:   # (1.2: steel quicker than iron)
@@ -351,6 +351,34 @@ func one_tool_held_at_a_time() -> String:
 		return "no hoe, no help"
 	pc.action = null
 	return _problems(w)
+
+
+## 1.5: a hoe taken up out of the granary, every other store at home full: the hammer held till then
+## stays in the pack (it went into the granary, which takes field tools only); with room, it is put by.
+func a_tool_nowhere_takes_stays_in_the_pack() -> String:
+	for full in [true, false]:
+		var w := _world()
+		var e = _who(w, "Orrin")
+		var home := Places.home_area(w, e)
+		var others: Array = Places.stores(w, defs, home).duplicate()
+		var granary: Dictionary = w.add_structure(defs, "granary", home.position + Vector2i(1, 1))
+		_give(w, granary.storage, "stone_hoe", 1)
+		for s in others:
+			_drop(w, s.storage, "stone_hammer")
+			if full:
+				for item in defs.ids("items"):
+					if s.storage.size() < int(defs.get_def("structures", s.type).storage.slots) and item != "stone_hammer" and Places.accepts(defs, s, item):
+						_give(w, s.storage, item, 1)
+		_give(w, e.inventory, "stone_hammer", 1)
+		e.ai[Tools.SLOT] = "stone_hammer"
+		Tools._swap(w, defs, e, granary, "stone_hoe")
+		if Inventory.count(e.inventory, "stone_hoe") != 1 or Tools.held(defs, e) != "stone_hoe":
+			return "the hoe is taken up"
+		if Inventory.count(granary.storage, "stone_hammer") != 0:
+			return "a granary takes no hammer"
+		if Inventory.count(e.inventory, "stone_hammer") != (1 if full else 0):
+			return "the hammer %s" % ("stays in the pack" if full else "goes into a store with room")
+	return ""
 
 
 func the_slot_saves() -> String:

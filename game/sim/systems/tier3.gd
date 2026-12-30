@@ -42,7 +42,6 @@ const Social := preload("res://sim/systems/social.gd")
 const Combat := preload("res://sim/systems/combat.gd")
 const Livestock := preload("res://sim/systems/livestock.gd")
 const Invariants := preload("res://sim/systems/invariants.gd")
-const Weather := preload("res://sim/systems/weather.gd")
 
 const TIER := 3
 const KEY := "t3"   # on t2: the game second their time has been lived to; on a place entity's ai: {day, taken}
@@ -518,8 +517,7 @@ static func _member_begin(world, defs, place: Dictionary, e) -> Turn:
 	t.e = e
 	t.pe = pe
 	t.mem = mem
-	# the day's warmth, not the hour's: Weather's daily curve crosses its mean halfway from its coldest hour to its warmest
-	t.felt_at = Clock.day(world.time) * Clock.DAY + int((Weather.COLDEST_HOUR + Weather.WARMEST_HOUR) * 0.5 * Clock.HOUR)
+	t.felt_at = Lazy.l("res://sim/systems/needs.gd").mean_hour(world)   # the day's warmth, not the hour's
 	t.day = C.day_of(e, home, store, fires, supply, taken, plan, ctx)
 	return t
 

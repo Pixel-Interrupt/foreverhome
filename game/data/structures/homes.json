@@ -25,16 +25,16 @@
       "notes": "0.77 (systems/burning.gd's file has the lamps' rules: Places.lamp_fuel): A forged lantern hung on a pole, where you want light. It burns charcoal and throws a wider light than a torch. Kept lit after dark as the torches are. It lights; it doesn't warm or cook.",
       "footprint": [1, 1], "lamp": true, "light_scale": 3.4,
       "build": { "inputs": [ { "item": "lantern", "qty": 1 }, { "item": "poles", "qty": 1 } ], "labour_hours": 0.5, "skill": "construction" },
-      "burns": { "fuel_per_hour": 0.08, "warmth_c": 0, "fuel": "charcoal" } },
+      "burns": { "fuel_per_hour": 0.08, "warmth_c": 0, "fuel": "charcoal", "night_only": true } },
     { "id": "glow_lantern", "makeshift": true, "label": "Glow-lantern",
       "notes": "0.77: A staff with a light spell worked into it, stuck in the ground. It is never fed: cast Glimmer or Hearthglow into it and it glows twelve times that spell's hours.",
       "footprint": [1, 1], "lamp": true, "light_scale": 3.0,
       "build": { "inputs": [ { "item": "staff", "qty": 1 }, { "item": "stone", "qty": 2 } ], "labour_hours": 1, "skill": "construction" },
-      "burns": { "fuel_per_hour": 0.25, "warmth_c": 0, "magic": true } },
+      "burns": { "fuel_per_hour": 0.25, "warmth_c": 0, "magic": true, "night_only": true } },
     { "id": "sung_lantern", "makeshift": true, "label": "Sung glow-lantern",
       "notes": "0.98 (oak_lantern): a lantern-staff, sung by an oaksinger from a living tree that still stands, set in the ground between two stones. A glow-lantern in every way: never fed, it shines when woken, by Oaksinging's waking song (any season) or by Glimmer or Hearthglow cast into it, for about three days. An oaksinger of its household wakes it at dusk when it would go dark.",
       "footprint": [1, 1], "lamp": true, "light_scale": 3.0,
       "build": { "inputs": [ { "item": "lantern_staff", "qty": 1 }, { "item": "stone", "qty": 2 } ], "labour_hours": 1, "skill": "construction" },
-      "burns": { "fuel_per_hour": 0.25, "warmth_c": 0, "magic": true } }
+      "burns": { "fuel_per_hour": 0.25, "warmth_c": 0, "magic": true, "night_only": true } }
   ]
 }

@@ -121,6 +121,10 @@ const HELP := {
 	# the player asks what's new, or sees through a tall tale
 	"social": {"title": "Being good with people", "pics": ["stat:belonging", "stat:news", "stat:people"],
 		"body": "The better your Social, the more you find out. A stranger you ask what's new tells you more, and people open up to you fully sooner. Chats bring you more news, and those about you mention things more often. You hear sooner of who teaches a craft, and a teacher takes you on more readily. Now and then you can tell a false rumour of a ruin or of ore for what it is, before you walk all that way. Chat with people and do them good turns, and it grows."},
+	# 1.5 (help_dream_market; the designer: "so the stalls are only open on market day? Or are they open
+	# all the time? We need a help dream on all of this"): met on first seeing a stall, or being told of a market
+	"markets": {"title": "Markets", "pics": ["structure:market_stall", "item:coin", "stat:time"],
+		"body": "A market stall stands every day, and people trade with you any day. Every fifth day is market day: carriers from the villages round about and traders from afar come for it, anyone there trades with anyone, and they ask a little less. Can't wait? Leave goods with whoever keeps the stall, and they sell them while you're away, for a share. Buy a thing where it's cheap, and sell it where it's dear. Villages that deal with each other often become trading partners, and ask less of one another's people."},
 	# 1.3 (first_day; the designer: "a 'just started a new character' help dream... immediately before you
 	# start in the village you picked... Only show once per new char, not in the help dream rotation"):
 	# not one of HelpDreams.TOPICS, so never met by the morning's weighing; main._first_day shows it

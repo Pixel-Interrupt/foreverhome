@@ -7,6 +7,8 @@ signal closed
 
 const Palette := preload("res://view/palette.gd")
 const UI := preload("res://view/ui_theme.gd")
+const Assets := preload("res://view/assets.gd")
+const Words := preload("res://sim/core/words.gd")
 
 const SCENE_H := 160.0
 const ROLL := 34.0
@@ -64,6 +66,34 @@ var _roll: VBoxContainer
 var _fast := false
 
 
+## The roll, with the artists whose pictures stand in place of the game's own (1.4) after the item icons'.
+static func blocks() -> Array:
+	var out := CREDITS.duplicate()
+	var by := {}
+	for id: String in Assets.rows():
+		var r: Dictionary = Assets.row(id)
+		if String(r.get("by", "")) != "":
+			by[r.by] = by.get(r.by, []) + [String(r.licence)]
+	if by.is_empty():
+		return out
+	var makers: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/makers.json"))
+	var lines := []
+	for m: String in by:
+		var licences := []
+		for l: String in by[m]:
+			if not l in licences:
+				licences.append(l)
+		var n: int = by[m].size()
+		var link := String(makers[m].get("link", "")).trim_prefix("https://").trim_suffix("/")
+		lines.append("%s|%s%s · %s" % [makers[m].name, "" if link == "" else link + " · ", "1 picture" if n == 1 else "%d pictures" % n, Words.and_list(licences)])
+	lines.sort()
+	var at := 0
+	while at < out.size() and out[at][0] != "Item icons":
+		at += 1
+	out.insert(at + 1, ["Pictures", lines])
+	return out
+
+
 func build(insets: Vector2) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -71,12 +101,12 @@ func build(insets: Vector2) -> void:
 	theme = UI.make()
 	clip_contents = true
 	for l in LAYERS:
-		_layers.append([load(l[0]), l[1]])
+		_layers.append([Assets.scene(l[0]), l[1]])
 	_roll = VBoxContainer.new()
 	_roll.add_theme_constant_override("separation", 6)
 	_roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_roll)
-	for block in CREDITS:
+	for block in blocks():
 		if block[0] != "":
 			_roll.add_child(_line(String(block[0]).to_upper(), 13, Palette.on_map(Palette.HEARTH), 600))
 		for line in block[1]:

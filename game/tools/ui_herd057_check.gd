@@ -46,8 +46,8 @@ func _process(_delta: float) -> bool:
 				Livestock.keep(w, defs, "goat", "homestead", PEN_AT + Vector2i(i % 3, i / 3))
 			m._open_building(pen)
 			var t := _sheet_text()
-			check("the pen's sheet says its room", "Room for 6" in t, t.substr(0, 400))
-			check("and that it's over it", "Over its room by 2" in t, t.substr(0, 400))
+			check("the pen's sheet says its pasture", "32 of 16 pasture used" in t, t.substr(0, 400))
+			check("and that it's over it", "Over its pasture" in t, t.substr(0, 400))
 			m.sheet.close()
 		8:
 			var pc = w.pc_entity()

@@ -163,6 +163,19 @@ func _run() -> void:
 	await _shot("realm_not_yet")
 	m.sheet.close()
 	await _frames(2)
+	# 1.5 (realm_already_village): back in the village, the spot slept at is not "here"
+	var out_there: Vector2i = pc.pos
+	pc.pos = Places.home_area(w, pc).get_center()
+	Tiers.update(w, defs)
+	m._open_realm()
+	await _frames(4)
+	check("a_village_already_stands_here", _button("A village here? Not yet") == null and _button("Found a village here") == null
+			and _has_text("%s already stands here" % Places.label(w, old)), _title())
+	await _shot("realm_already_village")
+	m.sheet.close()
+	await _frames(2)
+	pc.pos = out_there
+	Tiers.update(w, defs)
 	# --- 1. the lot, a night there: the card comes up ---
 	var hut: Dictionary = w.add_structure(defs, "hut", site, 8.0)
 	w.add_structure(defs, "campfire", site + Vector2i(4, 1), 8.0)

@@ -124,7 +124,8 @@ static func by_id(world, id: int):
 	return null
 
 
-## The chests touching `pos` (on it or beside it), in the world's order.
+## The chests touching `pos`: the one it is on first (1.5, underfoot_first), then those beside it in the
+## world's order.
 static func beside(world, defs, pos) -> Array:
 	var out := []
 	if pos == null:
@@ -135,7 +136,7 @@ static func beside(world, defs, pos) -> Array:
 			if c != null and not c in out:
 				out.append(c)
 	out.sort_custom(func(a, b): return int(a.id) < int(b.id))
-	return out
+	return Places.underfoot_first(defs, out, pos)
 
 
 ## The chests `e` holds (and may open), in the world's order. A pass over the chests.

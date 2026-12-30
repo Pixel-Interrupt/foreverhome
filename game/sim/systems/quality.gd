@@ -83,6 +83,12 @@ static func gradable(defs, item: String) -> bool:
 	return _gradable[item]
 
 
+## Whether a stack of it may carry a grade at all: made gear, and (1.5, systems/seeds.gd) seed: it is
+## bred, not made, so nothing that rolls a maker's grade asks this.
+static func graded(defs, item: String) -> bool:
+	return gradable(defs, item) or Lazy.l("res://sim/systems/farming.gd")._is_seed(defs, item)
+
+
 ## Whether a process makes something that carries a grade.
 static func makes_gear(defs, d: Dictionary) -> bool:
 	if String(d.get("kind", "")) != "craft":
@@ -270,7 +276,7 @@ static func _note_streak(e, saved: String) -> void:
 	e.ai["saved_run"] = [saved, n]
 
 
-## Uses up one round's inputs from `stacks` (the plainest first), through the ledger, less
+## Uses up one round's inputs from `stacks` (the plainest first; 1.5: the best seed), through the ledger, less
 ## the one unit skill saved. Returns the item saved, or "".
 static func spend_inputs(world, defs, e, d: Dictionary, stacks: Array) -> String:
 	if Why.on:   # 1.3 (report_parity, debug builds only)
@@ -294,7 +300,7 @@ static func spend_inputs(world, defs, e, d: Dictionary, stacks: Array) -> String
 			n -= 1
 			saved += "!"  # one unit only, even if the item is listed twice
 		if n > 0:
-			world.ledger_change(inp.item, -int(Inventory.take(stacks, inp.item, n).qty))
+			world.ledger_change(inp.item, -int(Inventory.take(stacks, inp.item, n, Inventory.BEST if d.has("plants") else Inventory.LOWEST).qty))
 	return saved.trim_suffix("!")
 
 

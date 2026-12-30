@@ -635,6 +635,7 @@ static func gift(world, defs, giver, target, item: String, q := -1, en = null) -
 	var en_moved: Dictionary = moved.parts[0][3] if not moved.parts.is_empty() else {}
 	if not en_moved.is_empty():
 		gift_data["en"] = String(en_moved.id)   # 0.64
+	Lazy.l("res://sim/systems/outlaws.gd").shared(world, Places.home_id(world, giver), Places.home_id(world, target))   # 1.5
 	world.record("gift", [giver.id, target.id], gift_data, true)
 	return ""
 
@@ -825,6 +826,12 @@ const ALMS_WARMTH := 4.0        # what each of the fed thinks of each of the giv
 ## nearest giver, a parcel at a time, no more than once every ALMS_REST to the same place;
 ## the fed think the better of the givers. Not to or from the player's own home: that is
 ## the player's to give (a favour) or ask for (a trade). The goods move store to store.
+## 1.5 (banditry_drivers): a village under a greedy head wants twice as much put by before it gives any away.
+static func _tight(world, defs, pid: String) -> float:
+	var h = Lazy.l("res://sim/systems/trouble.gd").decider(world, defs, pid)
+	return 2.0 if h != null and Lazy.l("res://sim/systems/traits.gd").has(defs, h, "greedy") else 1.0
+
+
 static func alms(world, defs) -> void:
 	var per_day: float = Raids.per_day_food(defs)
 	var AI = Lazy.l("res://sim/systems/ai.gd")
@@ -847,7 +854,7 @@ static func alms(world, defs) -> void:
 			continue
 		var best = null
 		for giver in places:
-			if giver == needy or float(giver[3]) < ALMS_PLENTY_DAYS * per_day * giver[2].size():
+			if giver == needy or float(giver[3]) < ALMS_PLENTY_DAYS * per_day * giver[2].size() * _tight(world, defs, String(giver[0])):
 				continue
 			if best == null or (giver[4] as Vector2).distance_to(needy[4]) < (best[4] as Vector2).distance_to(needy[4]):
 				best = giver
@@ -874,6 +881,7 @@ static func alms(world, defs) -> void:
 		for m in needy[2]:
 			for g in best[2]:
 				Social.shift(world, m.id, g.id, ALMS_WARMTH)
+		Lazy.l("res://sim/systems/outlaws.gd").shared(world, String(best[0]), String(needy[0]))   # 1.5: not stingy
 		world.record("alms", [], {"from": best[0], "to": needy[0], "items": sent}, true)
 
 

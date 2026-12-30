@@ -125,6 +125,7 @@
     {"is": "ai tend_planting", "f": "acting", "sub": "plantings, paths, land"},
     {"is": "ai clear_land", "f": "acting", "sub": "plantings, paths, land"},
     {"is": "act walk", "f": "walking", "sub": "a step a tick"},
+    {"is": "ways", "f": "trade", "sub": "how long the way is between villages"},
     {"is": "act lay_path", "f": "walking", "sub": "laying a path"},
     {"is": "night paths", "in": ["night"], "f": "walking", "sub": "paths worn and grown over (daily)"},
     {"starts": "act ", "f": "working", "sub": ""},

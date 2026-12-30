@@ -8,155 +8,142 @@ const Places := preload("res://sim/systems/places.gd")
 const Raids := preload("res://sim/systems/raids.gd")
 const EventText := preload("res://view/event_text.gd")
 const Needs := preload("res://sim/systems/needs.gd")
-const Inventory := preload("res://sim/systems/inventory.gd")
 const Defs := preload("res://sim/defs/defs.gd")
 
+
+## 1.5 (home_again_short; the designer: "This is a bit wordy... Any big things like people joining or leaving the
+## village, and then things like traders arriving, births, deaths, partnerships - that's the kind of stuff I want to
+## know, not how many times Wenda had lunch"): how long the food lasts; who isn't fine, and nobody who is; then
+## the news: what the village's history keeps (systems/history.gd), raids, deaths, what was built that took some
+## building, who came to trade, and the herd. The household's chores, meals, and fires aren't told.
+const BIG_BUILD := 12.0   # hours' work: a hut, a forge, a well; not a rack or a pen
+const NEWS_MOST := 12     # the newest told, the rest counted
+const TOLD_ELSEWHERE := ["clash", "died", "exodus", "fight", "plan_dropped", "settled_in"]   # said by the lines below, or no news
 
 static func lines(world, defs, since: int, place := "") -> PackedStringArray:
 	if place == "":
 		place = Places.home_id(world, world.pc_entity())
 	var out := PackedStringArray()
-	var away: int = world.time - since
-	out.append("You were away %s." % _span(away))
-	var home := Places.area(world, place)
+	out.append("You were away %s." % _span(world.time - since))
+	if place == "":
+		return out
 	var members := []
 	for id in world.entity_ids():
 		var e = world.entities[id]
-		if e.kind == "person" and id != world.pc and place != "" and Places.home_id(world, e) == place:
+		if e.kind == "person" and id != world.pc and Places.home_id(world, e) == place:
 			members.append(e)
-	var fires := []
-	var store = null
-	for s in world.structures:
-		if home.has_point(Vector2i(s.pos[0], s.pos[1])):
-			if defs.get_def("structures", s.type).has("burns"):
-				fires.append(s.id)
-			if Places.is_store(defs, s) and store == null:
-				store = s
-	var fire_out := 0
-	var raids := []
-	var herd := []   # home's animals: births, strays, kills, starvation (slice 5)
-	var rotted := {}
-	var per := {}
-	for e in members:
-		per[e.id] = {"meals": 0, "fires": 0, "made": {}, "worst": "", "broke": false, "died": "", "built": [],
-				"tended": {}, "sowed": {}, "cared": 0, "fed": 0, "taught": {}, "supplied": 0}
-	var told := raid_lines(world, defs, since, place)   # 1.2 (away_raids_told): raids and war parties, and who died in them
-	for ev in world.events:
-		if ev.t < since:
-			continue
-		match ev.kind:
-			"fire_out":
-				if ev.who[0] in fires:
-					fire_out += 1
-				continue
-			"raided":
-				if place != "" and ev.data.get("from", "") == place:
-					raids.append(ev)
-				continue
-			"exodus":   # 0.52: a group that left home while you were away
-				if place != "" and String(ev.data.get("place", "")) == place:
-					raids.append(ev)   # (told with the raids: a sentence each, after the household's lines)
-				continue
-			"born_animal", "strayed", "livestock_killed", "livestock_starved":
-				if place != "" and ev.data.get("place", "") == place:
-					herd.append(ev)
-				continue
-			"rotted":
-				if store != null and ev.who[0] == store.id or per.has(ev.who[0]):
-					rotted[ev.data.item] = rotted.get(ev.data.item, 0) + int(ev.data.qty)
-				continue
-		if ev.who.is_empty() or not per.has(ev.who[0]):
-			continue
-		var p: Dictionary = per[ev.who[0]]
-		match ev.kind:
-			"satisfied":
-				if ev.data.has("used"):
-					p.meals += 1
-			"fed_fire":
-				p.fires += 1
-			"made":
-				for k in ev.data.made:
-					p.made[k] = p.made.get(k, 0) + int(ev.data.made[k])
-			"need_stage":
-				if ev.data.get("worse", false):
-					p.worst = ev.data.stage
-			"break_started":
-				p.broke = true
-			"died":
-				p.died = ev.data.cause
-			"built":
-				p.built.append(ev.data.type)
-			# 0.38 playtest ("all my house mates are 'kept to themselves'... I'm pretty
-			# sure they're doing stuff"): the chores the card didn't count.
-			"tended":
-				p.tended[int(ev.data.get("field", -1))] = true
-			"sowed":
-				p.sowed[int(ev.data.get("field", -1))] = true
-			"cared_animal":
-				p.cared += 1
-			"fed_animal":
-				p.fed += 1
-			"taught":
-				if ev.who.size() > 1 and world.entities.has(int(ev.who[1])):
-					p.taught[world.entities[int(ev.who[1])].name] = true
-			"delivered":
-				p.supplied += 1
-	for e in members:
-		var p: Dictionary = per[e.id]
-		if p.died != "" and told.dead.has(int(e.id)):
-			continue   # (1.2: said with the raid they fell in)
-		if p.died != "":
-			out.append("%s died of %s." % [e.name, EventText.died_of_who(world, defs, e) if not e.alive else EventText.died_of(defs, p.died)])   # 1.2 (wounds_by): who dealt the wounds
-			continue
-		if not e.alive:
-			continue  # 0.28 (playtest: "Tamsin kept to themselves": Tamsin was dead): died before this stretch; said then
-		var did := PackedStringArray()
-		if p.meals > 0:
-			did.append("ate %d time%s" % [p.meals, "" if p.meals == 1 else "s"])
-		if p.fires > 0:
-			did.append("kept the fire going")
-		for k in p.made:
-			did.append("brought in %s" % defs.count_words(String(k), int(p.made[k])))
-		var built := {}   # 0.60 (playtest: "finished the young berry bush, finished the young berry bush"): one phrase a kind
-		for t in p.built:
-			built[t] = int(built.get(t, 0)) + 1
-		for t in built:
-			did.append(_finished(String(defs.get_def("structures", t).label).to_lower(), int(built[t])))
-		if not p.sowed.is_empty():
-			did.append("sowed %s" % _fields(p.sowed.size()))
-		if not p.tended.is_empty():
-			did.append("tended %s" % _fields(p.tended.size()))
-		if p.cared > 0 or p.fed > 0:
-			did.append(("cared for and fed the animals" if p.cared > 0 and p.fed > 0 else "cared for the animals" if p.cared > 0 else "fed the animals"))
-		if p.supplied > 0:
-			did.append("brought materials to a building")
-		if not p.taught.is_empty():
-			did.append("gave %s a lesson" % Words.and_list(p.taught.keys()))
-		if p.broke:
-			did.append("had a bad spell")
-		var now := Needs.worst(defs, e)
-		var state := "Fine now." if now.is_empty() else "Now %s." % String(now[1].get("label", "")).to_lower()
-		out.append("%s %s. %s" % [e.name, Words.and_list(did) if not did.is_empty() else "kept to themselves", state])
-	for l in told.lines:
-		out.append(l)
-	for ev in raids:
-		out.append(EventText.told(ev, world, defs))
-	for ev in herd:
-		out.append(EventText.told(ev, world, defs))
-	if fire_out > 0:
-		out.append("The fire went out %s." % ("once" if fire_out == 1 else "%d times" % fire_out))
-	if not rotted.is_empty():
-		var bits := PackedStringArray()
-		for k in rotted:
-			bits.append(defs.count_words(String(k), int(rotted[k])))
-		out.append("Spoiled: %s." % Words.and_list(bits))
-	if store != null:   # 0.38: every store at home together (it read the first only)
+	var home := Places.area(world, place)
+	if world.structures.any(func(s): return home.has_point(Vector2i(s.pos[0], s.pos[1])) and Places.is_store(defs, s)):   # 0.38: every store at home together
 		var fd: Dictionary = Places.food_days(world, defs, place, Raids.per_day_food(defs), true)   # 0.57: less the herd's share
 		var days := float(fd.days)
 		if days <= 0.0:
 			out.append("No food in the stores.")   # 0.94 (the designer: with none at all it said "less than a day")
 		else:
 			out.append("The stores have food for about %s for everyone." % ("%.0f days" % days if days >= 1.5 else "a day" if days >= 0.75 else "less than a day"))
+	for e in members:
+		var ails := _ails(defs, e, since) if e.alive else []
+		if not ails.is_empty():
+			out.append("%s isn't well: %s." % [e.name, Words.and_list(ails)])
+	var told := raid_lines(world, defs, since, place)   # 1.2 (away_raids_told): raids and war parties, and who died in them
+	for l in told.lines:
+		out.append(l)
+	var news := []   # [t, words]
+	for e in members:
+		if not e.alive and int(e.died) >= since and not told.dead.has(int(e.id)):
+			news.append([int(e.died), "%s died of %s." % [e.name, EventText.died_of_who(world, defs, e)]])   # 1.2 (wounds_by): who dealt the wounds
+	if place == String(preload("res://sim/systems/villages.gd").line_home(world)):
+		for ev in world.homestead_history:
+			if int(ev.t) < since or String(ev.kind) in TOLD_ELSEWHERE or (not ev.who.is_empty() and int(ev.who[0]) == world.pc):
+				continue   # (nor what the player did themself)
+			if String(ev.kind) == "bond_formed" and ev.who.size() > 1:
+				var two: Array = ev.who.slice(0, 2).map(func(i): return world.entities[int(i)].name if world.entities.has(int(i)) else "Someone")
+				news.append([int(ev.t), "%s are partners now." % Words.and_list(two)])
+				continue
+			news.append([int(ev.t), EventText.told(ev, world, defs)])
+	var built := {}
+	var came := []
+	var herd := {}   # [what became of them, kind]: how many
+	for ev in world.events:
+		if int(ev.t) < since:
+			continue
+		match String(ev.kind):
+			"exodus":   # 0.52: a group that left home while you were away
+				if String(ev.data.get("place", "")) == place:
+					news.append([int(ev.t), EventText.told(ev, world, defs)])
+			"raided":   # (a thief's or a band's haul from home)
+				if String(ev.data.get("from", "")) == place:
+					news.append([int(ev.t), EventText.told(ev, world, defs)])
+			"built":
+				var d: Dictionary = defs.get_def("structures", String(ev.data.get("type", "")))
+				if float(d.get("build", {}).get("labour_hours", 0.0)) >= BIG_BUILD and members.any(func(m): return ev.who.has(m.id)):
+					built[String(d.label).to_lower()] = int(built.get(String(d.label).to_lower(), 0)) + 1
+			"trader_at":
+				if String(ev.data.get("place", "")) == place and not String(ev.data.get("home", "")) in came:
+					came.append(String(ev.data.get("home", "far away")))
+			"round_called":
+				if String(ev.data.get("to", "")) == place and not Places.label(world, String(ev.data.get("from", ""))) in came:
+					came.append(Places.label(world, String(ev.data.get("from", ""))))
+			"born_animal", "strayed", "livestock_killed", "livestock_starved":
+				if String(ev.data.get("place", "")) == place:
+					var k := [HERD[String(ev.kind)], String(ev.data.get("animal", ""))]
+					herd[k] = int(herd.get(k, 0)) + 1
+	news.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
+	for n in news.slice(maxi(0, news.size() - NEWS_MOST)):
+		if String(n[1]) != "":
+			out.append(n[1])
+	if news.size() > NEWS_MOST:
+		out.append("And %d more before that, in the history." % (news.size() - NEWS_MOST))
+	if not built.is_empty():
+		out.append("Built: %s." % Words.and_list(built.keys().map(func(l): return _count(String(l), int(built[l])))))
+	if not came.is_empty():
+		out.append("Traders came from %s." % Words.and_list(came))
+	for fate in HERD.values():
+		var bits := []
+		var n := 0
+		for k in herd:
+			if k[0] == fate:
+				bits.append(_count(_beast_word(defs, k[1], fate == HERD.born_animal), int(herd[k])))
+				n += int(herd[k])
+		if not bits.is_empty():
+			out.append("%s %s." % [_cap(Words.and_list(bits)), fate.replace("were", "was") if n == 1 else fate])
+	return out
+
+
+## What became of the herd's beasts, by event.
+const HERD := {"born_animal": "were born", "strayed": "strayed and were lost", "livestock_killed": "were killed", "livestock_starved": "starved for want of feed"}
+
+
+## A beast's word: the young's own for one just born ("lamb").
+static func _beast_word(defs, kind: String, young: bool) -> String:
+	var d: Dictionary = defs.get_def("animals", kind)
+	return String(d.get("livestock", {}).get("young_label", d.label) if young else d.label).to_lower()
+
+
+## "a forge", "two huts".
+static func _count(label: String, n: int) -> String:
+	if n == 1:
+		return ("an " if label.left(1) in "aeiou" else "a ") + label
+	var words := label.split(" ")
+	words[words.size() - 1] = "sheep" if words[words.size() - 1] == "sheep" else Defs.plural_word(words[words.size() - 1])
+	return "%s %s" % [_number(n), " ".join(words)]
+
+
+## What is wrong with them, worst first ([] when they are well enough): a need past its first stage (hungry before a
+## meal is nothing), an illness, an injury got since `since` (a lost eye is for life, and old news), a bad spell.
+static func _ails(defs, e, since: int) -> Array:
+	var out := []
+	for id in defs.ids("needs"):
+		var stages: Array = defs.get_def("needs", id).get("stages", [])
+		var s: Dictionary = Needs.stage_of(defs, e, id)
+		if not s.is_empty() and String(s.id) != String(stages[0].id):
+			out.append(String(s.get("label", "")).to_lower())
+	for c in e.conditions:
+		out.append(EventText.disease_label(defs, String(c.id)).to_lower())
+	for i in e.injuries:
+		if int(i.get("since", 0)) >= since:
+			out.append(_count(String(defs.get_def("injuries", String(i.id)).get("label", i.id)).to_lower(), 1))
+	if e.in_break:
+		out.append("a bad spell")
 	return out
 
 
@@ -245,19 +232,6 @@ static func _number(n: int) -> String:
 
 static func _cap(s: String) -> String:
 	return s.substr(0, 1).to_upper() + s.substr(1) if s != "" else s
-
-
-## "finished the drying rack", "finished 2 young berry bushes".
-static func _finished(label: String, n: int) -> String:
-	if n == 1:
-		return "finished the %s" % label
-	var words := label.split(" ")
-	words[words.size() - 1] = Defs.plural_word(words[words.size() - 1])
-	return "finished %d %s" % [n, " ".join(words)]
-
-
-static func _fields(n: int) -> String:
-	return "the field" if n == 1 else "%d fields" % n
 
 
 static func _span(seconds: int) -> String:

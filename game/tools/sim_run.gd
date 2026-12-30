@@ -70,7 +70,7 @@ func _initialize() -> void:
 		var pc = world.pc_entity()
 		var home_store = Places.store(world, defs, pc, Places.home_area(world, pc))
 		for i in range(0, parts.size() - 1, 2):
-			if not Quality.gradable(defs, parts[i]) or int(parts[i + 1]) < 1 or int(parts[i + 1]) > 2:
+			if not Quality.graded(defs, parts[i]) or int(parts[i + 1]) < 1 or int(parts[i + 1]) > 2:
 				print("--grade wants item,q pairs: an item that carries a grade, and 1 or 2")
 				quit(1)
 				return

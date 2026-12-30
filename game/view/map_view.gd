@@ -14,6 +14,7 @@ const TileArt := preload("res://view/tile_art.gd")
 const Pictures := preload("res://view/pictures.gd")
 const DoingWords := preload("res://view/doing_words.gd")   # 0.72: one rule for a label's doing word
 const Clock := preload("res://sim/core/clock.gd")
+const Fire := preload("res://sim/systems/fire.gd")   # 1.5
 const Light := preload("res://sim/systems/light.gd")
 const Carts := preload("res://sim/systems/carts.gd")   # 0.65: the household's handcart (the walk-and-talk)
 const Movement := preload("res://sim/systems/movement.gd")
@@ -24,8 +25,11 @@ const UI := preload("res://view/ui_theme.gd")
 const MapFx := preload("res://view/map_fx.gd")
 const Combat := preload("res://sim/systems/combat.gd")
 const Farming := preload("res://sim/systems/farming.gd")
+const Orchard := preload("res://sim/systems/orchard.gd")
 const Hollow := preload("res://sim/systems/hollow.gd")   # 0.86: the land's grey and dimmer light round the player
 const Livestock := preload("res://sim/systems/livestock.gd")   # 0.45: joined pens
+const Entity := preload("res://sim/state/entity.gd")
+const Pens := preload("res://sim/systems/pens.gd")   # 1.5 (pasture_marker)
 const Places := preload("res://sim/systems/places.gd")   # 0.40: "Heading home"
 const Graves := preload("res://sim/systems/graves.gd")   # 0.96: the burial grounds' reserved tiles
 const Bridges := preload("res://sim/systems/bridges.gd")   # 0.44
@@ -35,6 +39,7 @@ const FlagMarks := preload("res://view/flag_marks.gd")
 const Borders := preload("res://view/borders.gd")   # 0.72: every village's ground, each in its own colour
 const Dress := preload("res://view/dress.gd")       # 0.73: what people have on and in hand, drawn on them
 const GearArt := preload("res://view/gear_art.gd")
+const Oxcarts := preload("res://sim/systems/oxcarts.gd")   # 1.5
 const Rafts := preload("res://sim/systems/rafts.gd")   # 0.82: the longship three tiles long
 const Children := preload("res://sim/systems/children.gd")   # 0.84: children at home, drawn small
 const Explore := preload("res://sim/systems/explore.gd")
@@ -150,6 +155,11 @@ func setup(p_world, p_defs) -> void:
 	_flags.material = _unshaded()   # (read at night, as the names are)
 	_flags.draw.connect(_draw_flags_timed)
 	add_child(_flags)
+	_pasture = Node2D.new()   # 1.5 (pasture_marker): each pen's pasture, used and given, over its animals
+	_pasture.z_index = NAME_Z
+	_pasture.material = _unshaded()   # (read at night, as the names are)
+	_pasture.draw.connect(_draw_pasture)
+	add_child(_pasture)
 	_arrows = Node2D.new()   # the asked flags out of sight: an arrow at the screen's edge toward each
 	_arrows.z_index = NAME_Z
 	_arrows.material = _unshaded()
@@ -352,7 +362,12 @@ func _built_part(st: Dictionary, budget: int) -> bool:
 		into.add_child(spr)
 		made += 1
 		if TileArt.rise(d) > 0 or _long_hull(s, d):   # 0.40: drawn over whatever stands just north of it, which is behind it; 0.82: a longship's bow and stern over anything
-			st.tall.append([sr.end.y, st.tall.size(), spr])   # (1.1: with its foot's row, for the order below)
+			st.tall.append([sr.end.y, st.tall.size(), spr, 0, sr if d.has("cover") else null, true])   # (1.1: with its foot's row, for the order below; 1.5: and a wall's rect, `_over_walls`)
+			if d.has("caps"):
+				st.tall[-1][3] = 1
+			elif d.has("gate") and _gate_ns(Vector2i(s.pos[0], s.pos[1])):   # (1.5, gate_side_on: in its turn along the wall, as a post is)
+				st.tall[-1][3] = 1
+				st.tall[-1][4] = sr
 		# (0.57's fill bar under every store: 0.58, playtest: "visually unappealing on the main map":
 		# it is on the store's sheet now, main._fill_bar_row)
 		if d.has("burns"):  # firelight: a soft warm circle, brighter the darker it gets
@@ -388,13 +403,16 @@ func _built_part(st: Dictionary, budget: int) -> bool:
 		_dress_plan(spr, pl, pd)
 		st.plan_sprites.append([pl, pd, spr])
 		into.add_child(spr)
+		if pd.has("caps") or pd.has("gate") and _wall_runs_ns(Vector2i(pl.pos[0], pl.pos[1])):   # 1.5 (wall_end_caps): its ghost stands over the wall too, not hidden behind it
+			st.tall.append([pr.end.y, st.tall.size(), spr, 1, pr, false])
 	# 0.99 (the designer: "two lit glow lamps, but only one looks lit"): the tall ones go last, after the
 	# plans' ghosts too, so a lamp rising into a tile with a planting planned on it stands in front of
 	# the faint ghost (it was drawn over the lamp's globe, and the lit lamp looked unlit)
 	# 1.1 (towers_before_palisade; the designer: "the watchtowers are drawn behind the palisades
 	# somehow, they should be in front"): among the tall ones, the one whose foot is further down is in
 	# front, as people are, so a tower standing on a wall's line stands before the wall
-	st.tall.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	_over_walls(st.tall)
+	st.tall.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else (a[3] < b[3] if a[3] != b[3] else a[1] < b[1]))
 	for t in st.tall:
 		into.move_child(t[2], -1)
 	st.plans_done = true
@@ -405,21 +423,72 @@ func _built_part(st: Dictionary, budget: int) -> bool:
 	# flags of what the player said yes to (Flags.asked), it is one of those, a pennant with its note.
 
 
+## 1.5 (wall_end_caps; the designer: "either way render them on top"; walls_back_to_front, 2026-12-30:
+## "draw walls and end caps bottom up... so the things furthest from our vision are obscured by things
+## that are closer"): walls, gates, and posts are drawn from the far end of the map to the near one, as
+## everything tall is (by the row of the foot), so a wall running south from a post covers the post's
+## foot. A post in a wall's own line across is drawn after the wall. A post standing on a wall that
+## runs away from us goes after that wall, and the stretch of the wall nearer than it is drawn again
+## over its foot (`_wall_before`). Only worked out in a redraw with a post in it.
+func _over_walls(tall: Array) -> void:
+	var posts := tall.filter(func(t): return t[3] == 1)
+	if posts.is_empty():
+		return
+	posts.sort_custom(func(a, b): return a[0] < b[0])
+	var walls := tall.filter(func(t): return t[3] == 0 and t[4] != null)
+	for i in posts.size():
+		var r: Rect2i = posts[i][4]
+		var stands := Rect2i(r.position.x, r.end.y - 1, 1, 1)   # (the rects hold the row a tall look rises over: the ground is under it)
+		for w in walls:
+			var ground: Rect2i = w[4]
+			if ground.grow_side(SIDE_TOP, -1).intersects(stands) and int(w[0]) > r.end.y:
+				posts[i][0] = int(w[0])
+				if posts[i][5]:
+					_wall_before(posts[i][2], r, w)
+		posts[i][3] = 1 + i   # (after the walls at that foot, and after the post behind it)
+
+
+## The stretch of the wall `w` (a row of `tall`) nearer than the post on it (`post`, its tile `r`),
+## drawn over the post's foot: a child of the post's picture, so it comes straight after it.
+func _wall_before(post: Sprite2D, r: Rect2i, w: Array) -> void:
+	var wall: Sprite2D = w[2]
+	var full: Texture2D = wall.texture
+	if full == null:
+		return
+	var top := (r.end.y - 1 - (w[4] as Rect2i).position.y) * T   # (the wall's next tile down, from the row it rises over: the post's own)
+	var rest := Sprite2D.new()
+	rest.texture = full
+	rest.region_enabled = true
+	rest.region_rect = Rect2(0, top, full.get_width(), full.get_height() - top)
+	rest.centered = false
+	rest.position = wall.position + Vector2(0, top) - post.position
+	post.add_child(rest)
+
+
 ## A structure's picture (a new Sprite2D's, or one drawn again: `_built_patch`).
 func _dress_built(spr: Sprite2D, s: Dictionary, d: Dictionary, winter: bool) -> void:
-	spr.texture = TileArt.field(d, Farming.stage(defs, s)) if Farming.is_field(defs, s) else TileArt.structure(d, s.get("fuel", 1.0) > 0.0 and not s.has("opened"))   # (0.95: an opened cairn, its capstone off)
+	spr.texture = TileArt.field(d, Farming.stage(defs, s)) if Farming.is_field(defs, s) else TileArt.structure(d, _looks_lit(s) and not s.has("opened"))   # (0.95: an opened cairn, its capstone off)
 	if String(s.type) == "snare_trap" or String(s.type) == "fish_trap":   # 0.96: set, sprung on its catch, or broken (systems/snares.gd; 1.1: a fish trap likewise)
 		spr.texture = TileArt.trap(String(s.type), String(s.get("sprung", "set")))
 	if Livestock.is_pen(defs, s):   # 0.45: pens side by side are one, no hurdles between them
 		spr.texture = TileArt.pen(d, Livestock.open_edges(world, defs, s))
 	if d.has("bridge"):   # 0.44: the way it runs, and an end post or pier where it meets a bank
 		spr.texture = _bridge_tex(d, Vector2i(s.pos[0], s.pos[1]), String(s.get("axis", "x")))
-	if winter and not bool(d.get("loose", false)) and not (d.has("burns") and d.get("capacity", 0) == 0 and not TileArt.has_chimney(d)):   # (not on an open fire; 0.54.1: the forge's chimney and hearth take it)
-		spr.texture = TileArt.snowcapped(TileArt.winter_dress(d, spr.texture), TileArt.roofed(d))   # 0.31+ (0.84: a picked ridge's own snow first)
+	if winter and TileArt.takes_snow(d):
+		spr.texture = TileArt.in_winter(d, spr.texture)   # 0.31+ (1.4: or the artist's own winter)
 	spr.centered = false
 	spr.position = Vector2(s.pos[0], s.pos[1] - TileArt.rise(d)) * T   # 0.40: a tall look stands up from its footprint
+	if d.has("gate"):
+		_dress_gate(spr, d, Vector2i(s.pos[0], s.pos[1]), winter)
+	elif (d.has("cover") or d.has("caps")) and int(d.footprint[0]) == 1:   # 1.5 (gate_side_on): the way through a gate beside it left clear
+		var rows := []
+		for y in range(-1, int(d.footprint[1])):
+			if _gate_ns(Vector2i(s.pos[0], s.pos[1] + y)):
+				rows.append(y)
+		if not rows.is_empty():
+			spr.texture = TileArt.beside_gate(d, rows, winter)
 	if _long_hull(s, d):   # 0.82: a moored longship three tiles long, lying as it last went, its sail furled
-		var tex: Texture2D = TileArt.long_hull(Rafts.face_of(s), false)
+		var tex: Texture2D = TileArt.long_hull(Rafts.face_of(s), false) if not Oxcarts.is_cart(s) else TileArt.long_cart(Rafts.face_of(s))   # (1.5: or an oxcart)
 		spr.texture = TileArt.snowcapped(tex, false) if winter else tex
 		spr.position = (Vector2(s.pos[0], s.pos[1]) + Vector2(0.5, 0.5)) * T - TileArt.HULL_PIVOT
 	spr.modulate = Color(1, 1, 1, 1)
@@ -437,9 +506,37 @@ func _dress_built(spr: Sprite2D, s: Dictionary, d: Dictionary, winter: bool) -> 
 		spr.texture = null   # 0.91: an empty pile (gone at the next tidy) is the ground under it, not a blank tile
 
 
+## 1.5 (gate_side_on; the designer: "sideways gate tiles when it's put into north-south walls and
+## palisades... i'd prefer it auto-picked"): whether the wall about a gate at `p` runs north and south:
+## walled, or gated, on both of those sides, or on one with nothing east or west.
+func _wall_runs_ns(p: Vector2i) -> bool:
+	var n := _walled(p + Vector2i.UP)
+	var s := _walled(p + Vector2i.DOWN)
+	var e := _walled(p + Vector2i.RIGHT)
+	var w := _walled(p + Vector2i.LEFT)
+	return (n and s) if (n and s) != (e and w) else (n or s) and not (e or w)
+
+
+func _walled(p: Vector2i) -> bool:
+	return world.map.walled(p) or world.gate_at(p) != null
+
+
+## A gate standing at `p`, drawn side on.
+func _gate_ns(p: Vector2i) -> bool:
+	return world.gate_at(p) != null and _wall_runs_ns(p)
+
+
+## A gate's picture where the wall runs north and south (built, planned, or the place being picked).
+func _dress_gate(spr: Sprite2D, d: Dictionary, p: Vector2i, winter := false) -> void:
+	if not TileArt.has_gate_ns(d) or not _wall_runs_ns(p):
+		return
+	spr.texture = TileArt.gate_ns(d, not _gate_ns(p + Vector2i.UP), not _gate_ns(p + Vector2i.DOWN), winter)
+	spr.position = Vector2(p * T + TileArt.GATE_NS_AT)
+
+
 ## 0.82: a structure drawn as a three-tile longship (sim/systems/rafts.gd `long`).
 func _long_hull(s: Dictionary, d: Dictionary) -> bool:
-	return TileArt.has_long_hull(d) and Rafts.long(defs, s)
+	return TileArt.has_long_hull(d) and Rafts.drawn_long(defs, s)
 
 
 func _dress_plan(spr: Sprite2D, pl: Dictionary, pd: Dictionary) -> void:
@@ -448,6 +545,8 @@ func _dress_plan(spr: Sprite2D, pl: Dictionary, pd: Dictionary) -> void:
 		spr.texture = _bridge_tex(pd, Vector2i(pl.pos[0], pl.pos[1]), String(pl.get("axis", "x")))
 	spr.centered = false
 	spr.position = Vector2(pl.pos[0], pl.pos[1] - TileArt.rise(pd)) * T
+	if pd.has("gate"):
+		_dress_gate(spr, pd, Vector2i(pl.pos[0], pl.pos[1]))
 	spr.modulate = Color(1, 1, 1, 0.35 + 0.4 * minf(1.0, pl.labour / maxf(1.0, preload("res://sim/systems/building.gd").labour_of(defs, pl) * 3600.0)))   # 0.46: an upgrade's own hours
 
 
@@ -689,6 +788,8 @@ func set_ghost(type: String, tile: Vector2i, ok: bool, block := Rect2i()) -> voi
 		return
 	_ghost.texture = TileArt.field(d, "") if Farming.STATION in d.get("station_tags", []) else TileArt.structure(d)
 	_ghost.position = Vector2(tile.x, tile.y - TileArt.rise(d)) * T
+	if d.has("gate"):
+		_dress_gate(_ghost, d, tile)
 	_ghost.modulate = Color(0.75, 1.0, 0.7, 0.75) if ok else Color(1.0, 0.45, 0.4, 0.75)
 	var size := Vector2(d.footprint[0], d.footprint[1]) * T
 	var at := Vector2(tile) * T
@@ -753,8 +854,15 @@ func _built_signature(rect = null) -> Array:   # (0.79: `rect`, a prepared redra
 
 ## 0.79: the signature's bits of one structure (or plan), a section each (a prepared redraw keeps
 ## them as it draws each: `_built_part`).
+## 1.5 (lanterns_out_by_day): burning (or nothing that burns), and not a lantern out for the day.
+func _looks_lit(s: Dictionary) -> bool:
+	if not s.has("fuel"):
+		return true
+	return s.fuel > 0.0 and Fire.shining(world, defs, s)
+
+
 func _sig_of(s: Dictionary) -> Array:
-	return [s.id, s.get("fuel", 1.0) > 0.0 and not s.has("opened"), String(s.type), int(s.get("condition", Wear.FULL)) / 50 if s.has("condition") and int(s.condition) < Wear.WEATHERED else 99, String(s.get("sprung", "")), int(s.pos[0]), int(s.pos[1])]   # (0.96: a snare's state; 0.97: where it stands: a burial ground moved moves its marker and graves, ids kept)   # 0.46: (a hut raised to a stone house keeps its id); 0.47: its wear, in steps
+	return [s.id, _looks_lit(s) and not s.has("opened"), String(s.type), int(s.get("condition", Wear.FULL)) / 50 if s.has("condition") and int(s.condition) < Wear.WEATHERED else 99, String(s.get("sprung", "")), int(s.pos[0]), int(s.pos[1])]   # (0.96: a snare's state; 0.97: where it stands: a burial ground moved moves its marker and graves, ids kept)   # 0.46: (a hut raised to a stone house keeps its id); 0.47: its wear, in steps
 
 
 func _sig_loose(s: Dictionary) -> Array:
@@ -956,7 +1064,7 @@ func _draw_spent() -> void:
 					_spent.draw_texture(tex, Vector2(p * T))
 	for lid in TileArt.SHOWS:  # 0.29: picked mushrooms are gone from the tile that showed them
 		var spots = world.depleted.get(String(TileArt.SHOWS[lid].by))
-		if spots == null or not Farming.in_season(world, defs, String(TileArt.SHOWS[lid].by)):
+		if spots == null or not (Farming.in_season(world, defs, String(TileArt.SHOWS[lid].by)) or _land_season().get_slice("~", 0) in TileArt.SHOWS[lid].get("seasons", {})):   # (1.5: blossom the frost took)
 			continue
 		for p in spots:
 			if int(spots[p]) <= world.time or done.has(p) or absi(p.x - pc.x) > SPENT_REACH or absi(p.y - pc.y) > SPENT_REACH:
@@ -966,6 +1074,10 @@ func _draw_spent() -> void:
 			var tex := TileArt.bare(lid, p, _land_season())
 			if tex != null:
 				_spent.draw_texture(tex, Vector2(p * T))
+	for t in wild_trees():   # 1.5 (fruit_trees)
+		var tex := TileArt.wild_tree(String(t[1]), _land_season())
+		if tex != null:
+			_spent.draw_texture(tex, Vector2((t[0] as Vector2i) * T))
 	for w in wild_shown():   # 1.3.2 (dye_plants_seen)
 		_spent.draw_texture(TileArt.drawn_texture(String(w[1])), Vector2((w[0] as Vector2i) * T))
 
@@ -1009,6 +1121,43 @@ func wild_shown() -> Array:
 			if int(on[i].get(w[0], 0)) > world.time or world.structure_at(w[0]) != null:
 				continue
 			out.append([w[0], String(TileArt.WILD[i].look), String(TileArt.WILD[i].by)])
+	return out
+
+
+## 1.5 (fruit_trees): the wild fruit trees in blossom near the player: [[tile, the graft's gathering]]. Where they
+## stand never changes, so each block of ground is worked out once; whether the wood there still does is asked now.
+const WILD_TREE_REACH := 28   # (past the widest view, as the spent ground is drawn again every eight tiles walked)
+var _wild_trees := {}
+var _wild_trees_of = null
+
+func wild_trees() -> Array:
+	var out := []
+	var on := TileArt.WILD_TREES.keys().filter(func(pid): return defs.has("processes", pid) and Farming.in_season(world, defs, pid))
+	if on.is_empty():
+		return out
+	if _wild_trees_of != world.map:
+		_wild_trees_of = world.map
+		_wild_trees = {}
+	var pc: Vector2i = world.pc_entity().pos
+	var size: int = TileArt.WILD_BLOCK
+	var from := Vector2i(floori(float(pc.x - WILD_TREE_REACH) / size), floori(float(pc.y - WILD_TREE_REACH) / size))
+	var n := 2 * WILD_TREE_REACH / size + 1
+	for by in range(from.y, from.y + n):
+		for bx in range(from.x, from.x + n):
+			var b := Vector2i(bx, by)
+			if not _wild_trees.has(b):
+				var found := []
+				for i in size * size:
+					var p := b * size + Vector2i(i % size, i / size)
+					for pid in TileArt.WILD_TREES:
+						if world.map.in_bounds(p) and Orchard.wild_at(defs, pid, p):
+							found.append([p, pid])
+							break
+				_wild_trees[b] = found
+			for f in _wild_trees[b]:
+				if f[1] in on and world.map.has_tag(f[0], String(defs.get_def("processes", f[1]).requires.terrain_tag)) and world.structure_at(f[0]) == null \
+						and int(world.depleted.get(f[1], {}).get(f[0], 0)) <= world.time:
+					out.append(f)
 	return out
 
 
@@ -1106,6 +1255,64 @@ func _refresh_grounds() -> void:
 		grounds_drawn = now
 		grounds_planned = planned
 		_grounds.queue_redraw()
+
+
+## 1.5 (pasture_marker; the designer: "allow the player to see that when they tap the pen (maybe give
+## the pen a marker in the center like in rimworld)"): in the middle of each joined pen, the pasture its
+## animals take and the pasture it gives, "18/24", red when over. Asked for every ten frames whether
+## anything it is read from has moved (the ten minutes, the pens, the animals, the ground, the view);
+## only then are the pens near the view read, and only when a number or a place changed is it drawn.
+const PASTURE_LOOK := 8       # tiles past the view a pen is read in (and how far the view goes between readings)
+const PASTURE_PX := 8.0       # the figures' height on the map: they shrink as names do when it is seen from further off
+const PASTURE_EDGE := Palette.BUTTON_BORDER   # (parchment, a wooden edge, and ink, as every panel has)
+var _pasture: Node2D
+var _pasture_key := []
+var pasture_marks: Array = []   # Pens.marks as drawn: [{at, used, given, id}]
+var pasture_drawn := 0          # how often the marks have been drawn, and read (for the checks)
+var pasture_read := 0
+
+func refresh_pasture(afresh := false) -> void:
+	if _pasture == null or _camera == null or fight_view:   # (a bout or a vision is watched, not farmed)
+		return
+	var v := _view_tiles()
+	var key := [world.time / (10 * Clock.MINUTE), world.structures_gen, world.structures.size(), world.entities.size(), Entity.roster_rev,
+			world._pen_rev, world.map.ground_key(), v.position / PASTURE_LOOK, _camera.zoom.x]   # (not the view's size in tiles: it goes up and down one with every step)
+	if afresh or key != _pasture_key:
+		_pasture_key = key
+		pasture_read += 1
+		var now := Pens.marks(world, defs, v.grow(PASTURE_LOOK + 1))
+		if now != pasture_marks:
+			pasture_marks = now
+			_pasture.queue_redraw()
+
+
+## 1.5 (pen_numbers_setting): of the marks, those drawn: every one, or only the pens over their pasture.
+func pasture_shown() -> Array:
+	return pasture_marks if ScreenSettings.is_pen_numbers_on() else pasture_marks.filter(func(m): return int(m.used) > int(m.given))
+
+
+func redraw_pasture() -> void:
+	if _pasture != null:
+		_pasture.queue_redraw()
+
+
+func _draw_pasture() -> void:
+	pasture_drawn += 1
+	var f := UI.font(700)
+	var fs := 32   # (drawn large and scaled down: whole at any zoom)
+	var k := PASTURE_PX / fs
+	for m in pasture_shown():
+		var text := "%d/%d" % [int(m.used), int(m.given)]
+		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var box := Vector2(w + 44.0, 36.0)
+		var bad: bool = int(m.used) > int(m.given)
+		_pasture.draw_set_transform((m.at as Vector2) * T - box * 0.5 * k, 0.0, Vector2.ONE * k)
+		_pasture.draw_rect(Rect2(Vector2.ZERO, box).grow(4.0), PASTURE_EDGE)
+		_pasture.draw_rect(Rect2(Vector2.ZERO, box), Palette.PANEL)
+		for b in [[12.0, 6.0, 14.0], [16.0, 16.0, 7.0], [20.0, 26.0, 14.0]]:   # a tuft of grass: foot x, tip x, tip y
+			_pasture.draw_line(Vector2(b[0], 29.0), Vector2(b[1], b[2]), Palette.GOOD, 3.5)
+		_pasture.draw_string(f, Vector2(36.0, 29.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Palette.DANGER if bad else Palette.TEXT)
+	_pasture.draw_set_transform(Vector2.ZERO)
 
 
 const GROUND_WASH := Color(0.36, 0.28, 0.2, 0.13)
@@ -1979,6 +2186,7 @@ func refresh() -> void:
 	if Engine.get_process_frames() % 10 == 0:
 		_refresh_home_line()   # 0.72 (the areas grow as households build; the names keep in view)
 		_refresh_grounds()   # 0.96
+		refresh_pasture()   # 1.5 (pasture_marker)
 	_pt = Prof.lap("map home line", _pt)
 	# 0.46 (speed: ~90 structures after the century, the signature a long string every frame):
 	# looked at when the clock or the counts move, and every few frames for the rest (a pile
@@ -2103,7 +2311,7 @@ func refresh() -> void:
 		var target := _screen_at(e, frac)
 		var stepping := false
 		var step_k := 0.0   # 0.55: how far through its step an animal is (game time), for its hop
-		if e.alive and not walking and (e.kind == "animal" or e.kind == "child" or e.ai.has("undead")):   # (the risen dead step the same way; 0.84: a child at play)
+		if e.alive and not walking and not (e.ai.has("lap") or e.ai.has("hitched")) and (e.kind == "animal" or e.kind == "child" or e.ai.has("undead")):   # (the risen dead step the same way; 0.84: a child at play)
 			# 0.50.3 (playtest: "rabbits and deer teleport"): the sim takes an animal's going a tile
 			# a step (Animals.step_tick); each step is drawn from the tile it left to the one it
 			# is on over the step's pace in game time, as a walker's is (no catching up by frames).
@@ -2142,7 +2350,19 @@ func refresh() -> void:
 			if spr.scale != Vector2.ONE and e.kind == "person":
 				spr.scale = Vector2.ONE   # 0.84: a child grown up (the same sprite) is drawn full size, named
 				refresh_names([id])
-		var ff := facing(e)
+		var ff := 0
+		if e.ai.has("hitched") or spr.has_meta("harness"):   # 1.5 (cow_up_and_down): turned with her cart; side on again out of it
+			var way: Vector2i = Oxcarts.heading(world, e) if e.ai.has("hitched") and e.alive else Vector2i.ZERO
+			ff = way.x
+			if spr.get_meta("harness", Vector2i.ZERO) != way:
+				spr.set_meta("harness", way)
+				spr.texture = TileArt.in_harness(defs.get_def("animals", e.animal), Color.WHITE, way)
+				if way.x == 0 and way.y != 0:
+					spr.flip_h = false
+			if not e.ai.has("hitched"):
+				spr.remove_meta("harness")
+		if not e.ai.has("hitched"):
+			ff = facing(e)
 		if ff != 0 and spr.flip_h != (ff < 0):
 			spr.flip_h = ff < 0
 		var tint := _tint(e, now)
@@ -2199,8 +2419,9 @@ func refresh() -> void:
 	# lights are off and nothing more is worked out.
 	var lit_mask := PackedByteArray()   # 0.55: of _share_lights (the drawn lights and those that may dim them)
 	lit_mask.resize(_share_lights.size())
+	var by_day: bool = dark and Fire.by_day(world, defs)   # 1.5: in the half light, with the sun up, a lantern is out
 	for i in _share_lights.size():
-		lit_mask[i] = 1 if _share_lights[i][0].get("fuel", 0.0) > 0.0 else 0
+		lit_mask[i] = 1 if _share_lights[i][0].get("fuel", 0.0) > 0.0 and (not by_day or Fire.shining(world, defs, _share_lights[i][0])) else 0
 	if dark and lit_mask != _shares_mask:
 		_shares_mask = lit_mask
 		_shares = []
@@ -2423,13 +2644,25 @@ func _screen_at(e, frac: float) -> Vector2:
 			var seat: int = h.ai.raft.get("crew", []).find(e.id)
 			var hf: float = Movement.step_fraction(world, defs, h)
 			var hull: Sprite2D = _hull_of.get(h.id)
-			if hull != null and hull.visible:   # 0.82: on a longship, the first on the bow tile and the next on the stern
+			if hull != null and hull.visible and not hull.has_meta("cart"):   # 0.82: on a longship, the first on the bow tile and the next on the stern
 				return _screen_at(h, hf) + seat_offset(hull, _drawn_seat(h, hull, seat))
 			return _screen_at(h, hf) + Vector2(SEAT_X * (-1.0 if seat % 2 == 0 else 1.0), 1.0)
+	if e.ai.has("hitched") and e.alive:   # 1.5: a cow in the shafts of her cart (sim/systems/oxcarts.gd)
+		var c: Array = Oxcarts.cart_of(world, e)
+		if not c.is_empty() and c[1] != null:
+			var drawn: Sprite2D = _hull_of.get(c[2].id) if c[2] != null else null
+			if drawn != null:   # (oxcart_long: on the tile ahead, round with the cart as it turns)
+				return _screen_at(c[2], Movement.step_fraction(world, defs, c[2])) + seat_offset(drawn, 0) + Vector2(0, TileArt.CART_LIFT)
+			return (Vector2(c[1]) + Vector2(0.5, 0.5)) * T + Vector2(Rafts.face_of(c[0]) if c[2] == null else hull_face(c[2])) * T
+	if e.ai.has("lap") and e.alive and Rafts.in_lap(world, e):   # 1.5 (dog_rides; the designer: "just treat my dog however you're treating the other passenger")
+		var k = world.entities[int(e.ai.lap)]
+		return _screen_at(k, Movement.step_fraction(world, defs, k)) + Vector2(SEAT_X, 1.0)
 	var at := Vector2(e.pos) + Vector2(0.5, 0.5)
 	if e.action != null and e.action.type == "walk" and not e.action.path.is_empty():
 		var next := Vector2(e.action.path[0][0], e.action.path[0][1]) + Vector2(0.5, 0.5)
 		at = at.lerp(next, frac)
+	if e.ai.has("raft") and Oxcarts.is_cart(e.ai.raft):   # 1.5: up on the cart's bed
+		return at * T - Vector2(0, TileArt.CART_LIFT)
 	return at * T
 
 
@@ -3552,7 +3785,7 @@ func _satisfy_words(e) -> String:
 ## Words for every AI goal (sim/systems/ai.gd `_act` and `choose`; tools/check_interface.gd
 ## holds that none is missing). Idling says so once, when what they were about is done.
 const GOAL_WORDS := {
-	"sleep": "Tired: off to bed", "warm": "Cold: getting warm", "tend_fire": "Seeing to the fire", "tend_lamp": "Seeing to the torch", "wake_lantern": "Singing the lantern awake",
+	"sleep": "Tired: off to bed", "warm": "Cold: getting warm", "tend_fire": "Seeing to the fire", "tend_lamp": "Seeing to the torch", "feed_smelter": "Feeding the smelter", "wake_lantern": "Singing the lantern awake",
 	"gather_food": "Looking for food", "stock_firewood": "Fetching firewood", "stock_clothes": "Making winter clothes",
 	"put_away": "Putting things away", "company": "Looking for company", "build": "Off to build",
 	"help": "Going to help", "teach": "Going to teach", "job": "Off to work", "farm": "To the fields",
@@ -3688,8 +3921,8 @@ const LONGSHIP_DROP := Vector2(0, 1)
 
 func _raft_under(spr: Sprite2D, e) -> void:
 	var on: bool = e.alive and e.ai.has("raft")
-	if on and TileArt.has_long_hull(defs.get_def("structures", String(e.ai.raft.get("type", "raft")))) and Rafts.long(defs, e.ai.raft):
-		_hull_under(spr, e)   # 0.82: a longship three tiles long, in the hulls' layer
+	if on and TileArt.has_long_hull(defs.get_def("structures", String(e.ai.raft.get("type", "raft")))) and Rafts.drawn_long(defs, e.ai.raft):
+		_hull_under(spr, e)   # 0.82: a longship three tiles long, in the hulls' layer (1.5: and an oxcart)
 		on = false
 	elif _hull_of.has(e.id):
 		_hull_gone(e.id)
@@ -3706,7 +3939,7 @@ func _raft_under(spr: Sprite2D, e) -> void:
 		spr.set_meta("raft", true)
 	if on:
 		var bd: Dictionary = defs.get_def("structures", String(e.ai.raft.get("type", "raft")))
-		var tex := TileArt.structure(bd)
+		var tex: Texture2D = TileArt.structure(bd)
 		if r.texture != tex:
 			r.texture = tex
 			# 0.77: a longship is drawn bigger than its tile, so its prow and stern show either side of
@@ -3750,6 +3983,9 @@ func _hull_under(spr: Sprite2D, e) -> void:
 		hull.set_meta("shown", Vector2i.ZERO)
 		_hulls.add_child(hull)
 		_hull_of[e.id] = hull
+		if Oxcarts.is_cart(e.ai.raft):   # 1.5: no mast on an oxcart
+			hull.set_meta("cart", true)
+	if rig == null and not hull.has_meta("cart"):
 		rig = Sprite2D.new()
 		rig.centered = false
 		rig.offset = Vector2(TileArt.HULL_RIG_AT) - TileArt.HULL_PIVOT
@@ -3773,20 +4009,24 @@ func _hull_under(spr: Sprite2D, e) -> void:
 		_hull_show(hull, path[mini(int(gone / hull_step_ms) + 1, path.size() - 1)])
 		if gone >= hull_step_ms * float(path.size() - 1):
 			hull.remove_meta("turn")
-	if hull.position != spr.position:
-		hull.position = spr.position
-		rig.position = spr.position
+	var foot := spr.position + Vector2(0, TileArt.CART_LIFT if hull.has_meta("cart") else 0)
+	if hull.position != foot:
+		hull.position = foot
+		if rig != null:
+			rig.position = spr.position
 	var shown := spr.visible
 	if hull.visible != shown:
 		hull.visible = shown
-		rig.visible = shown
-	_rig_order(e, hull, rig)
+		if rig != null:
+			rig.visible = shown
+	if rig != null:
+		_rig_order(e, hull, rig)
 
 
 func _hull_show(hull: Sprite2D, f: Vector2i) -> void:
 	if hull.get_meta("shown") != f:
 		hull.set_meta("shown", f)
-		hull.texture = TileArt.long_hull_bare(f)
+		hull.texture = TileArt.long_hull_bare(f) if not hull.has_meta("cart") else TileArt.long_cart(f)
 
 
 ## 0.82b: the facings a turn from `a` to `b` shows, both ends included, a step at a time the
@@ -3913,7 +4153,8 @@ func _hulls_tidy() -> void:
 			_hull_gone(id)
 		elif not spr.visible and _hull_of[id].visible:
 			_hull_of[id].visible = false
-			_rig_of[id].visible = false
+			if _rig_of.has(id):
+				_rig_of[id].visible = false
 
 
 ## 0.63 (playtest: "a pitched tent under you is hidden by your own sprite... standing in it, nothing on

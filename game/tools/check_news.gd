@@ -272,7 +272,17 @@ func three_said_aloud_a_day() -> String:
 	var loud: int = _heard(w).filter(func(e): return bool(e.data.loud)).size()
 	if loud != News.TOASTS_A_DAY:
 		return "%d aloud, not %d" % [loud, News.TOASTS_A_DAY]
-	return "" if int(pc.ai.get("news_unread", 0)) == 5 - News.TOASTS_A_DAY else "the rest wait in the sheet: %d" % int(pc.ai.get("news_unread", 0))
+	var n := News.unread(w, pc).size()
+	if n != 5 - News.TOASTS_A_DAY:
+		return "the rest wait in the sheet: %d" % n
+	# 1.5 (news_count): prices, what the player saw, and what is forgotten are not in the number
+	News.learn(w, pc, {"k": "raided", "p": "homestead", "t": w.time, "a": 900, "n": 1, "nm": "seen"})
+	News.learn(w, hale, News.prices_of(w, defs, "brackenford"))
+	News.tell(w, defs, hale, pc, 9)
+	if News.unread(w, pc).size() != n or News.unread_prices(w, pc).is_empty():
+		return "prices, or what they saw, counted: %d, not %d (prices %d)" % [News.unread(w, pc).size(), n, News.unread_prices(w, pc).size()]
+	pc.ai["news"] = pc.ai.news.filter(func(it): return String(it.k) != "raided")
+	return "" if News.unread(w, pc).is_empty() else "forgotten pieces still count"
 
 
 func old_news_ages_out_and_a_skip_says_nothing() -> String:

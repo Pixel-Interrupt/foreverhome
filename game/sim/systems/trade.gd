@@ -222,6 +222,9 @@ static func animal_worth(world, defs, e, kind: String) -> float:
 	v += float(lv.get("stock_worth", 0.0))   # 0.60 (playtest: "sheep should be pricier"): a yearly fleece counted once left a sheep at a tenth of a goat; a sheep is now worth a goat
 	if live:
 		v *= held_mult(defs, animals_held(world, defs, e, kind))
+		var Haul = Lazy.l("res://sim/systems/haulage.gd")
+		if kind == Haul.draws(defs) and Haul.wants_cow(world, defs, Places.home_id(world, e)):   # 1.5 (cart_cows)
+			v += Lazy.l("res://sim/systems/droving.gd").PULLS
 	return v
 
 
@@ -581,7 +584,7 @@ static func appraise(world, defs, asker, target, give: Dictionary, take: Diction
 				if float(l.strength) > strongest:
 					strongest = float(l.strength)
 					why = "%s: %s" % [key_words(defs, item, int(table[item])), String(l.words)]
-	var factor := 1.0 - Social.opinion(world, target.id, asker.id) / float(cfg.opinion_divisor)
+	var factor: float = 1.0 - (Social.opinion(world, target.id, asker.id) + Lazy.l("res://sim/systems/finery.gd").regard(defs, asker)) / float(cfg.opinion_divisor)   # (1.5: and how finely they're dressed)
 	factor *= deal_mult(world, defs, target)   # 0.54: a trading village, a market stall at home
 	factor *= Lazy.l("res://sim/systems/mercantile.gd").ask_mult(world, defs, asker, target)   # 1.3: market day, trading partners
 	var need := tv * factor

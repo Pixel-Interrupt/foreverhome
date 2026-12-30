@@ -297,15 +297,16 @@ func offerings_leave_the_smiths_charcoal() -> String:
 	var keep := Gods._kept_for_crafts(defs, "charcoal", Places.members(w, "eastmere").size())
 	if keep < 2:
 		return "the household keeps %d charcoal for its crafts, wanted the smelt's 2 at least" % keep
-	_stock(w, "eastmere", "charcoal", keep + 1)
+	_stock(w, "eastmere", "charcoal", 30)   # 1.5 (offerings_spare_materials): however much there is
+	_stock(w, "eastmere", "iron", 12)
 	_stock(w, "eastmere", "cheese", 20)
 	_day(w)
 	var coal := Places.count_at(w, defs, area, "charcoal")
 	var cheese := Places.count_at(w, defs, area, "cheese")
-	if coal != keep:
-		return "charcoal after three offerings: %d, wanted the %d kept for the smelt (one over it offered)" % [coal, keep]
-	if cheese != 18:
-		return "cheese after three offerings: %d, wanted 18 (the rest went down the list)" % cheese
+	if coal != 30 or Places.count_at(w, defs, area, "iron") != 12:
+		return "after three offerings: %d charcoal of 30, %d iron of 12: none is given from the stores" % [coal, Places.count_at(w, defs, area, "iron")]
+	if cheese != 17:
+		return "cheese after three offerings: %d, wanted 17 (they go down the list)" % cheese
 	for e in folk:
 		if Gods.favour(e) <= 0:
 			return "%s made no offering" % e.name

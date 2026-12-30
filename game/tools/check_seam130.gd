@@ -335,22 +335,24 @@ func _rest_land(w: World, pid: String) -> void:
 ## there too, and it reaches the village's stores.
 func the_day_step_finds_coal_too() -> String:
 	var w := _world()
-	var pid := "brackenford"
-	_mining(w, pid)
-	for it in [COAL, "stone"]:
-		_clear(w, pid, it)
+	var pids := []   # (1.5: every village given to mining: one has a handful of digs in it a season, and coal is in few of them)
+	for p in w.map.places:
+		if w.place_ids.has(String(p.id)) and not Places.members(w, String(p.id)).is_empty() and String(p.id) != "homestead":
+			pids.append(String(p.id))
+			_mining(w, String(p.id))
 	w.pc_entity().pos = AWAY
 	Tiers.update(w, defs)
 	var days := 0
 	while days < 160:
-		_clear(w, pid, "stone")
-		_clear(w, pid, COAL)
+		for pid in pids:
+			_clear(w, pid, "stone")
+			_clear(w, pid, COAL)
 		var t0 := w.time
 		Chronicle.run_days(w, defs, 1)
 		days += 1
-		var ev := _digs_with(w, COAL, t0).filter(func(e): return Places.home_id(w, w.entities.get(int(e.who[0]))) == pid)
+		var ev := _digs_with(w, COAL, t0).filter(func(e): return Places.home_id(w, w.entities.get(int(e.who[0]))) in pids)
 		if not ev.is_empty():
-			var got := _held(w, pid, COAL)
+			var got := _held(w, Places.home_id(w, w.entities.get(int(ev[0].who[0]))), COAL)
 			print("   day %d of the day step: %s; %d charcoal at home" % [days, EventText.told(ev[0], w, defs), got])
 			if got <= 0:
 				return "the day step's coal didn't reach the village"

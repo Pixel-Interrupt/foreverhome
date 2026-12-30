@@ -23,6 +23,8 @@ var n := 0
 var failed := 0
 
 
+const NO_GAME := ["1.4"]   # releases with no build of the game: the pictures page and the studio
+
 func _initialize() -> void:
 	m = load("res://view/main.tscn").instantiate()
 	root.add_child(m)
@@ -139,7 +141,7 @@ func _entries() -> void:
 				if int(parts[0]) == ma:
 					hi = maxi(hi, int(parts[1]))
 		for mi in range(lo, hi + 1):
-			if not versions.has("%d.%d" % [ma, mi]):
+			if not versions.has("%d.%d" % [ma, mi]) and not "%d.%d" % [ma, mi] in NO_GAME:
 				missing.append("%d.%d" % [ma, mi])
 	check("2: no release is left out", missing.is_empty(), ", ".join(missing))
 	var preset := _preset_version()

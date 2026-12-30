@@ -21,6 +21,8 @@ static func placement_problem(world, defs, type: String, pos: Vector2i) -> Strin
 		return Lazy.l("res://sim/systems/bridges.gd").problem(world, defs, type, pos)
 	if bool(d.get("gate", false)):   # 0.95: on a wall's tile, or on open ground in a wall's line
 		return gate_problem(world, defs, pos)
+	if d.has("caps") and world.structure_at(pos) != null:   # 1.5 (wall_end_caps): on a wall of its own kind (on open ground, as anything else)
+		return cap_problem(world, defs, String(d.caps), pos)
 	if bool(d.get("chest", false)):   # 0.99: inside a dwelling or a roofed store (systems/chest.gd)
 		return Lazy.l("res://sim/systems/chest.gd").spot_refusal(world, defs, pos)
 	var fp: Array = d.footprint
@@ -31,7 +33,7 @@ static func placement_problem(world, defs, type: String, pos: Vector2i) -> Strin
 	var clear_of: Array = d.build.get("clear_of", NONE_LIST)   # 0.57: a field never on woods, stumps or bushes
 	var works_on: Array = d.get("works_on", NONE_LIST)   # 0.83.3: a quarry stands on the stone it works (Buildings.works_ground)
 	var on_stone := false
-	var makeshift_ok := bool(d.get("makeshift", false))   # 1.3 (pit_allows): tents, torches, campfires, and the like: not buildings
+	var makeshift_ok := bool(d.get("makeshift", false)) and not d.has("caps")   # 1.3 (pit_allows): tents, torches, campfires, and the like: not buildings
 	for dy in fp[1]:
 		for dx in fp[0]:
 			var p := pos + Vector2i(dx, dy)
@@ -81,12 +83,26 @@ static func gate_problem(world, defs, pos: Vector2i) -> String:
 		return "Something is already planned there."
 	var s = world.structure_at(pos)
 	if s != null:
-		return "" if defs.get_def("structures", String(s.type)).has("cover") else "Something is already there."
+		var sd: Dictionary = defs.get_def("structures", String(s.type))
+		return "" if sd.has("cover") and not sd.has("caps") else "Something is already there."   # (1.5: not through a wall's post)
 	for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var n: Vector2i = pos + off
 		if world.map.walled(n) or world.gate_at(n) != null:
 			return Lazy.l("res://sim/systems/graves.gd").ground_refusal(world, Rect2i(pos, Vector2i.ONE))
 	return "A gate goes in a wall: on a palisade or stone wall, or beside one in its line."
+
+
+## 1.5 (wall_end_caps; the designer: "let them be built on top of existing walls (of the same type) as
+## well as on empty tile"): why a post for `wall`s can't go on what stands at `pos`, or "".
+static func cap_problem(world, defs, wall: String, pos: Vector2i) -> String:
+	var sd: Dictionary = defs.get_def("structures", String(world.structure_at(pos).type))
+	if sd.has("caps"):
+		return "One stands there already."
+	if plan_at(world, defs, pos) != null:
+		return "Something is already planned there."
+	if String(sd.get("turned", sd.get("id", ""))) == wall:
+		return ""
+	return "It goes on a %s, or on open ground." % String(defs.get_def("structures", wall).label).to_lower() if sd.has("cover") else "Something is already there."
 
 
 ## "A quarry works" from a label ("Quarry works").
@@ -115,6 +131,8 @@ static func clear_refusal(world, defs, p: Vector2i, tags: Array) -> String:
 			continue
 		if world.map.has_tag(p, "berries"):
 			return "Berry bushes grow here: grub them out first (Do → Grub out the bush)."
+		if world.map.has_tag(p, "fruit"):   # 1.5 (systems/orchard.gd)
+			return "A fruit tree grows here: fell it first (Do → Fell the fruit tree)."
 		if world.map.has_tag(p, "forest"):
 			if Work.depleted(world, p, "fell_timber"):
 				return "Stumps here: grub them out first (Do → Grub out stumps)."
@@ -246,14 +264,15 @@ static func beside_plan(defs, pl: Dictionary, e) -> bool:
 
 
 ## 0.63 (playtest: a plan just placed beside you was buried under the gathering rows): every plan
-## `e` stands on or beside, the newest first (the one just laid out leads).
+## `e` stands on or beside, the newest first (the one just laid out leads); 1.5 (underfoot_first): what
+## they stand on before what they are beside.
 static func plans_near(world, defs, e) -> Array:
 	var out := []
 	for pl in world.plans:
 		if beside_plan(defs, pl, e):
 			out.append(pl)
 	out.sort_custom(func(a, b): return int(a.id) > int(b.id))
-	return out
+	return Lazy.l("res://sim/systems/places.gd").underfoot_first(defs, out, e.pos) if e.pos != null else out
 
 
 ## Materials still to deliver: item -> qty.

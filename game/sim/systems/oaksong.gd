@@ -123,6 +123,18 @@ static func paid(world, defs, e, d: Dictionary) -> void:
 	Lazy.l("res://sim/systems/strain.gd").on_song(world, defs, e, float(d.get("sung", NONE).get("rest", 0.0)))
 
 
+## 1.5 (scarred_land_costs, systems/spoil.gd): whether a song sung where `e` stands fails for the dug-out
+## ground about it (up to Spoil.SCAR_FAILS of them): then its price is paid and it is told (`song_failed`).
+## A draw only where there is such ground near.
+static func falters(world, defs, e, d: Dictionary, pid: String) -> bool:
+	var f: float = Lazy.l("res://sim/systems/spoil.gd").fails(world, e.pos)
+	if f <= 0.0 or world.rng.randf() >= f:
+		return false
+	paid(world, defs, e, d)
+	world.record("song_failed", [e.id], {"process": pid}, e.id == world.pc)
+	return true
+
+
 ## The tile of the stump beside `e` Work.check found: refused if something stands on it. (0.97: the
 ## stump of a tree in the woods only: `requires.terrain`; a berry thicket's cut canes aren't one.)
 static func stump_refusal(world, source) -> String:
@@ -498,7 +510,7 @@ static func wake_refusal(world, defs, e, d: Dictionary) -> String:
 	var hours := float(d.get("wakes_lantern", NONE).get("hours", 0.0))
 	var left := hours_left(defs, s)
 	if left > hours * 0.5:
-		return "It shines already: about %d hours left." % int(round(left))
+		return "It has about %d nights of light left." % maxi(1, int(Lazy.l("res://sim/systems/fire.gd").nights_left(world, defs, s)))
 	return ""
 
 
@@ -549,8 +561,9 @@ static func wake_away(world, defs, e, home: Rect2i) -> float:
 		return 0.0
 	var d: Dictionary = defs.get_def("processes", WAKE)
 	e.pos = Lazy.l("res://sim/systems/places.gd").beside(world, defs, s, e.pos if e.pos != null else Vector2i(int(s.pos[0]), int(s.pos[1])))
-	wake(world, defs, e, d, s)
-	paid(world, defs, e, d)
+	if not falters(world, defs, e, d, WAKE):   # (1.5: scarred ground)
+		wake(world, defs, e, d, s)
+		paid(world, defs, e, d)
 	Lazy.l("res://sim/systems/work.gd").grow_skill(defs, e, SKILL, float(d.labour_minutes) / 60.0)
 	return float(d.labour_minutes) / 60.0
 

@@ -34,7 +34,9 @@ const STATS := ["melee", "ranged", "damage", "two_handed", "armour", "warmth", "
 		"settings",
 		# 1.3 (do_tab_icons): the tab bar's pictures no existing one fitted: the Pack's Store tab (a
 		# barrel, hooped) and the Stance sheet's Formations tab (three shields in a wedge)
-		"store", "formation"]
+		"store", "formation",
+		# 1.5 (permanent_band_icon; the designer: "like one person leaving many"): the Band sheet's Make it permanent
+		"leave_home"]
 ## Every spell picture: the spells in the data, then those 0.64 is likely to add (ids not final).
 const SPELL_ICONS := ["firebolt", "frost_shard", "stone_fist", "thunderbolt", "hearthglow", "mend", "knit", "keep", "glimmer",
 		"ward", "quicken", "calm", "far_sight", "tend_land", "dark_art", "raise_thrall",
@@ -969,6 +971,25 @@ func _stat_band() -> void:   # three of a band, shoulder to shoulder
 	_ell(17, 13, 4.9, 4.9, SKIN)
 	_ell(15.5, 11.5, 1.5, 1.2, SKIN_LIT)
 	_box(0, 33, 34, 1, Color(0, 0, 0, 0))
+
+
+func _stat_leave_home() -> void:   # the many, small and behind; one, bright and large, walking away from them
+	for p in [[1, Color("5a7a4a"), Color("86aa72")], [7, Color("6e5a8a"), Color("9a86b8")], [13, Color("4a6a8a"), Color("7aa0c4")]]:   # (a dark line between each)
+		_box(p[0] + 1, 15, 3, 5, SKIN)
+		_box(p[0], 16, 5, 3, SKIN)
+		_box(p[0], 18, 1, 1, SKIN_DARK)
+		_box(p[0] + 1, 19, 3, 1, SKIN_DARK)
+		_box(p[0], 21, 5, 11, p[1])
+		_box(p[0] + 1, 22, 3, 9, p[2])
+	_line(26, 24, 23, 32, EARTH_DARK, 3)   # mid-stride
+	_line(27, 24, 31, 32, EARTH_DARK, 3)
+	_ell(27, 18, 4.6, 7, RED_DARK)
+	_ell(27, 18, 3.5, 5.8, RED)
+	_box(20, 13, 4, 8, WOOD_DARK)   # the pack on their back
+	_box(21, 14, 2, 6, WOOD_LIT)
+	_ell(28, 6.5, 4.5, 4.5, SKIN_DARK)
+	_ell(28, 6.5, 3.5, 3.5, SKIN)
+	_ell(29, 5.5, 1.3, 1.1, SKIN_LIT)
 
 
 func _tray() -> void:

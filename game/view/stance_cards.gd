@@ -559,6 +559,7 @@ func _pick_else() -> void:
 func _rename() -> void:
 	var sheet = m.sheet
 	sheet.open("Name the card")
+	sheet.half()   # 1.5 (sheet_two_sizes)
 	var edit := LineEdit.new()
 	edit.text = String(draft.name)
 	edit.placeholder_text = "Battle mage, Field healer…"

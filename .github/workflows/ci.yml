@@ -1,6 +1,6 @@
 name: ci
 
-# Runs the test suite on every push and PR, plus a weekly scheduled run. It installs
+# Runs the test suite on every push and PR, plus a weekly scheduled run (see `jobs` for which). It installs
 # Godot so the headless checks (data validation, save scenarios, the analysis script on
 # a real export) run against the same engine the phone does.
 
@@ -19,9 +19,13 @@ env:
   GODOT_VERSION: "4.8"
   GODOT_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
 
+# The whole suite is over three hours on a hosted runner, so it runs in the public repository only; a
+# working copy takes a short set, on pull requests, and runs the rest on its own machines before a release.
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.repository_owner == 'Pixel-Interrupt' && 330 || 30 }}
+    if: github.repository_owner == 'Pixel-Interrupt' || (github.event_name != 'schedule' && github.actor != 'dependabot[bot]')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -40,4 +44,4 @@ jobs:
       - name: Test
         run: |
           pip install -r requirements-dev.txt
-          python run_tests.py --all
+          python run_tests.py ${{ github.repository_owner == 'Pixel-Interrupt' && '--all' || 'tests/test_security.py tests/test_data.py' }}

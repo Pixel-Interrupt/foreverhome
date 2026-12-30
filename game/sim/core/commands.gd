@@ -12,6 +12,7 @@ extends RefCounted
 ##                      razed one's ground (systems/salt.gd); charge_lantern {structure, spell?} casts into a glow-lantern;
 ##                      rebuild {structure} lays a plan to raise a burned building again on its ruin
 ##   pitch              0.62: put up the tent you carry where you stand (systems/tents.gd); strike {structure?} packs one beside you
+##   hitch {cart, animal?}, unhitch {cart}   1.5: a cow to an oxcart beside you, or off it (systems/oxcarts.gd); then board
 ##   board {raft?}      0.62: onto a raft beside you (systems/rafts.gd): walk_dir/walk_to then go over the water; leave_raft steps off
 ##   take_aboard {of}   0.77: someone beside you aboard your boat; put_ashore {of} lets them off; set_heading {dx, dy} a longship off along the water
 ##   advance {seconds}  run time forward (holding the button); a multiple of Sim.TICK
@@ -248,6 +249,17 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			if bw == "":
 				Lazy.l("res://sim/systems/rafts.gd").band_aboard(world, defs, pc)   # 0.83.1: your band comes aboard with you
 			return bw
+		"hitch", "unhitch":   # 1.5 (systems/oxcarts.gd): a cow of yours to a cart beside you, or off it
+			var Cart = Lazy.l("res://sim/systems/oxcarts.gd")
+			var hs = null
+			for st in world.structures:
+				if _is_num(cmd.get("cart")) and int(st.id) == int(cmd.cart):
+					hs = st
+			if hs == null:
+				return "There's no cart here."
+			if cmd.type == "unhitch":
+				return Cart.unhitch(world, defs, pc, hs)
+			return Cart.hitch(world, defs, pc, hs, world.entities.get(int(cmd.animal)) if _is_num(cmd.get("animal")) else Cart.hitchable(world, defs, pc, hs))
 		"leave_raft":   # 0.62: off the raft, which stays where it is
 			return Lazy.l("res://sim/systems/rafts.gd").leave(world, defs, pc)
 		"take_aboard":   # 0.77: someone beside you aboard your boat (a housemate or one of your band who agrees)
@@ -548,7 +560,13 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			var target = world.entities.get(int(cmd.get("of", -1)))
 			if target == null or target.kind != "person" or target == pc:
 				return "Trade with whom?"
-			return Trade.offer(world, defs, pc, target, cmd.get("give", {}), cmd.get("take", {}))
+			var Cart = Lazy.l("res://sim/systems/oxcarts.gd")   # 1.5: each side's cart at hand is dealt out of
+			var mine: Dictionary = Cart.open(world, defs, pc)
+			var theirs: Dictionary = Cart.open(world, defs, target)
+			var said: String = Trade.offer(world, defs, pc, target, cmd.get("give", {}), cmd.get("take", {}))
+			Cart.shut(world, defs, target, theirs)
+			Cart.shut(world, defs, pc, mine)
+			return said
 		"cancel_plan":
 			return Building.cancel(world, defs, pc, int(cmd.get("plan", -1)))
 		"formation":   # 0.67: the formation the side someone leads fights in (systems/formations.gd); "" leaves it to them (an NPC's nature; the player's: Loose)
@@ -873,7 +891,11 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			if not cmd.get("item") is String or not _is_num(lq):
 				return "leave_to_sell: an item and a quantity"
 			var Consign = Lazy.l("res://sim/systems/consign.gd")
-			return Consign.leave(world, defs, pc, Consign.stall_beside(world, defs, pc), String(cmd.item), int(lq))
+			var Cart = Lazy.l("res://sim/systems/oxcarts.gd")   # 1.5 (sell_from_cart): out of your oxcart too, as any deal is
+			var hold: Dictionary = Cart.open(world, defs, pc)
+			var lsaid: String = Consign.leave(world, defs, pc, Consign.stall_beside(world, defs, pc), String(cmd.item), int(lq))
+			Cart.shut(world, defs, pc, hold)
+			return lsaid
 		"collect_sales":  # 1.3: the coin your goods fetched, and what is unsold, back from the keeper beside you
 			if _asleep(pc):
 				return "%s is asleep." % pc.name
@@ -881,7 +903,10 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			var at: String = Consign2.stall_beside(world, defs, pc)
 			if at == "":
 				return "There's no market stall here."
-			var got: Dictionary = Consign2.collect(world, defs, pc, at)
+			var what := String(cmd.get("what", ""))   # 1.5 (collect_coin): "coin" or "goods" alone
+			if not what in ["", "coin", "goods"]:
+				return "collect_sales: what is coin or goods"
+			var got: Dictionary = Consign2.collect(world, defs, pc, at, false, what)
 			if int(got.coin) <= 0 and got.goods.is_empty():
 				return "The keeper holds nothing of yours."
 			return ""
@@ -1290,15 +1315,19 @@ static func store_near(world, defs, pos: Vector2i):
 	if underfoot != null:
 		return underfoot  # standing on a pile, it's the pile you mean
 	var beside = null
+	var cart = null
 	for s in world.structures:
 		if s.has("storage") and Fire.touches(defs, s, pos) and not bool(defs.get_def("structures", s.type).get("nest", false)) and not bool(defs.get_def("structures", s.type).get("soak", false)) and not bool(defs.get_def("structures", s.type).get("chest", false)):
 			# (0.38 playtest: a nest is reached by its id, `at`: never the store you mean; 0.68: nor hemp in the water, lifted by `lift_hemp`; 0.99: nor a chest)
+			if String(s.type) == "oxcart":   # 1.5 (cart_tab): a cart parked by a store: the store is what you mean, the cart has `at`
+				cart = s if cart == null else cart
+				continue
 			var fp: Array = defs.get_def("structures", s.type).footprint
 			if Rect2i(int(s.pos[0]), int(s.pos[1]), int(fp[0]), int(fp[1])).has_point(pos):
 				return s
 			if beside == null:
 				beside = s
-	return beside
+	return beside if beside != null else cart
 
 
 ## 0.83.2 (the designer: "Bands should share storage"): `band_take` {item, qty, q?, en?, mate} takes from
@@ -1402,6 +1431,8 @@ static func _store_take(world, defs, pc, cmd: Dictionary) -> String:
 		if not _is_num(cmd.q) or int(cmd.q) < 0 or int(cmd.q) > 2:
 			return "%s: q is a grade, 0 to 2" % cmd.type
 		which = int(cmd.q)
+	elif bool(cmd.get("best", false)):   # 1.5: the finest first (a sower's seed)
+		which = Inventory.BEST
 	var en = _en_of(cmd)   # 0.64: which enchantment ("" none; a spell id); without, any (the unenchanted first)
 	var pl = String(cmd.plan) if cmd.get("plan") is String and String(cmd.plan) != "" else null   # 0.68: which written plan (a knowledge key); without, any
 	if cmd.type == "store":
@@ -1427,6 +1458,10 @@ static func _store_take(world, defs, pc, cmd: Dictionary) -> String:
 			if why_not != "":
 				return why_not
 			room = mini(have, Livestock.nest_room(defs, s))
+		if String(s.type) == "oxcart":   # 1.5: a hold bears only so much
+			room = mini(have, Lazy.l("res://sim/systems/oxcarts.gd").room(defs, s, item))
+			if room <= 0:
+				return "The cart can't bear any more."
 		var got := Inventory.move(pc.inventory, s.storage, item, mini(int(q), room), which, en, pl)
 		var their_store: String = "" if in_chest else Theft.owner(world, defs, s, pc)   # (a chest is its holder's, never a household's store)
 		if their_store != "" and Kindness.chore_of(world, defs, their_store, item) != "":   # 0.99 (chores_regard; designer 2026-12-22: "always theirs"): water, firewood, food, or their animals' feed put there is theirs, a hand lent

@@ -86,6 +86,19 @@ each spell's picture (`game/art/spells/FH_spell_*.png`) are original pixel art d
 The app icon is original pixel art drawn by `game/tools/make_icons.gd`. The name and the icon
 are reserved: see TRADEMARKS.md.
 
+### Pictures from the artists' studio
+
+Each stands in place of one of the pictures above.
+
+<!-- artists' pictures: written by a script from game/art/made and makers.json -->
+
+**Foreverhome AI** — CC-BY 4.0, made by AI
+<https://foreverhome.pixelinterrupt.nz/>
+- `game/art/made/structure/sung_lantern.png`
+- `game/art/made/structure/sung_lantern.unlit.png`
+
+<!-- end of artists' pictures -->
+
 ## Music and sound
 
 All of it is in `game/audio`, built by `scripts/make_audio.py` from the files linked below

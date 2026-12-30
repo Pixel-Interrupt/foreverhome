@@ -17,8 +17,8 @@ extends RefCounted
 ##      grown arrivals): chosen as a villager chooses what to learn, by their leanings, what their
 ##      household lacks and their village is given to (Leanings.want), and a parent's trade; the
 ##      hollow art only for one who has come round to it (Hollow `accept` at `teach_at`);
-##  (e) the title "apprentice oaksinger" (`title`) shows where titles show, until a reached aim gives
-##      them a better one.
+##  (e) the title "apprentice oaksinger" (`title`; 1.5: it grows with the skill, to "oaksinger" and
+##      "master oaksinger") shows where titles show, until a reached aim gives them a better one.
 ## State (whole words, no format bump): `ai.appr` the apprenticeship taken (a skill id, or ART);
 ## `ai.appr_due` 1 while a new player character's choice waits (the screen asks, at once and again
 ## on load). Event `apprenticed {skill, first, master, place}` (history).
@@ -62,6 +62,10 @@ const USE_WORDS := {
 const NOUNS := {"foraging": "forager", "cooking": "cook", "construction": "builder", "crafting": "crafter", "hunting": "hunter",
 		"melee": "fighter", "ranged": "archer", "social": "go-between", "medicine": "healer", "magic": "mage", "smithing": "smith",
 		"calligraphy": "scribe", "farming": "farmer", "animal_handling": "herder", "oaksinging": "oaksinger"}
+## 1.5 (appr_title_grows): the skill at which the title drops "apprentice", and at which it is a master's:
+## the levels the roads' own titles come at (goals.json: a journeyman at 50, a master at 75).
+const SKILLED := 50.0
+const MASTERED := 75.0
 const NONE := {}
 const NO_LIST := []
 
@@ -102,11 +106,26 @@ static func title_for(defs, id: String) -> String:
 	return "apprentice of %s" % label(defs, id).to_lower()
 
 
-## The title `e`'s apprenticeship gives ("" none).
+## The title `e`'s apprenticeship gives ("" none). 1.5 (appr_title_grows; the designer: "As the apprentice
+## skill improves, update that to "Smith" "Master Smith" etc, so i'm not forever labelled apprentice
+## smith"): it grows with that skill, the player's and a villager's alike: "apprentice smith", then
+## "smith" from SKILLED, then "master smith" from MASTERED.
 static func title(defs, e) -> String:
 	if e == null or not e.ai.has(KEY):
 		return ""
-	return title_for(defs, String(e.ai[KEY]))
+	var id := String(e.ai[KEY])
+	var level := float(e.skills.get(MAGIC if is_art(id) else id, 0.0))
+	if level < SKILLED:
+		return title_for(defs, id)
+	var noun := "hollow mage" if is_art(id) else String(NOUNS.get(id, ""))
+	if noun == "":
+		return title_for(defs, id)
+	return noun if level < MASTERED else "master " + noun
+
+
+## "smithing", "the hollow art": what they were apprenticed in, inside a sentence.
+static func craft_words(defs, e) -> String:
+	return label(defs, taken(e)).to_lower()
 
 
 static func taken(e) -> String:

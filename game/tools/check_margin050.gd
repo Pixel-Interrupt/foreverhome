@@ -3,7 +3,7 @@ extends SceneTree
 ## make sure it scales nicely"): systems/land.gd (the land feels its numbers), years.gd (lean
 ## and good years, shared across the region), share.gd (pulling your weight). Each is one rule
 ## for every tier, every household size and the player as anyone. tests/test_margin050.py runs
-## it (the century, `--only a_century_skip_ends_with_living_villages`, is its slow test).
+## it (the long run is check_century140.gd).
 ##   godot --headless --path game --script res://tools/check_margin050.gd [-- --only <name> ...]
 
 const Defs := preload("res://sim/defs/defs.gd")
@@ -747,30 +747,4 @@ func a_reload_continues_exactly() -> String:
 		return "a reloaded world should go on exactly as the one it was saved from"
 	if w.entities[w.homestead].ai.get("land", {}).is_empty():
 		return "the land's book should be kept"
-	return ""
-
-
-## Slow (tests/test_margin050.py): a century skipped on a fresh world ends with living villages.
-func a_century_skip_ends_with_living_villages() -> String:
-	var w := World.new()
-	w.found(defs, 11, "2026-01-01T00:00:00Z")
-	Skip.begin(w, defs)
-	var t0 := Time.get_ticks_msec()
-	var lean := 0
-	Chronicle.run_days(w, defs, 100 * Clock.year_days(defs.config.calendar), func(d):
-		if d % 15 == 0 and Years.word(defs, Years.z_now(w)) == "lean":
-			lean += 1)
-	var by := {}
-	for e in w.living_people():
-		if e.kind == "person" and e.alive:
-			var h := Places.home_id(w, e)
-			if h != "" and not Places.is_group_home(h):
-				by[h] = int(by.get(h, 0)) + 1
-	print("  a century: %d s; alive by place %s; %d lean seasons" % [(Time.get_ticks_msec() - t0) / 1000, by, lean])
-	var villages := 0
-	for k in by:
-		if int(by[k]) >= 2:
-			villages += 1
-	if villages < 2:
-		return "the world should go on: villages with people at the end (%s)" % by
 	return ""

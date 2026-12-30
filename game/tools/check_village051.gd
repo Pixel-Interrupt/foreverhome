@@ -209,8 +209,9 @@ func brackenford_the_away_card() -> String:
 	pc.pos = Villages.arrival_spot(w, "brackenford")
 	var lines: PackedStringArray = AwaySummary.lines(w, defs, since)
 	var text := "\n".join(lines)
-	if not (text.contains("Orrin") or text.contains("Bree")):
-		return "the away card should tell what Brackenford's people did: %s" % text
+	for chore in ["ate ", "kept the fire", "brought in", "Fine now", "The fire went out", "kept to themselves"]:   # 1.5 (home_again_short)
+		if text.contains(chore):
+			return "the away card tells of a chore (%s): %s" % [chore, text]
 	if text.contains("Hale") or text.contains("Tamsin"):
 		return "the away card is Brackenford's, not the homestead's: %s" % text
 	if not text.contains("The stores have food"):

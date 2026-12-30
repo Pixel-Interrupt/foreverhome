@@ -51,7 +51,7 @@ func _initialize() -> void:
 	var only := String(args.get("only", ""))
 	var failed := 0
 	for name in ["no_pacts_no_calls", "an_ally_attacked_sends_and_they_count_off_screen", "fighters_sent_arrive_and_fight_live",
-			"ill_come_in_time_is_a_live_fight", "ill_come_late_is_a_broken_word", "a_levy_refused_breaks_the_word_twice_ends_it",
+			"ill_come_in_time_is_a_live_fight", "just_visiting_the_band_is_real_and_fights", "ill_come_late_is_a_broken_word", "a_levy_refused_breaks_the_word_twice_ends_it",
 			"an_npc_levy_is_answered_by_nature", "npc_heads_answer_by_nature", "a_band_gone_first_breaks_no_word",
 			"a_save_mid_march_goes_on_exactly", "the_words", "on_the_playtest_world"]:
 		if only != "" and name != only:
@@ -384,6 +384,57 @@ func ill_come_in_time_is_a_live_fight() -> String:
 	var raiding := band.filter(func(id): return w.entities[id].alive and w.entities[id].ai.has("raid") and w.entities[id].tier == 1)
 	if raiding.is_empty() and Story.state(w, "brackenford").on.has(on):
 		return "a live raid in sight"
+	return _problems(w)
+
+
+## 1.5 (told_band_seen; the designer, at an ally's village): an ally's fighters wait at a village a told band has come for,
+## and the player walks in, called on by nobody: the band is people within the hour, and its strike is a fight.
+func just_visiting_the_band_is_real_and_fights() -> String:
+	var w := _world()
+	Link.make(w, defs, "alliance", "brackenford", "eastmere", 0, false, "check")
+	_lean(w, "brackenford", ["bold", "caring"], 60.0, "eastmere")
+	_head(w, "eastmere").ai["traits"] = ["timid", "curious"]
+	var t0 := w.time
+	var r := _refuse_away(w, "eastmere")
+	if r[0] is String:
+		return r[0]
+	var on: Dictionary = r[0]
+	var c := _call(w, "eastmere", on, "brackenford")
+	if c.is_empty() or c.ids.is_empty():
+		return "the ally answers and sends (%s)" % [c]
+	var sent: Array = c.ids.duplicate()
+	if not _run(w, 9, func(): return int(c.there) == 1):
+		return "they should be there before the strike"
+	if not bool(on.get("told", false)):
+		return "nobody there to see: still told of"
+	for id in sent:   # (a new world's people have no weapons, and the unarmed run)
+		Inventory.add(w.entities[id].inventory, "club", 1)
+		w.ledger_change("club", 1)
+	_later(w, "eastmere", on, 5)
+	var n: int = int(on.n)
+	var pc := w.pc_entity()
+	pc.pos = Defend.spot(w, defs, "eastmere")
+	pc.action = null
+	_run_minutes(w, 61, func(): return not on.has("told"))
+	if on.has("told") or on.get("members", []).size() != n:
+		return "within the hour the band is people (%s)" % [on]
+	var band: Array = on.members.duplicate()
+	for id in band:
+		if Combat_dist(w.entities[id].pos, pc.pos) < 12:
+			return "its camp stands off from the village, not at the player's feet"
+	var fought := [false]
+	_run(w, 12, func(): return String(on.get("stage", "")) != "raid")
+	_run_minutes(w, 240, func():
+		for id in sent:
+			var e = w.entities[id]
+			if e.alive and not e.combat.is_empty() and int(e.combat.get("target", -1)) in band:
+				fought[0] = true
+				return true
+		return false)
+	if not _events(w, "clash", t0).is_empty():
+		return "nothing settled by the numbers with the player there: %s" % [_events(w, "clash", t0)]
+	if not fought[0]:
+		return "those sent fight the band before the player's eyes (%s)" % [on]
 	return _problems(w)
 
 

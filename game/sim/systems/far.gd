@@ -51,6 +51,7 @@ const Groups := preload("res://sim/systems/groups.gd")
 const Peoples := preload("res://sim/systems/peoples.gd")   # format 14: each far place has a people of its own (`folk`)
 
 const PLAN := "written_plan"   # 0.68: a written plan (systems/calligraphy.gd)
+const MAP := "written_map"      # 1.5: a map of the land seen (systems/maps.gd)
 const SCROLL := "spell_scroll"  # 0.69.1: a spell in writing: traders don't carry them (the stack's spell isn't a loop's item)
 const ROAD := "path"          # the terrain a map without gates is searched for
 const UNIT := 100             # a far store counts food in hundredths of a person-day
@@ -225,11 +226,13 @@ static func _place_day(world, defs, cfg: Dictionary, p: Dictionary, season: Stri
 ## the century skip (the day step has bands enough of its own).
 static func _maybe_band(world, defs, cfg: Dictionary, p: Dictionary) -> void:
 	var b: Dictionary = cfg.get("band", {})
-	if b.is_empty() or world.skipping or int(p.hungry) < int(b.hungry_days) or int(p.people) < int(b.min_people):
+	var Outlaws = Lazy.l("res://sim/systems/outlaws.gd")
+	var rich: Dictionary = Outlaws.far_mark(world, defs, p) if not b.is_empty() and int(p.people) >= int(b.min_people) else {}   # 1.5: or the greedy of it, by word of riches here
+	if b.is_empty() or int(p.people) < int(b.min_people) or (rich.is_empty() and (world.skipping or int(p.hungry) < int(b.hungry_days))):
 		return
 	if world.time - int(p.get("band_at", -1000000000)) < int(b.rest_days) * Clock.DAY:
 		return
-	if not far_bands(world).is_empty() or not Lazy.l("res://sim/systems/bands.gd").room(world, defs) or world.rng.randf() >= float(b.chance_per_day) * Lazy.l("res://sim/systems/exodus.gd").slow(world, defs):   # 0.53: and as the world nears its ceiling
+	if not far_bands(world).is_empty() or not Lazy.l("res://sim/systems/bands.gd").room(world, defs) or (rich.is_empty() and world.rng.randf() >= float(b.chance_per_day) * Lazy.l("res://sim/systems/exodus.gd").slow(world, defs)):   # 0.53: and as the world nears its ceiling
 		return
 	var n: int = world.rng.randi_range(int(b.size[0]), int(b.size[1]))
 	var Threat = Lazy.l("res://sim/systems/threat.gd")   # 0.46: the hungry of a far place come in numbers to match the strong home they've heard of
@@ -245,9 +248,13 @@ static func _maybe_band(world, defs, cfg: Dictionary, p: Dictionary) -> void:
 	for i in n:
 		var born: int = world.time - world.rng.randi_range(int(ncfg.age_years[0]), int(ncfg.age_years[1]) + 15) * Clock.year_seconds(defs.config.calendar)
 		var folk := Peoples.for_far(world, defs, p)   # format 14: mostly the place's own people
-		party.append(_refugee(world, defs, p, Peoples.name_for(world, defs, folk, ncfg.names, [], Lazy.l("res://sim/systems/tongues.gd").of_far(defs, p)), born, gate, float(b.arrive_food), folk))
+		party.append(_refugee(world, defs, p, Peoples.name_for(world, defs, folk, ncfg.names, [], Lazy.l("res://sim/systems/tongues.gd").of_far(defs, p)), born, gate, float(b.arrive_food) if rich.is_empty() else 100.0, folk))
 	var ids := party.map(func(e): return e.id)
-	world.record("far_band", ids, {"from": int(p.id), "from_name": p.name, "gate": p.gate, "count": n}, true)
+	var fd := {"from": int(p.id), "from_name": p.name, "gate": p.gate, "count": n}
+	if not rich.is_empty():
+		fd["why"] = "greed"
+		Outlaws.far_party(world, defs, p, party, rich)
+	world.record("far_band", ids, fd, true)
 	Groups.found_band(world, defs, party)  # (with nowhere to camp they wander, and band or move on as leavers do)
 	var g = Groups.group_of(world, party[0])
 	if g != null:
@@ -862,7 +869,13 @@ static func _deal_at(world, defs, pack: Array, kit: Dictionary, limit: float, p:
 		var units_fn := func(key: String, n: int) -> Array:
 			if carrier != null:
 				return Pricing.lot(world, defs, carrier, key, n, true, [[]]).units
-			var tv0: float = float(worth_fn.call(key)) if worth_fn.is_valid() else worth(defs, p, Inventory.key_item(key))
+			var tv0 := 0.0
+			if worth_fn.is_valid():
+				tv0 = float(worth_fn.call(key))
+			elif key.contains("#"):   # 1.5 (leave_writings): by what is written on it
+				tv0 = Lazy.l("res://sim/systems/calligraphy.gd").worth_in(world, defs, Inventory.key_plan(key))
+			else:   # (1.5: and by its grade: a fine thing was asked for as fine and valued as plain, so it never sold)
+				tv0 = worth(defs, p, Inventory.key_item(key)) * float(Lazy.l("res://sim/systems/quality.gd").worth_mult(Inventory.key_grade(key)))
 			return Pricing.carried(defs, Inventory.key_item(key), n, [[]], tv0, road)
 		var purse_fn := func() -> int: return Inventory.count(pack, coin) - (int(kit.get(coin, 0)) if keep_days >= 0.0 else 0)
 		var cs: Dictionary = Lazy.l(CONSIGN).sell(world, defs, place_id, pack, limit, units_fn, purse_fn, margin, cv, _into(world, defs, rep, home, store, coin))
@@ -895,7 +908,7 @@ static func _carry_home(defs, p: Dictionary, pack: Array, kit: Dictionary) -> vo
 		for st in pack:
 			var item := String(st.item)
 			var n: int = int(st.qty) - int(kit.get(item, 0))
-			if n <= 0 or item == coin or item == PLAN or item == SCROLL or float(defs.get_def("items", item).get("properties", Trade.NONE).get("nutrition", 0.0)) > 0.0:
+			if n <= 0 or item == coin or item == PLAN or item == SCROLL or item == MAP or float(defs.get_def("items", item).get("properties", Trade.NONE).get("nutrition", 0.0)) > 0.0:   # (1.5: nor a map: `goods` holds no writing, so it came back blank)
 				continue
 			g[item] = int(g.get(item, 0)) + n
 		if g.size() > GOODS_MOST:
@@ -943,6 +956,8 @@ static func _visit_abstract(world, defs, p: Dictionary) -> void:
 			dealt.append({"place": place_id, "sold": res.sold, "bought": res.bought})
 			Lazy.l(MERC).dealt(world, defs, place_id, "far:%d" % int(p.id))   # 1.3: a far trader's call is a deal between the two
 	_carry_home(defs, p, stacks, pk.kit)
+	for place_id in stops:
+		Lazy.l("res://sim/systems/outlaws.gd").far_word(world, defs, p, place_id)   # 1.5: and word of how rich, and how well guarded, each was
 	for st in stacks:
 		world.ledger_change(st.item, -int(st.qty))
 	Lazy.l("res://sim/systems/settling.gd").visited_abstract(world, p)   # 0.56: a partner who lives there came with it
@@ -1152,6 +1167,7 @@ static func _wait_on(world, defs, e) -> void:
 
 
 static func _dealt(world, e, p: Dictionary, place_id: String, res: Dictionary) -> void:
+	Lazy.l("res://sim/systems/outlaws.gd").far_word(world, world._defs, p, place_id)   # 1.5: word of its riches goes home with them
 	if not res.is_empty():
 		world.record("trader_dealt", [e.id], {"place": place_id, "home": p.name, "sold": res.sold, "bought": res.bought})
 		Lazy.l(MERC).dealt(world, world._defs, place_id, "far:%d" % int(p.id))   # 1.3: a far trader's call is a deal between the two

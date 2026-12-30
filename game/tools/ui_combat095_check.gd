@@ -10,6 +10,7 @@ extends SceneTree
 
 const Gods := preload("res://sim/systems/gods.gd")
 const Land := preload("res://sim/systems/land.gd")
+const Work := preload("res://sim/systems/work.gd")
 const AI := preload("res://sim/systems/ai.gd")
 const EventText := preload("res://view/event_text.gd")
 const Palette := preload("res://view/palette.gd")
@@ -130,10 +131,14 @@ func _green(w, defs, pc) -> void:
 		return
 	pc.pos = spot
 	m.map_view.refresh()
-	for k in 40:
-		if Land.mult_at(w, defs, "chop_firewood", spot) < 0.25:
+	pc.ai[Gods.KEY] = {"g": "green", "f": 50, "n": 0, "d": 0}
+	for k in 40:   # (the wood the work would take, which may lie in the next square of land over from where they stand)
+		if m.green_bare(pc, "chop_firewood"):
 			break
-		Land.draw(w, defs, "chop_firewood", Land.cell_of(w, defs, spot), 50.0)
+		var from = Work.check(w, defs, pc, "chop_firewood").source
+		if not from is Vector2i:
+			break
+		Land.draw(w, defs, "chop_firewood", Land.cell_of(w, defs, from), 50.0)
 	pc.ai[Gods.KEY] = {"g": "sower", "f": 50, "n": 0, "d": 0}
 	m._open_do()
 	await _frames(3)
@@ -155,4 +160,4 @@ func _anvil(w, defs, pc) -> void:
 	m._announce_events()
 	await _frames(2)
 	var t := _toasts()
-	check("4: the Anvil's warning is toasted", t.contains("Your promise to %s lapses in 4 hours" % o.name) and t.contains("Anvil"), t.right(300))
+	check("4: the Anvil's warning is toasted", t.contains("Your promise to %s lapses in 4 hours" % EventText._name(w, o.id)) and t.contains("Anvil"), t.right(300))

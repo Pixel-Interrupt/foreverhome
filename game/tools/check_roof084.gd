@@ -216,7 +216,7 @@ func the_pick_is_one_constant() -> String:
 	if not src.contains("r = hut_look(ROOF_LOOK)"):
 		return "_structure_look doesn't take the hut's look from ROOF_LOOK"
 	var mv := FileAccess.get_file_as_string("res://view/map_view.gd")
-	if not mv.contains("TileArt.snowcapped(TileArt.winter_dress(d, spr.texture)"):
+	if not mv.contains("TileArt.in_winter(d, spr.texture)") or not src.contains("return snowcapped(winter_dress(def, tex), roofed(def))"):   # (1.4: or an artist's own winter)
 		return "the map doesn't lay a picked ridge's own snow in winter"
 	if TileArt.ROOF_LOOK != "":
 		var r := TileArt.hut_look(TileArt.ROOF_LOOK)

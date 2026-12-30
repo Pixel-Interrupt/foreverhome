@@ -10,6 +10,7 @@ signal dismissed
 const _SoundScript := preload("res://view/sound.gd")   # 1.0 (title_music)
 const Palette := preload("res://view/palette.gd")
 const UI := preload("res://view/ui_theme.gd")
+const Assets := preload("res://view/assets.gd")
 const Trial := preload("res://sim/save/trial.gd")   # 0.98 (npe_switch): a trial start offers the way back
 
 const SCENE_H := 224.0
@@ -48,9 +49,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_back = load("res://art/title/country-platform-back.png")
-	_forest = load("res://art/title/country-platform-forest.png")
-	var sheet: Image = (load("res://art/title/country-platform-tileset.png") as Texture2D).get_image()
+	_back = Assets.scene("res://art/title/country-platform-back.png")
+	_forest = Assets.scene("res://art/title/country-platform-forest.png")
+	var sheet: Image = Assets.scene("res://art/title/country-platform-tileset.png").get_image()
 	_tree = ImageTexture.create_from_image(sheet.get_region(TREE))
 	_ground = ImageTexture.create_from_image(sheet.get_region(GROUND))
 	var name_label := _label("Foreverhome", 46, Palette.ON_MAP, 0.13, 700)

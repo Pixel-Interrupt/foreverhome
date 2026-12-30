@@ -339,12 +339,12 @@ static func glowing(world, defs, near: Vector2i, within: int) -> Array:
 	return out
 
 
-## The cairn touching where `e` stands, or null.
+## The cairn where `e` stands (1.5, underfoot_first), else one beside them, or null.
 static func cairn_beside(world, defs, e):
 	if e.pos == null:
 		return null
-	for dy in [-1, 0, 1]:
-		for dx in [-1, 0, 1]:
+	for dy in [0, -1, 1]:
+		for dx in [0, -1, 1]:
 			var s = cairn_at(world, e.pos + Vector2i(dx, dy))
 			if s != null:
 				return s

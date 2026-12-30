@@ -37,6 +37,7 @@ const Places := preload("res://sim/systems/places.gd")
 const Social := preload("res://sim/systems/social.gd")
 const Repute := preload("res://sim/systems/repute.gd")   # 0.59
 
+const NO_NEWS := []
 const MAX_CARRIED := 24         # pieces one person carries; the stalest go first
 const CHAT_TELLS := 2           # pieces each side draws out in a chat, at Social 0
 const CHAT_TELLS_BEST := 4      # 1.3 (social_information): ...and at the best Social (Social.knack 1), evenly between
@@ -74,6 +75,7 @@ const KEEP_DAYS := {
 	"site": 30,   # 0.40: a site in the wilds (explore.gd), told of while it stands unsearched
 	"sighted": 2,   # 0.40: from the watchtower (story.gd, systems/buildings.gd)
 	"strained": 10, "restless": 8,   # 0.50: the land worn by casting, and the dead walking (systems/strain.gd)
+	"resents": 15,   # 1.5: a village jealous of a rich neighbour who shares nothing (systems/outlaws.gd)
 	"border": 8,   # 0.78: a neighbour's border closing in (systems/culture.gd)
 	"year": 6,   # 0.50: the signs for the coming season (systems/years.gd)
 	"old_ways": 20,   # 0.86: word that the old ways keep a place fed (systems/hollow.gd)
@@ -472,6 +474,15 @@ static func matters(world, defs, pc, it: Dictionary) -> bool:
 	return false
 
 
+## The crops `e` has lately heard blight took ({crop: true}): they sow less of them (Soil.weigh).
+static func blights(world, e) -> Dictionary:
+	var out := {}
+	for it in e.ai.get("news", NO_NEWS):
+		if String(it.k) == "crop_failed" and String(it.get("nm", "")) == "blight" and fresh(world, it):
+			out[String(it.get("s", ""))] = true
+	return out
+
+
 ## 0.45 (playtest: Aldith came "just to tell me there was a trader on the road"): a trader is
 ## worth saying aloud only near home (within NEAR_HOME x 2, as a threat is); one at a far
 ## gate waits quietly in the News sheet.
@@ -481,6 +492,19 @@ static func trader_near(world, pc, it: Dictionary) -> bool:
 	return at.x < 0 or h.x < 0 or (absi(at.x - h.x) <= NEAR_HOME * 2 and absi(at.y - h.y) <= NEAR_HOME * 2)
 
 
+## 1.5 (news_count): what the News tab opens with, and so the number on the menu: what someone told the
+## player since they last looked, but not what they saw themselves or was said aloud as they heard it.
+static func unread(world, pc) -> Array:
+	var since := int(pc.ai.get("news_read_at", 0))
+	return carried(world, pc).filter(func(it): return it.k != "prices" and int(it.get("got", 0)) > since and int(it.get("by", -1)) >= 0 and int(it.get("said", 0)) == 0)
+
+
+## 1.5: the prices told since the player last looked at them.
+static func unread_prices(world, pc) -> Array:
+	var since := int(pc.ai.get("prices_read_at", pc.ai.get("news_read_at", 0)))
+	return carried(world, pc).filter(func(it): return it.k == "prices" and int(it.get("got", 0)) > since and int(it.get("by", -1)) >= 0)
+
+
 # --- the player hears ----------------------------------------------------------------------
 
 static func _heard(world, pc, it: Dictionary, by: int) -> void:
@@ -488,7 +512,6 @@ static func _heard(world, pc, it: Dictionary, by: int) -> void:
 	var loud := defs != null and matters(world, defs, pc, it) and (String(it.k) in STORY_KINDS or _toast_free(world))
 	var data := it.duplicate(true)
 	data["loud"] = loud
-	pc.ai["news_unread"] = int(pc.ai.get("news_unread", 0)) + (0 if loud else 1)
 	if loud:
 		it["said"] = 1   # 0.53: said aloud as it was heard; the News sheet doesn't count it new
 	world.record("heard", [pc.id, by], data, loud and it.k != "prices")
@@ -637,8 +660,11 @@ static func _from_event(world, defs, ev: Dictionary) -> void:
 					"n": who.size(), "x": g.pos.x, "y": g.pos.y}, g.pos, SIGHT_WITHIN, String(d.get("from", "")))
 		"far_band":
 			var at := _gate_spot(world, defs, String(d.get("gate", "")))
-			_witnessed(world, {"k": "far_band", "p": _nearest_place(world, at) if at.x >= 0 else "", "t": t, "nm": String(d.get("from_name", "")),
-					"n": int(d.get("count", who.size())), "s": String(d.get("gate", "")), "x": at.x, "y": at.y}, at if at.x >= 0 else null, SIGHT_WITHIN)
+			var fb := {"k": "far_band", "p": _nearest_place(world, at) if at.x >= 0 else "", "t": t, "nm": String(d.get("from_name", "")),
+					"n": int(d.get("count", who.size())), "s": String(d.get("gate", "")), "x": at.x, "y": at.y}
+			if d.has("why"):
+				fb["w"] = 1   # (1.5: come for riches, not for hunger)
+			_witnessed(world, fb, at if at.x >= 0 else null, SIGHT_WITHIN)
 		"animals_came":
 			var aid := String(d.get("animal", ""))
 			if not bool(defs.get_def("animals", aid).get("hostile", false)):
@@ -655,7 +681,8 @@ static func _from_event(world, defs, ev: Dictionary) -> void:
 			var p := String(world.map.place_at(at).get("id", "")) if at.x >= 0 else ""
 			if p == "":
 				return
-			_witnessed(world, {"k": "crop_failed", "p": p, "t": t, "s": String(d.get("crop", "")), "nm": String(d.get("why", ""))}, null, 0)
+			_witnessed(world, {"k": "crop_failed", "p": p, "t": t, "s": String(d.get("crop", "")), "nm": String(d.get("why", "")),
+					"n": int(f.get("strain", 0)) if f != null and String(d.get("why", "")) == "blight" else 0}, null, 0)   # (1.5: how far the strain jumps)
 		"born":
 			var p := String(d.get("place", ""))
 			var a = world.entities.get(int(who[0])) if not who.is_empty() else null

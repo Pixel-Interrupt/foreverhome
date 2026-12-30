@@ -36,7 +36,7 @@ def _line(p, d, **kw):
 
 def test_the_new_lines_have_verdicts():
     _, v = world_report.verdicts(_doc([]), EXPECT)
-    for k in ["reasons", "progress", "shared", "parity"]:
+    for k in ["reasons", "progress", "shared", "parity", "links"]:
         assert v[k]["verdict"] in ("GREEN", "AMBER", "RED") and v[k]["why"], v[k]
     assert v["reasons"]["verdict"] == "AMBER"   # too little to judge is never GREEN
 
@@ -127,3 +127,41 @@ def test_the_markdown_says_which_list_and_why(tmp_path):
     lacked = out.index("### Never had the chance")
     assert never < out.index("Bake bread") < lacked < out.index("Brew ale: no villager had barley")
     assert "the day step casts nothing (villagers knew x)" in out[never:lacked]
+
+
+def _fed_by():
+    """Every source of a need and kind of life goal in the game's data, as the report's facts hold them."""
+    needs, kinds = {}, {}
+    for p in (ROOT / "game" / "data" / "needs").glob("*.json"):
+        for n in json.loads(p.read_text())["needs"]:
+            needs.update({"%s.%s" % (n["id"], k): -1 for k in n["change"]})
+    for p in (ROOT / "game" / "data" / "goals").glob("*.json"):
+        kinds.update({g["kind"]: 0 for g in json.loads(p.read_text())["goals"]})
+    return {"sources": needs, "goals": kinds, "people": 0}
+
+
+def test_every_source_of_a_need_says_who_seeks_it():
+    """report_links: a new source or life goal is not added without saying who seeks it."""
+    unnamed, _ = world_report._links_split(_doc([], links=_fed_by()), EXPECT["links"])
+    assert unnamed == []
+    asks = (ROOT / "docs" / "ASKS.md").read_text()
+    data = _fed_by()
+    for part in ["sources", "goals"]:
+        for k, x in EXPECT["links"][part].items():
+            assert k in data[part], "%s is no longer in the data" % k
+            assert x["how"] in ("sought", "given", "partly", "missing") and len(x["by"]) > 5, k
+            assert "ask" not in x or "| %s |" % x["ask"] in asks, (k, x["ask"])
+
+
+def test_links_unnamed_is_red_unsought_amber_and_all_sought_green(tmp_path):
+    facts = {"sources": {"comfort.bed": 1, "comfort.base": -1, "comfort.hanging": 7}, "goals": {}, "people": 9}
+    e = {"title": "t", "amber_most": 0, "name_most": 3, "tuning": ["base"], "goals": {},
+         "sources": {"comfort.bed": {"how": "sought", "by": "beds"}, "comfort.hanging": {"how": "missing", "by": "nobody asks"}}}
+    v, why = world_report.links(world_report.Facts(_doc([], links=facts)), e)
+    assert v == "AMBER" and "comfort.hanging" in why, why
+    assert any("7 of 9 without" in l for l in world_report.links_list(_doc([], links=facts), {"links": e}))
+    fine = dict(e, sources=dict(e["sources"], **{"comfort.hanging": {"how": "sought", "by": "asked for"}}))
+    assert world_report.links(world_report.Facts(_doc([], links=facts)), fine)[0] == "GREEN"
+    new = dict(facts, sources=dict(facts["sources"], **{"comfort.music": 9}))
+    v, why = world_report.links(world_report.Facts(_doc([], links=new)), e)
+    assert v == "RED" and "comfort.music" in why, why

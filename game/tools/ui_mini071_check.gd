@@ -79,7 +79,9 @@ func _run() -> void:
 	for sk in _skills():
 		var g: Dictionary = Minigames.GAMES[sk]
 		check("%s: a sentence for each tier above the first" % sk, g.get("more", []).size() == 3, str(g.get("more", [])))
-		check("%s: a beginner's words are the game's own hint" % sk, Minigames.hint_for(sk, 0) == String(g.hint), "")
+		# (1.5, bad_spot_ends: and what its bad spot does, for a game that has one from the start)
+		var said := String(g.hint) + (" " + String(g.bad[1]) if g.has("bad") and int(g.bad[0]) == 0 else "")
+		check("%s: a beginner's words are the game's own hint" % sk, Minigames.hint_for(sk, 0) == said, Minigames.hint_for(sk, 0))
 	for sk in _skills():
 		_tiers_rise(sk)
 		for t in 4:
@@ -431,11 +433,13 @@ func _as_before(sk: String) -> void:
 				else:
 					for b in [o, n]:
 						_tap(b, at)
+			if n.bad_spot:   # 1.5 (bad_spot_ends): the bad spot ends the game there, which 0.70's went on from
+				break
 			for f in SAME[game]:
 				if not _same(o.get(f), n.get(f)):
 					worst = "seed %d frame %d: %s was %s, now %s" % [seed, frame, f, str(o.get(f)), str(n.get(f))]
 					break
-		if worst == "" and (o.playing != n.playing or not _same(o._scores, n._scores)):
+		if worst == "" and not n.bad_spot and (o.playing != n.playing or not _same(o._scores, n._scores)):
 			worst = "seed %d: the rounds ended apart (%s v %s)" % [seed, str(o._scores), str(n._scores)]
 		o.queue_free()
 		n.queue_free()

@@ -327,8 +327,10 @@ static func _choose_needs(world, defs, t: Think) -> void:
 				if not e.in_break:
 					options.append({"name": "company", "score": COMPANY_ISOLATED if d.stages.find(Needs.stage_of(defs, e, id)) >= 1 else COMPANY_LONELY})
 	_pc = Prof.lap("choose needs", _pc)
-	if not e.in_break and e.id != world.pc and Clock.daylight(world.time, defs.config.calendar) > 0.0 and not Offers.candidate(world, defs, e).is_empty():
-		options.append({"name": "offer", "score": 0.34})  # 0.12: something to offer the player
+	if not e.in_break and e.id != world.pc and Clock.daylight(world.time, defs.config.calendar) > 0.0:
+		var offer := Offers.candidate(world, defs, e)   # 0.12: something to offer the player
+		if not offer.is_empty():
+			options.append({"name": "offer", "score": Offers.score(world, defs, e, offer)})   # 1.5 (teach_less)
 	_pc = Prof.lap("choose offer", _pc)
 	var rest := _awake_need(defs)
 	if rest != "" and Clock.daylight(world.time, defs.config.calendar) == 0.0 and e.needs[rest] < 85.0:
@@ -440,7 +442,8 @@ static func _choose_needs(world, defs, t: Think) -> void:
 				options.append({"name": "tend_lamp", "score": lamp_s})
 			# 0.98 (oak_lantern): an oaksinger wakes a glow-lantern of home that would go dark before dawn,
 			# as the torches are kept (Oaksong.lantern_to_wake; one of the household at a time)
-			if e.skills.has(OAK_SKILL) and not _someone_at(world, e, home, "wake_lantern") and Lazy.l(OAK).lantern_to_wake(world, defs, e, home) != null:
+			# (1.5, village_lights: or a caster with Glimmer or Hearthglow casts into it)
+			if (e.skills.has(OAK_SKILL) or not e.spells.is_empty()) and not _someone_at(world, e, home, "wake_lantern") and Lazy.l(LIGHTS).to_wake(world, defs, e, home) != null:
 				options.append({"name": "wake_lantern", "score": LAMP_DARK_SCORE if Clock.daylight(world.time, defs.config.calendar) == 0.0 else LAMP_OUT_SCORE})
 			_pc = Prof.lap("choose lamp", _pc)
 			var store = _home_store(world, defs, e, home)
@@ -497,7 +500,7 @@ static func _choose_wants(world, defs, t: Think) -> void:
 				options.append({"name": "stock_firewood", "score": 0.29 + 0.1 * float(pri.fuel.u) - DIVIDE * int(at.get("stock_firewood", 0))})
 			if light and pri.has("water"):
 				options.append({"name": "stock_water", "item": String(pri.water.item), "score": 0.27 + 0.05 * float(pri.water.u) - DIVIDE * int(at.get("stock_water", 0))})
-			if light and pri.has("game") and int(at.get(HUNT_CHORE_GOAL, 0)) == 0 and Lazy.l(HUNT_CHORE).refusal(world, defs, e) == "":
+			if light and pri.has("game") and int(at.get(HUNT_CHORE_GOAL, 0)) == 0 and Lazy.l(HUNT_CHORE).refusal(world, defs, e) == "" and Lazy.l(HUNT_CHORE).within_reach(world, e, int(pri.game.target)):
 				options.append({"name": HUNT_CHORE_GOAL, "target": int(pri.game.target), "score": Lazy.l(HUNT_CHORE).SCORE})   # 0.86: game loose at home, one hunter (systems/hunt_chore.gd)
 			_pc = Prof.lap("choose food,fuel,water", _pc)
 			if light and pri.has("plan"):
@@ -524,6 +527,8 @@ static func _choose_wants(world, defs, t: Think) -> void:
 						continue
 					options.append({"name": "supply_plan", "plan": int(pri.plan.plan), "item": String(sitem), "score": 0.3 + 0.1 * float(pri.plan.u) + in_hand - DIVIDE * int(at.get("supply_plan", 0)), "claim": skey})
 					break
+			if light and pri.has("lights") and int(at.get("plan_build", 0)) == 0:   # 1.5 (systems/village_lights.gd)
+				options.append({"name": "plan_build", "type": String(pri.lights.type), "score": 0.295})
 			if light and pri.has("fields") and int(at.get("plan_build", 0)) == 0:
 				options.append({"name": "plan_build", "type": "field", "score": 0.3})
 			if light and pri.has("beds") and int(at.get("plan_build", 0)) == 0:
@@ -589,6 +594,11 @@ static func _choose_crafts(world, defs, t: Think) -> void:
 				var hj: Dictionary = HC.job(world, defs, e, pri)
 				if not hj.is_empty():
 					options.append({"name": HC.GOAL, "job": hj, "score": HC.score(pri) - DIVIDE * int(at.get(HC.GOAL, 0))})
+				# 1.5 (smelter_heat): the smelter fed before it runs low, by one of them, while there is smelting to do
+				var Heat = Lazy.l("res://sim/systems/smelter_heat.gd")
+				var hhome := home_area(world, defs, e)
+				if Heat.to_feed(world, defs, e, hhome, pri) != null and not _someone_at(world, e, hhome, Heat.GOAL):
+					options.append({"name": Heat.GOAL, "score": HC.score(pri) + Heat.SCORE_OVER})
 			if light and pri.has("garments"):   # 0.74: the better clothes made for the household, the coldest first (systems/tailoring.gd)
 				var Tai = Lazy.l(TAILORING)
 				var tj: Dictionary = Tai.job(world, defs, e, pri)
@@ -953,7 +963,7 @@ static func _choose_best(world, defs, t: Think) -> void:
 	for o in options:
 		if roused and String(o.name) == "sleep":
 			continue
-		if o.score > best.score and (bench.is_empty() or not benched(world, e, String(o.name))):
+		if o.score > best.score and (bench.is_empty() or not _set_aside(world, e, o)):
 			best = o
 	t.best = best
 	if why_on:
@@ -980,7 +990,7 @@ const WHY_WANT := {"gather_food": "food", "stock_firewood": "fuel", "stock_water
 		"supply_plan": "plan", "keep_store": "keep", "arm": "arms", "make_tool": "tools", "textiles": "clothes",
 		"home_craft": "home_craft", "tailor": "garments", "ret_hemp": "hemp", "write_plan": "write", "gather_dye": "dyes",
 		"cartographer": "maps", "sow_sward": "sward", "make_cart": "cart"}
-const WHY_CHORE := {"tend_fire": "fire", "tend_lamp": "lamp", "wake_lantern": "lamp", "farm": "farm", "tend_animals": "animals",
+const WHY_CHORE := {"tend_fire": "fire", "tend_lamp": "lamp", "wake_lantern": "lamp", "feed_smelter": "smelter", "farm": "farm", "tend_animals": "animals",
 		"preserve": "lay_by", "cook_meal": "meals", "put_away": "put_away", "build": "build", "remedy": "care",
 		"take_apart": "parts", "tidy_piles": "tidy", "pick_up": "pick_up", "lay_paths": "paths", "plant": "plant",
 		"tend_planting": "plantings", "ford": "ford", "smith": "smith", "rite": "strain", "enchant": "enchant",
@@ -1093,13 +1103,20 @@ static func _beaten(world, e, options: Array, score: float) -> bool:
 	var bench: Dictionary = e.ai.get("bench", NO_BENCH)
 	var roused: bool = int(e.ai.get("roused_until", 0)) > world.time
 	for o in options:
-		if float(o.score) > score and not (roused and String(o.name) == "sleep") and (bench.is_empty() or not benched(world, e, String(o.name))):
+		if float(o.score) > score and not (roused and String(o.name) == "sleep") and (bench.is_empty() or not _set_aside(world, e, o)):
 			return true
 	return false
 
 ## 0.43: a goal set aside after it took something and put it straight back (`_churn`).
 static func benched(world, e, goal: String) -> bool:
 	return world.time < int(e.ai.get("bench", NO_BENCH).get(goal, 0))
+
+
+## 1.5: an option set aside: its goal, or a plan of its own kind (a field with no room for it doesn't keep a
+## storehouse from being laid out).
+static func _set_aside(world, e, o: Dictionary) -> bool:
+	var g := String(o.name)
+	return benched(world, e, g) or (g == "plan_build" and benched(world, e, g + ":" + String(o.get("type", ""))))
 
 
 static func _bench(world, e, goal: String) -> void:
@@ -1309,6 +1326,8 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 			_tend_fire(world, defs, e)
 		"tend_lamp":   # 0.50.3
 			_tend_lamp(world, defs, e)
+		"feed_smelter":   # 1.5 (smelter_heat)
+			Lazy.l("res://sim/systems/smelter_heat.gd").act(world, defs, e, home_area(world, defs, e))
 		"wake_lantern":   # 0.98 (oak_lantern): beside it, then the waking song (Work's round, its price)
 			_wake_lantern(world, defs, e)
 		"fight_fire":   # 0.77 (systems/burning.gd)
@@ -1388,7 +1407,8 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 		"supply_plan":
 			_supply_plan(world, defs, e, int(goal.plan), String(goal.item), bool(goal.get("only_carried", false)))
 		"plan_build":
-			Priorities.plan(world, defs, e, String(goal.type), int(goal.get("on", -1)), bool(goal.get("mend", false)))   # 0.47: `mend`, a mend asked for (chore board)
+			if Priorities.plan(world, defs, e, String(goal.type), int(goal.get("on", -1)), bool(goal.get("mend", false))) != "":   # 0.47: `mend`, a mend asked for (chore board)
+				_bench(world, e, "plan_build:" + String(goal.type))   # 1.5 (found by the world report): no room, no plan: on with the day (they stood about, asking again every ten minutes for hours)
 		"keep_store":
 			_keep_store(world, defs, e, int(goal.get("store", -1)))
 		"rite":   # 0.50: tend the strained land, at the standing stones if the place has them
@@ -1396,10 +1416,13 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 		"enchant":   # 0.64: beside the holder, then the hour's working (systems/enchant.gd)
 			Lazy.l("res://sim/systems/enchant.gd").act(world, defs, e, goal.job)
 		"arm":
+			var held: Array = e.inventory.duplicate(true)
 			var home_a := home_area(world, defs, e)
 			var store_a = _home_store(world, defs, e, home_a)
 			if not goal.has("take") or not _fetch_home(world, defs, e, home_a, store_a, String(goal.take), 1, Lazy.l("res://sim/systems/arms.gd").finest(Places.stock_from(world, defs, home_a, store_a), String(goal.take))):
 				_arm(world, defs, e)   # (0.67: `take`, a band expected: the stores' weapon now, else as ever)
+			if e.action == null and e.inventory == held:
+				_bench(world, e, "arm")   # 1.5: nothing to be had for it now
 		"pursue_aim":
 			_gather_by(world, defs, e, String(goal.process))
 		"clear_land":   # 0.54: to the stumps of a felled tree near home, and grub them out (systems/bent.gd)
@@ -2536,9 +2559,9 @@ static func _tend_lamp(world, defs, e) -> void:
 				return
 			break
 	if Fire.touches(defs, store, e.pos):
-		var n: int = Places.lamps_to_keep(world, defs, home).size() * Places.LAMP_NIGHT
 		for st in store.storage.duplicate():
 			if Places.lamp_takes(defs, lamp, String(st.item)):
+				var n: int = Places.lamps_to_keep(world, defs, home).filter(func(l): return Places.lamp_takes(defs, l, String(st.item))).size() * Places.LAMP_NIGHT   # (1.5: charcoal for the lanterns, not for the torches too)
 				if _make_room(world, defs, e, String(st.item)):
 					return
 				_do(world, defs, e, {"type": "take", "item": st.item, "qty": clampi(mini(n, Inventory.room_for(defs, e, String(st.item))), 1, int(st.qty))})   # (0.79: four a torch now: what the pack has room for)
@@ -2549,13 +2572,19 @@ static func _tend_lamp(world, defs, e) -> void:
 
 ## 0.98 (oak_lantern): the home's glow-lantern to wake (Oaksong.lantern_to_wake): walked to, then sung awake.
 const OAK_SKILL := "oaksinging"
+const LIGHTS := "res://sim/systems/village_lights.gd"   # 1.5
 
 static func _wake_lantern(world, defs, e) -> void:
 	var home := home_area(world, defs, e)
-	var s = Lazy.l(OAK).lantern_to_wake(world, defs, e, home)
+	var s = Lazy.l(OAK).lantern_to_wake(world, defs, e, home) if e.skills.has(OAK_SKILL) else null
+	var cast: bool = s == null   # 1.5 (village_lights): no song: a light cast into it
+	if cast:
+		s = Lazy.l(LIGHTS).to_charge(world, defs, e, home)
 	if s == null:
 		return
-	if Fire.touches(defs, s, e.pos):
+	if cast and Fire.touches(defs, s, e.pos):
+		_do(world, defs, e, {"type": "charge_lantern", "structure": int(s.id)})
+	elif Fire.touches(defs, s, e.pos):
 		_do(world, defs, e, {"type": "work", "process": Lazy.l(OAK).WAKE})
 	else:
 		_walk(world, defs, e, _beside(world, defs, s, e.pos))
@@ -2752,7 +2781,13 @@ static func food_processes(world, defs, _e = null) -> Array:
 		if d.kind == "gather" and _makes_food(defs, d):
 			out.append(pid)
 	if prep:
-		out.sort_custom(func(a, b): return _keeps(defs, a) > _keeps(defs, b))
+		# 1.5 (fruit_trees): of what sees the winter out (this season and that one), the most food for the
+		# time: apples off the trees they planted, before nuts that would keep longer still
+		var out_last: float = 2.0 * 24.0 * float(defs.config.calendar.season_days)
+		out.sort_custom(func(a, b):
+			var ka := minf(_keeps(defs, a), out_last)
+			var kb := minf(_keeps(defs, b), out_last)
+			return ka > kb or (ka == kb and ka == out_last and _food_rate(defs, a) > _food_rate(defs, b)))
 	else:
 		# 0.24 (the census: Eastmere dug roots 138 times and fished 30, and starved beside a
 		# mere): the most food for the time first, not whatever is nearest.
@@ -3470,9 +3505,17 @@ static func _nearest_tag_spot(world, defs, from: Vector2i, tag: String, pid: Str
 		# be had there nobody went for any and its hearths went out): the hearths' wood is worth the
 		# 0.31 long walk past the reach when none is left inside it, the reach's rule otherwise kept
 		spot = _search_tag_spot(world, from, tag, pid, FAR_NEAR)
+	if tag == "rubble" and defs != null:   # 1.5 (ruin_salvage): a ruin with stone in it, when it is nearer (systems/stone.gd)
+		var rh := Places.home_id(world, who) if who != null else String(world.map.place_at(from).get("id", ""))
+		var rs: Vector2i = Lazy.l("res://sim/systems/stone.gd").ruin_spot(world, defs, from, rh, NEAR, bound)
+		if rs.x >= 0 and (spot.x < 0 or maxi(absi(rs.x - from.x), absi(rs.y - from.y)) < maxi(absi(spot.x - from.x), absi(spot.y - from.y))):
+			spot = rs
 	if spot.x < 0 and tag == "ore" and who != null:   # 0.96: no ore in reach: a deposit their home knows of (systems/prospect.gd)
 		spot = Lazy.l("res://sim/systems/prospect.gd").known_spot(world, who, from, pid)
 	if defs != null:   # 0.68: fescue sown since the session's ground was held (the spot lists' masks): a pen's hay (systems/sward.gd)
+		var fr: Vector2i = Lazy.l("res://sim/systems/orchard.gd").spot_near(world, defs, from, tag, pid, NEAR, bound, who)   # 1.5: fruit trees and thickets grown since
+		if fr.x >= 0 and (spot.x < 0 or maxi(absi(fr.x - from.x), absi(fr.y - from.y)) < maxi(absi(spot.x - from.x), absi(spot.y - from.y))):
+			spot = fr
 		var sw: Vector2i = Lazy.l("res://sim/systems/sward.gd").spot_near(world, defs, from, tag, pid, NEAR)
 		if sw.x >= 0 and (spot.x < 0 or maxi(absi(sw.x - from.x), absi(sw.y - from.y)) < maxi(absi(spot.x - from.x), absi(spot.y - from.y))):
 			return sw

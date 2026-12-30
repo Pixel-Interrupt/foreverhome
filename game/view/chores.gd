@@ -261,6 +261,9 @@ static func field_line(world, defs, f: Dictionary) -> Array:
 	var n := fields.find(f)
 	var row := _field_words(world, defs, area, fields if n >= 0 else [f], maxi(n, 0), _who_did(world, defs, place) if place != "" else {})
 	var crop := Farming.crop_of(f)
+	var held: String = load("res://sim/systems/blight.gd").ground_words(defs, f)   # 1.5
+	if held != "":
+		row[1] = String(row[1]) + " " + held
 	row[1] = String(row[1]) + " Ground: %s." % Soil.words(f)   # 0.70 (systems/soil.gd): the field's heart
 	row.append("field:" if crop.is_empty() else ("field:failed" if String(crop.get("failed", "")) != "" else "crop:" + String(crop.id)))
 	return row
@@ -362,18 +365,26 @@ static func _plantings(world, defs, place_id: String, out: Array) -> void:
 	var Saplings = load("res://sim/systems/saplings.gd")
 	var c: Dictionary = Saplings.count_about(world, defs, place_id)
 	var wt: Dictionary = Saplings.want(world, defs, place_id)
-	if int(c.young_berries) + int(c.young_woods) == 0 and wt.is_empty():
+	var fruit: Array = load("res://sim/systems/orchard.gd").cfg(defs).kinds.keys()   # 1.5
+	if int(c.young_berries) + int(c.young_woods) == 0 and wt.is_empty() and fruit.all(func(f): return int(c["young_" + f]) == 0):
 		return
 	out.append(["head", "Planting", Palette.MUTED])
 	if int(c.young_berries) > 0:
 		out.append(["row", "%d young berry bush%s growing about home." % [int(c.young_berries), "" if int(c.young_berries) == 1 else "es"], Palette.TEXT, "structure:young_bush"])
 	if int(c.young_woods) > 0:
 		out.append(["row", "%d young tree%s growing about home." % [int(c.young_woods), "" if int(c.young_woods) == 1 else "s"], Palette.TEXT, "structure:young_tree"])
+	for f in fruit:   # 1.5 (systems/orchard.gd)
+		var young := int(c["young_" + f])
+		if young > 0:
+			var type := String(Saplings.cfg(defs).kinds[f].type)
+			out.append(["row", "%d %s%s growing about home." % [young, String(defs.get_def("structures", type).label).to_lower(), "" if young == 1 else "s"], Palette.TEXT, "structure:" + type])
 	# 0.54.1: what the household wants (Saplings.target: its eating, its hearths, its ways), and what wants tending
 	if String(wt.get("kind", "")) == "berries":
 		out.append(["row", "Too few berry thickets about home for the household: bushes to plant, in spring.", Palette.HEARTH, "structure:young_bush"])
 	elif String(wt.get("kind", "")) == "woods":
 		out.append(["row", "Too few trees about home for its hearths and work: saplings to plant, in spring.", Palette.HEARTH, "structure:young_tree"])
+	elif String(wt.get("kind", "")) in fruit:
+		out.append(["row", "Room for more %s about home: grafts to plant, in spring." % (String(defs.get_def("terrain", String(defs.get_def("structures", String(wt.type)).grows.into)).label) + "s").to_lower(), Palette.HEARTH, "structure:" + String(wt.type)])
 	var late := 0
 	for s in Saplings.of_home(world, defs, place_id):
 		if Saplings.overdue_days(world, defs, s) > 0.0 and Saplings.wants_tending(world, defs, s):

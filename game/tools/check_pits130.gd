@@ -511,7 +511,7 @@ func every_camp_thing_may_and_no_building_may() -> String:
 			continue   # (1.3 pit_head: a quarry works stands at a pit as over a rock face: a_quarry_stands_at_a_pit)
 		var why := Building.placement_problem(w, defs, type, at + Vector2i(2, 2))
 		var pit := "dug-out" in why
-		if bool(d.get("makeshift", false)):
+		if bool(d.get("makeshift", false)) and not d.has("caps"):   # (1.5: a lookout or a turret is the end of a wall, and keeps the wall's rule)
 			if pit:
 				return "the camp thing %s is refused on dug-out ground" % type
 			may.append(type)

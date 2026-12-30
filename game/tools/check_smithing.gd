@@ -524,17 +524,20 @@ func the_day_step_with_a_forge() -> String:
 	Inventory.take(store.storage, "firewood", n)
 	w.ledger_change("firewood", -n)
 	var place: Dictionary = w.map.places.filter(func(p): return p.id == "brackenford")[0]
-	Chronicle._supply_for(w, defs, place)["chop_firewood"] = 4
+	Chronicle._supply_base(w, defs, place)["chop_firewood"] = 4   # (1.5: the base the day's supply is worked out from)
 	Skip.begin(w, defs)
 	var t0 := Time.get_ticks_msec()
-	Chronicle.run_days(w, defs, 8)
+	var poles := 0   # (the most there on any evening: by the last they may have gone into snares or a plan)
+	for d in 8:
+		Chronicle.run_days(w, defs, 1)
+		poles = maxi(poles, Places.count_at(w, defs, area, "poles"))
 	print("  the day step: %d ms; Orrin carries %s; the store holds %s" % [Time.get_ticks_msec() - t0,
 			orrin.inventory.map(func(s): return s.item), store.storage.map(func(s): return "%s x%d" % [s.item, s.qty])])
 	if Inventory.count(orrin.inventory, "axe") == 0 or not _made(w, orrin, "forge_axe"):
 		return "the day step should have Orrin forge the axe: %s" % [orrin.inventory]
 	if not _made(w, orrin, "fell_timber"):
 		return "with the axe and the woodpile short, the day step should fell timber"
-	if Places.count_at(w, defs, area, "poles") < 1:   # 0.58: into the store they belong in (the forge keeps poles)
+	if poles < 1:   # 0.58: into the store they belong in (the forge keeps poles)
 		return "felled poles go into a store at home: %s" % [store.storage]
 	return _problems(w)
 

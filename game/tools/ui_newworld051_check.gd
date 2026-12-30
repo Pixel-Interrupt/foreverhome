@@ -109,6 +109,7 @@ func _process(_delta: float) -> bool:
 			check("New seed gives another", nw.fields.seed.text != seed0 and int(nw.choice.seed) == int(nw.fields.seed.text), "%s -> %s" % [seed0, nw.fields.seed.text])
 			_type("seed", "4242")
 			check("a typed seed is the seed", int(nw.choice.seed) == 4242, str(nw.choice.seed))
+			check("a typed seed starts on its own land, not the last seed's", String(nw.choice.cell) == nw.default_cell(4242), "%s, not %s" % [nw.choice.cell, nw.default_cell(4242)])
 			# 0.56: the seed's map is made on a worker thread once the seed stands still; until then
 			# only the homestead is listed (every made map has one)
 			check("until the land is made, the homestead is the start", not nw.map_ready() and nw._choices.has("start:homestead") and nw._choices.keys().filter(func(k): return String(k).begins_with("start:")).size() == 1, str(nw._choices.keys()))

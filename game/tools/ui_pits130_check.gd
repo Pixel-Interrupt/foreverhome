@@ -124,7 +124,7 @@ func _open_ground(w, defs):
 	var pc = w.pc_entity()
 	var h := SHAPES.size()
 	var wd := String(SHAPES[0]).length()
-	for r in range(0, 40):
+	for r in range(0, 120):   # (a wooded start may have none for a long way: the player is set down there)
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				if maxi(absi(dx), absi(dy)) != r:

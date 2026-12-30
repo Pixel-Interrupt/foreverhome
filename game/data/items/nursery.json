@@ -29,6 +29,26 @@
       "weight": 0.1,
       "stack": 50,
       "icon": "FH_fescue_seed"
+    },
+    {
+      "id": "apple_graft",
+      "label": "Apple graft",
+      "notes": "1.5: A shoot of a good apple tree, bound to a young root. Planted on grass or meadow in spring it is an apple tree in about two and a half years. Left unplanted it wilts in about a week.",
+      "tags": ["planting"],
+      "weight": 0.5,
+      "stack": 10,
+      "spoilage": { "fresh_for_hours": 168 },
+      "icon": "FH_apple_graft"
+    },
+    {
+      "id": "plum_graft",
+      "label": "Plum graft",
+      "notes": "1.5: A shoot of a good plum tree, bound to a young root. Planted on grass or meadow in spring it is a plum tree in about two years. Left unplanted it wilts in about a week.",
+      "tags": ["planting"],
+      "weight": 0.5,
+      "stack": 10,
+      "spoilage": { "fresh_for_hours": 168 },
+      "icon": "FH_plum_graft"
     }
   ]
 }

@@ -107,13 +107,17 @@ const YEARS := 10
 ## Re-recorded: 1.3: Market Day, and the century's strain (3, 11, RELOADED)
 ## Re-recorded: 1.3.2: markets draw neighbours by what they have to trade, a lack nobody can meet keeps nobody home, the rounds' rolls even and apart (3, 11, RELOADED)
 ## Re-recorded: 1.3.2: whoever is freezing looks for warmth, a thing dyed or lined is made over once, one offer at a time, the net and spear kept (3, 11, RELOADED)
+## Re-recorded: 1.5: carts, crossings, seed and blight, fruit trees, rubble, ruins, finery, outlaws, cascading trade, and the bugs the last tests found (3, 11, RELOADED)
+## Re-recorded: 1.5: carts know their roads in skipped years, and are made of poles and reeds (3, 11, RELOADED)
+## Re-recorded: 1.5.1: a pen gives 16, lanterns out by day, offerings that spare the smiths', and the shot-at charge (3, 11, RELOADED)
+## Re-recorded: 1.5.5: the oxcart's note reworded in the data; 1.5.5's code with the old note gives the digests it replaces (3, 11, RELOADED)
 const DIGESTS := {
-	3: "aac448d037d699ecd5c8544e080cad003c66f05cf065e6b43128b086d8c45075",
-	11: "e44ee928917a82381d8eeffc3be36c4d21b839a6731210fe90bf17e48ddb021b",
+	3: "3345d692ce5d04705aa02a58eceed55d02c6068b4ece3a34b62fd4899abb57b1",
+	11: "630d7fcfefb0ca1ff6cda7274ad65c4dd47b3d4c702cf37d0f71058fee0cba22",
 }   # (re-recorded for 0.46 as merged: upgrades, crafting, learning and the years' economy change what a skip does, on purpose; 0.47 decay: buildings wear, households mend, the empty fall to ruin; 0.48 wild048: feral herds placed at founding and living through the day step, the herd fed from every store at home)
 
 ## The same, for a skip of seed 7 saved and loaded after 3 years and run on to 6 (see below).
-const RELOADED := ["3a19a36d8fd0259de7dde2b19b488dc25d80753ce33ff69e52caebfb9104c840", "7a5844a64fb28cb798e1cd2a3cc4c79e116593e2716277406d056d9ea2844af5"]   # (0.47 decay, recorded on word after the speed work and fixes merged; re-recorded for 0.48 wild048: feral herds, feeding from every store; and again with graves048 merged)
+const RELOADED := ["ac470e3be91171a32550b4ac530862166a43ee223934aa95d40f199f8e4db9d0", "44f4f90a690991d421b92d3b09c62dda71d288bfb8323d30203ef572294d60f0"]   # (0.47 decay, recorded on word after the speed work and fixes merged; re-recorded for 0.48 wild048: feral herds, feeding from every store; and again with graves048 merged)
 
 var defs: Defs
 

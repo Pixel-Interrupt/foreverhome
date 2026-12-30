@@ -227,6 +227,8 @@ static func hour(world, defs, e) -> bool:
 		return _fire_hour(world, defs, e)
 	if not h.is_empty():
 		_take_in(world, e, h)
+	if e.ai.has("raft"):   # (1.5: a trader gets down from their oxcart for it)
+		Lazy.l("res://sim/systems/rafts.gd").land(world, defs, e)
 	e.pos = by
 	e.ai[THAW] = 1
 	e.t2["activity"] = "warm"

@@ -63,6 +63,7 @@ func _initialize() -> void:
 			"a_carry_buys_cheap_and_sells_dear", "a_food_carry_takes_a_glut_to_the_hungry", "a_carry_is_chosen_by_margin_and_bent", "prices_tab_shows_the_gap",
 			"deals_make_partners", "partners_fade_and_a_raid_ends_it", "partners_go_first_and_tell_all",
 			"the_warehouse_is_the_stone_storehouse_raised", "leave_to_sell_the_keeper_sells_and_keeps_a_share",
+			"writings_and_fine_things_sell_too", "coin_and_goods_are_collected_apart",
 			"a_carrier_leaves_and_collects_the_same_way", "a_reload_keeps_it_all", "off_switches_it_all_off"]:
 		if only.size() > 0 and not name in only:
 			continue
@@ -773,6 +774,82 @@ func leave_to_sell_the_keeper_sells_and_keeps_a_share() -> String:
 		return why
 	print("  %d cloaks sold for the player: %d coin owed, the village kept the rest of its takings (its coin %+d); share %.2f, %.2f from a friend" % [sold, owed, kept, s0, s1])
 	return ""
+
+
+## 1.5 (leave_writings): a plan, a map, and a fine cloak left with a keeper, bought by a villager's carrier who
+## hasn't read them and by a far trader.
+func writings_and_fine_things_sell_too() -> String:
+	var Calligraphy = load("res://sim/systems/calligraphy.gd")
+	for far in [false, true]:
+		var w := _world()
+		var pc = w.pc_entity()
+		var s := _stall_in(w, a)
+		pc.pos = _beside(w, s)
+		var buyer = Places.members(w, b)[0]
+		var plan := ""
+		for k in Calligraphy.learnable(defs):
+			if String(k).begins_with("structure:") and Calligraphy.knowers(w, defs, k) == 0:
+				plan = String(k)
+				break
+		var mp: String = Calligraphy.resolve(w, defs, pc, "map:here")
+		var bits := mp.split(":")
+		bits[4] = "f".repeat(bits[4].length())   # (all the land: a map of next to nothing isn't worth a coin)
+		mp = ":".join(bits)
+		if not Calligraphy.valid_key(defs, mp):
+			return "a map: %s" % mp.left(60)
+		var lots := {Inventory.key("written_plan", 0, Inventory.NO_EN, plan): plan, Inventory.key("written_map", 0, Inventory.NO_EN, mp): mp}
+		for key in lots:
+			Inventory.add(pc.inventory, Inventory.key_item(key), 1, 0.0, 0, Inventory.NO_EN, lots[key])
+			w.ledger_change(Inventory.key_item(key), 1)
+		Inventory.add(pc.inventory, CLOAK, 1, 0.0, 2)
+		w.ledger_change(CLOAK, 1)
+		lots[CLOAK + "+2"] = ""
+		for key in lots:
+			var why := Commands.apply(w, defs, {"type": "leave_to_sell", "item": key, "qty": 1})
+			if why != "":
+				return "%s left: %s" % [key.left(40), why]
+		if Consign.left_of(w, a, pc.id).size() != 3 or Inventory.count(pc.inventory, "written_plan") != 0:
+			return "all three with the keeper: %s" % Consign.left_of(w, a, pc.id)
+		var pack: Array = buyer.inventory
+		Inventory.add(pack, "coin", 300)
+		w.ledger_change("coin", 300)
+		var p: Dictionary = w.far.places.filter(func(x): return CLOAK in defs.config.far.kinds[x.kind].wants)[0] if w.far.places.any(func(x): return CLOAK in defs.config.far.kinds[x.kind].wants) else w.far.places[0]
+		var res: Dictionary = Far._deal_at(w, defs, pack, {}, 300.0, p, a) if far else Far._deal_at(w, defs, pack, {}, 300.0, {}, a, func(it): return Trade.value(w, defs, buyer, it), buyer)
+		for key in lots:
+			if String(lots[key]) != "" and Inventory.count_plan(pack, Inventory.key_item(key), lots[key]) != 1:
+				return "%s bought %s with its writing: %s" % ["a far trader" if far else "a carrier", key.left(40), res]
+		if far and CLOAK in defs.config.far.kinds[p.kind].wants and Consign.left_of(w, a, w.pc).has(CLOAK + "+2"):
+			return "a far trader who wants cloaks buys a fine one"
+		var why2 := _invariants(w)
+		if why2 != "":
+			return why2
+		print("  %s bought %s; %d coin owed" % ["a far trader" if far else "a carrier", (res.bought.keys() as Array).map(func(k): return String(k).left(34)), Consign.owed_to(w, a, w.pc)])
+	return ""
+
+
+## 1.5 (collect_coin): the coin without the goods, and the goods without the coin.
+func coin_and_goods_are_collected_apart() -> String:
+	var w := _world()
+	var pc = w.pc_entity()
+	pc.pos = _beside(w, _stall_in(w, a))
+	Inventory.add(pc.inventory, CLOAK, 2)
+	w.ledger_change(CLOAK, 2)
+	var why := Commands.apply(w, defs, {"type": "leave_to_sell", "item": CLOAK, "qty": 2})
+	if why != "":
+		return why
+	var pe = w.entities.get(int(w.place_ids[a]))
+	if Commands.apply(w, defs, {"type": "collect_sales", "what": "coin"}) == "":
+		return "no coin, nothing collected"
+	pe.ai["owed"] = {str(pc.id): 5}
+	var c0 := Inventory.count(pc.inventory, "coin")
+	why = Commands.apply(w, defs, {"type": "collect_sales", "what": "coin"})
+	if why != "" or Inventory.count(pc.inventory, "coin") != c0 + 5 or int(Consign.left_of(w, a, pc.id).get(CLOAK, 0)) != 2:
+		return "the coin alone: %s %s" % [why, Consign.left_of(w, a, pc.id)]
+	pe.ai["owed"] = {str(pc.id): 5}
+	why = Commands.apply(w, defs, {"type": "collect_sales", "what": "goods"})
+	if why != "" or Consign.owed_to(w, a, pc.id) != 5 or not Consign.left_of(w, a, pc.id).is_empty():
+		return "the goods alone: %s" % why
+	return _invariants(w)
 
 
 func a_carrier_leaves_and_collects_the_same_way() -> String:

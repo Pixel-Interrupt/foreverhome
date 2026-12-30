@@ -196,7 +196,8 @@ static func demote(world, defs, e) -> void:
 	world._defs = defs
 	var before := _snapshot(world) if world.checks else {}
 	Combat.leave_combat(world, e)  # a fight doesn't follow them out of the bubble
-	Lazy.l("res://sim/systems/rafts.gd").land(world, defs, e)   # 0.62: set ashore, the raft left on the water (systems/rafts.gd)
+	if not Lazy.l("res://sim/systems/haulage.gd").on(e):   # (1.5: a trader's oxcart is driven on, Haulage.hour)
+		Lazy.l("res://sim/systems/rafts.gd").land(world, defs, e)   # 0.62: set ashore, the raft left on the water (systems/rafts.gd)
 	if e.ai.has("haul") and e.id != world.pc:
 		Lazy.l("res://sim/systems/piles.gd").set_down(world, defs, e)   # 0.72: a pile's things carried in at once (the hours have no carrying)
 	var a = e.action
@@ -263,6 +264,8 @@ static func _ends_in_bubble(world, defs, e, at: Vector2i) -> bool:
 ## Anyone coming into the bubble is where the hours have brought them, so a spot their
 ## activity names that lies outside it gives way to that.
 static func placement(world, defs, e) -> Vector2i:
+	if e.pos != null and e.ai.get("raft") is Dictionary and String(e.ai.raft.get("type", "")) == "oxcart":   # 1.5: at the reins, on the road
+		return e.pos
 	var at := _placement(world, defs, e)
 	var pc = world.pc_entity()
 	if pc == null or pc.pos == null or e.pos == null or pc.id == e.id:
@@ -533,8 +536,10 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 			_tend_fire(world, defs, e, home)
 		"tend_lamp":   # 0.50.3: a few firewood from a store at home onto the torch
 			_tend_lamp(world, defs, e, home)
+		"feed_smelter":   # 1.5 (smelter_heat)
+			Lazy.l("res://sim/systems/smelter_heat.gd").feed_now(world, defs, e, home)
 		"wake_lantern":   # 0.98 (oak_lantern): the home's glow-lantern sung awake, at once (systems/oaksong.gd)
-			Lazy.l("res://sim/systems/oaksong.gd").wake_away(world, defs, e, home)
+			Lazy.l("res://sim/systems/village_lights.gd").wake_away(world, defs, e, home)   # (1.5: or a light cast into it)
 		"gather_food":
 			_gather(world, defs, e, home)
 		"stock_firewood":
@@ -596,7 +601,8 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 		"hunt_game":   # 0.86: game loose at home: the hour's hunt (systems/hunt_chore.gd)
 			Lazy.l("res://sim/systems/hunt_chore.gd").hour(world, defs, e, int(goal.get("target", -1)))
 		"plan_build":
-			AI.Priorities.plan(world, defs, e, String(goal.type), int(goal.get("on", -1)), bool(goal.get("mend", false)))   # 0.46: `on`, an upgrade (0.47: `mend`, a mend)
+			if AI.Priorities.plan(world, defs, e, String(goal.type), int(goal.get("on", -1)), bool(goal.get("mend", false))) != "":
+				AI._bench(world, e, "plan_build:" + String(goal.type))   # (1.5: as AI.act)   # 0.46: `on`, an upgrade (0.47: `mend`, a mend)
 		"keep_store":
 			var kstore = AI.keep_store_of(world, defs, e, int(goal.get("store", -1)))   # 0.43: the store with food going off
 			if kstore != null:
@@ -607,7 +613,11 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 		"enchant":   # 0.64: an enchantment laid, whole in the hour (systems/enchant.gd)
 			Lazy.l("res://sim/systems/enchant.gd").now(world, defs, e, goal.job)
 		"arm":
+			var held: Array = e.inventory.duplicate(true)
+			var stood = e.pos
 			_arm_hour(world, defs, e, home)
+			if e.action == null and e.pos == stood and e.inventory == held:
+				AI._bench(world, e, "arm")   # (1.5: as AI.act)
 		"remedy":   # 0.46: a dose given, or a remedy brewed at the home fire (systems/remedies.gd)
 			Lazy.l("res://sim/systems/remedies.gd").act_away(world, defs, e, goal.job)
 		"take_apart":   # 0.46: a spare thing taken apart for its parts (systems/unmake.gd)

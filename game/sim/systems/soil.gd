@@ -26,6 +26,7 @@ extends RefCounted
 ## another. All of it goes through
 ## Farming.next_job, so the bubble, the hourly tier, tier 3 and the day step choose alike.
 
+const HEARD := 0.75     # 1.5: a villager's wish for a crop they have heard blight took nearby, x this
 const Lazy := preload("res://sim/core/lazy.gd")
 
 const FULL := 1000
@@ -175,6 +176,10 @@ static func weigh(world, defs, f: Dictionary, crop_id: String, home: Rect2i, lac
 					under[String(oc.id)] = int(under.get(String(oc.id), 0)) + 1
 			lacks["_under"] = under
 		w *= pow(float(c.get("spread_weight", 1.0)), float(int(under.get(crop_id, 0))))
+	if f.has("strain_of"):   # 1.5: a blight in this ground that knows the crop
+		w *= Lazy.l("res://sim/systems/blight.gd").shy(f, crop_id)
+	if lacks.get("_heard", NONE).has(crop_id):   # 1.5: word of blight in it near home
+		w *= HEARD
 	var item := String(fd[1])
 	if item != "" and home.size != Vector2i.ZERO:
 		var lack = lacks.get(item)

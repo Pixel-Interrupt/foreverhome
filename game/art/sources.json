@@ -1,0 +1,23 @@
+[
+	{"files": "art/title/*.png", "by": "ansimuz", "band": "human", "work": "Country Side Platform Tiles", "licence": "CC0"},
+	{"files": "art/credits/*.png", "by": "ansimuz", "band": "human", "work": "Forest Background", "licence": "CC0"},
+	{"files": "art/lands/town-at-dusk.png", "by": "ansimuz", "band": "human", "work": "Gothicvania Town", "licence": "CC0"},
+	{"files": "art/lands/magic-cliffs.png", "by": "ansimuz", "band": "human", "work": "Magic Cliffs Environment", "licence": "CC-BY 3.0"},
+	{"files": "art/lands/mountain-dusk.png", "by": "ansimuz", "band": "adapted", "work": "Mountain at Dusk Background", "licence": "CC0", "how": "Its five layers laid into one picture."},
+	{"files": "art/tiles/roguelike.png", "by": "kenney", "band": "human", "work": "Roguelike/RPG pack", "licence": "CC0"},
+	{"files": "art/tiles/people.png", "by": "kenney_people", "band": "human", "work": "Roguelike Characters", "licence": "CC0"},
+	{"files": "art/icons/FH_dried_mushrooms.png", "by": "lazarini", "band": "adapted", "work": "496 pixel art icons", "licence": "CC0", "how": "Recoloured."},
+	{"files": "art/icons/FH_deathcap.png", "by": "lazarini", "band": "adapted", "work": "496 pixel art icons", "licence": "CC0", "how": "Recoloured."},
+	{"files": "art/icons/FH_emberberry.png", "by": "lazarini", "band": "adapted", "work": "496 pixel art icons", "licence": "CC0", "how": "Recoloured."},
+	{"files": "art/icons/FH_moonberry.png", "by": "lazarini", "band": "adapted", "work": "496 pixel art icons", "licence": "CC0", "how": "Recoloured."},
+	{"files": "art/icons/FH_steel.png", "by": "lazarini", "band": "adapted", "work": "496 pixel art icons", "licence": "CC0", "how": "Its metal recoloured."},
+	{"files": "art/icons/FH_steel_axe.png", "by": "lazarini", "band": "adapted", "work": "496 pixel art icons", "licence": "CC0", "how": "Its metal recoloured."},
+	{"files": "art/icons/FH_steel_knife.png", "by": "lazarini", "band": "adapted", "work": "496 pixel art icons", "licence": "CC0", "how": "Its metal recoloured."},
+	{"files": "art/icons/FH_*.png", "by": "foreverhome", "band": "ai", "licence": "GPL-3.0", "made_by": "tools/make_item_icons.gd"},
+	{"files": "art/icons/*.png", "by": "lazarini", "band": "human", "work": "496 pixel art icons", "licence": "CC0"},
+	{"files": "art/stats/FH_*.png", "by": "foreverhome", "band": "ai", "licence": "GPL-3.0", "made_by": "tools/make_ui_icons.gd"},
+	{"files": "art/spells/FH_*.png", "by": "foreverhome", "band": "ai", "licence": "GPL-3.0", "made_by": "tools/make_ui_icons.gd"},
+	{"files": "art/pad/FH_*.png", "by": "foreverhome", "band": "ai", "licence": "GPL-3.0", "made_by": "tools/make_dpad.gd"},
+	{"files": "icons/*.png", "by": "foreverhome", "band": "ai", "licence": "Reserved", "made_by": "tools/make_icons.gd"},
+	{"files": "icon.png", "by": "foreverhome", "band": "ai", "licence": "Reserved", "made_by": "tools/make_icons.gd"}
+]

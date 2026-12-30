@@ -22,6 +22,7 @@ extends RefCounted
 ## at night (MapView.dress_glows).
 
 const TileArt := preload("res://view/tile_art.gd")
+const Assets := preload("res://view/assets.gd")
 
 const W := 16
 const RISE := 4
@@ -238,6 +239,11 @@ static func _cell_layer(lk: Dictionary) -> Image:
 	var sh: Dictionary = SHAPES[String(lk.shape)]
 	if not sh.has("cell") or TileArt._sheet(TileArt.FOLK) == null:
 		return null
+	if Assets.has("worn:" + String(lk.shape)):   # 1.4: an artist's, dyed only for an item with a colour of its own
+		var theirs := Assets.image("worn:" + String(lk.shape))
+		if lk.colour != null and lk.colour != _colour(sh.get("colour", "")):
+			TileArt._tint(theirs, lk.colour)
+		return theirs
 	var img: Image = TileArt._cut(TileArt.FOLK, sh.cell)
 	if lk.colour != null:
 		var gem := int(sh.get("gem", 0))
@@ -265,6 +271,22 @@ static func _cell_layer(lk: Dictionary) -> Image:
 	return img
 
 
+## 1.4: a shape as one picture an artist can redraw ("worn:axe"), in its own colours: a tile of the folk
+## sheet's grid, or for one drawn here, where it lies on a figure W x H. Null for one with nothing to see.
+static func shape_picture(shape: String) -> Image:
+	var sh: Dictionary = SHAPES[shape]
+	var lk := {"layer": sh.layer, "shape": shape, "colour": _colour(sh.get("colour", "")), "trim": null, "rise": 0}
+	if sh.has("cell"):
+		return _cell_layer(lk)
+	if String(sh.draw) == "":
+		return null
+	var fig := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	fig.blit_rect(TileArt.villager_image(1), Rect2i(0, 0, W, W), Vector2i(0, RISE))
+	var on := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	_lay(on, fig, lk)
+	return on
+
+
 ## One piece laid on `on` (W x H, clear), reading `fig` (the figure so far) where it must.
 static func _lay(on: Image, fig: Image, lk: Dictionary) -> void:
 	var sh: Dictionary = SHAPES[String(lk.shape)]
@@ -285,6 +307,12 @@ static func _lay(on: Image, fig: Image, lk: Dictionary) -> void:
 			img = tall
 			at.y -= rise
 		on.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), at)
+		return
+	if Assets.has("worn:" + String(lk.shape)):   # 1.4: an artist's, drawn where it lies on the figure
+		var theirs := Assets.image("worn:" + String(lk.shape))
+		if lk.colour != null and lk.colour != _colour(sh.get("colour", "")):
+			TileArt._tint(theirs, lk.colour)
+		on.blend_rect(theirs, Rect2i(0, 0, W, H), Vector2i.ZERO)
 		return
 	var c: Color = lk.colour if lk.colour != null else Color("7a6a5a")
 	var t: Color = lk.trim if lk.trim != null else c.lightened(0.3)

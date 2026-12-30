@@ -495,7 +495,7 @@ func the_notes_say_what_each_is_for() -> String:
 		if d.has("weapon"):
 			if not n.contains(String(d.weapon.damage)):
 				return "%s's notes give its blow (%s)" % [id, d.weapon.damage]
-			if not (n.contains("one hand") or n.contains("two hands") or n.contains("both hands")):
+			if not n.contains("two-handed" if int(d.weapon.get("hands", 1)) == 2 else "one-handed"):   # (1.5, say_hands)
 				return "%s's notes say how many hands" % id
 			if id in ["axe", "knife", "sling", "bow"] and not n.contains("At work"):
 				return "%s's notes say what it is for at work" % id

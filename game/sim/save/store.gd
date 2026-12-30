@@ -54,6 +54,7 @@ var _done_error := OK
 func _init(p_dir: String) -> void:
 	dir = ProjectSettings.globalize_path(p_dir)
 	DirAccess.make_dir_recursive_absolute(dir)
+	_undo_import()   # 1.5: one the app was killed in the middle of
 
 
 func has_world() -> bool:
@@ -84,6 +85,8 @@ func save(w, defs, game_version: String) -> Error:
 	var text := Codec.to_json(Codec.to_dict(w, defs, game_version))
 	var t0 := Time.get_ticks_usec()
 	var err := _write_atlas(atlas_doc(w))
+	if err == OK:
+		err = _fault()
 	if err == OK:
 		err = _commit(text)
 	if err != OK:
@@ -352,27 +355,81 @@ static var _MAP_KEY: RegEx = RegEx.create_from_string("^-?[0-9]{1,4},-?[0-9]{1,4
 ## backups/ first, and the import is saved as the next step forward (so it wins on load).
 var imported_maps := {}   # 0.79: an import's frozen maps (key -> document), set by the caller from read_world_file's `maps`
 
+## 1.5 (import_swap): all or nothing. The file's other maps are written in full to import.new/ first; then
+## every file of the world here moves to import.old/ (renames), the new maps and the imported world go in,
+## and one rename of import.old/ into backups/ makes it so. A failure at any step, or the app killed at
+## any instant, puts back exactly what was here (`_undo_import`: at once, or as the next Store opens).
 func replace_with(imported, current, defs, game_version: String, export_text: String) -> Error:
+	flush()
+	var stamp := Time.get_datetime_string_from_system(true).replace(":", "")
+	var bdir := dir.path_join("backups")
+	DirAccess.make_dir_recursive_absolute(bdir)
 	if current != null:
-		var bdir := dir.path_join("backups")
-		DirAccess.make_dir_recursive_absolute(bdir)
-		var name := "before-import-%s.json" % Time.get_datetime_string_from_system(true).replace(":", "")
-		var err := write_text(bdir.path_join(name), export_text)
+		var err := _fault()
+		if err == OK:
+			err = write_text(bdir.path_join("before-import-%s.json" % stamp), export_text)
 		if err != OK:
 			return err
 		imported.save_seq = maxi(imported.save_seq, current.save_seq)
-	# 0.79: the file's other maps take the place of this world's (these go to backups/ with the export)
-	var mdir := dir.path_join(MAPS)
-	if DirAccess.dir_exists_absolute(mdir):
-		var aside := dir.path_join("backups").path_join("maps-before-import-%s" % Time.get_datetime_string_from_system(true).replace(":", ""))
-		DirAccess.make_dir_recursive_absolute(aside.get_base_dir())
-		if DirAccess.rename_absolute(mdir, aside) != OK:
-			return ERR_CANT_CREATE
-	for k in imported_maps:
-		var err := commit_to(map_path(String(k)), Codec.to_json(imported_maps[k]))
-		if err != OK:
-			return err
+	var was_text := _atlas_text
+	var was_atlas_seq := _atlas_seq
+	var err := _swap_in(imported, defs, game_version)
+	if err == OK:
+		err = _fault()
+	if err == OK:   # the one rename that makes it so
+		err = DirAccess.rename_absolute(dir.path_join(IMPORT_OLD), bdir.path_join("replaced-%s-%d" % [stamp, Time.get_ticks_msec()]))
+	if err != OK:
+		_atlas_text = was_text
+		_atlas_seq = was_atlas_seq
+		if not fault_kills:
+			_undo_import()
+		return err
+	_remove_tree(dir.path_join(IMPORT_NEW))
 	imported_maps = {}
+	return OK
+
+
+const IMPORT_NEW := "import.new"   # an import's other maps, written before anything here is touched
+const IMPORT_OLD := "import.old"   # the world being replaced, until the import is whole
+const IMPORT_MOVED := "moved"      # (in import.old/: all of the old world is in it, so what stands outside is the import's)
+
+
+func _world_files() -> Array:
+	return triple(dir.path_join(MAIN)) + triple(dir.path_join(ATLAS))
+
+
+func _swap_in(imported, defs, game_version: String) -> Error:
+	var fresh := dir.path_join(IMPORT_NEW)
+	var old := dir.path_join(IMPORT_OLD)
+	_remove_tree(fresh)
+	var err := DirAccess.make_dir_recursive_absolute(fresh)
+	for k in imported_maps:
+		if err == OK:
+			err = _fault()
+		if err == OK:
+			err = write_text(fresh.path_join(map_file(String(k))), Codec.to_json(imported_maps[k]))
+	if err == OK:
+		err = DirAccess.make_dir_recursive_absolute(old)
+	for p in _world_files():
+		if err == OK:
+			err = _fault()
+		if err == OK:
+			err = DirAccess.rename_absolute(p, old.path_join(p.get_file()))
+	var mdir := dir.path_join(MAPS)
+	if err == OK:
+		err = _fault()
+	if err == OK and DirAccess.dir_exists_absolute(mdir):
+		err = DirAccess.rename_absolute(mdir, old.path_join(MAPS))
+	if err == OK:
+		err = _fault()
+	if err == OK:
+		err = write_text(old.path_join(IMPORT_MOVED), "1")
+	if err == OK:
+		err = _fault()
+	if err == OK:
+		err = DirAccess.rename_absolute(fresh, mdir)
+	if err != OK:
+		return err
 	_atlas_text = ""
 	if imported.cell != "":
 		if imported.atlas.is_empty():
@@ -380,11 +437,48 @@ func replace_with(imported, current, defs, game_version: String, export_text: St
 		_reconcile(imported, [])
 		Lazy.l(ATLAS_SCRIPT).take_ids(imported, imported.atlas)
 		Lazy.l(ATLAS_SCRIPT).sync_far(imported)
-	else:
-		for p in triple(dir.path_join(ATLAS)):   # a world of one map: no cylinder of the old world's is left to be read with it
-			DirAccess.make_dir_recursive_absolute(dir.path_join("backups"))
-			DirAccess.rename_absolute(p, dir.path_join("backups").path_join("before-import-" + p.get_file()))
 	return save(imported, defs, game_version)
+
+
+## An import that didn't finish, undone: what it wrote goes, and the world it was replacing comes back.
+## Safe to be cut short and run again (the marker goes before the first file comes back).
+func _undo_import() -> void:
+	_remove_tree(dir.path_join(IMPORT_NEW))
+	var old := dir.path_join(IMPORT_OLD)
+	if not DirAccess.dir_exists_absolute(old):
+		return
+	if FileAccess.file_exists(old.path_join(IMPORT_MOVED)):
+		for p in _world_files():
+			DirAccess.remove_absolute(p)
+		_remove_tree(dir.path_join(MAPS))
+		if DirAccess.remove_absolute(old.path_join(IMPORT_MOVED)) != OK:
+			return
+	for f in DirAccess.get_files_at(old):
+		DirAccess.rename_absolute(old.path_join(f), dir.path_join(f))
+	if DirAccess.dir_exists_absolute(old.path_join(MAPS)):
+		DirAccess.rename_absolute(old.path_join(MAPS), dir.path_join(MAPS))
+	DirAccess.remove_absolute(old)   # (empty now; anything that wouldn't move keeps it, for the next start)
+
+
+static func _remove_tree(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	for f in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(f))
+	for d in DirAccess.get_directories_at(path):
+		_remove_tree(path.path_join(d))
+	DirAccess.remove_absolute(path)
+
+
+# For the checks only: the step of an import that fails (-1: none), and whether the app dies there.
+var fault_at := -1
+var fault_kills := false
+
+func _fault() -> Error:
+	if fault_at < 0:
+		return OK
+	fault_at -= 1
+	return ERR_FILE_CANT_WRITE if fault_at < 0 else OK
 
 
 ## Debug builds only: moves the world files aside (never deletes them) so a new world

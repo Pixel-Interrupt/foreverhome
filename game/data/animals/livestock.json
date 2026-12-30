@@ -8,7 +8,7 @@
       "tags": ["livestock"], "colour": "#d9c9a3",
       "livestock": {
         "grazes": ["spring", "summer", "autumn"],
-        "pen_step_minutes": 5, "room": 1,
+        "pen_step_minutes": 5, "room": 4,
         "product": { "item": "milk", "qty": 2 },
         "breeds": { "seasons": ["spring"], "chance_per_day": 0.1, "max_herd": 6 },
         "young_days": 15, "young_label": "Kid",
@@ -23,7 +23,7 @@
       "tags": ["livestock", "bird"], "colour": "#b5603a",
       "livestock": {
         "grazes": ["spring", "summer", "autumn"],
-        "pen_step_minutes": 6, "room": 0.25,
+        "pen_step_minutes": 6, "room": 1,
         "product": { "item": "egg", "qty": 1 },
         "hatches": { "item": "egg", "nest": "nest", "seasons": ["spring", "summer"], "days": 6, "chance": 0.75, "clutch": 5, "max_flock": 8 },
         "young_days": 10, "young_label": "Chick",
@@ -51,7 +51,7 @@
       "tags": ["livestock"], "colour": "#ece6d6",
       "livestock": {
         "grazes": ["spring", "summer", "autumn"],
-        "pen_step_minutes": 6, "room": 1,
+        "pen_step_minutes": 6, "room": 4,
         "product": { "item": "wool", "qty": 3, "yearly": true },
         "stock_worth": 158,
         "breeds": { "seasons": ["spring"], "chance_per_day": 0.08, "max_herd": 8 },
@@ -67,7 +67,7 @@
       "tags": ["livestock"], "colour": "#8a5a3a",
       "livestock": {
         "grazes": ["spring", "summer", "autumn"],
-        "pen_step_minutes": 9, "room": 2,
+        "pen_step_minutes": 9, "room": 8,
         "product": { "item": "milk", "qty": 4 },
         "breeds": { "seasons": ["spring"], "chance_per_day": 0.05, "max_herd": 6 },
         "young_days": 30, "young_label": "Calf",
@@ -86,7 +86,7 @@
         "grazes": ["spring", "summer", "autumn"],
         "forages": { "tag": "forest", "within": 8 },
         "eats_scraps": true,
-        "pen_step_minutes": 5, "room": 1,
+        "pen_step_minutes": 5, "room": 4,
         "breeds": { "seasons": ["spring", "summer", "autumn"], "chance_per_day": 0.08, "max_herd": 10, "litter": [2, 4] },
         "young_days": 20, "young_label": "Piglet",
         "starves_after_days": 6,

@@ -1549,6 +1549,22 @@ static func touches(defs, s: Dictionary, pos: Vector2i) -> bool:
 	return Rect2i(s.pos[0] - 1, s.pos[1] - 1, fp[0] + 2, fp[1] + 2).has_point(pos)
 
 
+## 1.5 (underfoot_first; the designer: "Sheets should prioritise what I'm standing on top of, then what
+## I'm adjacent to"): whether `pos` is on `s` itself (a structure or a plan), not only beside it.
+static func on(defs, s: Dictionary, pos: Vector2i) -> bool:
+	var fp: Array = defs.get_def("structures", s.type).footprint
+	return Rect2i(int(s.pos[0]), int(s.pos[1]), int(fp[0]), int(fp[1])).has_point(pos)
+
+
+## 1.5 (underfoot_first): structures (or plans) beside `pos`, what `pos` is on first, each part in the
+## order it came. Every sheet that picks a thing beside you takes its list through here.
+static func underfoot_first(defs, list: Array, pos: Vector2i) -> Array:
+	if list.size() < 2:
+		return list
+	var under := list.filter(func(s): return on(defs, s, pos))
+	return list if under.is_empty() else under + list.filter(func(s): return not on(defs, s, pos))
+
+
 ## A walkable tile next to a rectangle, nearest `from` (or (-1, -1)).
 static func free_beside(world, r: Rect2i, from: Vector2i, on_bridges := false) -> Vector2i:
 	var best := Vector2i(-1, -1)

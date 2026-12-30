@@ -2,7 +2,7 @@ extends SceneTree
 ## 0.72.1 on the real screen (view/minimap.gd `site_names`, `site_at`, `site_words`; playtest: "does
 ## zooming in on the minimap name the ruins?"): zoomed in, each ruin or site found is named on the
 ## land map with the searches it has left, or "(searched out)"; never at the whole map; a name that
-## would run into a place's or another's is left out; a tap on a ruin's square toasts the same at
+## would run into a place's or another's is left out; a tap on a ruin's square says the same, in a note on the map (1.5: a toast sat behind it), at
 ## any zoom; Help's line under the map says so.
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/ui_sites0721_check.gd -- --world-dir /abs/dir
 ## `-- --shots /abs/dir` (under xvfb-run at 411x888, not headless): pictures for the review.
@@ -86,10 +86,6 @@ func _names(mm) -> Array:
 	return mm.site_names([]).map(func(nm): return String(nm[0]))
 
 
-func _toasted(words: String) -> bool:
-	return m.hud.toasts_up().any(func(t): return String(t).split("\n").has(words))
-
-
 func _tap(mm, at: Vector2) -> void:
 	mm._hold_input(true, at, 1)
 	mm._hold_input(false, at, 0)
@@ -141,7 +137,7 @@ func _run() -> void:
 	var at1: Vector2 = mm.to_view(Vector2(c1))
 	_tap(mm, at1)
 	await _frames(2)
-	check("a tap on a ruin's square at the whole map says what it is", _toasted("Mason's ruin: 5 searches left."), "%s" % [m.hud.toasts_up()])
+	check("a tap on a ruin's square at the whole map says what it is", mm.told() == "Mason's ruin: 5 searches left.", mm.told())
 	mm.set_zoom(4.0, at1)
 	mm.centre = Vector2(c1)
 	mm._settle()
@@ -166,7 +162,7 @@ func _run() -> void:
 	check("names that can't fit are left out, not laid over each other", over.size() < 5 and over.size() >= 1, "%d laid" % over.size())
 	_tap(mm, mm.to_view(Vector2(Explore.centre(defs, s2))))
 	await _frames(2)
-	check("a tap on the searched-out one says so", _toasted("Old mill: searched out."), "%s" % [m.hud.toasts_up()])
+	check("a tap on the searched-out one says so", mm.told() == "Old mill: searched out.", mm.told())
 	await _shot("01_sites_named")
 	var before: Array = m.hud.toasts_up()
 	_tap(mm, mm.to_view(Vector2(c1) + Vector2(5, -5)))

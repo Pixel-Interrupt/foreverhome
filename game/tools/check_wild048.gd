@@ -25,6 +25,7 @@ const Skip := preload("res://sim/systems/skip.gd")
 const Weather := preload("res://sim/systems/weather.gd")
 const Codec := preload("res://sim/save/codec.gd")
 const Store := preload("res://sim/save/store.gd")
+const Pathing := preload("res://sim/systems/pathing.gd")
 
 var defs: Defs
 
@@ -38,7 +39,7 @@ func _initialize() -> void:
 	var failed := 0
 	var only := OS.get_cmdline_user_args()
 	for name in ["the_data", "ferals_on_a_fresh_world", "an_older_world_gets_them_once", "a_fixture_world_gets_them",
-			"they_are_nobodys_and_tameable", "feed_in_the_pack_brings_them", "the_player_tames_one_and_it_follows_home",
+			"they_are_nobodys_and_tameable", "feed_in_the_pack_brings_them", "it_follows_so_far_and_goes_back", "the_player_tames_one_and_it_follows_home",
 			"a_reload_continues_exactly", "the_herds_live_die_and_come_back", "villages_dont_take_them_all",
 			"a_skip_leaves_them_be", "prey_and_hunters_have_caps_apart", "rabbits_and_deer_come",
 			"a_rabbit_falls_to_a_sling", "a_boar_at_bay_turns", "the_day_step_feeds_from_every_store",
@@ -278,6 +279,59 @@ func feed_in_the_pack_brings_them() -> String:
 		if Combat.dist(goat.pos, pc.pos) <= 1:
 			return _problems(w)
 	return "hay in the pack should bring it over (it is %d tiles off)" % Combat.dist(goat.pos, pc.pos)
+
+
+## 1.5 (ferals_turn_back): led on by the hay, each kind follows a way past its ground, turns back, stays there while
+## the hay goes on standing about in sight, and will come again another time.
+func it_follows_so_far_and_goes_back() -> String:
+	for kind in ["goat", "hen"]:
+		var w := _world(7)
+		_season(w, 1, 3, 9)
+		var a = _ferals(w, kind)[0]
+		var pc := w.pc_entity()
+		var home := Feral.centre(a)
+		var rng := int(Feral.block(defs, kind).range)
+		var near: int = mini(6, int(defs.get_def("animals", kind).sight))
+		_give(w, pc.inventory, "hay" if kind == "goat" else "barley", 3)
+		var most := 0
+		var led := 0
+		for i in 120:   # walked away from its ground, always a few tiles ahead of it, in its sight
+			if a.ai.has(Feral.HAD_ENOUGH):
+				break
+			var on: Vector2i = a.pos
+			for x in range(1 - near, near):
+				for y in range(1 - near, near):
+					var p: Vector2i = a.pos + Vector2i(x, y)
+					if Combat.dist(p, home) > Combat.dist(on, home) and w.map.walkable(p) and w.structure_at(p) == null and not Pathing.find(w.map, a.pos, p).is_empty():
+						on = p
+			pc.pos = on
+			pc.action = null
+			Tiers.update(w, defs)
+			_run(w, Clock.MINUTE)
+			most = maxi(most, Combat.dist(a.pos, home))
+			led += 1
+		if not a.ai.has(Feral.HAD_ENOUGH):
+			return "a %s led for %d minutes never turned back (%d tiles off)" % [kind, led, most]
+		if most < rng + 2 or most > rng + Feral.FOLLOW + 6:
+			return "a %s should follow a way past its ground and no further (%d tiles, its range %d)" % [kind, most, rng]
+		if Feral.centre(a) != home:
+			return "its ground is where it was grazing (%s, was %s)" % [Feral.centre(a), home]
+		_run(w, 90 * Clock.MINUTE)   # the player stands where it left them
+		var off := Combat.dist(a.pos, home)
+		print("  a %s followed %d tiles from its ground, and is %d off it an hour and a half on" % [kind, most, off])
+		if off > rng + 3:
+			return "a %s should be back on its ground (%d tiles off)" % [kind, off]
+		pc.pos = _open_near(w, a.pos, 3)
+		Tiers.update(w, defs)
+		if Feral.lured_by(w, defs, a, 8) != null:
+			return "a %s just back is drawn again at once" % kind
+		_run(w, 7 * Clock.HOUR)
+		if a.ai.has(Feral.HAD_ENOUGH):
+			return "a %s would never come to feed again" % kind
+		var p := _problems(w)
+		if p != "":
+			return "%s: %s" % [kind, p]
+	return ""
 
 
 func _open_near(w: World, at: Vector2i, d: int) -> Vector2i:

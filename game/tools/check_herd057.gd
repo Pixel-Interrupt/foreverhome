@@ -232,25 +232,25 @@ func a_pen_has_room_and_joined_pens_add_up() -> String:
 	var w := _world()
 	_season(w, 1, 4, 9)
 	var a := w.add_structure(defs, "pen", PEN_AT)
-	for i in 4:
+	for i in 3:
 		Livestock.keep(w, defs, "goat", "homestead", PEN_AT + Vector2i(i % 3, i / 3))
-	for i in 8:
+	for i in 4:
 		Livestock.keep(w, defs, "hen", "homestead", PEN_AT + Vector2i(i % 3, 2))
 	var g := Pens.group_of(w, defs, a)
-	if absf(float(g.room) - 6.0) > 0.01 or absf(float(g.used) - 6.0) > 0.01:
-		return "one pen: room 6, 4 goats and 8 hens take 6: %s" % [g]
+	if int(g.room) != 16 or int(g.used) != 16:   # (1.5: whole numbers, 16 to a pen)
+		return "one pen: pasture 16, 3 goats and 4 hens take 16: %s" % [g]
 	var words := Pens.words(w, defs, a)
-	if not "Room for 6" in words or not "Full" in words:
+	if not "16 of 16 pasture used" in words or not "Full" in words:
 		return "the words: %s" % words
 	Livestock.keep(w, defs, "goat", "homestead", PEN_AT + Vector2i(1, 1))
 	w._pen_plan.clear()
 	words = Pens.words(w, defs, a)
-	if not "Over its room by 1" in words:
+	if not "20 of 16 pasture used" in words or not "Over its pasture" in words:
 		return "over: %s" % words
 	var a2 := w.add_structure(defs, "pen", PEN_AT + Vector2i(3, 0))
 	g = Pens.group_of(w, defs, a2)
-	if absf(float(g.room) - 12.0) > 0.01 or g.pens.size() != 2:
-		return "side by side they are one pen of room 12: %s" % [g]
+	if int(g.room) != 32 or g.pens.size() != 2:
+		return "side by side they are one pen of pasture 32: %s" % [g]
 	if "Over" in Pens.words(w, defs, a):
 		return "with the pen beside it, not over: %s" % Pens.words(w, defs, a)
 	return ""
@@ -262,11 +262,11 @@ func a_crowded_pen_goes_hungry_in_summer_and_breeds_none() -> String:
 	var area := Places.area(w, "homestead")
 	var pen := w.add_structure(defs, "pen", PEN_AT)
 	var goats := []
-	for i in 9:
+	for i in 6:
 		goats.append(Livestock.keep(w, defs, "goat", "homestead", PEN_AT + Vector2i(i % 3, i / 3)))
 	Pens.crowd(w, defs, "homestead")
 	if int(goats[0].ai.get("crowd", 1000)) != 667:
-		return "9 goats in a pen of 6 each find 2/3 of their grass: %s" % [goats[0].ai]
+		return "6 goats on pasture for 4 each find 2/3 of their grass: %s" % [goats[0].ai]
 	if Pens.breed_room(w, defs, "homestead", "goat") > 0.0:
 		return "no room to breed"
 	var born := 0
@@ -666,8 +666,8 @@ func playtest_crowded_pen_says_so() -> String:
 	var pen = _pen_named(w, Vector2i(73, 69))
 	var words := Pens.words(w, defs, pen)
 	print("  " + words)
-	if not "Over its room" in words:
-		return "the hermitage's pen is over its room"
+	if not "Over its pasture" in words:
+		return "the hermitage's pen is over its pasture"
 	var want := Pens.want(w, defs, "hermitage", Places.area(w, "hermitage"))
 	print("  want: %s" % [want])
 	if want.is_empty():

@@ -2,7 +2,8 @@
 """Run the suite: the house entry point.
 
     python run_tests.py                 # the quick run: all but the long simulations and the fingerprints
-    python run_tests.py --all           # everything: before a release that changes the simulation, and CI
+    python run_tests.py --all           # all but the century: before a release that changes the simulation, and CI
+    python run_tests.py --century       # a hundred years in one world (hours): before a public release
     python run_tests.py --fingerprints  # only the whole-world digests (check_perf046, check_snap047)
     python run_tests.py tests/test_x.py -k name   # anything else is passed to pytest: a chosen few
 
@@ -37,12 +38,15 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if "--all" in args:
         args.remove("--all")
-        which = []
+        which = ["-m", "not century"]
+    elif "--century" in args:
+        args.remove("--century")
+        which = ["-m", "century"]
     elif "--fingerprints" in args:
         args.remove("--fingerprints")
         which = ["-m", "fingerprint"]
     else:
-        which = ["-m", "not slow and not fingerprint"]
+        which = ["-m", "not slow and not fingerprint and not century"]
     paths = [a for a in args if not a.startswith("-") and (root / a.split("::")[0]).exists()]
     sys.exit(subprocess.call([sys.executable, "-m", "pytest", "-q", "--durations=12", *parallel, *which, *args,
                               *([] if paths else ["tests"])], cwd=root))

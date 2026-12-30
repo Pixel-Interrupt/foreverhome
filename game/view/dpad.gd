@@ -18,6 +18,7 @@ signal centre_tapped   # 0.15: a tap on the middle opens and closes the map
 const Palette := preload("res://view/palette.gd")
 const PAD_ART := preload("res://art/pad/FH_pad_oak.png")
 const PAD_LIT := preload("res://art/pad/FH_pad_oak_lit.png")
+const Assets := preload("res://view/assets.gd")
 
 const SIZE := 150.0
 const DEAD := 16.0            # radius of the dead zone, px
@@ -119,13 +120,16 @@ static func turns_for(d: Vector2i) -> int:
 	return 0
 
 
+var _pad: Texture2D = Assets.file("pad:oak", PAD_ART.resource_path)   # 1.4: an artist's, if there is one
+var _lit: Texture2D = Assets.file("pad:oak_lit", PAD_LIT.resource_path)
+
 func _draw() -> void:
-	draw_texture(PAD_ART, Vector2.ZERO)
+	draw_texture(_pad, Vector2.ZERO)
 	var c := Vector2(SIZE, SIZE) / 2.0
 	if held and dir != Vector2i.ZERO:
 		# the lit arm: the right arm's ember groove and its quarter's tint, turned about the centre
 		draw_set_transform(c, turns_for(dir) * PI / 2.0, Vector2.ONE)
-		draw_texture(PAD_LIT, -c)
+		draw_texture(_lit, -c)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _centre:   # the middle pressed: the boss ringed in ember (the map on a lift)
 		draw_arc(c, BOSS + 0.5, 0.0, TAU, 48, Palette.HEARTH, 2.0)

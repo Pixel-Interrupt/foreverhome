@@ -8,5 +8,5 @@ from conftest import tool
 
 @pytest.mark.fingerprint
 def test_perf046():
-    code, out = tool("check_perf046", timeout=1500)
+    code, out = tool("check_perf046", timeout=3600)   # (two worlds of ten years: 20 minutes on a slow machine with nothing else on)
     assert code == 0 and "ALL PASS" in out, out

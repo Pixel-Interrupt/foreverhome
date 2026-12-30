@@ -475,11 +475,16 @@ static func _set_n(world, e, home: String, n: Dictionary) -> void:
 
 
 ## One offering from the household's stores to `g`: the god's own offerings first, else any food.
+## 1.5 (offerings_spare_materials; the designer: "I've made a LOT of charcoal on my current map but it just
+## disappears"; four of the Anvil's gave one each a day, all but the two a smelt takes): never what is worked
+## with, its charcoal and iron. Who wants to give those carries them to a shrine themself (`offer`).
 ## Through the ledger, no walk. True if one was made.
 static func _offer_from_stores(world, defs, pl: Dictionary, g: String) -> bool:
 	var area: Rect2i = pl.area
 	var item := ""
 	for it in god(defs, g).get("offerings", NO_LIST):
+		if "material" in defs.get_def("items", String(it)).get("tags", NO_LIST) or "metal" in defs.get_def("items", String(it)).get("tags", NO_LIST):
+			continue
 		if Places.count_at(world, defs, area, String(it)) > _kept_for_crafts(defs, String(it), int(pl.get("heads", 1))):
 			item = String(it)
 			break
@@ -525,15 +530,19 @@ static func prayed(defs, e) -> void:
 	f["f"] = mini(int(c.favour_most), int(f.get("f", 0)) + int(c.per_prayer))
 
 
-## A shrine `pos` touches (any god's), else null.
+## A shrine `pos` touches (any god's), the one it is on first (1.5, underfoot_first), else null.
 static func shrine_near(world, defs, pos: Vector2i):
+	var beside = null
 	for s in world.structures:
 		var d: Dictionary = defs.get_def("structures", s.type)
 		if int(d.get("god_shrine", 0)) <= 0 or not s.has("god"):
 			continue
-		if Rect2i(int(s.pos[0]), int(s.pos[1]), int(d.footprint[0]), int(d.footprint[1])).grow(1).has_point(pos):
+		var at := Rect2i(int(s.pos[0]), int(s.pos[1]), int(d.footprint[0]), int(d.footprint[1]))
+		if at.has_point(pos):
 			return s
-	return null
+		if beside == null and at.grow(1).has_point(pos):
+			beside = s
+	return beside
 
 
 static func level(defs, s) -> int:

@@ -15,7 +15,7 @@ extends RefCounted
 ##
 ## Its time: in the bubble (tier 1) a minute at a time (`ai_tick`): it grazes and wanders its
 ## ground, and comes over to anyone carrying what it eats (its feed process's inputs), so hay
-## in the pack brings a goat to hand; wolves hunt it as they hunt deer. Away (tier 2, tiered by
+## in the pack brings a goat to hand (1.5: for so far, and then it goes back: FOLLOW); wolves hunt it as they hunt deer. Away (tier 2, tiered by
 ## distance like kept animals) it has no turn at all. Once a day, live (Livestock.day_change)
 ## and in the day step (Chronicle.day), `day`: it grazes in its seasons and goes hungry in the
 ## rest (never below WINTER_FLOOR: it browses), the winter takes some (`winter_loss_per_day`,
@@ -257,7 +257,13 @@ static func ai_tick(world, defs, e) -> void:
 		Herds.alert(world, e)
 		Animals._run_from(world, e, hunter.pos, tiles)
 		return
+	if e.ai.has(HAD_ENOUGH) and _going_back(world, defs, e, tiles):   # 1.5: it followed someone far enough
+		return
 	var lure = lured_by(world, defs, e, int(d.sight))
+	if lure != null and Combat.dist(e.pos, centre(e)) >= int(block(defs, e.animal).get("range", 6)) + FOLLOW:
+		e.ai[HAD_ENOUGH] = world.time + LEFT_ALONE
+		_going_back(world, defs, e, tiles)
+		return
 	if lure != null:
 		Livestock._toward(world, e, lure.pos, tiles, 1)
 		return
@@ -283,8 +289,30 @@ static func ai_tick(world, defs, e) -> void:
 const DAY_WANDER_R := 3   # 0.70: a herd kept tighter than this doesn't amble
 
 
+## 1.5 (ferals_turn_back; the designer, with hay in the pack: "they never leave me alone, they follow me around
+## forever, they need to follow me for a certain number of tiles and then go back to where they were
+## grazing"): one follows its feed FOLLOW tiles past its ground, then goes back to it, and no feed draws it
+## until it is home and LEFT_ALONE has passed (`ai.had_enough`, a time). Every kind gone wild, stray cats too.
+const FOLLOW := 10
+const LEFT_ALONE := 6 * 3600
+const HAD_ENOUGH := "had_enough"
+
+## Its minute while it has had enough: true while it is on its way back.
+static func _going_back(world, defs, e, tiles: int) -> bool:
+	var far := Combat.dist(e.pos, centre(e))
+	var rng: int = int(block(defs, e.animal).get("range", 6))
+	if far > rng * 3 or far <= rng:   # (dragged right off its ground, before 1.5: it settles where it is, as below)
+		if world.time >= int(e.ai[HAD_ENOUGH]):
+			e.ai.erase(HAD_ENOUGH)
+		return false
+	Livestock._toward(world, e, centre(e), tiles, 0)
+	return true
+
+
 ## The nearest person in the bubble within `sight` carrying what this kind eats, or null.
 static func lured_by(world, defs, e, sight: int):
+	if e.ai.has(HAD_ENOUGH):
+		return null
 	var best = null
 	var best_d := 1 << 30
 	for o in world.living_people():
@@ -501,6 +529,8 @@ static func words(world, defs, e, pc) -> String:
 	var bait := foods if foods != "" else "its food"
 	var near: bool = pc != null and lured_by(world, defs, e, int(defs.get_def("animals", e.animal).sight)) == pc
 	var first := "Gone wild: nobody's. It keeps to its own ground out here with its herd."
+	if e.ai.has(HAD_ENOUGH):
+		return first + " It has followed the food as far as it will for now."
 	if near:
 		return first + " It has smelt the %s in your pack and comes to you." % bait
 	return first + " Carry %s and it comes to you; tamed, it follows you home." % bait

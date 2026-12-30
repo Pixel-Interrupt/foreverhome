@@ -429,12 +429,12 @@ func a_fishing_household_makes_a_rod() -> String:
 	if not job in FISHING_GEAR_MADE:   # (1.1 hf_nets: a net is of the rods' family, quicker to a catch than a stone rod: two rope knot one)
 		return "with rope, stone and a pole at home, someone makes a rod or a net: %s" % job
 	Skip.begin(w, defs)
-	for day in 6:
+	for day in 7:   # (each looks to the household's gear once a week: Smithing.gear_day)
 		Chronicle.run_days(w, defs, 1)
 		if _held_in_household(w, hid, FISHING_GEAR) >= 1:
 			break
 	if _held_in_household(w, hid, FISHING_GEAR) < 1 or not FISHING_GEAR_MADE.any(func(p): return _made(w, null, p)):
-		return "within six days Eastmere has a rod: %s" % [w.events.filter(func(ev): return ev.kind == "made").map(func(ev): return ev.data.get("process")).slice(-12)]
+		return "within a week Eastmere has a rod: %s" % [w.events.filter(func(ev): return ev.kind == "made").map(func(ev): return ev.data.get("process")).slice(-12)]
 	if _held_in_household(w, hid, FISHING_GEAR) != 1:
 		return "one, not one a day: %d" % _held_in_household(w, hid, FISHING_GEAR)
 	return _problems(w)

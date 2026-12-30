@@ -149,11 +149,17 @@ static func plan_to_work(world, defs, home: Rect2i, stacks: Array):
 		return first
 	var Bridges = Lazy.l("res://sim/systems/bridges.gd")
 	var B = Lazy.l(BUILDING)
+	var ok = null
 	for pl in world.plans:
+		var lamp := bool(defs.get_def("structures", String(pl.type)).get("lamp", false))   # 1.5 (village_lights): half an hour's work: before the long ones
+		if ok != null and not lamp:
+			continue
 		if B.of_home(world, pl, home) and Bridges.workable(world, defs, pl) and not defs.get_def("structures", String(pl.type)).has("grows") and not pl.has("proj") \
 				and plan_ok(world, defs, home, pl, stacks):
-			return pl
-	return first
+			if lamp:
+				return pl
+			ok = pl
+	return ok if ok != null else first
 
 
 ## Whether stone is to hand for a building at home: in a store there, or a source in reach.

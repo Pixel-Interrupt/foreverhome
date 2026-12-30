@@ -63,6 +63,8 @@ func _initialize() -> void:
 			"chest",   # 0.99: a personal chest, carried (sim/systems/chest.gd)
 			"fur_hood", "pelt_cloak", "hazelnuts",   # 1.1: Hunting & Foraging (rabbit fur for winter; nuts that keep)
 			"net", "fish_trap",   # 1.1: a fishing net; a fish trap of withies
+			"hide_boots", "leather_boots", "hide_gloves", "leather_gloves",   # 1.5
+			"apples", "plums", "dried_plums", "apple_graft", "plum_graft",   # 1.5: fruit trees
 			"sumpter_pack",   # 1.2: a travel pack of poles and hide
 			"woad", "madder", "weld", "woad_seed", "madder_seed", "weld_seed", "wall_hanging"]:   # 1.3: the dye plants, their seed, a wall hanging
 		_make(name, Callable(self, "_" + name))
@@ -656,6 +658,66 @@ func _sapling() -> void:
 	_line(10, 28, 24, 28, Color("8f7448"))  # the cord
 
 
+## 1.5: three apples, red with a yellow cheek, one with its leaf.
+func _apples() -> void:
+	for a in [[11, 14], [23, 15], [17, 23]]:
+		_ell(a[0], a[1], 6.2, 5.8, Color("a8242a"))
+		_ell(a[0] - 0.6, a[1] - 0.6, 5.2, 4.8, Color("d23a30"))
+		_ell(a[0] - 2.0, a[1] - 1.6, 2.2, 2.2, Color("eda04a"))
+		_px(a[0] - 3, a[1] - 3, Color("fbe3b0"))
+		_line(a[0], a[1] - 4, a[0] + 1, a[1] - 8, Color("5e3b1f"))
+	_ell(26, 7.5, 3.4, 1.8, Color("4f7d36"))
+	_line(24, 8, 28, 7, Color("7aa84e"))
+
+
+## 1.5: plums: four, dark purple with a bloom on them, a leaf over.
+func _plums() -> void:
+	for a in [[10, 16], [21, 13], [16, 24], [26, 22]]:
+		_ell(a[0], a[1], 4.8, 5.8, Color("4a2468"))
+		_ell(a[0] - 0.4, a[1] - 0.4, 3.9, 4.9, Color("74409c"))
+		_ell(a[0] - 1.6, a[1] - 2.0, 1.4, 2.0, Color("a884c8"))
+		_line(a[0] + 1, a[1] - 3, a[0] + 1, a[1] + 3, Color("5a2f7e"))
+	_line(21, 8, 17, 4, Color("5e3b1f"))
+	_line(10, 11, 17, 4, Color("5e3b1f"))
+	_ell(23, 5.5, 4.2, 2.0, Color("4f7d36"))
+	_line(20, 6, 26, 5, Color("7aa84e"))
+
+
+## 1.5: dried plums: a heap of small, dark, wrinkled ones.
+func _dried_plums() -> void:
+	for a in [[12, 17], [22, 17], [17, 13], [8, 24], [17, 24], [26, 24]]:
+		_ell(a[0], a[1], 4.8, 3.7, Color("2a1a2e"))
+		_ell(a[0] - 0.4, a[1] - 0.5, 3.8, 2.7, Color("4c3050"))
+		_line(a[0] - 2, a[1], a[0] + 2, a[1] + 1, Color("2a1a2e"))
+		_line(a[0] - 2, a[1] - 2, a[0] + 1, a[1] - 2, Color("80607e"))
+
+
+## 1.5: a graft: a cut shoot set in a cleft stock and bound, its roots in sacking; the blossom says whose.
+func _graft(stem: Color, leaf: Color, bloom: Color) -> void:
+	_line(17, 26, 17, 14, stem, 3)
+	_line(17, 16, 15, 4, stem.lightened(0.25), 2)
+	_line(16, 10, 22, 6, stem.lightened(0.25))
+	_box(14, 14, 7, 5, Color("e0cf9a"))    # the binding where the two are joined
+	for y in [15, 17]:
+		_line(14, y, 20, y, Color("a8925c"))
+	for p in [[12, 9, 3.0, 1.9], [23, 9, 3.0, 1.9]]:
+		_ell(p[0], p[1], p[2], p[3], leaf)
+	for p in [[15, 4], [23, 5]]:
+		_ell(p[0], p[1], 2.8, 2.8, bloom)
+		_px(p[0], p[1], Color("e6c34a"))
+	_ell(17, 27.5, 7.0, 4.3, Color("b8996a"))
+	_ell(17, 25.5, 5.4, 1.8, Color("6b5238"))
+	_line(11, 28, 23, 28, Color("8f7448"))
+
+
+func _apple_graft() -> void:
+	_graft(Color("7a5532"), Color("5f9e64"), Color("f2a8bc"))
+
+
+func _plum_graft() -> void:
+	_graft(Color("4f3a34"), Color("5b7a5c"), Color("f6f6f2"))
+
+
 ## 0.54: berry cuttings: three cut canes, a leaf or two on each, tied with a twist of grass.
 func _berry_cutting() -> void:
 	var cane := Color("8a4a3a")
@@ -762,6 +824,74 @@ func _felt_boots() -> void:   # a pair of felt boots, toes to the right: grey-br
 		_box(x0 + 1, y0 + 21, 10, 1, Color("8a5630"))
 		for c in range(x0 + 1, x0 + 12, 2):   # stitched to the felt
 			_px(c, y0 + 20, Color("c9a86a"))
+
+
+## 1.5 (hide_leather_hands_feet): a pair of boots to the shin, toes to the right.
+func _boots15(base: Color, lit: Color, dark: Color, sole: Color) -> void:
+	for side: int in [0, 1]:
+		var x0 := 3 + side * 15
+		var y0 := 3 + side * 4
+		_box(x0, y0, 7, 18, base)   # the leg
+		_ell(x0 + 6.5, y0 + 18.8, 5.6, 3.4, base)   # the foot
+		_box(x0, y0 + 16, 6, 6, base)
+		_box(x0 + 1, y0 + 2, 2, 14, lit)
+		_ell(x0 + 7, y0 + 17.4, 2.6, 1.2, lit)
+		_box(x0 + 5, y0 + 2, 2, 13, dark)
+		_box(x0, y0 + 22, 12, 2, sole)
+
+
+func _hide_boots() -> void:   # rough hide, the hair showing at the top, laced across
+	_boots15(Color("9a7648"), Color("bd9a66"), Color("74552f"), Color("4e3520"))
+	for side: int in [0, 1]:
+		var x0 := 3 + side * 15
+		var y0 := 3 + side * 4
+		_box(x0 - 1, y0, 9, 3, Color("d8c8a4"))   # the hair, turned out
+		for c in range(x0 - 1, x0 + 8, 2):
+			_px(c, y0 + 3, Color("d8c8a4"))
+		for r in range(y0 + 6, y0 + 16, 3):   # the lacing
+			_line(x0, r, x0 + 6, r + 2, Color("e2d2aa"))
+
+
+func _leather_boots() -> void:   # dark leather, a strap and buckle, a plain seam
+	_boots15(Color("6b432a"), Color("95623f"), Color("4a2c1a"), Color("2f2018"))
+	for side: int in [0, 1]:
+		var x0 := 3 + side * 15
+		var y0 := 3 + side * 4
+		_box(x0, y0 + 12, 7, 2, Color("3a2416"))
+		_box(x0 + 3, y0 + 12, 2, 2, Color("c9a24a"))
+		_box(x0, y0, 7, 1, Color("b07a50"))
+
+
+## A pair of gloves, fingers up, thumbs out.
+func _gloves15(base: Color, lit: Color, dark: Color, cuff: Color, cuff_lit: Color) -> void:
+	for side: int in [0, 1]:
+		var x0 := 4 + side * 14
+		var y0 := 3 + side * 3
+		for f in 4:   # the fingers, the middle ones longest
+			var top: int = y0 + [3, 0, 0, 2][f]
+			_box(x0 + 2 + f * 2, top, 2, 12, base)
+			_box(x0 + 2 + f * 2, top, 1, 9, lit if f < 2 else base)
+			_box(x0 + 3 + f * 2, top + 1, 1, 8, dark)
+		_box(x0 + 2, y0 + 9, 8, 9, base)   # the palm
+		_box(x0 + 2, y0 + 10, 2, 7, lit)
+		var t := x0 if side == 0 else x0 + 10
+		_box(t, y0 + 8, 2, 6, base)   # the thumb
+		_box(t, y0 + 13, 2, 2, dark)
+		_box(x0 + 1, y0 + 18, 10, 6, cuff)
+		_box(x0 + 1, y0 + 18, 10, 1, cuff_lit)
+
+
+func _hide_gloves() -> void:
+	_gloves15(Color("9a7648"), Color("bd9a66"), Color("74552f"), Color("d8c8a4"), Color("f0e4c8"))
+	for side: int in [0, 1]:   # the hair at the cuff
+		for c in range(5 + side * 14, 15 + side * 14, 2):
+			_box(c, 23 + side * 3, 1, 4, Color("b7a47c"))
+
+
+func _leather_gloves() -> void:
+	_gloves15(Color("6b432a"), Color("95623f"), Color("4a2c1a"), Color("56351f"), Color("b07a50"))
+	for side: int in [0, 1]:   # a strap at the wrist
+		_box(5 + side * 14, 23 + side * 3, 10, 1, Color("c9a24a"))
 
 
 func _cloth(base: Color, light: Color, dark: Color) -> void:   # a folded length of cloth

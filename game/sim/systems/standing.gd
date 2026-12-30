@@ -79,7 +79,7 @@ static func esteem(world, e, c: Dictionary) -> Dictionary:
 	for sk in e.skills:
 		best = maxf(best, float(e.skills[sk]))
 	var mastery: float = minf(float(c.mastery_max), best * float(c.per_level))
-	var dress: float = Lazy.l("res://sim/systems/dyes.gd").esteem_part(world._defs, e, c) if float(c.get("per_dyed", 0.0)) > 0.0 else 0.0   # 1.3: dyed clothes worn (systems/dyes.gd)
+	var dress: float = Lazy.l("res://sim/systems/finery.gd").esteem_part(world._defs, e, c)   # 1.5: finery; 1.3: dyed clothes worn (systems/dyes.gd)
 	return {"target": clampf(float(c.base) + regard + admirers + mastery + dress, 0.0, 100.0), "regard": regard, "admirers": int(row[2]), "mastery": mastery, "avg": avg, "dress": dress}
 
 

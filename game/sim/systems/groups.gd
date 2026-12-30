@@ -213,6 +213,23 @@ static func camp_rect(g) -> Rect2i:
 	return Places.camp_rect(g)
 
 
+## 1.5: a bed for `e` at the camp: in its own shelter (the one its fire is in) first, then any free one
+## about it. A camp's outskirts count as its own (Places.in_area), so a band that had moved on a few
+## tiles, or broken up and begun again, was bedded in the shelter it had left, its fire weeks out, and
+## froze in the first storm of winter beside a camp with a fire lit.
+static func camp_bed(world, defs, g, e) -> Vector2i:
+	var s = camp_fire(world, g)
+	if s != null:
+		var fp: Array = defs.get_def("structures", s.type).footprint
+		var taken: Dictionary = Places.roster(world).taken
+		for dy in fp[1]:
+			for dx in fp[0]:
+				var p := Vector2i(int(s.pos[0]) + dx, int(s.pos[1]) + dy)
+				if not taken.has(p) or e.bed == p:
+					return p
+	return Places.free_bed(world, defs, camp_rect(g), e)
+
+
 ## The camp's shelter (the lean-to inside the camp), or null.
 static func camp_fire(world, g):
 	if g.pos == null:
@@ -542,7 +559,7 @@ static func found_band(world, defs, party: Array, extra := {}) -> bool:   # 0.39
 		w.pos = spot
 		w.tier = 2
 		w.action = null
-		var bed := Places.free_bed(world, defs, camp_rect(g), w)
+		var bed := camp_bed(world, defs, g, w)
 		w.bed = bed if bed.x >= 0 else null
 		for o in party:
 			if o != w:
@@ -855,7 +872,7 @@ static func relocate(world, defs, g, spot: Vector2i) -> void:
 		if e.action != null and e.action.type != "sleep":
 			e.action = null
 	for e in members(world, g):
-		var bed := Places.free_bed(world, defs, camp_rect(g), e)
+		var bed := camp_bed(world, defs, g, e)
 		e.bed = bed if bed.x >= 0 else null
 	g.ai["moved"] = world.time
 	world.record("camp_moved", [g.id], {"name": g.name, "from": [old.x, old.y], "to": [spot.x, spot.y]})
@@ -906,7 +923,7 @@ static func _spots(world, defs, centre: Vector2i, pid: String, n: int) -> Array:
 	for q in _camp_spots[key]:
 		if out.size() >= n:
 			break
-		if not Work.depleted(world, q, pid) and (standing.is_empty() or not Work.bare(world, standing, q)) and not world.built_over(q):   # (0.91.1: not under a building)
+		if world.map.has_tag(q, String(req.terrain_tag)) and not Work.depleted(world, q, pid) and (standing.is_empty() or not Work.bare(world, standing, q)) and not world.built_over(q):   # (0.91.1: not under a building; 1.5: and still that ground)
 			out.append(q)
 	return out
 
@@ -933,6 +950,7 @@ static func day(world, defs) -> void:
 		_membership(world, defs, g)
 	for g in groups(world):
 		_camp_day(world, defs, g)
+	Lazy.l("res://sim/systems/outlaws.gd").day(world, defs)   # 1.5: greed, jealousy, and a fed band's eye for riches
 	_wanderers(world, defs)
 	Lazy.l(BANDS).day(world, defs)   # 0.77: tribute, growing, spending, splitting
 
@@ -945,6 +963,10 @@ static func _band_day(world, defs, g, kd: Dictionary, keep_tier := false) -> voi
 	var camp := camp_rect(g)
 	var fire = camp_fire(world, g)
 	for e in people:
+		if e.bed != null and fire != null and not camp.has_point(e.bed):   # 1.5: bedded in a shelter they left (`camp_bed`)
+			var bed := camp_bed(world, defs, g, e)
+			if camp.has_point(bed):
+				e.bed = bed
 		_person_day(world, defs, e, camp, fire, keep_tier)
 	people = members(world, g)
 	if people.is_empty():
@@ -988,8 +1010,15 @@ static func _person_day(world, defs, e, camp: Rect2i, fire, keep_tier := false) 
 			_eat(world, defs, e, id)
 	var hours: float = defs.config.chronicle.work_hours_per_day
 	if fire != null and Fire.hours_left(defs, fire) < 24.0:
+		var out: bool = float(fire.get("fuel", 0.0)) <= 0.0
 		hours -= _fuel(world, defs, e, fire, camp.get_center(), hours)
+		if out and float(fire.get("fuel", 0.0)) > 0.0:   # 1.5: lit again: they sleep by it, not where they lay down while it was out
+			e.pos = Places.warm_spot(world, defs, e, camp) if e.bed != null else camp.get_center()
+			if not world.map.walkable(e.pos):
+				e.pos = camp.get_center()
+	Needs.felt_at = Needs.mean_hour(world)   # 1.5: the day's own mean (Chronicle.day has it so), not midnight's, or the hour the skip began
 	Needs.tick(world, defs, e, AWAKE + ASLEEP, float(ASLEEP) / float(AWAKE + ASLEEP))
+	Needs.felt_at = -1
 	if not e.alive:
 		return
 	if _dies_of_old_age(world, defs, e):
@@ -997,7 +1026,10 @@ static func _person_day(world, defs, e, camp: Rect2i, fire, keep_tier := false) 
 	hours *= Needs.capacity(defs, e)
 	var centre: Vector2i = camp.get_center() if camp.size != Vector2i.ZERO else e.pos
 	_gather(world, defs, e, centre, hours)
-	e.t2["hungry_days"] = 0 if e.t2.get("fed", true) else int(e.t2.get("hungry_days", 0)) + 1
+	# 1.5: a day counts as hungry when they are (the need's own Hungry stage), not for a meal a little short:
+	# a band four fifths fed robbed the village beside it every other day, and broke up over it
+	var short: bool = not e.t2.get("fed", true) and float(e.needs.get(_food_need(defs), 100.0)) <= _hungry_at(defs)
+	e.t2["hungry_days"] = int(e.t2.get("hungry_days", 0)) + 1 if short else 0
 
 
 ## A day's food (the need's daily drain, and half the shortfall) from the pack, most
@@ -1042,7 +1074,12 @@ static func _fuel(world, defs, e, fire: Dictionary, centre: Vector2i, hours: flo
 	for id in fuel_items:
 		have += Inventory.count(e.inventory, id)
 	if have < want and defs.has("processes", "chop_firewood"):
+		# 1.5: their food waits at the camp while they chop (two with packs full of hazelnuts had no room for a log, and froze)
+		var food: Array = e.inventory.filter(func(st): return float(defs.get_def("items", String(st.item)).get("properties", NONE).get("nutrition", 0.0)) > 0.0)
+		for st in food:
+			e.inventory.erase(st)
 		used = _rounds(world, defs, e, "chop_firewood", centre, hours, want - have)
+		e.inventory.append_array(food)
 	var was_lit: bool = fire.get("fuel", 0.0) > 0.0
 	for id in fuel_items:
 		if want <= 0:
@@ -1116,6 +1153,8 @@ static func _rounds(world, defs, e, pid: String, centre: Vector2i, hours: float,
 		if not world.depleted.has(pid):
 			world.depleted[pid] = {}
 		for q in spots:
+			if Lazy.l("res://sim/systems/stone.gd").spend(world, defs, d, q):
+				continue   # 1.5: rubble is used up, a picking a round
 			world.depleted[pid][q] = world.time + int(d.depletes_source.regrows_after_days * Clock.DAY)
 			# 0.53 (playtest: "mined stone showing as stone, not-mined stone showing as rubble"): the
 			# ground worked out for good, as the player's own round does (Work.finish): a band's
@@ -1218,6 +1257,7 @@ static func _hunger_wrongs(world, defs, g, lead, people: Array) -> void:
 ## (`_seek_refuge`), until it is down to one and breaks up.
 const LEAN_MOVE_DAYS := 3
 const REFUGE_DAYS := 7
+const NO_STAGES := []
 const LEAN_BELOW := 50.0          # a member this hungry or worse counts toward a lean day
 const REFUGE_FOOD_DAYS := 15.0    # a village takes someone in with this many days' food a head for one more
 const CAMP_WATER := 10            # a camp moved is set within this many tiles of water if one can be
@@ -1249,7 +1289,7 @@ static func _shelter(world, defs, g, people: Array) -> void:
 	if people.any(func(e): return e.tier == 1 and not world.skipping):
 		return   # (as a move: put up between the player's visits)
 	var camp := camp_rect(g)
-	if Places.free_bed(world, defs, camp).x < 0:
+	if not camp.has_point(camp_bed(world, defs, g, bedless[0])):   # (1.5: a bed in the camp: one left a few tiles off isn't)
 		var fp: Array = defs.get_def("structures", CAMP_STRUCTURE).footprint
 		var at := Vector2i(-1, -1)
 		for y in range(camp.position.y, camp.end.y - int(fp[1]) + 1):
@@ -1264,7 +1304,7 @@ static func _shelter(world, defs, g, people: Array) -> void:
 		var lead = leader(world, g)
 		world.record("built", [lead.id if lead != null else bedless[0].id], {"structure": s.id, "type": CAMP_STRUCTURE, "camp": g.id})
 	for e in bedless:
-		var bed := Places.free_bed(world, defs, camp, e)
+		var bed := camp_bed(world, defs, g, e)
 		if bed.x < 0:
 			break
 		e.bed = bed
@@ -1293,6 +1333,14 @@ static func _lean(world, defs, people: Array) -> bool:
 		if food != "" and e.needs.get(food, 100.0) < LEAN_BELOW:
 			hungry += 1
 	return hungry * 2 >= people.size()
+
+
+## The level at which someone is Hungry (the food need's first stage).
+static func _hungry_at(defs) -> float:
+	var at := 0.0
+	for st in defs.get_def("needs", _food_need(defs)).get("stages", NO_STAGES):
+		at = maxf(at, float(st.at_or_below))
+	return at
 
 
 static func _food_need(defs) -> String:
@@ -1530,6 +1578,7 @@ static func hour(world, defs) -> void:
 			_membership(world, defs, g)
 		for g in groups(world):
 			_camp_day(world, defs, g)
+		Lazy.l("res://sim/systems/outlaws.gd").day(world, defs)   # 1.5: greed, jealousy, and a fed band's eye for riches
 		_wanderers(world, defs)
 		Lazy.l(BANDS).day(world, defs)   # 0.77: tribute, growing, spending, splitting; a far band's day
 	Lazy.l(BANDS).revenge_hour(world, defs)   # 0.87: a revenge band away closes on the razer it follows

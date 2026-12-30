@@ -15,6 +15,7 @@
     "cat_comes": 0.06, "cat_leaves_days": 8
   },
   "blight": {
-    "radius": 10, "spark_per_day": 0.006, "spread_per_day": 0.08, "wet": 1.8, "grows": 70, "tend": 60, "run_mult": 0.5
+    "radius": 10, "spark_per_day": 0.006, "spread_per_day": 0.16, "wet": 1.8, "grows": 70, "tend": 60, "run_mult": 0.5,
+    "reach": 0.35, "reach_step": 0.5, "pace_step": 0.06, "cross": 0.02, "line": 0.25, "wake_per_day": 0.02, "fade_crop": 3, "most_steps": 12
   }
 }

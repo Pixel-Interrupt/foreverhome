@@ -249,7 +249,7 @@ static func turn_out(world, defs, e, home_id: String, by) -> void:
 		e.bed = null
 		world._home_cache = {}
 		return
-	var to := _somewhere(world, defs, e, home_id)
+	var to := "" if Lazy.l("res://sim/systems/outlaws.gd").takes_road(world, defs, e, home_id) else _somewhere(world, defs, e, home_id)   # 1.5: or to the band camped near
 	if to != "":
 		Lazy.l("res://sim/systems/moving.gd").move(world, defs, e, to, "turned_out")
 	else:

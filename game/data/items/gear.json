@@ -19,7 +19,7 @@
           "stun"
         ]
       },
-      "notes": "A pole shaped into a cudgel: the first weapon anyone makes. In a fight: d6, one hand, and a blow can daze the struck for a round, which makes it the weapon to Subdue with.",
+      "notes": "A pole shaped into a cudgel: the first weapon anyone makes. In a fight: d6, one-handed, and a blow can daze the struck for a round, which makes it the weapon to Subdue with.",
       "icon": "W_Mace001"
     },
     {
@@ -37,7 +37,7 @@
         "damage": "d8",
         "range": 2
       },
-      "notes": "A fire-hardened point on a pole. In a fight: d8, one hand, and reach: it strikes from two tiles off, so first at a charge. The first thing a wolf respects.",
+      "notes": "A fire-hardened point on a pole. In a fight: d8, one-handed, and reach: it strikes from two tiles off, so first at a charge. The first thing a wolf respects.",
       "icon": "W_Spear001"
     },
     {
@@ -55,7 +55,7 @@
         "damage": "d4",
         "range": 6
       },
-      "notes": "Woven from thatch; stones are everywhere. In a fight: d4 at up to 6 tiles, one hand. Useless with a foe at arm's length. At work it's for the hunt: it brings down a deer that won't stand still.",
+      "notes": "Woven from thatch; stones are everywhere. In a fight: d4 at up to 6 tiles, one-handed. Useless with a foe at arm's length. At work it's for the hunt: it brings down a deer that won't stand still.",
       "icon": "W_Throw002"
     },
     {
@@ -74,7 +74,7 @@
         "range": 8,
         "hands": 2
       },
-      "notes": "A pole stave strung with hide. In a fight: d6 at up to 8 tiles, both hands. Useless with a foe at arm's length. At work it's for the hunt, further than a sling.",
+      "notes": "A pole stave strung with hide. In a fight: d6 at up to 8 tiles, two-handed. Useless with a foe at arm's length. At work it's for the hunt, further than a sling.",
       "icon": "W_Bow01"
     },
     {
@@ -93,7 +93,7 @@
         "range": 8,
         "hands": 2
       },
-      "notes": "0.52: A proper bow: two poles worked into a long stave, backed, and strung with hide. In a fight: d8 at up to 8 tiles, both hands. Useless with a foe at arm's length. At work it's for the hunt.",
+      "notes": "0.52: A proper bow: two poles worked into a long stave, backed, and strung with hide. In a fight: d8 at up to 8 tiles, two-handed. Useless with a foe at arm's length. At work it's for the hunt.",
       "icon": "FH_longbow"
     },
     {

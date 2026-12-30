@@ -17,6 +17,10 @@ extends RefCounted
 ## with chance MOVE_CHANCE a day; having moved, they stay put for SETTLE_DAYS. So it is
 ## rare, and it has a reason that is said (`moved` carries it).
 ##
+## 1.5 (partners_move_together): someone who lives with their partner goes with them or hardly at
+## all. Where the partner would sooner go along than stay behind, and there are beds for both, the
+## partner holds nobody back and they move together (`go`); else the partner is the strongest tie.
+##
 ## Not the player, a band's people, a trader, someone on a promise or a raid. Runs live
 ## (Sim.step's day change) and in the day step (Chronicle.day).
 
@@ -42,6 +46,8 @@ const TIE_TRADE := 0.3          # 1.2 (sell_to_eat): its caravans brought food h
 const TRADE_DAYS := 15
 const PULL_FRIEND := 0.15       # a friend lives there
 const PULL_PEOPLE := 0.15       # at most, from regard for its people
+const TIE_PARTNER := 0.4        # 1.5 (partners_move_together): a partner they live with: more than a full store and nothing else
+const PULL_PARTNER := 0.4       # ...or one who lives there
 
 
 ## How well a place would provide for one more (or for `e`, who lives there): 0..1, and why
@@ -103,6 +109,8 @@ static func ties(world, e, home_id: String, seen := {}) -> float:
 		t += TIE_PLAYER * clampf(Social.opinion(world, e.id, pc.id) / 100.0, 0.0, 1.0)
 		if not Social.bonds_between(world, e.id, pc.id, "friend").is_empty():
 			t += TIE_PLAYER_FRIEND
+	if partners_in(world, e, home_id).size() > 0:   # 1.5
+		t += TIE_PARTNER
 	if world._defs != null:   # 0.54 (systems/bent.gd): sharing home's ways holds them; being at odds with them loosens it
 		t += Lazy.l("res://sim/systems/bent.gd").moving_term(world, world._defs, e, home_id)
 	t += Lazy.l("res://sim/systems/culture.gd").pull(world, home_id)   # 0.78: a village with draw holds its people...
@@ -120,10 +128,53 @@ static func pull(world, e, place_id: String, seen := {}) -> float:
 		if m.alive and not Social.bonds_between(world, e.id, m.id, "friend").is_empty():
 			p += PULL_FRIEND
 			break
+	if partners_in(world, e, place_id).size() > 0:   # 1.5
+		p += PULL_PARTNER
 	if world._defs != null:   # 0.54: a village that thinks as they do draws them; one at odds with them pushes away
 		p += Lazy.l("res://sim/systems/bent.gd").moving_term(world, world._defs, e, place_id)
 	p += Lazy.l("res://sim/systems/culture.gd").pull(world, place_id)   # 0.78: ...and draws others to it
 	return p
+
+
+## 1.5: `e`'s living partners whose home is `place_id`.
+static func partners_in(world, e, place_id: String) -> Array:
+	var out := []
+	for b in Social.bonds_of(world, e.id, "partner"):
+		var o = world.entities.get(Social.other(b, e.id))
+		if o != null and o.alive and Places.home_id(world, o) == place_id:
+			out.append(o)
+	return out
+
+
+## 1.5: whether every partner `e` lives with would go along to `to`: free to, not turned from it, a
+## bed there for each, and no worse off with `e` there than without them here. True with no partner.
+static func all_follow(world, defs, e, to: String, seen := {}) -> bool:
+	var home := Places.home_id(world, e)
+	var mates := partners_in(world, e, home)
+	if mates.is_empty():
+		return true
+	if Places.free_beds(world, defs, Places.area(world, to)) < 1 + mates.size():
+		return false
+	var there: Dictionary = _place(world, defs, to, seen)
+	var Hollow = Lazy.l("res://sim/systems/hollow.gd")
+	for m in mates:
+		if not _settled(world, m) or Lazy.l("res://sim/systems/welcome.gd").turned_from(world, m, to) \
+				or Lazy.l("res://sim/systems/repute.gd").shunned_at(world, defs, m, to, there.people):
+			return false
+		var stay: float = float(provision(world, defs, home, m, true, seen).score) + ties(world, m, home, seen) - TIE_PARTNER
+		var leave: float = float(provision(world, defs, to, m, false, seen).score) + pull(world, m, to, seen) + PULL_PARTNER \
+				+ Lazy.l("res://sim/systems/comfort.gd").restless(defs, m) + Hollow.move_push(world, defs, m, home) - Hollow.move_push(world, defs, m, to)
+		if leave < stay:
+			return false
+	return true
+
+
+## 1.5: `e` moves, and the partners they live with go along where they would (`all_follow`).
+static func go(world, defs, e, to: String, why: String) -> void:
+	var mates := partners_in(world, e, Places.home_id(world, e)) if all_follow(world, defs, e, to) else []
+	move(world, defs, e, to, why)
+	for m in mates:
+		move(world, defs, m, to, "partner", e.id)
 
 
 static func _settled(world, e) -> bool:
@@ -147,6 +198,8 @@ static func better_place(world, defs, e, seen := {}) -> Dictionary:
 	var Hollow = Lazy.l("res://sim/systems/hollow.gd")
 	var hollowed: float = Hollow.move_push(world, defs, e, home)   # 0.86: the unwilling leave hollowed land
 	restless += hollowed
+	var with_mate: bool = partners_in(world, e, home).size() > 0   # 1.5
+	var mate_away: float = PULL_PARTNER if not with_mate and not Social.bonds_of(world, e.id, "partner").is_empty() else 0.0
 	for p in world.map.places:
 		var pid := String(p.id)
 		if pid == home or not world.place_ids.has(pid) or Lazy.l("res://sim/systems/salt.gd").barred(world, pid):   # (0.77: razed and salted)
@@ -163,11 +216,15 @@ static func better_place(world, defs, e, seen := {}) -> Dictionary:
 		if Lazy.l("res://sim/systems/repute.gd").shunned_at(world, defs, e, pid, _place(world, defs, pid, seen).people):
 			continue   # 0.59: a village that has heard ill of them won't have them
 		var Bent = Lazy.l("res://sim/systems/bent.gd")
-		if float(there.score) + PULL_FRIEND + PULL_PEOPLE + 2.0 * Bent.moving_most(defs) + Lazy.l("res://sim/systems/culture.gd").PULL_MOST - float(here.score) + restless < BETTER_BY:
+		if float(there.score) + PULL_FRIEND + PULL_PEOPLE + 2.0 * Bent.moving_most(defs) + Lazy.l("res://sim/systems/culture.gd").PULL_MOST + mate_away - float(here.score) + restless < BETTER_BY:
 			continue  # not even with a friend there, no ties here and the best fit (0.54) there and the worst here
 		if stay < 0.0:
 			stay = float(here.score) + ties(world, e, home, seen)
+			if with_mate:
+				stay -= TIE_PARTNER   # (put back below, unless they'd go together)
 		var gain: float = float(there.score) + pull(world, e, pid, seen) - stay + restless - Hollow.move_push(world, defs, e, pid)
+		if with_mate and gain >= BETTER_BY and gain < BETTER_BY + TIE_PARTNER and not all_follow(world, defs, e, pid, seen):
+			continue
 		if gain >= BETTER_BY and gain > float(best.get("gain", 0.0)):
 			var why := "food" if float(here.food_days) < float(there.food_days) * 0.5 else ("bed" if not bool(here.bed) else ("fire" if not bool(here.fire) else "people"))
 			if hollowed > 0.0 and gain - hollowed < BETTER_BY:
@@ -199,8 +256,8 @@ static func day(world, defs) -> void:
 			continue
 		if e.ai.has("faith") and e.ai.has("aim"):   # 0.81: a life lived for their god, nobody of it at home (a hash, no draw)
 			var to: String = Lazy.l("res://sim/systems/gods.gd").move_to(world, defs, e, seen)
-			if to != "" and Lazy.l("res://sim/systems/welcome.gd").may_move(world, defs, e, to, "faith"):
-				move(world, defs, e, to, "faith")
+			if to != "" and all_follow(world, defs, e, to, seen) and Lazy.l("res://sim/systems/welcome.gd").may_move(world, defs, e, to, "faith"):
+				go(world, defs, e, to, "faith")
 				seen.clear()
 				continue
 		# 0.45 (speed: weighing every place for everyone was most of this, and nearly all of them
@@ -212,12 +269,13 @@ static func day(world, defs) -> void:
 			continue
 		if not Lazy.l("res://sim/systems/welcome.gd").may_move(world, defs, e, String(b.to), String(b.why)):   # 0.96: the head of where they'd go says yes first (systems/welcome.gd)
 			continue
-		move(world, defs, e, String(b.to), String(b.why))
+		go(world, defs, e, String(b.to), String(b.why))
 		seen.clear()  # the places are not as they were
 
 
 ## `e` goes to live at a place: the home bond, a bed there, and where they stand.
-static func move(world, defs, e, to: String, why: String) -> void:
+## (1.5: `with`: the partner they go along with, for the telling.)
+static func move(world, defs, e, to: String, why: String, with := -1) -> void:
 	var from := Places.home_id(world, e)
 	for b in Social.bonds_of(world, e.id, "home"):
 		Social.end(world, b, "moved")
@@ -231,4 +289,7 @@ static func move(world, defs, e, to: String, why: String) -> void:
 	if e.tier >= 2:   # (0.49: or tier 3: the tiers' next update decides which, at the new home)
 		e.pos = area.get_center()
 		e.action = null
-	world.record("moved", [e.id], {"from": from, "to": to, "why": why}, true)
+	var data := {"from": from, "to": to, "why": why}
+	if with >= 0:
+		data["with"] = with
+	world.record("moved", [e.id], data, true)

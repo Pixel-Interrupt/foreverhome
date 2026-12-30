@@ -113,7 +113,9 @@ static func _bench(w, defs, days: int) -> Dictionary:
 	var n := 0
 	for d in days:
 		for h in 24:
-			Sim.run(w, defs, Clock.HOUR)
+			for mi in 60:   # (1.5, report_loops: a look a game minute, as the screen has)
+				Sim.run(w, defs, 60)
+				dl.watch(w, defs)
 			var t0 := Time.get_ticks_usec()
 			var got: Array = dl.tick(w, defs)
 			var us := Time.get_ticks_usec() - t0

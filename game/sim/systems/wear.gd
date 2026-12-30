@@ -640,6 +640,12 @@ static func _cleared(world, defs, e, s) -> void:
 	var at := Vector2i(int(s.pos[0]), int(s.pos[1]))
 	var data := {"type": String(s.type), "was": String(s.get("was", "")), "pos": [at.x, at.y]}
 	var left: Array = s.get("left", [])
+	var stone: int = Lazy.l("res://sim/systems/stone.gd").left_in(defs, s)
+	if stone > 0:   # 1.5 (ruin_salvage): the stone nobody had picked out of it yet
+		left = left.duplicate(true)
+		Inventory.add(left, "stone", stone)
+		world.ledger_change("stone", stone)
+		data["stone"] = stone
 	world.structures.erase(s)
 	var home = world.entities.get(world.homestead)   # (the map's own ruin doesn't come back on load)
 	if home != null:
@@ -649,7 +655,7 @@ static func _cleared(world, defs, e, s) -> void:
 			gone.append(key)
 			home.ai["taken_down"] = gone
 	if not left.is_empty():
-		_pile(world, defs, at, left)   # what was still under the rubble comes to light (the ruin itself gives nothing)
+		_pile(world, defs, at, left)   # what was still under the rubble comes to light (1.5: and a share of its stone)
 		data["found"] = left.size()
 	world.index_structures(defs)
 	world.record("cleared", [e.id], data, e.id == world.pc)

@@ -72,7 +72,10 @@ static func walk(world, defs, e, at: Vector2i) -> String:
 	var r: Rect2i = Places.home_area(world, e) if e != null else Rect2i()
 	var from: Vector2i = r.position + r.size / 2 if r.size != Vector2i.ZERO else (e.pos if e != null and e.pos != null else at)
 	var tiles_an_hour := 3600.0 / maxf(1.0, float(defs.config.clock.get("tile_walk_seconds", 60)))
-	var hours := roundi((at - from).length() * 1.3 / tiles_an_hour)   # roads wind
+	return walk_words(roundi((at - from).length() * 1.3 / tiles_an_hour))   # roads wind
+
+
+static func walk_words(hours: int) -> String:
 	if hours <= 1:
 		return "about an hour's walk"
 	if hours >= 9:
@@ -171,6 +174,8 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 			return "A hungry band%s camps in the wilds near %s%s. They may raid." % [
 					(", %d strong," % n) if n > 1 else "", at, (", " + where) if where != "" else ""]
 		"far_band":   # 0.83.3 (playtest: "'come up the south road' there's no south road out of lindenthorpe"): where the road comes in, from the hearer's home
+			if it.has("w"):   # 1.5 (systems/outlaws.gd)
+				return "%d armed people from %s have come onto the land by %s%s, after the riches they've heard of." % [maxi(n, 2), nm, road(world, defs, s), gate_where(world, defs, hearer, s)]
 			return "%d people driven out of %s by hunger have come onto the land by %s%s." % [maxi(n, 2), nm, road(world, defs, s), gate_where(world, defs, hearer, s)]
 		"wolves":
 			var where := bearing(world, hearer, News.where(world, it))
@@ -183,9 +188,13 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 			var crop := String(defs.get_def("crops", s).get("label", "crop")).to_lower()
 			if nm == "soured":   # 0.50: the land worn thin by casting (systems/strain.gd)
 				return "The %s at %s soured in the ground: the land there is worn by magic." % [crop, at]
+			if nm == "blight":   # 1.5: how far the strain jumps
+				return "Blight took the %s at %s%s." % [crop, at, ": it can jump %d tile%s now" % [n, "" if n == 1 else "s"] if n > 0 else ""]
 			return "%s took the %s at %s." % ["Frost" if nm == "frost" else "Rot", crop, at]
 		"strained":   # 0.50 (systems/strain.gd): word from someone who reads the land
 			return "The land about %s is %s: too much magic is worked there%s." % [at, s, ". The dead are restless" if n >= int(100.0 * float(defs.config.get("balance", {}).get("restless_from", 1.0))) else ""]
+		"resents":   # 1.5 (systems/outlaws.gd)
+			return "People in %s grumble that %s has plenty and shares none of it. Food sent there, or gifts to its people, would mend it." % [at, nm]
 		"border":   # 0.78 (systems/culture.gd): a bigger neighbour's border closing in
 			return "%s's border is spreading: within %d day%s it will close around %s." % [nm, maxi(1, n), "" if n == 1 else "s", at]
 		"old_ways":   # 0.86 (sim/systems/hollow.gd): word spread among the trusting
@@ -303,6 +312,23 @@ static func market_words(world, it: Dictionary) -> String:
 	if dd > 1:
 		return "Market day at %s, in %s days." % [at, ["", "", "two", "three", "four"][dd] if dd <= 4 else str(dd)]
 	return "%s holds a market every fifth day." % cap
+
+
+## 1.5 (market_notice): what MarketNotice.due found, as lines to tell: your own village's market, and
+## tomorrow's (villages that keep the same day in one line).
+static func market_notices(world, defs, rows: Array) -> PackedStringArray:
+	var out := PackedStringArray()
+	var far := []
+	for r in rows:
+		if bool(r.own):
+			out.append("Market day today: anyone here will trade with you, and for a little less.")
+		else:
+			far.append(String(r.p))
+	if far.size() == 1:
+		out.append("Market day at %s tomorrow, %s from here." % [place(world, far[0]), walk_words(roundi(Lazy.l("res://sim/systems/market_notice.gd").hours_to(world, defs, world.pc_entity(), far[0])))])
+	elif far.size() > 1:
+		out.append("Market day tomorrow at %s." % Words.and_list(far.map(func(p): return place(world, p))))
+	return out
 
 
 ## 1.3 (carrying_trade): the gaps the price pieces `books` show: for each staple heard of at two

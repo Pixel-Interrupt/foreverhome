@@ -134,7 +134,7 @@ static func ground_cost(world, p: Vector2i) -> float:
 ## require felling the tree and removing the stump first"): not woods, stumps or a berry thicket
 ## either (`wooded`): cleared to grass first. Villagers' networks keep to it too.
 static func ground_ok(world, p: Vector2i) -> bool:
-	return world.map.in_bounds(p) and world.map.ground_walkable(p) and not world.map.has_tag(p, "water") and not wooded(world, p)
+	return world.map.in_bounds(p) and world.map.ground_walkable(p) and not world.map.has_tag(p, "water") and not wooded(world, p) and not world.map.has_tag(p, "fruit")
 
 
 ## 0.57: trees, stumps or bushes on the tile (forest-tagged ground).
@@ -168,7 +168,7 @@ static func _clearers(defs) -> Array:
 		var out := []
 		for pid in defs.listed("processes"):
 			var d: Dictionary = defs.get_def("processes", pid)
-			if String(d.get("kind", "")) == "clear" and d.has("clears_to") and d.get("requires", NO).has("terrain_tag"):
+			if String(d.get("kind", "")) == "clear" and d.has("clears_to") and d.get("requires", NO).has("terrain_tag") and String(d.requires.terrain_tag) != "fruit":   # (1.5: never a fruit tree felled for a path)
 				out.append(pid)
 		_clr = [defs, out]
 	return _clr[1]
@@ -191,6 +191,8 @@ static func clearing_refusal(world, defs, e, stages: Array) -> String:
 
 
 static func _wooded_words(world, p: Vector2i) -> String:
+	if world.map.has_tag(p, "fruit"):   # 1.5
+		return "A fruit tree grows here. Go round it, or fell it first (Do → Fell the fruit tree)."
 	if world.map.has_tag(p, "berries"):
 		return "Berry bushes grow here: grub them out first (or lay the path as you walk: it grubs them out on the way)."
 	if Lazy.l("res://sim/systems/work.gd").depleted(world, p, "fell_timber"):
@@ -203,6 +205,7 @@ static func set_kind(world, defs, p: Vector2i, kind: String) -> void:
 	var m = world.map
 	var i: int = p.y * m.width + p.x
 	var old_key: String = Pathing.key_of(m)
+	var was := String(world.paths.get(i, ""))
 	if kind == "":
 		if not world.paths.has(i):
 			return
@@ -217,6 +220,12 @@ static func set_kind(world, defs, p: Vector2i, kind: String) -> void:
 			world.path_plans.erase(i)   # 0.93: a plan met (by the household, the player, or a better path)
 	Pathing.patch(m, p, old_key)
 	world.paths_rev += 1
+	if world.ways_live and _lays(defs, was) != _lays(defs, kind) or (kind != was and _lays(defs, kind)):   # 1.5: a road laid or gone (footfall's wear isn't worth the asking)
+		Lazy.l("res://sim/systems/ways.gd").touch(world, [p])
+
+
+static func _lays(defs, kind: String) -> bool:
+	return kind != "" and defs.get_def("paths", kind).has("lay")
 
 
 # --- laying by hand ----------------------------------------------------------------------
@@ -1322,6 +1331,8 @@ static func next_tile(world, defs, place_id: String, skip := 0, e = null) -> Vec
 	var left := skip
 	for jk in todo:
 		var q: Vector2i = net[int(jk[0])]
+		if not world.plans.is_empty() and Lazy.l("res://sim/systems/building.gd").plan_at(world, defs, q) != null:
+			continue   # 1.5: ground marked out for a field or a building: the way goes round it once it stands
 		if not wooded(world, q) or sings_way(world, defs, e, String(jk[1]), q):   # (0.96: woods only for an oaksinger: a singing village's way, `_route_network`)
 			if left <= 0:
 				return q

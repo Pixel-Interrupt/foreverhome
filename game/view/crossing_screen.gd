@@ -13,6 +13,7 @@ extends Control
 
 const Palette := preload("res://view/palette.gd")
 const UI := preload("res://view/ui_theme.gd")
+const Assets := preload("res://view/assets.gd")
 const WorldGrid := preload("res://view/world_grid.gd")
 
 const ETA_AFTER_S := 4.0
@@ -58,7 +59,7 @@ class ArtStrip extends Control:
 
 	func _show(i: int) -> void:
 		piece = posmod(i, ART.size())
-		_tex = load(String(ART[piece][0]))
+		_tex = Assets.scene(String(ART[piece][0]))
 		_t = 0.0
 		shown.append(piece)
 		if credit != null:
@@ -75,7 +76,7 @@ class ArtStrip extends Control:
 				_next = null   # (the old picture let go with `_tex`: one in memory again)
 		elif _t >= PIECE_S:
 			_fade = 0.0
-			_next = load(String(ART[posmod(piece + 1, ART.size())][0]))
+			_next = Assets.scene(String(ART[posmod(piece + 1, ART.size())][0]))
 		queue_redraw()
 
 	func _wide(t: Texture2D) -> float:

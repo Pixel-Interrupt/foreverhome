@@ -117,6 +117,8 @@ static func day(world, defs) -> void:
 		var d: Dictionary = defs.get_def("structures", s.type)
 		if s.has("char"):
 			Lazy.l("res://sim/systems/charring.gd").step(world, defs, s, Clock.DAY)   # 1.3 (charcoal_unattended): a loaded smelter's day of charring
+		if d.has("burns") and d.burns.has("heat"):
+			Fire.warm(world, defs, s, Clock.DAY)   # 1.5 (smelter_heat)
 		if d.has("burns") and s.get("fuel", 0.0) > 0.0:
 			s.fuel = maxf(0.0, s.fuel - Fire.burn_for(world, defs, s, 24.0))   # (0.91.1: a forge banked down unless stoked)
 			if s.fuel <= 0.0:
@@ -126,8 +128,10 @@ static func day(world, defs) -> void:
 	tday = _lap_at("d.fires", tday)
 	Lazy.l("res://sim/systems/wear.gd").day(world, defs)   # 0.47: buildings wear, fall, and households lay their mending
 	tday = _lap_at("d.wear", tday)
+	Needs.felt_at = Needs.mean_hour(world)   # 1.5: the day's own mean, as far villages have it live, not the hour the skip began (from dawn, every day was the frost before sunrise)
 	for place in world.map.places:
 		_settlement_day(world, defs, place)
+	Needs.felt_at = -1
 	settlers(world, defs)   # 0.50.1: an empty village draws settlers
 	tday = _lap_at("d.settlements", tday)
 	Lazy.l("res://sim/systems/feral.gd").day(world, defs)   # 0.48: the feral herds' day (as at the day change in Sim.step)
@@ -170,6 +174,7 @@ static func day(world, defs) -> void:
 	tday = _lap_at("d.pacts", tday)
 	Lazy.l("res://sim/systems/supply.gd").day(world, defs, true)   # 0.86: plans waiting on what can't be had marked, given up after days (before a buyer is sent for stone)
 	tday = _lap_at("d.supply", tday)
+	Lazy.l("res://sim/systems/ways.gd").day_step(world, defs)   # 1.5: how long it is from village to village
 	Lazy.l("res://sim/systems/rounds.gd").day_step(world, defs)   # 0.85: villages' own traders, each round at once
 	tday = _lap_at("d.rounds", tday)
 	Lazy.l("res://sim/systems/grudges.gd").day(world, defs)   # 0.50: grudges cool, or are acted on
@@ -254,6 +259,8 @@ static func _settlement_day(world, defs, place: Dictionary) -> void:
 	t0 = Time.get_ticks_usec()
 	for e in members:
 		_member_day(world, defs, e, home, store, fires, supply, taken, plan, ctx)
+		if plan != null and not plan in world.plans and bool(defs.get_def("structures", String(plan.type)).get("lamp", false)):   # 1.5 (village_lights): a light up by midday, and on to the long work
+			plan = standing_plan(world, defs, place)[0]
 	_lap("s.members", t0)
 	t0 = Time.get_ticks_usec()
 	Lazy.l("res://sim/systems/kindness.gd").day_step(world, members)  # 0.20: a small kindness between neighbours, now and then
@@ -467,6 +474,8 @@ static func _day_part(world, defs, d: Day) -> bool:
 								lwant -= lgot.qty
 					if not was_lit_l and float(lamp.get("fuel", 0.0)) > 0.0:
 						relit.append(lamp)
+			if not e.spells.is_empty() or e.skills.has("oaksinging"):   # 1.5 (village_lights): its glow-lanterns, by song or spell
+				Lazy.l("res://sim/systems/village_lights.gd").wake_day(world, defs, e, home)
 			if not relit.is_empty():
 				world.rewarm(defs, relit)   # (0.79: only the warmth about them, World.rewarm)
 			_lap("m.eat_fires", t0)
@@ -1008,6 +1017,7 @@ static func _work(world, defs, e, pid: String, hours: float, into: Array, slots:
 		land = Land.abstract_yield(world, defs, hid, pid)
 	# The supply caps the rounds (0.60: in rounds, as the bubble's tiles; a want in items).
 	rounds = rounds_allowed(world, defs, e, d, pid, rounds, supply, taken, land, cap)
+	rounds = Lazy.l("res://sim/systems/stone.gd").take(world, defs, hid, pid, rounds)   # 1.5: stone comes off real ground, which runs out
 	if rounds <= 0:
 		return 0.0
 	# All the day's rounds at once: the yield of `rounds` rounds, one random draw for the fraction.
@@ -1163,6 +1173,8 @@ static func _clothes(world, defs, e, hours: float, supply: Dictionary, taken: Di
 		tree = Oak.tree_beside(world, defs, ts) if ts.x >= 0 else null
 		if tree == null or Oak.refusal(world, defs, e, d) != "":
 			return used
+	if d.has("sung") and Lazy.l("res://sim/systems/oaksong.gd").falters(world, defs, e, d, String(d.id)):   # 1.5 (scarred_land_costs)
+		return used + labour
 	var over_q: int = Quality.over_grade(defs, d, e.inventory)   # 1.3.2: a thing made over comes out no plainer
 	var saved := Quality.spend_inputs(world, defs, e, d, e.inventory)
 	if d.has("sung"):
@@ -1190,6 +1202,12 @@ static func _clothes(world, defs, e, hours: float, supply: Dictionary, taken: Di
 static func _hut_plan(world, defs, place: Dictionary, members: Array):
 	var home: Rect2i = place.area
 	var _pp := Prof.t()
+	if not members.is_empty():   # 1.5 (systems/village_lights.gd): a comfortable home's lights, as the live want has it, whatever else is planned
+		var Pl = Lazy.l("res://sim/systems/priorities.gd")
+		var lt := String(Pl.of(world, defs, members[0]).get("lights", {}).get("type", ""))
+		if lt != "":
+			Pl.plan(world, defs, members[0], lt)
+	_pp = Prof.lap("hut lights", _pp)
 	var standing := standing_plan(world, defs, place)
 	_pp = Prof.lap("hut standing", _pp)
 	if standing[0] != null:
@@ -1223,7 +1241,7 @@ static func _hut_plan(world, defs, place: Dictionary, members: Array):
 		var nest: String = Livestock.nest_wanted(world, defs, place.id, home)
 		_pp = Prof.lap("hut nest", _pp)
 		if nest != "" and not members.is_empty():
-			var at: Vector2i = Livestock.nest_site(world, defs, home, nest)
+			var at: Vector2i = Livestock.nest_site(world, defs, home, nest, String(place.id))
 			if at.x >= 0 and Building.place(world, defs, nest, at, members[0].id) == "":
 				return world.plans[-1]
 		# 0.50: standing stones, where the household knows its land is strained (systems/strain.gd)
@@ -1296,6 +1314,7 @@ static func standing_plan(world, defs, place: Dictionary) -> Array:
 	var home: Rect2i = place.area
 	var waiting := false
 	var stock = null
+	var ok = null
 	for pl in world.plans:   # 0.47: a mend first (systems/wear.gd)
 		if pl.has("mend") and Building.of_home(world, pl, home):
 			if stock == null:
@@ -1303,6 +1322,8 @@ static func standing_plan(world, defs, place: Dictionary) -> Array:
 			if _can_supply(world, defs, place, pl, stock):
 				return [pl, false]
 	for pl in world.plans:
+		if ok != null and not bool(defs.get_def("structures", String(pl.type)).get("lamp", false)):
+			continue
 		if Building.of_home(world, pl, home) and Lazy.l("res://sim/systems/bridges.gd").workable(world, defs, pl) and not pl.has("proj"):   # 0.44: a bridge laid for home, section by section (1.0: the village's project is worked last: Projects.member_day)
 			# 0.46: a plan whose materials can't be had today (none in store, none the land
 			# about gives this season) waits, and the next plan at home is worked: one stuck
@@ -1310,9 +1331,13 @@ static func standing_plan(world, defs, place: Dictionary) -> Array:
 			if stock == null:
 				stock = Places.stock(world, defs, home)
 			if _can_supply(world, defs, place, pl, stock):
-				return [pl, false]
+				if bool(defs.get_def("structures", String(pl.type)).get("lamp", false)):   # 1.5 (village_lights): half an hour's work: before the long ones
+					return [pl, false]
+				if ok == null:
+					ok = pl
+				continue
 			waiting = true
-	return [null, waiting]
+	return [ok, waiting and ok == null]
 
 
 ## 0.46: whether every material a plan still needs is in a store at home or gathered from the
@@ -1426,7 +1451,9 @@ static func warm_supply(world, defs) -> bool:
 
 static func _supply_for(world, defs, place: Dictionary) -> Dictionary:
 	var base := _supply_base(world, defs, place)
-	return Lazy.l("res://sim/systems/prospect.gd").known_supply(world, defs, place, _less_felled(world, defs, place, base))   # 0.96: and the ore of deposits it knows (systems/prospect.gd)
+	base = Lazy.l("res://sim/systems/stone.gd").supply(world, defs, place, _less_felled(world, defs, place, base))   # 1.5 (rubble_runs_out): the stone really left about it
+	base = Lazy.l("res://sim/systems/orchard.gd").supply(world, defs, place, base)   # 1.5 (fruit_trees): the crop on the trees that stand
+	return Lazy.l("res://sim/systems/prospect.gd").known_supply(world, defs, place, base)   # 0.96: and the ore of deposits it knows (systems/prospect.gd)
 
 
 ## 0.96 (designer: "if you cut down the trees, the game leaves. The game returns when the tree grows
@@ -1437,7 +1464,7 @@ static func _supply_for(world, defs, place: Dictionary) -> Dictionary:
 static var _felled := {}
 static func _less_felled(world, defs, place: Dictionary, base: Dictionary) -> Dictionary:
 	var day := int(world.time / Clock.DAY)
-	var key := "%s|%s|%d" % [world.map_id, place.id, day]
+	var key := "%s|%d|%s|%d" % [world.map_id, world.get_instance_id(), place.id, day]   # (1.5: this world's own: another save of the same map has its own stumps)
 	if _felled.has(key):
 		return _felled[key]
 	if _felled.size() > 256:

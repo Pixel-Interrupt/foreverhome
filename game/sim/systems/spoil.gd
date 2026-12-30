@@ -38,6 +38,9 @@ extends RefCounted
 ##    (Work.yield_of, Work.finds), the stone and ore into its stores. Parity both ways: the player
 ##    digs it out by the same process.
 ##
+##    1.5 (rubble_runs_out): any village not against it digs too when a plan of its waits on stone and
+##    there is none left to quarry or pick in its reach (`short_of_stone`).
+##
 ##  - **Holding back** (1.3, century_strain; the century run: an industrial village dug its land past
 ##    what it bears, decades of spoil kept it soured, the dead walked and its people died): a
 ##    village weighs its want to dig by what it knows of the land it would dig in (`wary`, 0..1;
@@ -53,6 +56,16 @@ extends RefCounted
 ##    eight or nine spoil tiles' daily strain (rite_restores 1.5 a day and more for a mage,
 ##    against 0.2 a tile), twice that beside standing stones; past that only rest (the spoil
 ##    greening back) answers it.
+##
+##  - **Magic fails by it** (1.5, scarred_land_costs; the designer, 2026-12-27: "Scarring land by digging it
+##    up should cause magic and oaksinging to fail nearby, proportionally. There needs to be a downside to
+##    strip mining the map"): `scarred` is how dug up the ground within SCAR_REACH tiles of a spot is, 0..1,
+##    each spoil tile weighing less the further off; a spell cast or a song sung there fails up to SCAR_FAILS
+##    of the time, in proportion (Strain.on_cast; Oaksong.falters): its price paid, nothing done. Tending the
+##    land never fails: it is the answer. The same for everyone. Driven by: the stone want still digs; a
+##    village holds off by the share of its grown folk who cast or sing (`chance`), and a caster by a badly
+##    scarred home casts only for need (Strain.holds_back). Over-optimised: ground stripped for its stone
+##    loses its healers', keepers', and oaksingers' work about it for twenty years and more.
 ##
 ## State, whole numbers and words only: the homestead entity's `ai.spoil` ["x,y,day", ...] (the day
 ## each tile was dug); a place entity's `ai.wreck_d` (the day it last dug). Ties and cost: the worked
@@ -77,6 +90,9 @@ const STONE_LOW := 30            # ...while it has fewer stone than this at home
 const WRECK_CHANCE := 0.3        # ...on this share of days (a hash of the place and the day)
 const WRECK_REST := 4            # ...at most one tile every this many days
 const WRECK_REACH := 12          # tiles out from its area it looks for ground to dig
+const SCAR_REACH := 8            # 1.5: tiles about a spot whose dug-out ground troubles magic there
+const SCAR_FULL := 12.0          # ...so many tiles of it close by: as bad as it gets
+const SCAR_FAILS := 0.5          # ...and then this share of spells and songs fail
 const NO_LIST := []
 
 
@@ -193,11 +209,27 @@ static func digs_today(world, defs, pid: String, folk: Array) -> bool:
 		return false
 	if folk.is_empty() or folk.any(func(o): return o.id == world.pc or int(o.tier) == 1):
 		return false
-	if Lazy.l("res://sim/systems/bent.gd").clears(world, defs, pid) < WRECK_KEEN:
+	var keen: float = Lazy.l("res://sim/systems/bent.gd").clears(world, defs, pid)
+	if keen < WRECK_KEEN and not (keen >= 0.0 and short_of_stone(world, defs, pid)):   # 1.5: or any village not against it, when it is the only stone left
 		return false
 	if Inventory.count(Places.stock(world, defs, Places.area(world, pid)), "stone") >= STONE_LOW:
 		return false
 	return roll < roundi(chance(world, defs, pid, folk) * 1000.0)   # 1.3: weighed by what it knows of its land
+
+
+## 1.5 (rubble_runs_out: "if you want more stone - you have to dig the land up"): whether a plan or a
+## mend at village `pid` is short of stone with none in its stores and no rock, rubble, or ruin left in
+## its reach (Supply.sources). Driven by the plan's want; the trader is sent for it too (Rounds), and a
+## village whose ways are against clearing the land (Bent.clears below 0) goes without.
+static func short_of_stone(world, defs, pid: String) -> bool:
+	var home: Rect2i = Places.area(world, pid)
+	var B = Lazy.l("res://sim/systems/building.gd")
+	var wants := false
+	for pl in world.plans:
+		if int(B.missing(defs, pl).get("stone", 0)) > 0 and B.of_home(world, pl, home):
+			wants = true
+			break
+	return wants and not Lazy.l("res://sim/systems/supply.gd").stone_to_hand(world, defs, home, Places.stock(world, defs, home))
 
 
 ## 1.3 (century_strain): village `pid`'s chance a day of digging out ground, when it wants to:
@@ -207,7 +239,50 @@ static func chance(world, defs, pid: String, folk: Array) -> float:
 	var p := site_for(world, defs, pid)
 	if p.x >= 0:
 		land = Lazy.l("res://sim/systems/strain.gd").place_at(world, defs, p)
-	return WRECK_CHANCE * (1.0 - wary(world, defs, land, folk))
+	return WRECK_CHANCE * (1.0 - wary(world, defs, land, folk)) * (1.0 - _who_cast(defs, folk))   # (1.5: those whose magic it would spoil speak against it)
+
+
+## 1.5: the share of a village's folk who cast or sing (know a spell, or Oaksinging).
+static func _who_cast(_defs, folk: Array) -> float:
+	if folk.is_empty():
+		return 0.0
+	return float(folk.filter(func(o): return not o.spells.is_empty() or o.skills.has("oaksinging")).size()) / float(folk.size())
+
+
+# --- 1.5 (scarred_land_costs): magic by dug-out ground ---------------------------------------------------
+
+static var _scar_list = null
+static var _scar_pts := []
+
+## How scarred the ground about `pos` is, 0..1 (see the header). The spoil list is read once per change of it.
+static func scarred(world, pos) -> float:
+	var h = _home(world)
+	if h == null or pos == null:
+		return 0.0
+	var list = h.ai.get(KEY)
+	if list == null or list.is_empty():
+		return 0.0
+	if not is_same(list, _scar_list):
+		_scar_list = list
+		_scar_pts = tiles(world).map(func(t): return t[0])
+	var sum := 0.0
+	for p: Vector2i in _scar_pts:
+		var dx := absi(p.x - pos.x)
+		var dy := absi(p.y - pos.y)
+		if dx <= SCAR_REACH and dy <= SCAR_REACH:
+			sum += maxf(0.0, 1.0 - sqrt(float(dx * dx + dy * dy)) / float(SCAR_REACH + 1))
+	return minf(1.0, sum / SCAR_FULL)
+
+
+## The chance a spell or a song fails at `pos` for the dug-out ground about it.
+static func fails(world, pos) -> float:
+	return SCAR_FAILS * scarred(world, pos)
+
+
+## "Dug-out ground close by: about 1 in 8 spells fails here, and Oaksinging the same." ("" where none is near enough to matter)
+static func scar_words(world, pos) -> String:
+	var f := fails(world, pos)
+	return "" if f < 0.01 else "Dug-out ground close by: about 1 in %d spells fails here, and Oaksinging the same." % maxi(2, roundi(1.0 / f))
 
 
 ## 1.3: how far a village (of `folk`) holds back from wrecking more ground in the land of place

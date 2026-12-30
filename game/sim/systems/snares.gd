@@ -119,6 +119,9 @@ const TRAPS_MOST := 2          # ...a household at most (likewise)
 ## trap's worth falls, and one set that is worth under TAKE_UP of the bar is taken up into the store.
 ## One more a day where the best free site pays, to MOST_EACH a hunter and MOST a household (a
 ## ceiling for the land's sake, seldom reached: the game thins under a dense line first).
+## Driven by: hunger, and the hours an hour's gathering would cost instead: more traps while they feed the
+## household better than its hands would. Over-optimised: a long line thins the game under it, for every
+## household and predator that lives by it, and the traps stop paying.
 ## Ties and cost: Land's game (`game_at`), Years, Places' food days, the day pass's line as it was;
 ## a pure read of each set trap's worth once a day, and the site search only on a day one may go up.
 const CHECK_MINUTES := {"snare_trap": 20.0, "fish_trap": 25.0}
@@ -646,7 +649,10 @@ static func gather_rate(world, defs) -> float:
 	var season: String = Clock.season(world.time, defs.config.calendar)
 	var AI = Lazy.l("res://sim/systems/ai.gd")
 	var best := 0.0
+	var trees: Dictionary = Lazy.l("res://sim/systems/orchard.gd").cfg(defs).picks   # (1.5: a fruit tree's one crop a year is no measure of an hour's gathering)
 	for pid in AI.food_processes(world, defs):
+		if trees.has(pid):
+			continue
 		var d: Dictionary = defs.get_def("processes", pid)
 		var ss: Array = d.get("requires", NONE).get("season", NO_LIST)
 		if not ss.is_empty() and not season in ss:

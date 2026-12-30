@@ -393,6 +393,11 @@ static func worst(defs, e) -> Array:
 ## not the moment's; -1 the rest of the time.
 static var felt_at := -1
 
+## The moment today whose air is the day's own mean: Weather's daily curve crosses it halfway from its coldest hour to its warmest.
+static func mean_hour(world) -> int:
+	return Clock.day(world.time) * Clock.DAY + int((Weather.COLDEST_HOUR + Weather.WARMEST_HOUR) * 0.5 * Clock.HOUR)
+
+
 static func felt_temperature(world, defs, e) -> float:
 	var t := Weather.air_temp(world, defs, world.time if felt_at < 0 else felt_at)
 	_records(defs)
@@ -667,7 +672,7 @@ static func _slot_rank(defs, e, slot: String, s) -> float:
 	# 0.68.1 (systems/clothes.gd arm_up): threatened, the most armour is worn first, then the warmest
 	if e.ai.has(ARMED):
 		return ARMOUR_RANK * float(defs.get_def("items", s.item).get("armour", 0)) + warm
-	return warm
+	return warm + 0.0001 * Lazy.l("res://sim/systems/finery.gd").piece(defs, String(s.item), int(s.get("q", 0)))   # (1.5: of two as warm, the finer)
 
 
 static func _warmth(defs, item: String, q := 0) -> float:

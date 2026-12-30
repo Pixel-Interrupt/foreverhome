@@ -153,7 +153,8 @@ func _pack() -> void:
 	check("a tap on the jerkin gives the exact numbers", j != null and String(j.thing.get("body", "")).begins_with("Warmth +12, armour 1, fine."), String(j.thing.get("body", "")).substr(0, 120) if j != null else "")
 	if j != null:
 		j.pressed.emit()
-		check("and the card at the top says so", "Warmth +12, armour 1, fine." in _sheet_text(), _sheet_text().substr(0, 300))   # 0.88 changed it: armour 1
+		var page: String = m.sheet._detail_body.text   # (1.5: the item page)
+		check("and its page says so", "12 warmth" in page and "1 armour" in page and "Fine: " in page, page.left(300))
 	# nothing past the edge: every tile with its glow inside the screen, the HUD and sheet too
 	var width: float = root.get_visible_rect().size.x
 	var over := ""

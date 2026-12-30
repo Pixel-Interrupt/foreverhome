@@ -37,10 +37,11 @@ static func stretches(world, defs) -> Array:
 	if world.has_meta("cover_key") and world.get_meta("cover_key") == key:
 		return world.get_meta("cover")
 	var out := []
+	var walls := {}   # 1.5 (wall_end_caps): the tiles of the stretches so far: a post on a wall adds nothing to it (a wall always comes before the post on it)
 	for s in world.structures:
 		var d: Dictionary = defs.get_def("structures", String(s.type))
 		var cv := float(d.get("cover", 0.0))
-		if cv <= 0.0:
+		if cv <= 0.0 or (d.has("caps") and walls.has(Vector2i(int(s.pos[0]), int(s.pos[1])))):
 			continue
 		var fp: Array = d.footprint
 		var x0 := int(s.pos[0])
@@ -57,6 +58,7 @@ static func stretches(world, defs) -> Array:
 		for dy in h:
 			for dx in w:
 				st.tiles[Vector2i(x0 + dx, y0 + dy)] = true
+				walls[Vector2i(x0 + dx, y0 + dy)] = true
 		var mid := Vector2i(x0 + w / 2, y0 + h / 2)
 		var best := PLACE_LOOK + 1
 		var centre := Vector2i(-1, -1)

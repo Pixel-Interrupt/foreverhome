@@ -267,12 +267,16 @@ static func pack_memo(defs, e) -> Dictionary:
 
 
 ## What a person can carry, kg: config person.carry_weight at Strength 10, scaled by Strength.
+## 1.5: person id -> kg their oxcart bears for them while they deal out of it (Oxcarts.open, shut): never
+## set between commands.
+static var extra := {}
+
 static func carry_limit(defs, e) -> float:
 	var base: float = float(defs.config.person.carry_weight) * float(e.attributes.get("strength", 10)) / 10.0
 	# 0.35 (playtest: nothing NPCs have that the player can't): what a trader carried more by
 	# (0.25: "couldn't trade much with Floris") is now the handcart in their kit, and anyone
 	# with one carries as much.
-	return base * carry_mult(defs, e.inventory)
+	return base * carry_mult(defs, e.inventory) + float(extra.get(int(e.id), 0.0))
 
 
 ## The best `carry_mult` among what's carried (1 without a cart).
@@ -358,7 +362,7 @@ static func limit_with(defs, e, items: Array) -> float:
 	var m := carry_mult(defs, e.inventory)
 	for it in items:
 		m = maxf(m, float(defs.get_def("items", String(it)).get("carry_mult", 1.0)))
-	return float(defs.config.person.carry_weight) * float(e.attributes.get("strength", 10)) / 10.0 * m
+	return float(defs.config.person.carry_weight) * float(e.attributes.get("strength", 10)) / 10.0 * m + float(extra.get(int(e.id), 0.0))
 
 
 ## 0.45: the carry limit for a pack as it would be (`stacks`: the cart may be in it or gone).

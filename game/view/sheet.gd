@@ -18,6 +18,7 @@ var _detail: PanelContainer
 var _detail_title: Label
 var _detail_icon: TextureRect   # 0.43
 var _detail_body: Label
+var _detail_lines: VBoxContainer   # 1.5: the card's words a line at a time, when they have values (value_line)
 var _detail_scroll: ScrollContainer   # 0.84: the card's words, scrolled inside it when taller than the room
 var _detail_dragged := false          # (a drag that scrolled the card is not a tap to put it away)
 var _panel: PanelContainer
@@ -27,6 +28,7 @@ const FOOT_LINE := 3.0
 var _foot_line: ColorRect    # 1.3.2 (talk_pinned_line): over the pinned rows
 var _foot: VBoxContainer     # 1.3 (talk_sheet_redo): under the list, over the tab bar, not scrolled with it
 var _footing := false
+var buttons_low := false   # 1.5 (pasture_marker; STYLE "Sheets"): what is read stays in the list and every button that can be pressed goes to the foot, whoever draws them (open() clears it)
 
 
 var _insets := Vector2.ZERO
@@ -100,7 +102,15 @@ func build(insets: Vector2) -> void:
 	_detail_scroll.mouse_filter = Control.MOUSE_FILTER_PASS   # (a tap still reaches the card: put away)
 	_detail_scroll.scroll_started.connect(func(): _detail_dragged = true)
 	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL   # 0.87: the words take the card's room (the card is the sheet)
-	_detail_scroll.add_child(_detail_body)
+	var dwords := VBoxContainer.new()   # 1.5 (need_card_lines): the words, or their lines with a value at the left
+	dwords.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dwords.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dwords.add_child(_detail_body)
+	_detail_lines = VBoxContainer.new()
+	_detail_lines.add_theme_constant_override("separation", 8)
+	_detail_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dwords.add_child(_detail_lines)
+	_detail_scroll.add_child(dwords)
 	dbox.add_child(_detail_scroll)
 	# 0.87 (playtest: "Make Tap to close bigger or a different colour or both"): the way out is an
 	# ember bar at the card's foot, button-sized, its words big and in the parchment's colour (the
@@ -119,6 +129,12 @@ func build(insets: Vector2) -> void:
 	cwords.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_detail_close.add_child(cwords)
 	dbox.add_child(_detail_close)
+	_page = VBoxContainer.new()   # 1.5 (item_screen): or a thing's page, in place of all of that (`page`)
+	_page.add_theme_constant_override("separation", 10)
+	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.visible = false
+	dbox.add_child(_page)
 	_detail.gui_input.connect(func(ev):
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
@@ -126,7 +142,7 @@ func build(insets: Vector2) -> void:
 			elif _detail_dragged:   # (0.84: the end of a scroll through its words)
 				_detail_dragged = false
 			else:
-				_detail.visible = false)
+				put_away())
 	_detail.visible = false
 	_detail.visibility_changed.connect(_card_shown)
 	box.add_child(_detail)
@@ -441,7 +457,7 @@ func dismiss() -> void:
 
 func _dim_tapped() -> void:
 	if _detail.visible:   # 0.87: a card up: a tap outside puts the card away, as a tap on it does
-		_detail.visible = false
+		put_away()
 		return
 	if centred:
 		return   # 0.93: a card that came up by itself is answered on it (or Close): the walking thumb beside it doesn't put it away
@@ -466,12 +482,21 @@ var _card_redraw := false
 const PAD_GAP := 8.0
 var centred := false
 var pad_top: Control = null
+## 1.5 (toast_stays; the designer: "If I get a toast notification and then an ask like a lesson offer, the
+## toast notification jumps up to the centre of the screen. Just leave it in its original position"):
+## where the top of a toast already up is (INF: none; set by main): the card sits over it, and keeps
+## to that when the toast goes, so nothing moves under the thumb.
+var toast_top := Callable()
+var _card_low := INF
 var _guard_until := 0
 var _guard_gen := 0
 
 
 func centre_card() -> void:
 	centred = true
+	if not _card_redraw:
+		_card_low = INF
+	_mind_toast()
 	min_frac = 0.0   # 0.98: a card is as tall as its words
 	_panel.offset_bottom = _centred_foot(INF) - get_viewport_rect().size.y   # (laid out with all the room above the pad, then centred: `_centre_later`)
 	if is_inside_tree():
@@ -491,6 +516,11 @@ func centre_card() -> void:
 		get_tree().create_timer(guard_ms / 1000.0).timeout.connect(func(): _guard_done(gen))
 
 
+func _mind_toast() -> void:
+	if toast_top.is_valid():
+		_card_low = minf(_card_low, float(toast_top.call()) - PAD_GAP)
+
+
 func _tap_guarded() -> bool:
 	return _guard_until > 0 and Time.get_ticks_msec() < _guard_until
 
@@ -507,18 +537,21 @@ func _guard_done(gen: int) -> void:
 		_refit_children(b)
 
 
-## Where a centred card's foot goes: the middle of the screen, or higher if that would reach the pad.
+## Where a centred card's foot goes: the middle of the screen, or higher if that would reach the pad or
+## a toast that is up (1.5).
 func _centred_foot(h: float) -> float:
 	var vh: float = get_viewport_rect().size.y
 	var lowest: float = vh - (8.0 + _insets.y)
 	if pad_top != null and is_instance_valid(pad_top) and pad_top.is_visible_in_tree():
 		lowest = minf(lowest, pad_top.get_global_rect().position.y - PAD_GAP)
-	return minf(lowest, (vh + h) * 0.5)
+	return minf(minf(lowest, _card_low), (vh + h) * 0.5)
 
 
 func _centre_later() -> void:
 	for k in 4:   # (fit's frames: the panel's height settles, then its foot goes to the middle)
 		await get_tree().process_frame
+		if centred:
+			_mind_toast()   # (one said as the card opened is laid out by now)
 		_place_centred()
 
 
@@ -532,12 +565,20 @@ func _place_centred() -> void:
 
 
 func open(title: String) -> void:
+	if not _filtered:
+		_filter_text = ""   # (kept only from one filtered sheet to the next, while it stays up)
+	_filtered = false
+	_filter = null
+	_sift_due = true
 	# 0.98 (the designer, after the dog's and the Faith sheet came up short: "All full height"): every
 	# sheet opens up to the top bar; a centred card (centre_card) and the quantity picker are sized to
 	# what they say
 	min_frac = 1.0
 	_full_by_default = true
 	fixed_frac = 0.0
+	_half = NOT_HALF   # 1.5 (sheet_two_sizes)
+	_spring = null
+	_as_list = false
 	var was_card := centred and visible and title.get_slice(" · ", 0) == _name
 	_card_redraw = was_card
 	if centred:
@@ -609,6 +650,7 @@ func open(title: String) -> void:
 	_foot.visible = false
 	_foot_line.visible = false
 	_footing = false
+	buttons_low = false
 	_grid_from = -1
 	_rows.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_rows.size_flags_vertical = Control.SIZE_FILL
@@ -703,6 +745,18 @@ func foot(on: bool) -> void:
 		_foot_line.visible = true
 
 
+## 1.5: the rows under the list drawn again by `draw`, the list left as it is (repin's way).
+func refoot(draw: Callable) -> void:
+	_flush_held()
+	for c in _foot.get_children():
+		c.visible = false
+		_foot.remove_child(c)
+		c.queue_free()
+	foot(true)
+	draw.call()
+	foot(false)
+
+
 ## The rows under the list (for the checks).
 func foot_rect() -> Rect2:
 	return _foot.get_global_rect() if _foot.visible else Rect2()
@@ -778,6 +832,221 @@ func pin(on: bool) -> void:
 	_pinning = on
 	if on:
 		_pinned.visible = true
+
+
+# --- the filter (1.5) --------------------------------------------------------------------------------
+
+## 1.5 (sheet_filter; the designer: "pin a filter to the top of the craft and build sheets (may as well do cast
+## and here as well just to be consistent)... filter the sheets down to matching words"): a line to type in,
+## pinned over the list. What is typed hides every row that doesn't say it, opens the folds that hold a row
+## that does, and hides headings with nothing under them; cleared, the list is as it was. The word stays
+## from tab to tab and goes when the sheet closes. Works on whatever the sheet has drawn (`_sift`), so no
+## sheet lists its rows twice; a row may add words to be found by (compact's `find`).
+## Call after open(). Rows match on all the words typed, any part of a word.
+var _filter: LineEdit = null
+var _filter_text := ""
+var _filtered := false
+var _sift_due := false
+
+func filter_box() -> void:
+	_filtered = true
+	_filter = LineEdit.new()
+	_filter.placeholder_text = "Filter"
+	_filter.clear_button_enabled = true
+	_filter.max_length = 40
+	_filter.custom_minimum_size = Vector2(0, 44)
+	_filter.add_theme_font_size_override("font_size", UI.px(15))
+	var field := UI.frame(Palette.PANEL)
+	field.set_content_margin_all(8)
+	field.shadow_size = 0
+	for state in ["normal", "focus", "read_only"]:
+		_filter.add_theme_stylebox_override(state, field)
+	_filter.add_theme_color_override("font_color", Palette.TEXT)
+	_filter.add_theme_color_override("font_placeholder_color", Palette.MUTED)
+	_filter.add_theme_color_override("caret_color", Palette.HEARTH)
+	_filter.add_theme_color_override("clear_button_color", Palette.MUTED)
+	_filter.set_meta("filter", true)
+	_filter.text = _filter_text
+	var f := _filter
+	f.focus_entered.connect(func(): _focus_fill.call_deferred())   # (drawn while the keyboard rises, not at the first letter)
+	f.text_changed.connect(func(t):
+		_filter_text = String(t)
+		_sift())
+	f.text_submitted.connect(func(_t):
+		f.release_focus()
+		DisplayServer.virtual_keyboard_hide())
+	pin(true)
+	_pinned.add_child(_filter)
+	pin(false)
+
+
+## Every closed fold's rows, drawn.
+## 1.5 (filter_tabs_quick; the designer: "Swapping between here/craft/cast/build with a filter on takes longer
+## than usual"): with `words`, the folds draw only the rows that say them (`sifts_out`): opening a tab with a
+## word in the filter drew hundreds of rows to hide all but a few. Such a fold is marked `part` and is emptied
+## (`_unpart`) for the next word; while the filter is being typed in, every row is drawn once and sifted.
+var _skipping := PackedStringArray()
+
+func _fill_closed(words := PackedStringArray()) -> void:
+	for c in _rows.get_children():
+		if c.has_meta("fill") and not c.is_queued_for_deletion():
+			var fill: Callable = c.get_meta("fill")
+			_skipping = words
+			_fill_fold(c)
+			_skipping = PackedStringArray()
+			if not words.is_empty():
+				c.set_meta("part", fill)
+
+
+## Whether a row saying `said` needn't be drawn: a fold is being drawn for a filter it doesn't match.
+func sifts_out(said: String) -> bool:
+	if _skipping.is_empty():
+		return false
+	var low := said.to_lower()
+	for w in _skipping:
+		if not low.contains(w):
+			return true
+	return false
+
+
+## The folds drawn in part, as they were before they were drawn at all; how many.
+func _unpart() -> int:
+	var n := 0
+	for c in _rows.get_children():
+		if c.has_meta("part") and not c.is_queued_for_deletion():
+			for r in c.get_children():
+				c.remove_child(r)
+				r.queue_free()
+			c.set_meta("fill", c.get_meta("part"))
+			c.remove_meta("part")
+			n += 1
+	return n
+
+
+func _focus_fill() -> void:
+	if _rows.get_children().any(func(c): return c.has_meta("part")):
+		_sift()
+	else:
+		_fill_closed()
+
+
+func _sift() -> void:
+	var words := _filter_text.to_lower().split(" ", false)
+	for c in _rows.find_children("*", "Control", true, false):   # as it was
+		if c.has_meta("sifted"):
+			c.visible = c.get_meta("sifted")
+			c.remove_meta("sifted")
+		if c.has_meta("sift_text"):
+			c.text = c.get_meta("sift_text")
+			c.remove_meta("sift_text")
+			FoldStyle.show_open(c, bool(c.get_meta("sift_open")))
+		if c.has_meta("sift_note"):
+			_rows.remove_child(c)
+			c.queue_free()
+	_unpart()
+	if words.is_empty():
+		return
+	_fill_closed(PackedStringArray() if _filter != null and _filter.has_focus() else words)
+	if _sift_list(_rows, words) == 0:
+		var l := UI.label("Nothing here matches. Try another tab.", 14, Palette.MUTED)
+		l.set_meta("sift_note", true)
+		_rows.add_child(l)
+	_scroll.scroll_vertical = 0
+
+
+## Hides what doesn't match among `parent`'s rows; how many do.
+func _sift_list(parent: Node, words: PackedStringArray) -> int:
+	var found := 0
+	var head: Control = null
+	var under := 0
+	for c in parent.get_children():
+		if not c is Control or c.is_queued_for_deletion() or (c.has_meta("fold") and not c.has_meta("body")):
+			continue
+		if c.has_meta("heading"):
+			if head != null:
+				_show_if(head, under > 0)
+			head = c
+			under = 0
+			continue
+		var n := 0
+		if c.has_meta("fold_box") or c.has_meta("body"):   # a fold of the sheet's own, or one of FoldStyle's
+			var h: Button = c.get_meta("header")
+			var body: Node = c.get_meta("body") if c.has_meta("body") else c
+			n = _sift_list(body, words)
+			_show_if(h, n > 0)
+			_show_if(c, n > 0)
+			if n > 0:
+				if body != c:
+					_show_if(body, true)
+					_show_if(body.get_parent(), true)
+				h.set_meta("sift_text", h.text)
+				h.set_meta("sift_open", bool(h.get_meta("fold_open", false)))
+				if h.text.contains(" ("):
+					h.text = "%s (%d)" % [h.text.left(h.text.rfind(" (")), n]
+				FoldStyle.show_open(h, true)
+			if not c.has_meta("cant"):
+				under += n
+		elif c is GridContainer:
+			n = _sift_list(c, words)
+			_show_if(c, n > 0)
+			under += n
+		else:
+			var said := _said(c).to_lower()
+			n = 1 if Array(words).all(func(w): return said.contains(String(w))) else 0
+			_show_if(c, n > 0)
+			under += n
+		found += n
+	if head != null:
+		_show_if(head, under > 0)
+	return found
+
+
+func _show_if(c: Control, on: bool) -> void:
+	if not c.has_meta("sifted"):
+		c.set_meta("sifted", c.visible)
+	c.visible = on and (bool(c.get_meta("sifted")) or c.has_meta("fold_box") or c is MarginContainer or c is VBoxContainer)
+
+
+## What a row says: a button its words (not how long it takes), anything else all in it.
+func _said(c: Node) -> String:
+	if c is Button:
+		return (c.text.get_slice(" · ", 0) if c.has_meta("compact") else c.text) + " " + String(c.get_meta("find", ""))
+	var out := PackedStringArray([c.text]) if c is Label else PackedStringArray()
+	for k in c.get_children():
+		out.append(_said(k))
+	return " ".join(out)
+
+
+## 1.5: the greyed rows waiting for the sheet's own red fold so far, and those since `from` put in one of
+## their own (Craft's "Plans: Can't make yet").
+func cant_waiting() -> int:
+	_flush_held()
+	return _cant_rows.size()
+
+
+func cant_group(from: int, words: String, key: String) -> void:
+	_flush_held()
+	var rows := _cant_rows.slice(from)
+	if rows.is_empty():
+		return
+	_cant_rows.resize(from)
+	begin_fold("%s (%d)" % [words, rows.size()], key, false, true)
+	for r in rows:
+		_fold.add_child(r)
+	end_fold()
+
+
+## A heading with no row under it yet, taken away again (never the rows of a fold).
+func drop_bare_heading() -> void:
+	_flush_held()
+	for i in range(_rows.get_child_count() - 1, -1, -1):
+		var c := _rows.get_child(i)
+		if c.is_queued_for_deletion() or c.has_meta("cant_part"):
+			continue
+		if c.has_meta("heading"):
+			_rows.remove_child(c)
+			c.queue_free()
+		return
 
 
 ## A fold (0.23, playtest: "collapse them into a thing I can touch to expand"): the rows added
@@ -858,6 +1127,7 @@ func _fill_fold(box: VBoxContainer) -> void:
 	end_fold()
 	_pinning = pinning
 	_footing = footing
+	_touchable()   # 1.5 (build_scroll): these rows join the fold, not the list, so a drag begun on one never scrolled
 
 
 func end_fold() -> void:
@@ -914,6 +1184,116 @@ func hold_height(frac: float) -> void:
 	fixed_frac = frac
 	if _held_h <= 0.0:
 		_scroll.custom_minimum_size.y = _fixed_px()
+
+
+## 1.5 (sheet_two_sizes; the designer: "Constantly resizing sheets puts things in different places all the
+## time... Lots of whitespace looks silly"; docs/STYLE.md "Sheets"): a sheet has one of two sizes, and stands
+## on the bottom of the screen in both, so its buttons and Close are always where the hand is. Full, up
+## to the top bar, is every sheet's unless it says otherwise. Half the screen is for a quick choice (are
+## you sure, how many, a name): call half() after open(). If what it says doesn't all fit when it opens it
+## is a full one instead (`always`: it stays half, and what it says scrolls); either way the size it opened
+## at is its size until it closes, however often it is drawn again.
+const HALF := 0.5
+enum {NOT_HALF, IF_IT_FITS, ALWAYS}
+var _half := NOT_HALF
+var _half_on := false
+
+func half(always := false) -> void:
+	_half = ALWAYS if always else IF_IT_FITS
+	if _fresh:
+		_half_on = true
+	if _half_on and _held_h <= 0.0:
+		_scroll.custom_minimum_size.y = _half_px()   # (from its first frame, not the last sheet's height)
+
+
+func _half_px() -> float:
+	return maxf(60.0, get_viewport_rect().size.y * HALF - maxf(0.0, _panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y))
+
+
+## 1.5 (sheet_layout; the designer: "My hand is at the bottom of the screen, if the sheet only has a couple of
+## buttons put them at the bottom"; "content for reading should start at the top, and if there's whitespace
+## put it between"): a sheet with no more than FEW things to press has them at its foot, over Close, and
+## what is read at its top, any spare room between the two. A longer list of rows, one in sections, one
+## with folds to open, or one with a filter over it runs from the top as it did, and so does a sheet with
+## more to say than fits. Done as the sheet is fitted, so no sheet has to ask.
+const FEW := 6
+const READ_UNDER := 2   # (more words than this under the buttons: it is they that are being read)
+var _spring: Control = null
+var _as_list := false
+
+## Its rows are a list to read through, however few there are today (who lives here, the news): from the top.
+## Set after open(). A sheet with any row() on it (a line of words with a small button at its end) is one.
+func as_list() -> void:
+	_as_list = true
+
+
+func _buttons_low() -> void:
+	if _spring != null and is_instance_valid(_spring):
+		_rows.remove_child(_spring)
+		_spring.queue_free()
+		_rows.size_flags_vertical = Control.SIZE_FILL
+	_spring = null
+	if centred or _as_list or packed_down() or (_filter != null and is_instance_valid(_filter)):
+		return
+	var kids := _rows.get_children().filter(func(c): return c is Control and c.visible and not c.is_queued_for_deletion())
+	var first := -1
+	var many := 0
+	var parts := 0
+	var under := 0
+	for i in kids.size():
+		var c: Control = kids[i]
+		if c.has_meta("cant_part"):
+			continue
+		if c.has_meta("fold") or c.has_meta("listed"):
+			return
+		if acts(c):
+			if first < 0:
+				first = i
+			many += _presses(c)
+		elif first >= 0:
+			under += 1
+			parts += 1 if c.has_meta("heading") else 0
+	if first < 0 or many > FEW or parts > 0 or under > READ_UNDER:
+		return
+	if first > 0 and kids[first - 1].has_meta("heading"):   # (their heading goes down with them)
+		first -= 1
+	_spring = Control.new()
+	_spring.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_spring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spring.set_meta("spring", true)
+	_rows.add_child(_spring)
+	_rows.move_child(_spring, kids[first].get_index())
+	_rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+
+## Whether a row of the list is there to be pressed or typed in (not a picture, a figure, or words that
+## open a card).
+func acts(c: Node) -> bool:
+	return _presses(c) > 0
+
+
+func _presses(c: Node) -> int:
+	if c.has_meta("stat") or c.has_meta("fold_box"):
+		return 0
+	if c is LineEdit:
+		return 1
+	if c is BaseButton:
+		return 1 if c is Button and String(c.text) != "" or c.has_meta("inside") or c.get_child_count() > 0 else 0
+	var k := 0
+	for b in c.get_children():
+		k += _presses(b)
+	if c is GridContainer:
+		return ceili(float(k) / c.columns)
+	return mini(k, 1) if c is HBoxContainer else k   # (a line of them is one row)
+
+
+## For the checks: whether this sheet's few buttons are held at its foot, and whether its rows all are.
+func low_buttons() -> bool:
+	return _spring != null and is_instance_valid(_spring)
+
+
+func packed_down() -> bool:
+	return _rows.alignment == BoxContainer.ALIGNMENT_END
 
 
 ## 1.3 (do_tab_icons; the designer: "Here/Craft/Cast/Build at the BOTTOM of the sheet... my hand is
@@ -1075,8 +1455,13 @@ var _pad_keep := 0.0
 func fit(max_frac := 0.68) -> void:
 	_flush_held()
 	_cant_to_foot()
+	if _sift_due:
+		_sift_due = false
+		if _filter != null and _filter_text != "":
+			_sift()
 	_last_frac = max_frac
-	if _pad_keep > 0.0 and _settling:
+	_buttons_low()
+	if _pad_keep > 0.0 and _settling and _spring == null:
 		var keep_pad := Control.new()
 		keep_pad.custom_minimum_size = Vector2(0, _pad_keep)
 		keep_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1097,6 +1482,11 @@ func fit(max_frac := 0.68) -> void:
 		var room: float = vh + _panel.offset_bottom - top_bar.get_global_rect().end.y - TOP_GAP - chrome
 		ceiling = maxf(ceiling, room)   # (0.62.1 tried "up to the top bar and no further": before layout the chrome is guessed from minimum sizes, over 2000 px for Trade, and the list fell to 60 px; _on_screen cuts what is over, and a settling redraw waits for that cut)
 	var natural: float = clampf(maxf(want, floor_px), 60.0, ceiling) if fixed_frac <= 0.0 else _fixed_px()
+	if _half != NOT_HALF and _half_on:   # 1.5 (sheet_two_sizes)
+		if top and _half == IF_IT_FITS and want > _half_px() + 0.5:
+			_half_on = false
+		else:
+			natural = minf(_half_px(), ceiling)
 	if _held_h > 0.0:
 		# 0.53: a tap's redraw keeps the sheet's height. 0.62: within the room the pinned rows leave; a
 		# list made shorter from its top is scrolled on by as much in the same frame, so the rows
@@ -1130,6 +1520,8 @@ func fit(max_frac := 0.68) -> void:
 		if _on_screen() > 0.0:
 			await get_tree().process_frame   # 0.62.1: laid out again at the cut height (a short list can't be scrolled on by the cut: the rows moved down)
 		var b = _anchored_button() if not _anchor.is_empty() else null
+		if _spring != null and _rows.get_combined_minimum_size().y <= _scroll.size.y + 0.5:   # 1.5 (sheet_layout): held at the foot, its buttons are where they were with no scrolling or padding
+			b = null
 		if b != null:
 			var moved: float = b.get_global_rect().position.y - float(_anchor.y)
 			var to: float = _scroll.scroll_vertical + moved
@@ -1210,6 +1602,10 @@ func top_edge() -> float:
 func close() -> void:
 	if visible:
 		Sound.sfx("sheet_close", 0.0, 0.04)
+		if _filter != null and is_instance_valid(_filter) and _filter.has_focus():
+			_filter.release_focus()
+			DisplayServer.virtual_keyboard_hide()
+		_filter_text = ""
 		hide()
 		closed.emit()
 
@@ -1283,9 +1679,22 @@ const READING_PICTURE := 32.0
 
 
 ## 1.3.2 (smelter_sheet): the name of a part of a section, under its heading: a picture and a word in bold.
-func part(text: String, icon: Texture2D) -> void:
+## 1.5 (smelter_parts): `apart`, a space and a line over it, so it isn't read with the button above.
+func part(text: String, icon: Texture2D, apart := false) -> void:
 	_flush_held()
 	_pairs = null
+	if apart:
+		var gap := MarginContainer.new()
+		gap.add_theme_constant_override("margin_top", 12)
+		gap.add_theme_constant_override("margin_bottom", 6)
+		gap.mouse_filter = Control.MOUSE_FILTER_PASS
+		var line := ColorRect.new()
+		line.color = Color(Palette.HEARTH, 0.45)
+		line.custom_minimum_size.y = 2
+		line.mouse_filter = Control.MOUSE_FILTER_PASS
+		gap.add_child(line)
+		gap.set_meta("part_line", text)
+		_into().add_child(gap)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	h.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1702,7 +2111,12 @@ func _thumb(t: Dictionary) -> Button:
 	var title := String(t.get("title", ""))
 	var body := String(t.get("body", ""))
 	var tex: Texture2D = t.get("tex", null)
-	b.pressed.connect(func(): describe(title, body, tex))
+	var page: Callable = t.get("page", Callable())
+	b.pressed.connect(func():
+		if page.is_valid():   # 1.5 (item_screen): a thing's own page
+			page.call()
+		else:
+			describe(title, body, tex))
 	return b
 
 
@@ -1819,7 +2233,11 @@ func action(text: String, sub: String, enabled: bool, act: Callable, more := "",
 	b.pressed.connect(func():
 		if not UI.was_long(b) and act.is_valid():
 			act.call())
-	if enabled:
+	if enabled and buttons_low and _fold == null and _pairs == null and not _pinning:   # 1.5 (pasture_marker)
+		_foot.visible = true
+		_foot_line.visible = true
+		_foot.add_child(b)
+	elif enabled:
 		_into().add_child(b)
 	else:   # 0.91: never a button that can't be tapped in the open: it waits for a red fold (_flush_held)
 		_held_back.append([b, _into()])
@@ -2069,10 +2487,13 @@ func _flush_held() -> void:
 			nested[into].append(p[0])
 		else:
 			_cant_rows.append(p[0])
+			var over: Node = into.get_child(-1) if into.get_child_count() > 0 else null
+			if over != null and over.has_meta("heading"):   # 1.5 (no_bare_headings): its rows went to the foot
+				over.set_meta("emptied", true)
 	_held_back.clear()
 	for into in order:
 		var rows: Array = nested[into]
-		if into.get_child_count() == 0 and into.has_meta("header"):   # nothing in it can be done: the fold is red
+		if into.get_child_count() == 0 and into.has_meta("header") and _skipping.is_empty():   # nothing in it can be done: the fold is red
 			var h: Button = into.get_meta("header")
 			h.set_meta("fold_cant", true)
 			h.set_meta("cant_part", true)
@@ -2091,7 +2512,14 @@ func _flush_held() -> void:
 
 ## The red folds to the foot of the list (in the order they were begun), then the sheet's own red
 ## fold of the greyed rows from anywhere else, last.
+## 1.5 (no_bare_headings): a heading whose every row went to that fold goes too ("Writing", over nothing).
 func _cant_to_foot() -> void:
+	for c in _rows.get_children():
+		if c.has_meta("emptied") and not c.is_queued_for_deletion():
+			var under: Node = _rows.get_child(c.get_index() + 1) if c.get_index() + 1 < _rows.get_child_count() else null
+			if under == null or under.has_meta("heading") or under.has_meta("cant_part") or under.has_meta("pad_bottom"):
+				_rows.remove_child(c)
+				c.queue_free()
 	var moving := []
 	for c in _rows.get_children():
 		if c.has_meta("cant_part") and not c.is_queued_for_deletion():
@@ -2195,6 +2623,7 @@ var _card_hid: Array = []      # what the card hid: put back when it goes
 var _card_scroll := 0          # where the list was scrolled
 
 func describe(title: String, body: String, icon: Texture2D = null, from: Control = null) -> void:
+	_show_page_box(false)
 	_detail_title.text = title
 	_detail_icon.visible = icon != null
 	if icon != null:
@@ -2205,6 +2634,13 @@ func describe(title: String, body: String, icon: Texture2D = null, from: Control
 		_detail_icon.custom_minimum_size = shown.custom_minimum_size
 		shown.free()
 	_detail_body.text = body
+	for c in _detail_lines.get_children():
+		_detail_lines.remove_child(c)
+		c.queue_free()
+	_detail_body.visible = not has_values(body)
+	_detail_lines.visible = not _detail_body.visible
+	if _detail_lines.visible:
+		_draw_lines(_detail_lines, body)
 	_detail_dragged = false
 	_detail_scroll.scroll_vertical = 0
 	if _detail.visible:
@@ -2212,6 +2648,296 @@ func describe(title: String, body: String, icon: Texture2D = null, from: Control
 	else:
 		_detail.visible = true   # (_card_shown lays the sheet out round it)
 	Sound.sfx("sheet_open", 0.0, 0.04)
+
+
+## 1.5 (item_screen): a thing's page, as view/item_page.gd puts it together: a card over the sheet, as
+## tall as a full sheet. The picture at the side at one size with the facts beside it; under them what
+## it does and "This one" in its box, scrolling when there is a lot of it; the spare room; then how
+## another is made; and a button at the foot, as the sheet's Close is. `words` are the page's, plain
+## (what a card's body was). `back`: where the button goes when it isn't back to the sheet (a page
+## opened from another page).
+var _page: VBoxContainer
+var _page_back := Callable()
+var page_words := ""            # (for the checks: what the page says)
+const PAGE_WELL := Vector2(148, 156)
+const PAGE_PICTURE := 128.0
+
+func page(p: Dictionary, words: String, back := Callable()) -> void:
+	_detail_title.text = String(p.get("title", ""))
+	_detail_body.text = words
+	_page_back = back
+	_detail_dragged = false
+	_show_page_box(true)
+	for c in _page.get_children():
+		_page.remove_child(c)
+		c.queue_free()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(head)
+	head.add_child(_page_well(p.get("tex", null)))
+	var facts := VBoxContainer.new()
+	facts.add_theme_constant_override("separation", 4)
+	facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(facts)
+	facts.add_child(_page_label(String(p.get("title", "")), 21, Palette.HEARTH, true))
+	facts.add_child(_page_label(String(p.get("type", "")), 14, Palette.MUTED))
+	for f in p.get("figures", []):
+		facts.add_child(_page_figure(f, 16))
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.scroll_deadzone = 12
+	sc.mouse_filter = Control.MOUSE_FILTER_PASS
+	sc.scroll_started.connect(func(): _detail_dragged = true)
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL   # (the spare room is under the words, over the foot)
+	_page.add_child(sc)
+	var read := VBoxContainer.new()
+	read.add_theme_constant_override("separation", 6)
+	read.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	read.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sc.add_child(read)
+	if String(p.get("lead", "")) != "":
+		read.add_child(_page_label(String(p.lead), 15, Palette.TEXT))
+	if not p.get("does", []).is_empty():
+		read.add_child(_page_label("What it does", 16, Palette.HEARTH, true))
+	for l in p.get("does", []):
+		read.add_child(_page_label(String(l[0]), 15, l[1]))
+	if not p.get("mine", []).is_empty():
+		read.add_child(_page_mine(String(p.get("mine_title", "This one")), p.mine))
+	for l in p.get("besides", []):
+		read.add_child(_page_label(String(l[0]), 15, l[1]))
+	if not p.get("make", {}).is_empty():
+		_page.add_child(_page_make(p.make))
+	var b := UI.button("Back" if back.is_valid() else "Close", put_away)
+	b.set_meta("page_close", true)
+	_page.add_child(b)
+	if _detail.visible:
+		_card_tall()
+	else:
+		_detail.visible = true   # (_card_shown lays the sheet out round it)
+	Sound.sfx("sheet_open", 0.0, 0.04)
+
+
+## A card or a page put away: back to the sheet, or to the page this one was opened from.
+func put_away() -> void:
+	if _page.visible and _page_back.is_valid():
+		_page_back.call()
+	else:
+		_detail.visible = false
+
+
+func _show_page_box(on: bool) -> void:
+	_page.visible = on
+	_detail_title.get_parent().visible = not on
+	_detail_scroll.visible = not on
+	_detail_close.visible = not on
+
+
+static func _page_label(text: String, px: int, colour: Color, heavy := false) -> Label:
+	var l := UI.label(text, px, colour)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if heavy:
+		l.add_theme_font_override("font", UI.font(700))
+	return l
+
+
+## The picture in its well, always the one size: whole pixels when it is small enough for that.
+static func _page_well(tex: Texture2D) -> PanelContainer:
+	var well := PanelContainer.new()
+	var sb := UI.frame(Palette.PANEL)
+	sb.shadow_size = 0
+	sb.set_content_margin_all(4)
+	well.add_theme_stylebox_override("panel", sb)
+	well.custom_minimum_size = PAGE_WELL
+	well.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	well.set_meta("page_picture", true)
+	if tex != null:
+		var big := float(maxi(tex.get_width(), tex.get_height()))
+		var pic := Rows.picture(tex, big * maxf(1.0, floorf(PAGE_PICTURE / big)) if big <= PAGE_PICTURE else PAGE_PICTURE)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		well.add_child(pic)
+	return well
+
+
+static func _page_figure(f: Dictionary, px: int) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if f.get("tex", null) != null:
+		h.add_child(Rows.picture(f.tex, 24.0))
+	var l := _page_label(String(f.text), px, Palette.TEXT)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(l)
+	return h
+
+
+## What is particular to this very one, in a box of its own: what it is, what that means, and a bar for
+## what runs down (its wear, its freshness, a spell on it).
+static func _page_mine(title: String, lines: Array) -> PanelContainer:
+	var box := PanelContainer.new()
+	var sb := UI.frame(Palette.PANEL)
+	sb.border_color = Palette.HEARTH
+	sb.shadow_size = 0
+	sb.set_content_margin_all(10)
+	box.add_theme_stylebox_override("panel", sb)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.set_meta("this_one", title)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(v)
+	v.add_child(_page_label(title, 16, Palette.HEARTH, true))
+	for m in lines:
+		v.add_child(_page_label((("%s: " % m.head) if String(m.get("head", "")) != "" else "") + String(m.text), 15, Palette.TEXT))
+		if m.has("share"):
+			var bar := Control.new()
+			bar.custom_minimum_size = Vector2(0, 8)
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var share := float(m.share)
+			bar.set_meta("share", share)
+			bar.draw.connect(func():
+				bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Palette.BORDER)
+				bar.draw_rect(Rect2(Vector2.ZERO, Vector2(bar.size.x * share, bar.size.y)), Palette.GOOD if share > 0.33 else Palette.HEARTH))
+			v.add_child(bar)
+	return box
+
+
+## How another is made: what goes into it, two across (a tap opens that thing's own page), greyed when
+## there isn't enough at hand, then how long, where, and with which skill.
+static func _page_make(mk: Dictionary) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.set_meta("page_make", String(mk.get("title", "")))
+	v.add_child(_page_label(String(mk.get("title", "")), 16, Palette.HEARTH, true))
+	if String(mk.get("note", "")) != "":
+		v.add_child(_page_label(String(mk.note), 14, Palette.WHY))
+	if not mk.get("inputs", []).is_empty():
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(grid)
+		for i in mk.inputs:
+			grid.add_child(_page_tile(i))
+	if String(mk.get("line", "")) != "":
+		v.add_child(_page_figure({"tex": null if bool(mk.get("untimed", false)) else Pictures.stat("time"), "text": String(mk.line)}, 14))
+	if String(mk.get("or", "")) != "":
+		v.add_child(_page_label(String(mk.or), 14, Palette.MUTED))
+	return v
+
+
+static func _page_tile(i: Dictionary) -> Button:
+	var b := UI.button("", i.get("act", Callable()))
+	b.custom_minimum_size = Vector2(0, 54)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.set_meta("tile", String(i.item))
+	b.set_meta("enough", bool(i.enough))
+	var h := HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 8
+	h.offset_right = -8
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	if i.get("tex", null) != null:
+		h.add_child(Rows.picture(i.tex, 32.0))
+	var w := VBoxContainer.new()
+	w.add_theme_constant_override("separation", 0)
+	w.alignment = BoxContainer.ALIGNMENT_CENTER
+	w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(w)
+	for part in [[String(i.text), 15, Palette.TEXT], ["you have %d" % int(i.have), 13, Palette.GOOD if bool(i.enough) else Palette.WHY]]:
+		var l := _page_label(part[0], part[1], part[2])
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		w.add_child(l)
+	if not bool(i.enough):   # (short of it: in shade)
+		for st in ["normal", "hover"]:
+			var sb: StyleBoxFlat = UI.frame(Palette.PANEL_HI)
+			sb.border_color = Palette.BORDER
+			sb.shadow_size = 0
+			b.add_theme_stylebox_override(st, sb)
+	return b
+
+
+## A page is as tall as a full sheet, however short the sheet it came up over.
+func _card_tall() -> void:
+	if not _page.visible:
+		return
+	var up := 8.0
+	if top_bar != null and is_instance_valid(top_bar) and top_bar.is_visible_in_tree():
+		up = top_bar.get_global_rect().end.y + TOP_GAP
+	var sb: StyleBox = _panel.get_theme_stylebox("panel")
+	var frame := sb.get_minimum_size().y if sb != null else 0.0
+	_detail.custom_minimum_size.y = maxf(_detail.custom_minimum_size.y, get_viewport_rect().size.y + _panel.offset_bottom - up - frame)
+
+
+## 1.5 (need_card_lines; the designer: "split it into lines with the values on the left in red or green"):
+## words with lines like "+12 : what people think of you" are drawn a line each, the value at the left,
+## green or red, and the rest as they are; the card (describe) and a sheet (lines) alike.
+static var _value_re: RegEx = null
+
+static func value_of(line: String) -> PackedStringArray:
+	if _value_re == null:
+		_value_re = RegEx.create_from_string("^([+-]\\d+) : (.+)$")
+	var m := _value_re.search(line)
+	return PackedStringArray() if m == null else PackedStringArray([m.get_string(1), m.get_string(2)])
+
+
+static func has_values(text: String) -> bool:
+	return Array(text.split("\n")).any(func(l): return not value_of(l).is_empty())
+
+
+const VALUE_W := 48.0
+static func _draw_lines(into: Container, text: String) -> void:
+	for line in text.split("\n"):
+		var v := value_of(line)
+		if line == "":
+			var gap := Control.new()
+			gap.custom_minimum_size.y = 4
+			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			into.add_child(gap)
+			continue
+		if v.is_empty():
+			var l := UI.label(line, 15, Palette.TEXT)
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			into.add_child(l)
+			continue
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.set_meta("value_line", v[0])
+		var n := UI.label(v[0].replace("-", "−"), 17, Palette.GOOD if v[0].begins_with("+") else Palette.DANGER)
+		n.autowrap_mode = TextServer.AUTOWRAP_OFF
+		n.add_theme_font_override("font", UI.font(700))
+		n.custom_minimum_size.x = VALUE_W
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		n.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(n)
+		var w := UI.label(v[1], 15, Palette.TEXT)
+		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(w)
+		into.add_child(h)
+
+
+## The same lines on the sheet itself.
+func lines(text: String) -> void:
+	_flush_held()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	_draw_lines(box, text)
+	_into().add_child(box)
 
 
 ## The sheet's parts the card hides while it is up (in the panel's order).
@@ -2235,6 +2961,7 @@ func _card_shown() -> void:
 				c.visible = false
 		_detail.custom_minimum_size.y = h
 		_card_fill()
+		_card_tall()
 	else:
 		_detail.custom_minimum_size.y = 0.0
 		_detail_scroll.custom_minimum_size.y = 0.0
@@ -2360,15 +3087,18 @@ func repin(draw: Callable) -> void:
 func row(text: String, button_text: String, act: Callable, colour := Palette.TEXT, long_act := Callable(), icon: Texture2D = null) -> Button:
 	var b: Button = null   # (0.62.1: returned, so a caller can grey it)
 	var h := HBoxContainer.new()
+	h.set_meta("listed", true)   # 1.5 (sheet_layout)
 	var thumb := next_thumb
 	next_thumb = {}
 	if not thumb.is_empty():   # 0.65: a piece of gear as the gear strip draws it (its grade's glow, armour and warmth marks)
+		if thumb.has("page") and next_info.is_valid():   # 1.5 (item_screen): the picture opens the same page as the words
+			thumb["page"] = next_info
 		var t: Button = _thumb(thumb)   # (its card, as the strip's: the exact numbers first, then what it is)
 		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var tt := String(thumb.get("title", ""))
 		var tb := String(thumb.get("body", ""))
 		var tx: Texture2D = thumb.get("tex", null)
-		_tap_to(t, func(): describe(tt, tb, tx))   # (a touch that isn't a click reaches it as an icon's does)
+		_tap_to(t, thumb.page if thumb.has("page") else func(): describe(tt, tb, tx))   # (a touch that isn't a click reaches it as an icon's does)
 		h.add_child(t)
 	elif icon != null:
 		h.add_child(_icon(icon))
@@ -2602,6 +3332,10 @@ const Switch := preload("res://view/switch.gd")   # 0.67.1
 ## Holding the row shows its card, as `action` does; a row that can't be done waits for the end
 ## of its group on a terse sheet (`_held_back`) and a tap shows why. Returns the row's button.
 func compact(spec: Dictionary) -> Button:
+	if sifts_out("%s %s %s %s" % [spec.get("text", ""), spec.get("words", ""), spec.get("find", ""), spec.get("side", {}).get("text", "")]):
+		var none := Button.new()   # (for the caller's own use of what it drew: never shown)
+		none.queue_free()
+		return none
 	var enabled := bool(spec.get("enabled", true))
 	var act: Callable = spec.get("act", Callable())
 	var sub := String(spec.get("sub", ""))
@@ -2629,6 +3363,8 @@ func compact(spec: Dictionary) -> Button:
 			face["note"] = short_why(sub)
 			face["note_colour"] = Palette.NOTE
 	var b := Rows.compact_button(face, _row_room(not spec.get("side", {}).is_empty()))
+	if spec.has("find"):
+		b.set_meta("find", String(spec.find))
 	b.disabled = not enabled
 	var title := String(spec.get("title", b.text))
 	gist = ""
@@ -2759,10 +3495,24 @@ func chips_fit(chips_list: Array) -> bool:
 
 
 ## Chips on a line of their own (a row's stats where there is no button): [icon]12 [icon]−3.
+## 1.5 (kept_icons_open): a chip with an `act` is a small button, a thumb tall.
+static func _chip_button(c: Dictionary) -> Button:
+	var b := UI.button("", c.act)
+	var face := Rows.chip(c)
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.offset_left = 6
+	face.alignment = BoxContainer.ALIGNMENT_BEGIN
+	b.add_child(face)
+	b.custom_minimum_size = Vector2(maxf(CHIP_TAP, face.get_combined_minimum_size().x + 14.0), CHIP_TAP)
+	b.set_meta("chip_button", String(c.get("key", "")))
+	return b
+
+const CHIP_TAP := 44.0
+
 func chip_line(chips_list: Array) -> void:
 	_flush_held()
 	var f := _flow(10)
 	for c in chips_list:
-		f.add_child(Rows.chip(c))
+		f.add_child(_chip_button(c) if c.has("act") else Rows.chip(c))
 	f.custom_minimum_size.y = 28
 	_into().add_child(f)

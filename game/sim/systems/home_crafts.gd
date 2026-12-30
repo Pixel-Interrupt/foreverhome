@@ -43,6 +43,7 @@ const DAY_HOURS := 3.0     # the day step: hours one of a household gives it a d
 const FUEL_PRESSED := 0.5  # 0.96: no fuel into a craft (charcoal burned, or smelted) while the household's fuel want is this short
 const NONE := {}
 const NO_LIST := []
+const OAK := "res://sim/systems/oaksong.gd"
 const LOAD_HOURS := 0.5    # 1.3 (charcoal_unattended): the day step's time to load a smelter and set it going
 
 
@@ -135,6 +136,9 @@ static func want(world, defs, home: Rect2i, people: Array, stacks: Array, out :=
 			if _count(stacks, folk, String(inp.item)) < int(inp.qty):
 				ok = false
 				break
+		if ok and bool(defs.get_def("processes", pid).get("material", false)):   # 1.5 (smelter_iron): no steel of the iron a building waits for
+			var kept: Dictionary = Lazy.l("res://sim/systems/smithing.gd").kept_for_plans(world, defs, home)
+			ok = defs.get_def("processes", pid).inputs.all(func(i): return _count(stacks, folk, String(i.item)) >= int(i.qty) + int(kept.get(String(i.item), 0)))
 		var tl := String(defs.get_def("processes", pid).get("requires", NONE).get("tool", ""))
 		if ok and tl != "" and _count(stacks, folk, tl) < 1:
 			ok = false   # 0.68: its tool at home or carried (a paper frame)
@@ -197,6 +201,8 @@ static func _count(stacks: Array, folk: Array, item: String) -> int:
 static func can(world, defs, e, pid: String, home: Rect2i) -> bool:
 	var d: Dictionary = defs.get_def("processes", pid)
 	if not Lazy.l("res://sim/systems/work.gd").knows_skill(defs, e, String(d.get("skill", ""))):
+		return false
+	if d.has("sung") and (Lazy.l(OAK).refusal(world, defs, e, d) != "" or not Lazy.l(OAK).tree_to_hand(world, defs, e, pid)):   # 1.5 (village_lights): a lantern-staff, sung beside a living tree
 		return false
 	return Lazy.l("res://sim/systems/textiles.gd").can_do(world, defs, e, pid, home)
 
@@ -288,10 +294,13 @@ static func act(world, defs, e, j: Dictionary) -> void:
 		if _unlit(defs, at):   # 0.96: the forge lit first (a log on it)
 			_light(world, defs, e, home, at, d)
 			return
-	if Work.check(world, defs, e, pid).why == "":
+	var why := String(Work.check(world, defs, e, pid).why)
+	if why == "":
 		if AI.to_workshop(world, defs, e, pid):
 			return   # (sewing at the workshop, when there's one at home: quicker and better)
 		AI._do(world, defs, e, {"type": "work", "process": pid, "repeat": false})
+	elif why == Lazy.l(OAK).TREE_WHY:   # 1.5 (village_lights): to the living tree nearest home
+		AI._to_tree(world, defs, e)
 	else:
 		AI._bench(world, e, GOAL)
 
@@ -408,6 +417,9 @@ static func member_day(world, defs, e, home: Rect2i, hours: float) -> float:
 	var Tex = Lazy.l("res://sim/systems/textiles.gd")
 	var budget := minf(hours, DAY_HOURS)
 	var used := 0.0
+	var Heat = Lazy.l("res://sim/systems/smelter_heat.gd")   # 1.5 (smelter_heat): fed first, then worked
+	if Heat.to_feed(world, defs, e, home, pri) != null and Heat.feed_now(world, defs, e, home):
+		used += Heat.FEED_MINUTES / 60.0
 	for i in 8:
 		var j := job(world, defs, e, pri)
 		if j.is_empty():

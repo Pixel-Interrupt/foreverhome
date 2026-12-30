@@ -669,6 +669,8 @@ static func crossing_refusal(world, defs, dir: Vector2i) -> String:
 	if pc.ai.has("crew") and not pc.ai.has("raft"):
 		return "The helm steers."
 	if pc.ai.has("raft") and (pc.pos == null or not Lazy.l(RAFTS).water(world, pc.pos)):   # 0.84 (boats): afloat, the boat goes on with you
+		if String(pc.ai.raft.get("type", "")) == "oxcart":   # 1.5
+			return "The cart can't go on from here. Step off it first."
 		return "Step ashore first, or take the %s out onto the water." % Lazy.l(RAFTS).word(defs, pc.ai.raft)
 	if pc.action != null and String(pc.action.get("type", "")) == "sleep":
 		return "Asleep."

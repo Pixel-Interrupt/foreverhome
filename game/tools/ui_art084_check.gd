@@ -141,7 +141,18 @@ func _run() -> void:
 	check("lit_and_out_differ", on != null and off != null and on.get_image().get_data() != off.get_image().get_data())
 	var s_on = _sprite(lit)
 	var s_off = _sprite(spent)
+	var hour_was: int = w.time
+	w.time += 12 * Clock.HOUR - w.time % Clock.DAY
+	mv.refresh()
+	await _frames(6)
+	check("by_day_a_charged_one_is_out", s_on != null and s_on.texture == off)   # 1.5 (lanterns_out_by_day)
+	w.time = hour_was + 23 * Clock.HOUR - hour_was % Clock.DAY
+	mv.refresh()
+	await _frames(6)
+	s_on = _sprite(lit)
+	s_off = _sprite(spent)
 	check("the_map_draws_each_as_it_is", s_on != null and s_off != null and s_on.texture == on and s_off.texture == off, "%s %s" % [s_on, s_off])
+	w.time = hour_was
 	await _shot("lamps_day")
 	var day_start: int = w.time - w.time % Clock.DAY
 	w.time = day_start + Clock.DAY + 1 * Clock.HOUR   # the small hours

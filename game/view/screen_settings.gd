@@ -15,6 +15,9 @@ static var hide_helmet := false
 ## 1.2 (help_dreams; the designer: "a setting, on by default"): after a night's sleep, now and then, a
 ## page about something just met (sim/systems/help_dreams.gd; main's `_help_dream`). On until turned off.
 static var help_dreams := true
+## 1.5 (pen_numbers_setting; the designer: "either always show the pen number or only show when over-grazed
+## (red)"): the pasture mark in a pen's middle, always (as it was), or only while the pen is over its pasture.
+static var pen_numbers := true
 static var _loaded := false
 
 
@@ -24,6 +27,7 @@ static func load_setting() -> void:
 	pc_green = bool(cfg.get_value("view", "pc_name_green", true)) if ok else true
 	hide_helmet = bool(cfg.get_value("view", "hide_helmet", false)) if ok else false
 	help_dreams = bool(cfg.get_value("view", "help_dreams", true)) if ok else true
+	pen_numbers = bool(cfg.get_value("view", "pen_numbers", true)) if ok else true
 	_loaded = true
 
 
@@ -71,4 +75,20 @@ static func set_help_dreams(v: bool) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(settings_path)
 	cfg.set_value("view", "help_dreams", v)
+	cfg.save(settings_path)
+
+
+static func is_pen_numbers_on() -> bool:
+	if not _loaded:
+		load_setting()
+	return pen_numbers
+
+
+static func set_pen_numbers(v: bool) -> void:
+	if not _loaded:
+		load_setting()
+	pen_numbers = v
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path)
+	cfg.set_value("view", "pen_numbers", v)
 	cfg.save(settings_path)

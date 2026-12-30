@@ -9,7 +9,7 @@
       "weapon": {"kind": "melee", "damage": "d8", "range": 1, "hands": 2, "bonus": 1},
       "weight": 2,
       "stack": 1, "breaks_in_use": 0.03,
-      "notes": "A knapped stone head lashed to a pole. Fells timber, slowly: poles and firewood in one go. An axe to fight with at need: d8, both hands.",
+      "notes": "A knapped stone head lashed to a pole. Fells timber, slowly: poles and firewood in one go. An axe to fight with at need: d8, two-handed.",
       "icon": "FH_stone_axe"
     },
     {

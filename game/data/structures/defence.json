@@ -34,6 +34,16 @@
       "notes": "0.95: a gate in a stone wall, an oak door under a stone arch: as the wooden gate, friends through and hostiles barred.",
       "footprint": [1, 1],
       "build": { "inputs": [ { "item": "stone", "qty": 8 }, { "item": "poles", "qty": 2 } ], "labour_hours": 8, "skill": "construction" }, "wear": { "years": 60 },
-      "properties": { "security": 10 }, "gate": true }
+      "properties": { "security": 10 }, "gate": true },
+    { "id": "palisade_post", "label": "Wooden lookout",
+      "notes": "A post of stakes with a little roofed lookout on top. It finishes the end of a palisade, tidies a corner, or stands either side of a gate.",
+      "footprint": [1, 1],
+      "build": { "inputs": [ { "item": "poles", "qty": 6 }, { "item": "stone", "qty": 1 } ], "labour_hours": 4, "skill": "construction" }, "wear": { "years": 10 },
+      "properties": { "security": 6 }, "cover": 0.25, "climb_rounds": 3, "caps": "palisade", "makeshift": true, "upgrades_to": "stone_turret" },
+    { "id": "stone_turret", "label": "Stone turret",
+      "notes": "A narrow turret with a toothed top. It finishes the end of a stone wall, tidies a corner, or stands either side of a gate.",
+      "footprint": [1, 1],
+      "build": { "inputs": [ { "item": "stone", "qty": 8 } ], "labour_hours": 7, "skill": "construction" }, "wear": { "years": 60 },
+      "properties": { "security": 10 }, "cover": 0.3, "climb_rounds": 18, "caps": "stone_wall", "makeshift": true }
   ]
 }

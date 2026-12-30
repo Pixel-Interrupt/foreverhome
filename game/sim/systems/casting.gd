@@ -449,7 +449,7 @@ static func words(defs, item: String, q := 0) -> String:
 		parts.append("held, %s costs %d%% of its price" % [String(defs.get_def("spells", String(c.spell)).label), roundi(m * 100.0)])
 	else:
 		parts.append("not imbued yet: imbue it for a spell you know (Magic), and held it costs %d%% of its price" % roundi(m * 100.0))
-	parts.append("both hands: no shield with it" if int(c.get("hands", 1)) == 2 else "one hand: a shield counts with it")
+	parts.append("two-handed: no shield with it" if int(c.get("hands", 1)) == 2 else "one-handed: a shield counts with it")
 	parts.append("each cast through it may crack it (%s in 100)" % _num(break_chance(c, q) * 100.0))
 	return "; ".join(parts)
 

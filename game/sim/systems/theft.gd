@@ -40,6 +40,8 @@ const SUSPECT_SHARE := 0.35     # the household, of a witness's anger, when it's
 static func owner(world, defs, store, e) -> String:
 	if store == null or not store.has("storage") or bool(defs.get_def("structures", store.type).get("loose", false)):
 		return ""
+	if String(store.type) == "oxcart":   # 1.5: a cart left standing is still somebody's, its load too
+		return Lazy.l("res://sim/systems/rafts.gd").owner_for(world, defs, store, e)
 	if defs.get_def("structures", store.type).has("raft"):
 		return ""   # 0.77: a boat's hold is nobody's, as the boat is once left (systems/rafts.gd)
 	if bool(defs.get_def("structures", store.type).get("chest", false)):   # 0.99: a chest is its holder's (systems/chest.gd): their household's, to anyone else

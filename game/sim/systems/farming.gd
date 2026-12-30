@@ -21,6 +21,7 @@ extends RefCounted
 const Nature := preload("res://sim/core/nature.gd")   # 0.99 (nature_jitter)
 const Lazy := preload("res://sim/core/lazy.gd")   # 0.32+: cached script lookups
 const Why := preload("res://sim/core/why.gd")   # 1.3 (report_parity): the debug tally of work done
+const Seeds := preload("res://sim/systems/seeds.gd")   # 1.5 (good_seed)
 const SALT := "res://sim/systems/salt.gd"
 const Clock := preload("res://sim/core/clock.gd")
 const Weather := preload("res://sim/systems/weather.gd")
@@ -330,7 +331,7 @@ static func _why(world, defs, e, d: Dictionary, f: Dictionary) -> String:
 
 ## Finishes crop work beside the worker (inputs already taken by Work._complete). Returns
 ## what the harvest brought in ({item: qty}; empty for sowing and tending).
-static func complete(world, defs, e, d: Dictionary) -> Dictionary:
+static func complete(world, defs, e, d: Dictionary, sq := 0) -> Dictionary:   # (1.5: `sq`, the grade of the seed used: Seeds.best)
 	var f = field_for(world, defs, e, d)
 	if f == null:
 		return {}
@@ -339,7 +340,7 @@ static func complete(world, defs, e, d: Dictionary) -> Dictionary:
 	var Kindness = Lazy.l("res://sim/systems/kindness.gd")
 	var theirs: String = Kindness.others_field(world, e, f)
 	if d.has("plants"):
-		_sow(world, e, f, String(d.plants))
+		_sow(world, e, f, String(d.plants), sq)
 		if theirs != "":
 			Kindness.lent_a_hand(world, e, theirs, false)
 		return {}
@@ -367,11 +368,13 @@ static func complete(world, defs, e, d: Dictionary) -> Dictionary:
 	return _harvest(world, defs, e, d, f, e.inventory, 1 << 30)
 
 
-static func _sow(world, e, f: Dictionary, crop_id: String) -> void:
+static func _sow(world, e, f: Dictionary, crop_id: String, sq := 0) -> void:
 	f["crop"] = {"id": crop_id, "sown": world.time, "progress": 0.0, "tended": world.time, "neglect": 0, "failed": ""}
 	var run: int = int(f.get("grew_run", 0)) + 1 if String(f.get("grew", "")) == crop_id else 1   # 0.50: the same crop again on this ground
 	if run > 1:
 		f.crop["run"] = run
+	if sq > 0:
+		f.crop["sq"] = sq   # 1.5 (systems/seeds.gd): how good the seed was
 	world.record("sowed", [e.id], {"crop": crop_id, "field": f.id, "of": Places.home_id(world, e)})   # (0.50.1 "of": whose home it was for, then)
 	if world._defs != null:
 		Lazy.l("res://sim/systems/hollow.gd").sown(world, world._defs, e, f, crop_id)   # 0.86: the first ash crop a place sows is history
@@ -383,7 +386,7 @@ static func _tend(world, e, f: Dictionary) -> void:
 		return
 	if String(crop.get("failed", "")) != "":
 		world.record("field_cleared", [e.id], {"crop": crop.id, "field": f.id, "why": crop.failed})
-		_grew(f, crop)
+		_grew(world._defs, f, crop)
 		f.erase("crop")
 		return
 	crop.tended = world.time
@@ -412,6 +415,7 @@ static func _harvest(world, defs, e, d: Dictionary, f: Dictionary, into: Array, 
 	var Soil = Lazy.l("res://sim/systems/soil.gd")
 	var soil: float = Soil.factor(defs, f, String(crop.get("id", "")))   # 0.70: what the ground lets it give
 	var heart: int = Soil.level(f)
+	year *= Seeds.yield_mult(defs, crop)   # 1.5: good seed gives more
 	for y in cd.yields:
 		var x := _yield_x(defs, e, d, cd, y, neglect, soil) * spoilt
 		if String(y.item) != String(cd.get("seed", "")):
@@ -426,11 +430,14 @@ static func _harvest(world, defs, e, d: Dictionary, f: Dictionary, into: Array, 
 			dest = other.storage if other != null else e.inventory
 		elif Inventory.count(into, y.item) == 0 and into.size() >= slots:
 			dest = e.inventory
-		Inventory.add(dest, y.item, n)
+		if String(y.item) == String(cd.get("seed", "")):
+			Seeds.put(world, dest, y.item, n, Seeds.back(defs, e, cd, crop))
+		else:
+			Inventory.add(dest, y.item, n)
 		world.ledger_change(y.item, n)
 		made[y.item] = n
 	Soil.harvested(defs, f, crop)   # 0.70: the ground gives what it took
-	_grew(f, crop)
+	_grew(defs, f, crop)
 	f.erase("crop")
 	var hd := {"crop": crop.id, "field": f.id, "made": made, "neglect": neglect, "of": Places.home_id(world, e)}
 	if heart < Soil.FULL:
@@ -471,6 +478,13 @@ static func describe(world, defs, pid: String, e) -> String:
 		if String(f.get("grew", "")) == String(d.plants):
 			ground += " It grew %s last: the same again takes more out of the ground." % label(defs, String(d.plants))
 		var late := ripen_words(world, defs, pid)
+		for inp in d.inputs:   # 1.5: how good the seed is, and the blight this ground holds
+			var sq := Seeds.best(e.inventory, String(inp.item), int(inp.qty))
+			if Seeds.words(sq) != "":
+				ground += " Your best seed is %s: about %d%% more." % [Seeds.words(sq), roundi((Seeds.yield_mult(defs, {"sq": sq}) - 1.0) * 100.0)]
+		var held: String = Lazy.l("res://sim/systems/blight.gd").ground_words(defs, f)
+		if held != "":
+			ground += " " + held
 		return "Uses %s. Ripe in about %d days if tended every %d; frost below %d°C kills it.%s%s%s" % [
 				Work.list_words(seeds), int(cd.grow_days), int(cd.needs_tending_every_days), int(cd.frost_below_c), over, ground, (" " + late) if late != "" else ""]
 	var name := label(defs, String(crop.get("id", "")))
@@ -494,7 +508,7 @@ static func describe(world, defs, pid: String, e) -> String:
 	var seed_back := 0
 	var soil: float = Lazy.l("res://sim/systems/soil.gd").factor(defs, f, String(crop.get("id", "")))   # 0.70
 	for y in cd.get("yields", []):
-		bits.append(defs.count_words(String(y.item), maxi(1, int(_yield_x(defs, e, d, cd, y, neglect, soil)))))
+		bits.append(defs.count_words(String(y.item), maxi(1, int(_yield_x(defs, e, d, cd, y, neglect, soil) * (Seeds.yield_mult(defs, crop) if String(y.item) != String(cd.get("seed", "")) else 1.0)))))
 		if String(y.item) == String(cd.get("seed", "")):
 			seed_back = maxi(1, int(_yield_x(defs, e, d, cd, y, neglect)))
 	var sown := 0
@@ -676,7 +690,10 @@ static func _unclaimed_job(world, defs, e, f: Dictionary, store, clearing := fal
 				continue
 			if _sowable(world, defs, e, store, m[0], sowable):
 				ok.append(m[0])
-		var chosen: String = Soil.pick(world, defs, f, ok, _home_of(world, e, sowable), _lacks(sowable))
+		var lacks := _lacks(sowable)
+		if not lacks.has("_heard"):
+			lacks["_heard"] = Lazy.l("res://sim/systems/news.gd").blights(world, e)
+		var chosen: String = Soil.pick(world, defs, f, ok, _home_of(world, e, sowable), lacks)
 		if chosen != "":
 			return {"pid": chosen, "field": int(f.id), "score": SCORE_SOW}
 		var lr := String(sowable.get("_last_resort", ""))
@@ -963,7 +980,10 @@ static func act(world, defs, e, job: Dictionary) -> void:
 			if not Places.touches(defs, store, e.pos):
 				_walk(world, defs, e, Places.beside(world, defs, store, e.pos))
 				return
-			_do(world, defs, e, {"type": "take", "item": inp.item, "qty": short, "at": int(store.id)})
+			var cmd := {"type": "take", "item": inp.item, "qty": short, "at": int(store.id)}
+			if d.has("plants"):
+				cmd["best"] = true   # 1.5: the best seed is sown
+			_do(world, defs, e, cmd)
 		if not pack_has_inputs(e, d):
 			return  # the store ran out: next_job won't offer it again
 	if Work.check(world, defs, e, pid).why == "":
@@ -988,7 +1008,7 @@ static func tier2_spot(world, defs, e, job: Dictionary, home: Rect2i) -> Vector2
 		for inp in d.inputs:
 			var short: int = int(inp.qty) - Inventory.count(e.inventory, inp.item)
 			if short > 0 and store != null:
-				Places.fetch_at(world, defs, home, String(inp.item), short, e.inventory, store)   # 0.58: the granary's seed
+				Places.fetch_at(world, defs, home, String(inp.item), short, e.inventory, store, Inventory.BEST if d.has("plants") else Inventory.LOWEST)   # 0.58: the granary's seed
 	return Places.beside(world, defs, f, e.pos)
 
 
@@ -1011,15 +1031,21 @@ static func member_day(world, defs, e, home: Rect2i, store, hours: float, board 
 			break
 		var f = field_by_id(world, int(job.field))
 		var d: Dictionary = defs.get_def("processes", pid)
+		var parts := []   # 1.5: [grade, how many, ...] of the seed used, the best first
 		if not d.get("inputs", NO_IDS).is_empty():   # the seed
+			var which := Inventory.BEST if d.has("plants") else Inventory.LOWEST
 			for inp in d.inputs:
 				var want: int = int(inp.qty)
-				var got: int = Inventory.take(e.inventory, inp.item, want).qty
+				var took := Inventory.take(e.inventory, inp.item, want, which)
+				var got: int = took.qty
+				parts.append_array(took.parts)
 				if got < want and store != null:
-					got += int(Places.take_at(world, defs, home, String(inp.item), want - got, store).qty)   # 0.58: every store at home (the granary's seed)
+					took = Places.take_at(world, defs, home, String(inp.item), want - got, store, which)   # 0.58: every store at home (the granary's seed)
+					got += int(took.qty)
+					parts.append_array(took.parts)
 				world.ledger_change(inp.item, -got)
 		if d.has("plants"):
-			_sow(world, e, f, String(d.plants))
+			_sow(world, e, f, String(d.plants), Seeds.of_parts(parts))
 		elif String(d.get("crop_work", "")) in ["tend", "clear"]:
 			_tend(world, e, f)
 		else:
@@ -1068,7 +1094,7 @@ static func load_crop(c, defs, problems: Array) -> Dictionary:
 		out["quickened"] = 1   # 0.42: hurried by a spell once (Magic.quicken_field)
 	if c.has("watered"):
 		out["watered"] = int(c.watered)   # 0.45: the morning the rain last watered it
-	for k in ["blight", "run", "grazed"]:   # 0.50 (systems/blight.gd): per mille of blight; the crop's run on this ground; 0.57: what rabbits and deer ate (permille, systems/wildlife.gd)
+	for k in ["blight", "run", "grazed", "sq"]:   # 0.50 (systems/blight.gd): per mille of blight; the crop's run on this ground; 0.57: what rabbits and deer ate (permille, systems/wildlife.gd)
 		if int(c.get(k, 0)) > 0:
 			out[k] = int(c[k])
 	# 0.57: in the save's own order, so a reloaded world saves byte for byte as the one it came
@@ -1257,9 +1283,10 @@ static func keep_seed(world, defs, home: Rect2i, members: Array) -> int:
 
 
 ## 0.50: what a field grew last, and how many crops of it running (rotation: systems/blight.gd).
-static func _grew(f: Dictionary, crop: Dictionary) -> void:
+static func _grew(defs, f: Dictionary, crop: Dictionary) -> void:
 	var was := String(f.get("grew", ""))
 	if was != "" and was != String(crop.get("id", "")):
 		f["before"] = was   # 0.70 (systems/soil.gd): the crop before the last, for rotation
+	Lazy.l("res://sim/systems/blight.gd").grew(defs, f, String(crop.get("id", "")))   # 1.5: a strain fades under another crop
 	f["grew"] = String(crop.get("id", ""))
 	f["grew_run"] = maxi(1, int(crop.get("run", 1)))

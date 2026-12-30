@@ -579,7 +579,7 @@ func villagers_lay_paths_as_a_chore() -> String:
 	for i in w.paths:
 		var p := Vector2i(i % w.map.width, i / w.map.width)
 		if w.structure_at(p) != null:
-			return "a chore path under a building at %s" % [p]
+			return "a chore path under a building at %s: %s" % [p, w.structure_at(p)]
 	v = _villager(w, home)
 	var g := AI.choose(w, defs, v)
 	if String(g.get("name", "")) == "lay_paths" and float(g.score) >= 0.2:

@@ -50,7 +50,7 @@ func _initialize() -> void:
 	var failed := 0
 	for name in ["data_and_the_village_herd", "buy_a_goat_and_it_follows_you_home", "a_pen_keeps_the_goat",
 			"milk_when_fed_once_a_day", "hungry_in_winter_without_hay", "cut_hay_in_season",
-			"wolves_take_loose_goats_not_penned_ones", "a_kid_in_spring", "the_day_step_tends_the_herd",
+			"wolves_take_loose_goats_not_penned_ones", "a_kid_in_spring", "a_lamb_is_born_beside_its_mother", "the_day_step_tends_the_herd",
 			"the_tier_change_keeps_the_herd", "the_ai_tends_in_the_bubble", "the_sheet_and_its_reasons",
 			"slaughter_for_meat_and_hide", "a_loose_goat_away_from_home_may_stray", "a_herd_survives_a_save",
 			"an_old_world_gains_the_pen_once",
@@ -526,6 +526,36 @@ func wolves_take_loose_goats_not_penned_ones() -> String:
 	return _problems(y)
 
 
+## 1.5 (born_beside_mother; the designer: "the new lamb magically appeared in the pen before i'd got the sheep
+## home"): two ewes on their way home, one led: the lamb is on the ground by its mother and follows whom she follows.
+func a_lamb_is_born_beside_its_mother() -> String:
+	var w := _world(5)
+	var pen := _pen(w)
+	var pc = w.pc_entity()
+	var out := Vector2i(-1, -1)
+	for r in range(12, 40):
+		for dx in range(-r, r + 1):
+			var p: Vector2i = Vector2i(int(pen.pos[0]), int(pen.pos[1])) + Vector2i(dx, r)
+			if out.x < 0 and w.map.in_bounds(p) and w.map.walkable(p) and w.map.walkable(p + Vector2i(1, 0)) and w.structure_at(p) == null:
+				out = p
+	pc.pos = out
+	for i in 2:
+		var ewe = Livestock.keep(w, defs, "sheep", "homestead", out + Vector2i(i, 0))
+		ewe.ai["led_by"] = int(pc.id)
+		ewe.ai["led_from"] = -1
+	for i in 200:
+		w.time = (i % 14 + 1) * Clock.DAY + 6 * Clock.HOUR
+		Livestock.day_change(w, defs)
+		if not _events(w, "born_animal").is_empty():
+			break
+	if _events(w, "born_animal").is_empty():
+		return "two fed ewes should have a lamb within two hundred spring days"
+	var kid = w.entities[_events(w, "born_animal")[0].who[0]]
+	if Livestock.pen_at(w, defs, kid.pos) != null or maxi(absi(kid.pos.x - out.x), absi(kid.pos.y - out.y)) > 2:
+		return "born beside its mother at %s, not at %s" % [out, kid.pos]
+	return "" if int(kid.ai.get("led_by", -1)) == int(pc.id) else "it follows whom she follows: %s" % [kid.ai]
+
+
 func a_kid_in_spring() -> String:
 	var w := _world(5)
 	var pen := _pen(w)
@@ -545,6 +575,7 @@ func a_kid_in_spring() -> String:
 		return "the kid is the homestead's goat, in the pen: %s at %s" % [kid.name, kid.pos]
 	if not w.events.any(func(ev): return ev.kind == "born_animal"):
 		return "a birth at home is history"
+	w.add_structure(defs, "pen", Vector2i(int(pen.pos[0]) + 3, int(pen.pos[1])))   # (1.5: a pen feeds four goats: two for the whole herd)
 	for i in 300:
 		w.time = (i % 14 + 1) * Clock.DAY + 6 * Clock.HOUR
 		Livestock.day_change(w, defs)
@@ -653,6 +684,8 @@ func the_tier_change_keeps_the_herd() -> String:
 	if herd.size() != n or n < 6:
 		return "the herd should come back whole: %d of %d" % [herd.size(), n]
 	for a in herd:
+		if a.ai.has("driven"):   # 1.5 (systems/droving.gd): on the way to another village's market
+			continue
 		if a.tier != 1 or Livestock.pen_at(w, defs, a.pos) == null:
 			return "%s should be promoted into the pen (at %s, tier %d)" % [a.name, a.pos, a.tier]
 	return _problems(w)

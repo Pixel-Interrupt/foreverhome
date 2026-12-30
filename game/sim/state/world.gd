@@ -67,6 +67,7 @@ var _home_cache := {}
 var _defs = null              # the definitions, for helpers that get only the world (set by the tiers)         # person -> home place id (Places.home_id); cleared when bonds change
 var _structure_at := {}       # tile -> structure covering it (not saved: rebuilt by index_structures)
 var _warmth_at := {}          # tile -> warmth C of the warmest fire reaching it
+var ways_live := false        # 1.5 (systems/ways.gd): made or loaded: ground that changes from here on marks the ways by it (not saved)
 var _bridge_at := {}          # 0.44: tiles a bridge stands on (rebuilt by index_structures)
 var _chest_at := {}           # 0.99: tile -> the chest standing on it (systems/chest.gd); a chest is never structure_at's: the roof over it stays the hut's
 var _dwelling_at := {}        # 0.49: tile -> the dwelling (capacity > 0) covering it, under any pile or nest (systems/doors.gd)
@@ -77,6 +78,8 @@ var _stores_n := -1           # ...and whenever the number of structures differs
 var _roster := {}             # 0.49 (speed): who lives where and sleeps where (Places._roster), kept while nobody's home, bed or life changes
 var _herds := {}              # 0.49 (speed): the living animals each place keeps (Livestock.owned), kept likewise
 var _pen_plan := {}           # 0.57 (systems/pens.gd): each place's joined pens, what's in them and each kind's pen, kept a game hour
+var _pen_given := {}          # 1.5 (pasture_ground): pen id -> the pasture its ground gives (and "key", the ground it was read off)
+var _pen_rev := 0             # 1.5 (pasture_marker): bumped when what's in a pen has changed (Pens.forget)
 var _grown_key := -1   # 0.72: what the places' grown areas were worked out from (Places.grow_areas)
 var structures_gen := 0       # 0.57 (perf057): bumped by every index_structures (the caches below are kept against it)
 var _pens_key := []           # 0.57 (perf057): [structures_gen, structures.size()] the pen lists were made at (Livestock.pen_group)
@@ -340,6 +343,7 @@ const KEEP_KINDS := ["founded", "renamed", "place_named", "arrived", "left", "jo
 	"expelled", "overthrown", "disbanded", "witnessed_dark", "suspects",
 	"knitted", "sympathy_eased", "experiment_failed",  # magic2
 	"fight",  # 0.43: a fight written down when it's over (systems/fights.gd)
+	"took_road", "resents",   # 1.5: greed or being cast out led someone to the road; a village jealous of another (systems/outlaws.gd)
 	"buried", "took_in", "took_refuge",   # 0.63: a lean band's hungriest taken in by a village (systems/groups.gd)
 	"exodus", "founded_home", "founding_failed", "founded_village", "joined_village", "challenged", "left_home",
 	"hollow_land", "ash_sown", "let_god_go"]  # 0.52: a group left a crowded village (systems/exodus.gd); 0.53: its first hut built, or the founding given up  # 0.45: a grave raised (systems/graves.gd); a fugitive taken in (how they came, for their story)
@@ -495,6 +499,8 @@ func index_structures(defs) -> void:
 		changed.append_array(map.set_walls(walls))
 		if not changed.is_empty():
 			Pathing.patch_tiles(map, changed, old_key)
+			if ways_live:
+				Lazy.l("res://sim/systems/ways.gd").touch(self, changed)   # 1.5: a bridge, a wall, or one gone
 		Lazy.l("res://sim/systems/places.gd").grow_areas(self, defs)   # 0.72: the homes grow over what is built about them
 
 
@@ -788,9 +794,12 @@ func found(defs, p_seed: int, utc: String, with_people := true, opts := {}) -> v
 	Lazy.l("res://sim/systems/dyes.gd").populate(self, defs, true)  # 1.3: the weaving villages know the dye vat and the dyeing, with dye seed
 	Lazy.l("res://sim/systems/mercantile.gd").populate(self, defs, true)  # 1.3 (warehouse_upgrade): the traders know the warehouse's plan
 	Lazy.l("res://sim/systems/soil.gd").populate(self, defs, true)  # 0.70: every village's store has the new crops' seed
+	if with_people and not map_made.is_empty():
+		Lazy.l("res://sim/systems/orchard.gd").populate(self, defs)  # 1.5: a made map's farming villages have an orchard already
 	Lazy.l("res://sim/systems/gods.gd").populate(self, defs)  # 0.81: everyone takes up a faith, or none (stamped, so a reload is the same)
 	Lazy.l("res://sim/systems/magic.gd").seed_xp(self, defs)  # 0.82: the cast's casters start with XP from their magic level (stamped)
 	Lazy.l("res://sim/systems/age_skills.gd").populate(self, defs)  # 1.3 (skill_pace_retrofit): made by the rule already: stamped, so a reload is the same
+	ways_live = true   # 1.5 (systems/ways.gd)
 
 
 ## 0.51: the player character as the new-world flow chose them (`opts.pc` of `found`), through

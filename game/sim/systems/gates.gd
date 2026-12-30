@@ -154,7 +154,8 @@ static func _set_gate(world, defs, kind: String, p: Vector2i) -> void:
 ## 0.95: a village's stretch of wall just built: its gaps in line laid as gate plans for the household
 ## (Layout.wall_site leaves the road as the gap). Not at the player's home: the player opens theirs.
 static func after_wall(world, defs, s: Dictionary) -> void:
-	if not defs.get_def("structures", String(s.type)).has("cover"):
+	var sd: Dictionary = defs.get_def("structures", String(s.type))
+	if not sd.has("cover") or sd.has("caps"):   # (1.5: a wall's post leaves no gap to gate)
 		return
 	var P = Lazy.l("res://sim/systems/places.gd")
 	var pc = world.pc_entity() if world.entities.has(int(world.pc)) else null

@@ -10,6 +10,7 @@ extends RefCounted
 ## art generated from its definition (colour + a motif from its tags), kept at the end of
 ## this file. The same fallback draws the whole map if a sheet can't be read.
 
+const Assets := preload("res://view/assets.gd")   # 1.4: an artist's picture in place of ours
 const TILE := 16
 const VARIANTS := 8          # looks per terrain, chosen by a hash of the tile's position
 const PITCH := 17            # a sheet tile plus its 1 px gap
@@ -97,6 +98,10 @@ const TERRAIN := {
 	# 0.54.2 (playtest: "I haven't obviously seen any iron"): every variant is veined ("ore": warmer
 	# stone with rust and ochre seams, `_ore`), the rusty pebbles over half of them as before.
 	"ore_outcrop": {"blob": "stone", "v": [[S0, "ore", ORE_A], [S0, "ore"], [S0, "ore", ORE_C], [S1, "ore"], [S0, "ore", ORE_B], [S0, "ore"], [S0, "ore", [ORE_C, Vector2i(-3, -2)]], [S1, "ore"]]},
+	# 1.5 (fruit_trees, systems/orchard.gd): a grown fruit tree in fruit, drawn (`_fruit_tree`); SHOWS has
+	# it without its fruit, in blossom, and bare
+	"apple_tree": {"v": [[G0, "apple"], [G1, "apple"], [G0, LEAVES, "apple"], [G1, "apple"], [G0, "apple"], [G1, "apple"], [G0, LEAVES, "apple"], [G1, "apple"]]},
+	"plum_tree": {"v": [[G0, "plum"], [G1, "plum"], [G0, "plum"], [G1, LEAVES, "plum"], [G0, "plum"], [G1, "plum"], [G0, "plum"], [G1, LEAVES, "plum"]]},
 	# 0.97 (sim/systems/mint.gd): a silver vein in a hill's face: the hill's own boulders, cooled and
 	# seamed with grey-white, glinting ("silver", drawn: `_silver`)
 	"silver_vein": {"v": [[G0, ROCK_A, "silver"], [G1, ROCK_B, "silver"], [G0, ROCK_C, "silver"], [G1, ROCK_A, "silver"], [G0, ROCK_B, "silver"], [G1, ROCK_C, "silver"], [G0, ROCK_A, "silver"], [G1, ROCK_B, "silver"]]},
@@ -136,6 +141,27 @@ const SHOWS := {
 	# 0.31+ (playtest: "still can't tell from the tiles if there's thatch to cut"): reeds cut
 	# are open water (and SPENT draws that where picked); out of season they stand dead and brown.
 	"reeds": {"by": "cut_thatch", "v": [[W0], [W1, LILY]], "withers": true},
+	# 1.5 (fruit_trees): a fruit tree picked, or not in fruit yet, is in plain leaf. "seasons": how it stands in
+	# a season whatever is picked: in blossom in spring (a tree whose blossom the frost took stands in leaf), bare in winter.
+	"apple_tree": {"by": "pick_apples", "v": [[G0, "leafy"], [G1, "leafy"]], "seasons": {
+		"spring": [[G0, "apple_blossom"], [G1, "apple_blossom"]], "winter": [[G0, "leafless"], [G1, "leafless"]]}},
+	"plum_tree": {"by": "pick_plums", "v": [[G0, "leafy"], [G1, "leafy"]], "seasons": {
+		"spring": [[G0, "plum_blossom"], [G1, "plum_blossom"]], "winter": [[G0, "leafless"], [G1, "leafless"]]}},
+}
+
+## 1.5 (fruit_trees): the colours of a fruit tree's picture (DRAWN's "fruit_tree") by its layer's name: the crown's
+## outline, leaf, light, and shade, "f" the specks where fruit hangs, or "fruit" the fruit itself. "holds" keeps
+## them as they are here through the season's recolouring (HELD_A): an apple tree still in leaf under its red apples; a crown not held turns with the woods.
+## (blossom_green; the designer, of crowns wholly pink or white: "look like candyfloss, make the leaves green") In
+## blossom the leaves are spring green, with "flowers" [lit, itself, shade] at FLOWERS_AT, four pixels each.
+const FLOWERS_AT := [[4, 3], [9, 3], [6, 6], [11, 6], [3, 8], [8, 9], [12, 9], [6, 11]]
+const FRUIT_LOOKS := {
+	"apple": {"g": "2f5a3a", "G": "4f8a52", "L": "7db56e", "d": "3d7048", "fruit": "d8352c", "holds": true},
+	"plum": {"g": "2f4f3c", "G": "467a52", "L": "6fa468", "d": "376446", "fruit": "8f3fc4", "holds": true},
+	"leafy": {"g": "2f5a42", "G": "4a865a", "L": "68b070", "d": "3a6e50"},
+	"apple_blossom": {"g": "3f8a3c", "G": "62b446", "L": "86d05c", "d": "4f9c40", "flowers": ["fff0f4", "f6b9cc", "e58fae"], "holds": true},
+	"plum_blossom": {"g": "3f8a3c", "G": "62b446", "L": "86d05c", "d": "4f9c40", "flowers": ["ffffff", "f1f3ea", "cdd4c2"], "holds": true},
+	"leafless": {"rows": "fruit_tree_bare", "holds": true},
 }
 
 ## 1.3.2 (dye_plants_seen; the designer: "Dyes should have visual gathering indicators for what's available on
@@ -149,6 +175,20 @@ const WILD := [
 	{"by": "dig_madder", "look": "wild_madder", "edge": true},
 ]
 const WILD_BLOCK := 3
+
+## 1.5 (fruit_trees): a wild fruit tree among the woods is seen in blossom, in spring, when its graft is to
+## be had: at its own tile (Orchard.wild_at), over the wood's floor. By the gathering, the look's layers.
+const WILD_TREES := {
+	"take_wild_apple_graft": [FLOOR, "apple_blossom"],
+	"take_wild_plum_graft": [FLOOR, "plum_blossom"],
+}
+
+static func wild_tree(pid: String, season: String) -> ImageTexture:
+	var key := "wild tree %s %s" % [pid, season]
+	if not _cache.has(key):
+		_cache[key] = ImageTexture.create_from_image(seasonal(_terrain_image({"v": [WILD_TREES[pid]]}, 0, 0), season)) if has_sheets() else null
+	return _cache[key]
+
 
 ## The one tile of the block at `b` (blocks of WILD_BLOCK tiles) that may carry a sign, and a number to choose
 ## the plant by: the same for a place every time.
@@ -232,6 +272,9 @@ const STRUCTURES := {
 	# leaning together over a door of woven boughs. Standing above the tile, as the walls do (`rise`).
 	"thornwall": {"size": [1, 1], "rise": 1, "snow": "tops", "all": [["draw", Vector2i(0, 4), "thornwall"]]},
 	"thorn_gate": {"size": [1, 1], "rise": 1, "snow": "tops", "all": [["draw", Vector2i(0, 8), "thorn_gate"]]},
+	# 1.5 (wall_end_caps): the posts a wall ends in, or stands along it; the map draws them in their turn, far to near (map_view `_over_walls`)
+	"palisade_post": {"size": [1, 1], "rise": 1, "snow": "tops", "all": [["draw", O, "post_wood"]]},
+	"stone_turret": {"size": [1, 1], "rise": 1, "snow": "tops", "all": [["draw", O, "post_stone"]]},
 	"palisade": {"size": [3, 1], "rise": 1, "snow": "tops",
 		"all": [["draw", Vector2i(0, 7), "stake"], ["draw", Vector2i(6, 8), "stake"], ["draw", Vector2i(12, 7), "stake"], ["draw", Vector2i(18, 8), "stake"], ["draw", Vector2i(24, 7), "stake"], ["draw", Vector2i(30, 8), "stake"], ["draw", Vector2i(36, 7), "stake"], ["draw", Vector2i(42, 8), "stake"]]},
 	"palisade_ns": {"size": [1, 3], "rise": 1, "snow": "tops",
@@ -244,6 +287,7 @@ const STRUCTURES := {
 	"tent": {"size": [1, 1], "all": [["draw", O, "tent"]]},   # 0.62: a pitched tent (systems/tents.gd)
 	"raft": {"size": [1, 1], "snow": "tops", "all": [["draw", O, "raft"]]},   # 0.62: a raft left at the water's edge (systems/rafts.gd)
 	"longship": {"size": [1, 1], "snow": "tops", "all": [["draw", O, "longship"]]},   # 0.77: a longship, striped sail and shields (systems/rafts.gd)
+	"oxcart": {"size": [1, 1], "snow": "tops", "all": [["draw", O, "oxcart"]]},   # 1.5: an oxcart as Build shows it (systems/oxcarts.gd; standing or driven: `long_cart`)
 	"coracle": {"size": [1, 1], "snow": "tops", "all": [["draw", O, "coracle"]]},   # 0.77: a coracle, hides over a round of poles
 	"grave_marker": {"size": [1, 1], "all": [["draw", O, "grave_cross"]]},
 	"burial_marker": {"size": [1, 1], "all": [["draw", O, "burial_marker"]]},   # 0.96: a burial ground's marker (systems/graves.gd)
@@ -253,6 +297,8 @@ const STRUCTURES := {
 	"god_temple": {"size": [3, 3], "rise": 1, "all": [["draw", O, "god_temple"]]},   # 0.94: 3x3 (it was 2x2); 1.2: the map draws TEMPLE_LOOKS[TEMPLE_LOOK] instead, this kept as the "" look
 	"young_tree": {"size": [1, 1], "all": [["draw", O, "young_tree"]]},   # 0.54 (systems/saplings.gd)
 	"young_bush": {"size": [1, 1], "all": [["draw", O, "young_bush"]]},
+	"young_apple_tree": {"size": [1, 1], "all": [["draw", O, "young_apple_tree"]]},
+	"young_plum_tree": {"size": [1, 1], "all": [["draw", O, "young_plum_tree"]]},
 	# 0.52 (systems/training.gd): a training yard: the pen's fence along the back and sides, a
 	# straw pell on its post, a rack of wooden practice weapons; the archery butts: a turf bank
 	# with two straw targets on stakes.
@@ -720,6 +766,196 @@ const DRAWN := {
 		"oWdooooooooooWdo",
 		"oWwo........oWwo",
 		"oooo........oooo"]},
+	# 1.5 (gate_side_on; the designer's pick of the mockups, pixel for pixel): the gate of a wall running
+	# north and south: a post either side of the way through, and the door standing open off the far one.
+	"gatepost_wood": {"pal": {"o": "1e140c", "W": "6e5338", "w": "4e3a28", "d": "33251a", "L": "a48a5a"}, "rows": [
+		"..oooo..",
+		".oLLLLo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oLLLLo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oLLLLo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oWWwdo.",
+		".oooooo."]},
+	"gatepost_stone": {"pal": {"o": "2a2a2e", "W": "c2c0b6", "w": "8e8c86", "d": "6e6c68"}, "rows": [
+		"oooooooooo",
+		"oWWWWWWWWo",
+		"oWWWWWWWWo",
+		"oooooooooo",
+		".owwwwwdo.",
+		".owwwwwdo.",
+		".oddddddo.",
+		".owwwwwdo.",
+		".owwwwwdo.",
+		".owwwwwdo.",
+		".oddddddo.",
+		".owwwwwdo.",
+		".owwwwwdo.",
+		".owwwwwdo.",
+		".oddddddo.",
+		".owwwwwdo.",
+		".owwwwwdo.",
+		".owwwwwdo.",
+		".oddddddo.",
+		".oooooooo."]},
+	"gatepost_thorn": {"pal": {"o": "1a2614", "G": "3f6b2c", "g": "2a4a1e", "L": "6e9a44", "h": "d8c89a", "r": "b8342a", "T": "5a3d22", "t": "3b2814"}, "rows": [
+		"..oooo..",
+		".oGLGGo.",
+		"oGGLGGgo",
+		"GLGrGGgG",
+		"GGGGhGgG",
+		"gGGGGGgg",
+		".ogTTgo.",
+		".oTTTto.",
+		".oTtTto.",
+		"hoTTttoh",
+		".oTTTto.",
+		".oTtTto.",
+		".oTTTto.",
+		".oTTtto.",
+		"hoTtTtoh",
+		".oTTTto.",
+		".oTTtto.",
+		".oTtTto.",
+		".oTTTto.",
+		".oooooo."]},
+	"gate_leaf_wood": {"pal": {"o": "1e140c", "P": "a07a4c", "p": "7a5a36", "L": "a48a5a", "i": "2a2622", "g": "c8a040"}, "rows": [
+		"ooooooooooooo",
+		"oPPpPPpPPpPPo",
+		"oiiiiiiiiiPPo",
+		"oPPpPPpPPpPPo",
+		"oPPpPPpPPpPPo",
+		"oPPpPPpPPpPPo",
+		"oLPpPPpPPpPPo",
+		"oPLpPPpPPpPPo",
+		"oPPLPPpPggpPo",
+		"oPPpLPpPggpPo",
+		"oPPpPLpPPpPPo",
+		"oPPpPPLPPpPPo",
+		"oPPpPPpLPpPPo",
+		"oPPpPPpPLpPPo",
+		"oiiiiiiiiiPPo",
+		"oPPpPPpPPpPPo",
+		"oPPpPPpPPpPPo",
+		"ooooooooooooo"]},
+	"gate_leaf_stone": {"pal": {"o": "2a2a2e", "P": "8a6238", "p": "6b4a2c", "L": "a8804c", "i": "2e2a28", "g": "c8a040"}, "rows": [
+		"ooooooooooooo",
+		"oPPpPPpPPpPPo",
+		"oiiiiiiiiiPPo",
+		"oPPpPPpPPpPPo",
+		"oPPpPPpPPpPPo",
+		"oPPpPPpPPpPPo",
+		"oLPpPPpPPpPPo",
+		"oPLpPPpPPpPPo",
+		"oPPLPPpPggpPo",
+		"oPPpLPpPggpPo",
+		"oPPpPLpPPpPPo",
+		"oPPpPPLPPpPPo",
+		"oPPpPPpLPpPPo",
+		"oPPpPPpPLpPPo",
+		"oiiiiiiiiiPPo",
+		"oPPpPPpPPpPPo",
+		"oPPpPPpPPpPPo",
+		"ooooooooooooo"]},
+	"gate_leaf_thorn": {"pal": {"o": "1a2614", "T": "5a3d22", "t": "3b2814", "P": "8a6a3e", "p": "5e4426"}, "rows": [
+		"ooooooooooooo",
+		"oPpPpPpPpPpPo",
+		"oPPpPPpPPpPPo",
+		"opPpPpPpPpPpo",
+		"oPpPPpPPpPPpo",
+		"oPpPpPpPpPpPo",
+		"oPPpPPpPPpPPo",
+		"opPpPpPpPpPpo",
+		"oPpPpTTTpPpPo",
+		"opPpPTtTPpPpo",
+		"oPPpPPpPPpPPo",
+		"opPpPpPpPpPpo",
+		"oPpPPpPPpPPpo",
+		"oPpPpPpPpPpPo",
+		"oPPpPPpPPpPPo",
+		"opPpPpPpPpPpo",
+		"oPpPPpPPpPPpo",
+		"ooooooooooooo"]},
+	# 1.5 (wall_end_caps; the designer's pick of the mockups, pixel for pixel): the post a wall ends in, a
+	# small roofed lookout of stakes and planks, and a crenellated turret of the wall's own stone.
+	"post_wood": {"pal": {"o": "1e140c", "T": "a8744a", "t": "8a5a34", "W": "6e5338", "k": "2c1e14", "d": "33251a", "P": "a07a4c", "p": "7a5a36", "w": "4e3a28", "L": "a48a5a", "l": "7a6440", "e": "4a3622", "E": "6b5238"}, "rows": [
+		".......oo.......",
+		".....ooTToo.....",
+		"...ooTTtTTtoo...",
+		".ooTTtTTtTTttoo.",
+		"oTTtTTtTTtTTttto",
+		"oooooooooooooooo",
+		".oWkkkkkkkkkkdo.",
+		".oWkkkkkkkkkkdo.",
+		".oWkkkkkkkkkkdo.",
+		".oWkkkkkkkkkkdo.",
+		"oooooooooooooooo",
+		"oPPpPPpPPpPPpPpo",
+		"oPPpPPpPPpPPpPpo",
+		"oPPpPPpPPpPPpPpo",
+		"oooooooooooooooo",
+		"oWWWwwwwwwwwwddo",
+		"oWWWwwwwwwwwwddo",
+		"oLLLLLLLLLLLLLLo",
+		"olLLlLlLllLlLllo",
+		"oWWWwwwwwwwwwddo",
+		"oWWWwdwdwwwwwddo",
+		"oWWWwdwdwwwwwddo",
+		"oWWWwwwwwwwwwddo",
+		"oWWWwwwwwwwdwddo",
+		"oWWWwwwwwwwdwddo",
+		"oLLLLLLLLLLLLLLo",
+		"olLLlLlLllLlLllo",
+		"oWWWwwwwwwwwwddo",
+		"oWWWwwwwwwwwwddo",
+		"oeEEEEEEEEEEEEeo",
+		"eEEEEEEEEEEEEEEe",
+		".eeeeeeeeeeeeee."]},
+	"post_stone": {"pal": {"o": "2a2a2e", "L": "c2c0b6", "S": "8e8c86", "s": "6e6c68", "m": "4a4a46", "e": "4a3622", "E": "6b5238"}, "rows": [
+		"oooo..oooo..oooo",
+		"oLLo..oLLo..oLLo",
+		"oSso..oSso..oSso",
+		"oSsoooosSoooosso",
+		"oLLLLLLLLLLLLLLo",
+		"oSSSSSSSSSSSSsso",
+		"omSmSmSmSmSmSmmo",
+		".oooooooooooooo.",
+		".oLSSSSmSSSSsso.",
+		".oLSSSoooSSSsso.",
+		".oLSmSoooSSmsso.",
+		".ommmmooommmmmo.",
+		".oLSSSoooSSSsso.",
+		".oLSSSSmSSSSsso.",
+		".oLSSsSmSSSSsso.",
+		".ommmmmmmmmmmmo.",
+		".oLSmSSSSSSmsso.",
+		".oLSmSSSsSSmsso.",
+		".oLSmSSSSSSmsso.",
+		".ommmmmmmmmmmmo.",
+		".oLSSSSmSSSSsso.",
+		".oLSsSSmSSSSsso.",
+		".oLSSSSmSSsSsso.",
+		".ommmmmmmmmmmmo.",
+		".oLSmSSSSSSmsso.",
+		".oLSmSSSSSSmsso.",
+		".oLSmSsSSSSmsso.",
+		".ommmmmmmmmmmmo.",
+		".oLSSSSmSSSSsso.",
+		"oeEEEEEEEEEEEEeo",
+		"eEEEEEEEEEEEEEEe",
+		".eeeeeeeeeeeeee."]},
 	# 1.1 (thornwall): the living hedge (STRUCTURES.thornwall) and its gate (thorn_gate)
 	"thornwall": {"pal": {"o": "1a2614", "G": "3f6b2c", "g": "2a4a1e", "L": "6e9a44", "h": "d8c89a", "r": "b8342a", "T": "5a3d22", "t": "3b2814", "e": "4a3622", "E": "6b5238"}, "rows": [
 		"....oooo..ooo...",
@@ -1120,6 +1356,150 @@ const DRAWN := {
 		"ommmmmmmmmmmmmmmmmmmmmmo",
 		".oSsSSsSSsSSSSsSSsSSsSo.",
 		"..oooooooooooooooooooo.."]},
+	# 1.5 (sim/systems/oxcarts.gd; oxcart_long, the designer: "First tile is the cow, second tile is the driver
+	# and passenger seat, third tile is the covered wagon bit. Give it four wheels"): the wagon on its own,
+	# as Build shows it; then the whole cart facing right, down, and up the screen (`long_cart`), the cow's
+	# tile left to her but for the shafts.
+	"oxcart": {"pal": {"o": "3e2c1b", "l": "a0703a", "d": "8a5a2b", "w": "4f331b", "s": "c9a26a", "c": "eee4cc", "C": "cdbf9e", "k": "a99a78"}, "rows": [
+		"................",
+		"..oooooooooo....",
+		".occkcccckcCo...",
+		".occkcccckcCo...",
+		"occckcccckccCo..",
+		"occckcccckccCo..",
+		"occckcccckccCo..",
+		"occckcccckccCo..",
+		"oCCCCCCCCCCCCo..",
+		"olllllllllllloo.",
+		"oddddddddddddooo",
+		"oooooooooooooo..",
+		".owwwo..owwwo...",
+		".wsosw..wsosw...",
+		".owwwo..owwwo...",
+		"..ooo....ooo...."]},
+	"oxcart_side": {"pal": {"o": "3e2c1b", "l": "a0703a", "L": "6b4523", "d": "8a5a2b", "w": "4f331b", "s": "c9a26a", "c": "eee4cc", "C": "cdbf9e", "k": "a99a78", "m": "7a7a80"}, "rows": [
+		".....oooooooo................................",
+		"...ookcccccckoo..............................",
+		".oocckcccccckccoo............................",
+		"occcckcccccckcCcco...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCo...........................",
+		"occcckcccccckcCCCoooooo......................",
+		"oooooooooooooooooolllll.......oo.............",
+		"olllllllllllllllllLLL.........lo.............",
+		"olllllllllllllllllLLL.........lo.............",
+		"oLLLLLoooooLLLLLLLlllllooooolllo.............",
+		"oddddowwwwwoddddddddddowwwwwodllllllllllllllo",
+		"odddowsososwoddddddddowsososwooooooooooooooo.",
+		"ooooowosssowoooooooooowosssowoo..............",
+		"....owssmsswo........owssmsswo...............",
+		"....owosssowo........owosssowo...............",
+		"....owsososwo........owsososwo...............",
+		".....owwwwwo..........owwwwwo................",
+		"......ooooo............ooooo................."]},
+	"oxcart_south": {"pal": {"o": "3e2c1b", "l": "a0703a", "L": "6b4523", "d": "8a5a2b", "w": "4f331b", "c": "eee4cc", "C": "cdbf9e", "i": "2a1f16", "m": "7a7a80"}, "rows": [
+		".......oooo.......",
+		"......occCCo......",
+		"....occccccCCo....",
+		"....occccccCCo....",
+		"...occciiiicCCo...",
+		"...occiiiiiiCCo...",
+		"..occiiiiiiiiCCo..",
+		"..ociiiiiiiiiiCo..",
+		"..ociiiiiiiiiiCo..",
+		"..ociiiiiiiiiiCo..",
+		"..ociiiiiiiiiiCo..",
+		"ooociiiiiiiiiiCooo",
+		"wwociiiiiiiiiiCoww",
+		"wwociiiiiiiiiiCoww",
+		"wwociiiiiiiiiiCoww",
+		"wwociiiiiiiiiiCoww",
+		"wwocLLLLLLLLLLCoww",
+		"wwocLLLLLLLLLLCoww",
+		"wwocLLLLLLLLLLCoww",
+		"wwocLLLLLLLLLLCoww",
+		"wwolllllllllllloww",
+		"oooooooooooooooooo",
+		"..oooooooooooooo..",
+		"...oddddddddddo...",
+		"...oLLLLLLLLLLo...",
+		"...oddddddddddo...",
+		"...oddddddddddo...",
+		"oo.oLLLLLLLLLLo.oo",
+		"ww.oddddddddddo.ww",
+		"ww.oddddddddddo.ww",
+		"ww.oLLLLLLLLLLo.ww",
+		"ww.oddddddddddo.ww",
+		"wwmoddddddddddomww",
+		"ww.oLLLLLLLLLLo.ww",
+		"ww.oddddddddddo.ww",
+		"ww.oddddddddddo.ww",
+		"ww.oLLLLLLLLLLo.ww",
+		"oo.oddddddddddo.oo",
+		"...ollllllllllo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo..."]},
+	"oxcart_north": {"pal": {"o": "3e2c1b", "l": "a0703a", "L": "6b4523", "d": "8a5a2b", "w": "4f331b", "c": "eee4cc", "C": "cdbf9e", "k": "a99a78", "i": "2a1f16", "m": "7a7a80"}, "rows": [
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...ol........lo...",
+		"...oloooooooolo...",
+		"...oddddddddddo...",
+		"...oddddddddddo...",
+		"oo.oLLLLLLLLLLo.oo",
+		"ww.oddddddddddo.ww",
+		"ww.oddddddddddo.ww",
+		"ww.oLLLLLLLLLLo.ww",
+		"ww.oddddddddddo.ww",
+		"wwmodddoooodddomww",
+		"ww.oLLoccCCoLLo.ww",
+		"ww.ooccccccCCoo.ww",
+		"ww.ooccccccCCoo.ww",
+		"ww.occccccccCCo.ww",
+		"oo.occccccccCCo.oo",
+		"..occccckkcccCCo..",
+		"..occcckiikccCCo..",
+		"..occcckkkkccCCo..",
+		"..occccckccccCCo..",
+		"..occccckccccCCo..",
+		"oooccccckccccCCooo",
+		"wwoccccckccccCCoww",
+		"wwoccccckccccCCoww",
+		"wwoccccccccccCCoww",
+		"wwoccccccccccCCoww",
+		"wwooooooooooooooww",
+		"wwolllllllllllloww",
+		"wwolllllllllllloww",
+		"wwoLLLLLLLLLLLLoww",
+		"wwoddddddddddddoww",
+		"oooooooooooooooooo",
+		"..oooooooooooooo.."]},
 	# 0.77: a coracle from above: hides stretched over a round of bent poles, a ripple at its foot.
 	"coracle": {"pal": {"o": "3e2c1b", "h": "b08a5a", "L": "6b4523", "q": "9fd3e6"}, "rows": [
 		"................",
@@ -1745,6 +2125,78 @@ const DRAWN := {
 		".......tT.s.....",
 		"....eEEtTEsEe...",
 		"...eEEEEEEEEEe..",
+		"................"]},
+	# 1.5 (fruit_trees): a grown fruit tree: a broad, low crown on a short trunk, rounder and paler than the
+	# woods' trees, standing on grass; "f" is where its fruit hangs. And the same tree bare in winter.
+	# `_fruit_tree` colours them by the season and the fruit (FRUIT_LOOKS).
+	"fruit_tree": {"pal": {}, "rows": [
+		"................",
+		".....gggggg.....",
+		"...ggGGGGGGgg...",
+		"..gGLLGGfGGGdg..",
+		".gGLLLGGGGGGGdg.",
+		".gGLfLGGGGGfGdg.",
+		"gGGLGGGGfGGGGddg",
+		"gGGGGGGGGGGGGddg",
+		"gGfGGGfGGGGfGddg",
+		"gGGGGGGGGGGGdddg",
+		".gdGGGGGfGGdddg.",
+		"..gdfGGGGGdddg..",
+		"...gggdddgggg...",
+		"......tTTk......",
+		"......tTTk......",
+		"....kktTTTkk...."]},
+	"fruit_tree_bare": {"pal": {}, "rows": [
+		"................",
+		"......t...t.....",
+		"...t..t..t..t...",
+		"....t.tt.t.t....",
+		"..t.tt.t.tt..t..",
+		"...t.tt.tt..t...",
+		".tt.t.ttt.ttt.t.",
+		"...ttt.tT.t..t..",
+		"..t..tttTtt.tt..",
+		".tt.t..tTT.tt...",
+		"...ttt.tTtTt.tt.",
+		".....tttTTt.t...",
+		".......tTTt.....",
+		"......tTTk......",
+		"......tTTk......",
+		"....kktTTTkk...."]},
+	# 1.5: a young fruit tree: a whip tied to a stake, a few leaves, on turned earth; the plum's darker.
+	"young_apple_tree": {"pal": {"g": "3a6b45", "G": "5f9e64", "t": "7a5532", "s": "b98b5e", "e": "6b5238", "E": "8a6a48", "f": "f2b8c8"}, "rows": [
+		"................",
+		"................",
+		"........g.......",
+		".......gGg......",
+		"......gGGG.g....",
+		".....gG.tGgG....",
+		"......g.tG.s....",
+		"....gGG.t..s....",
+		".....gGtt.gs....",
+		".......tGGGs....",
+		"........tG.s....",
+		"........t..s....",
+		"........ttts....",
+		"....eEEEtEEsEe..",
+		"...eEEEEEEEEEEe.",
+		"................"]},
+	"young_plum_tree": {"pal": {"g": "3b4a3e", "G": "5b7a5c", "t": "4f3a34", "s": "b98b5e", "e": "6b5238", "E": "8a6a48"}, "rows": [
+		"................",
+		"................",
+		".......g........",
+		"......gGg.g.....",
+		".......GtGG.....",
+		".....g.tt..s....",
+		"....gGGtG..s....",
+		"......Gt.g.s....",
+		".......tGG.s....",
+		".....gGt..gs....",
+		"......gt.G.s....",
+		".......tG..s....",
+		".......tttts....",
+		"....eEEtEEEsEe..",
+		"...eEEEEEEEEEEe.",
 		"................"]},
 	# 0.54: a young berry bush: a low clump of leafy canes, a few berries, on turned earth.
 	"young_bush": {"pal": {"g": "2f4a22", "G": "4f7d36", "L": "7aa84e", "d": "3d6229", "r": "b03048", "R": "e05a6a",
@@ -2892,6 +3344,41 @@ const ANIMALS := {
 		".obo.......obo..",
 		".obo.......obo..",
 		".oo........oo..."]},
+	# 1.5 (cow_up_and_down): the same cow in the shafts of a cart going down the screen, and up it (`in_harness`).
+	"cow:front": {"pal": {"b": "8a5a3a", "B": "eee4d2", "e": "241a14", "h": "dcd0b4", "n": "c98a80"}, "rows": [
+		"................",
+		"......oooo......",
+		"....oobbbboo....",
+		"...obbBBbbbbo...",
+		"...obBBBbbbbo...",
+		"...obBBbbbBbo...",
+		"..h.obbbbbBo.h..",
+		"..hhobbbbbbohh..",
+		"..oobbbBBbbboo..",
+		"...ooebBBbeoo...",
+		"....obbBBbbo....",
+		"....obnnnnbo....",
+		"....obennebo....",
+		".....onnnno.....",
+		"....ob.oo.bo....",
+		"....oo....oo...."]},
+	"cow:back": {"pal": {"b": "8a5a3a", "B": "eee4d2", "h": "dcd0b4", "t": "5a3a24", "u": "e6a9a0"}, "rows": [
+		"................",
+		"....h......h....",
+		"....hooooooh....",
+		"...oobbbbbboo...",
+		"....obbbbbbo....",
+		"...obbbbbbbbo...",
+		"...obBBbbbbbo...",
+		"...obBBBbbBbo...",
+		"...obbBBbbBbo...",
+		"...obbbbbbbbo...",
+		"...obbbttbbbo...",
+		"...obbbttbbbo...",
+		"...obbbttbbbo...",
+		"...obbuttubbo...",
+		"...obo.tt.obo...",
+		"...oo......oo..."]},
 	# 0.70: a pig: round and pink, a snout, a curled tail, little legs.
 	"pig": {"pal": {"b": "e3a593", "B": "cc8a7a", "e": "241a14", "n": "b8685c", "t": "cc8a7a"}, "rows": [
 		"................",
@@ -2976,6 +3463,30 @@ const FOLK_OLD_YEARS := 55                     # grey from then on
 # ============================== end of the table =======================================
 
 
+## 1.4: the parts people are made of, each one picture an artist can redraw ("folk:hair"): the sheet's
+## cells side by side, left to right as listed. What dyes and dresses them stays as it is.
+const FOLK_PARTS := {"bodies": [Rect2i(0, 0, 2, 3)], "trousers": [Rect2i(3, 0, 2, 2)], "shirts": [Rect2i(10, 5, 4, 4)],
+		"hair": [Rect2i(19, 0, 8, 12)], "hats": [Rect2i(28, 8, 1, 1), Rect2i(31, 3, 1, 1)]}
+
+## A part's picture as the game has it now.
+static func folk_part(part: String) -> Image:
+	var size := Vector2i.ZERO
+	for r: Rect2i in FOLK_PARTS[part]:
+		size = Vector2i(size.x + r.size.x, maxi(size.y, r.size.y))
+	var out := Image.create(size.x * TILE, size.y * TILE, false, Image.FORMAT_RGBA8)
+	_each_folk_cell(part, func(cell: Vector2i, at: Vector2i): out.blit_rect(_sheet(FOLK), _region(cell), at))
+	return out
+
+
+static func _each_folk_cell(part: String, what: Callable) -> void:
+	var x0 := 0
+	for r: Rect2i in FOLK_PARTS[part]:
+		for y in r.size.y:
+			for x in r.size.x:
+				what.call(r.position + Vector2i(x, y), Vector2i(x0 + x, y) * TILE)
+		x0 += r.size.x
+
+
 static var _sheets: Dictionary = {}     # path -> Image, or null when it can't be read
 static var _cache: Dictionary = {}      # key -> ImageTexture / Image: everything is cut once
 
@@ -3001,6 +3512,13 @@ static func _sheet(path: String) -> Image:
 		if img.is_compressed():
 			img.decompress()
 		img.convert(Image.FORMAT_RGBA8)
+		if path == FOLK:   # 1.4: an artist's parts, in the sheet's own cells
+			for part: String in FOLK_PARTS:
+				var theirs := Assets.image("folk:" + part)
+				if theirs != null:
+					var sheet: Image = img.duplicate()
+					_each_folk_cell(part, func(cell: Vector2i, at: Vector2i): sheet.blit_rect(theirs, Rect2i(at, Vector2i(TILE, TILE)), cell * PITCH))
+					img = sheet
 	else:
 		img = null
 	_sheets[path] = img
@@ -3069,6 +3587,21 @@ static func _layer(img: Image, o: Vector2i, layer) -> void:
 
 ## The look of a terrain definition: the table's by id, else by tag, else {} (generated).
 static func _look(t: Dictionary) -> Dictionary:
+	var look := _own_look(t)
+	if look.is_empty() or Assets.rows().is_empty():
+		return look
+	var lid := look_id(t)   # 1.4: tiles an artist made ("terrain:<look>:<variant>"), its edges still ours
+	if not Assets.has("terrain:%s:0" % lid):
+		return look
+	var key := "made look " + lid
+	if not _cache.has(key):
+		var with := look.duplicate()
+		with["made"] = lid
+		_cache[key] = with
+	return _cache[key]
+
+
+static func _own_look(t: Dictionary) -> Dictionary:
 	if not has_sheets():
 		return {}
 	if TERRAIN.has(t.id):
@@ -3150,7 +3683,10 @@ static func bare(lid: String, p: Vector2i, season := "summer") -> ImageTexture:
 		return null
 	var key := "bare %s %d %s" % [lid, v % sh.v.size(), season]
 	if not _cache.has(key):
-		_cache[key] = ImageTexture.create_from_image(seasonal(_terrain_image({"v": sh.v}, v, 0), season))
+		var left: Array = sh.v
+		if season.begins_with("winter") and sh.has("seasons"):   # 1.5: a fruit tree is as bare picked as not
+			left = sh.seasons.get("winter", left)
+		_cache[key] = ImageTexture.create_from_image(seasonal(_terrain_image({"v": left}, v, 0), season))
 	return _cache[key]
 
 
@@ -3172,6 +3708,54 @@ static func path_look(defs, kind: String) -> Dictionary:
 	return PATHS["worn_path"] if defs.get_def("paths", kind).has("wear") else PATHS["earth_path"]
 
 
+## 1.4: a path as one picture an artist can redraw ("path:stone_path"), 4 x 4 tiles, see-through where
+## the ground shows: its piece from the top left to the bottom right (corners, sides, and the middle),
+## three more middles down the right, and the four inside corners along the bottom (north-west,
+## north-east, south-west, and south-east). A forest path's is its tile for each way it can join: a
+## closed side counts north 1, east 2, south 4, and west 8, and the sum is the tile's place, row by row.
+const SHEET_MIDS := [Vector2i(1, 1), Vector2i(3, 0), Vector2i(3, 1), Vector2i(3, 2)]
+
+static func path_sheet(defs, kind: String) -> Image:
+	var out := Image.create(4 * TILE, 4 * TILE, false, Image.FORMAT_RGBA8)
+	if bool(path_look(defs, kind).get("forest", false)):
+		for m in 16:
+			out.blit_rect(source_image(path_tile(defs, kind, Vector2i(1, 3), m)), Rect2i(0, 0, TILE, TILE), Vector2i(m % 4, m / 4) * TILE)
+		return out
+	var spots := []   # a spot of the map for each variant
+	for v in 4:
+		var x := 0
+		while variant(x, 0) % 4 != v:
+			x += 1
+		spots.append(Vector2i(x, 0))
+	var at := {Vector2i(0, 0): 9, Vector2i(1, 0): 1, Vector2i(2, 0): 3, Vector2i(0, 1): 8, Vector2i(2, 1): 2, Vector2i(0, 2): 12, Vector2i(1, 2): 4,
+			Vector2i(2, 2): 6, Vector2i(0, 3): 128, Vector2i(1, 3): 16, Vector2i(2, 3): 64, Vector2i(3, 3): 32}
+	for c: Vector2i in at:
+		out.blit_rect(source_image(path_tile(defs, kind, spots[0], at[c])), Rect2i(0, 0, TILE, TILE), c * TILE)
+	for v in 4:
+		out.blit_rect(source_image(path_tile(defs, kind, spots[v], 0)), Rect2i(0, 0, TILE, TILE), SHEET_MIDS[v] * TILE)
+	return out
+
+
+## The tile an artist's sheet gives for `mask`, each quarter from the piece with the right edge there.
+static func _path_from(sheet: Image, forest: bool, v: int, mask: int) -> Image:
+	if forest:
+		return sheet.get_region(Rect2i(Vector2i(mask & 3, (mask & 15) >> 2) * TILE, Vector2i(TILE, TILE)))
+	var body := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	for q in 4:
+		var right := q % 2 == 1
+		var low := q >= 2
+		var side := (mask & (2 if right else 8)) != 0
+		var up := (mask & (4 if low else 1)) != 0
+		var from: Vector2i = SHEET_MIDS[v % 4]
+		if side or up:
+			from = Vector2i((2 if right else 0) if side else 1, (2 if low else 0) if up else 1)
+		elif mask & int([128, 16, 64, 32][q]):
+			from = Vector2i(q, 3)
+		var qo := Vector2i(8 if right else 0, 8 if low else 0)
+		body.blit_rect(sheet, Rect2i(from * TILE + qo, Vector2i(8, 8)), qo)
+	return body
+
+
 ## One path tile, 16 x 16 and see-through outside it, for the tile at `p`: `mask` is _mask's
 ## (a bit per neighbour without a path or a road), in its season (snow over it in winter, as
 ## on the ground's own earth). Cut once a look, variant, mask and season.
@@ -3182,6 +3766,12 @@ static func path_tile(defs, kind: String, p: Vector2i, mask: int, season := "sum
 	if not has_sheets():
 		return null
 	var look := path_look(defs, kind)
+	if Assets.has("path:" + kind):   # 1.4: an artist's
+		var vm := variant(p.x, p.y) % 4
+		var mk := "made path %s %d %d %s" % [kind, vm, mask, season]
+		if not _cache.has(mk):
+			_cache[mk] = _kept(seasonal(_path_from(Assets.image("path:" + kind), bool(look.get("forest", false)), vm, mask), season))
+		return _cache[mk]
 	if bool(look.get("forest", false)):
 		return _forest_path(look, p, mask, season)
 	var mids: Array = look.mid
@@ -3349,7 +3939,7 @@ static func path_picture(defs, kind: String) -> ImageTexture:
 ## game's version, the data's fingerprint, the season and what's out of season, the atlas's
 ## banked tiles and this file's ART_VERSION; a later start loads it instead. Bump ART_VERSION
 ## when a change here alters how the land is drawn without a version or data change.
-const ART_VERSION := 7   # 0.43: autumn trees without their blue-green; 3 (0.54.2): ore veined; 4 (1.3): spoil drawn as pits; 5 (1.3): pits scarred, on rubble; 6 (1.3): rubble and pits show under snow; 7 (1.3.2): dead reeds, and pits in winter
+const ART_VERSION := 8   # 0.43: autumn trees without their blue-green; 3 (0.54.2): ore veined; 4 (1.3): spoil drawn as pits; 5 (1.3): pits scarred, on rubble; 6 (1.3): rubble and pits show under snow; 7 (1.3.2): dead reeds, and pits in winter
 
 
 static func dress(ts: TileSet, defs, out_of_season: Array, season := "summer", cache_dir := "") -> void:
@@ -3372,8 +3962,8 @@ static func dress(ts: TileSet, defs, out_of_season: Array, season := "summer", c
 		return
 	var cache_path := ""
 	if cache_dir != "":
-		var key := "%s|%s|%s|%s|%s|%d" % [String(ProjectSettings.get_setting("application/config/version", "")), String(defs.fingerprint),
-				plain, str(out_of_season), str(ts.get_meta("extra", [])), ART_VERSION]
+		var key := "%s|%s|%s|%s|%s|%d%s" % [String(ProjectSettings.get_setting("application/config/version", "")), String(defs.fingerprint),
+				plain, str(out_of_season), str(ts.get_meta("extra", [])), ART_VERSION, Assets.stamp()]
 		cache_path = cache_dir.path_join("atlas_%s.png" % key.sha256_text().substr(0, 24))
 		if FileAccess.file_exists(cache_path):
 			var cached := Image.load_from_file(cache_path)
@@ -3395,6 +3985,8 @@ static func dress(ts: TileSet, defs, out_of_season: Array, season := "summer", c
 			if sh.has("only") and not v in sh.only:
 				continue
 			var tile := _terrain_image({"v": sh.v}, v, 0) if off else _terrain_image(look, v, 0)
+			if off and sh.get("seasons", {}).has(plain):   # 1.5: a fruit tree in blossom, or bare
+				tile = _terrain_image({"v": sh.seasons[plain]}, v, 0)
 			if off and sh.get("withers", false):
 				tile = _withered(look, v, 0)
 			img.blit_rect(tile, Rect2i(0, 0, TILE, TILE), Vector2i(v * TILE, i * TILE))
@@ -3406,10 +3998,32 @@ static func dress(ts: TileSet, defs, out_of_season: Array, season := "summer", c
 				var tile := _withered(look, int(extra[k][1]), int(extra[k][2]))
 				img.blit_rect(tile, Rect2i(0, 0, TILE, TILE), Vector2i((k % VARIANTS) * TILE, (ids.size() + k / VARIANTS) * TILE))
 	img = _seasonal(img, plain)
+	if plain == "winter" and not Assets.rows().is_empty():
+		_made_winter(img, defs)
 	_show_dressed(ts, tex, img, kept_key, band)
 	if cache_path != "":
 		DirAccess.make_dir_recursive_absolute(cache_dir)
 		img.save_png(cache_path)
+
+
+## 1.4: the ground an artist made for winter ("winter:<look>:<variant>"), in place of ours under snow;
+## its edges are still ours, as in the other seasons.
+static func _made_winter(img: Image, defs) -> void:
+	var ids: Array = defs.ids("terrain")
+	for i in ids.size():
+		var lid := look_id(defs.get_def("terrain", ids[i]))
+		var n := made_run("winter:" + lid)
+		for v in (VARIANTS if n > 0 else 0):
+			img.blit_rect(Assets.image("winter:%s:%d" % [lid, v % n]), Rect2i(0, 0, TILE, TILE), Vector2i(v * TILE, i * TILE))
+
+
+## How many of a ground's tiles an artist has made, counted from the first ("terrain:grass" -> 2 for :0 and
+## :1): past them it goes round again from the first.
+static func made_run(ground: String) -> int:
+	var n := 0
+	while n < VARIANTS and Assets.has("%s:%d" % [ground, n]):
+		n += 1
+	return n
 
 
 static func _show_dressed(ts: TileSet, tex: ImageTexture, seasoned: Image, kept_key: String, band: int) -> void:
@@ -3520,7 +4134,10 @@ static func _seasonal(base: Image, season: String) -> Image:
 			var r := data[i] / 255.0
 			var g := data[i + 1] / 255.0
 			var b := data[i + 2] / 255.0
-			if a == WORKED_A:   # 1.3 (rubble_in_snow): broken stone and a dug pit, marked by `_worked`
+			if a == HELD_A and season != "winter":
+				data[i + 3] = 255
+				continue
+			if a == WORKED_A or a == HELD_A:   # 1.3 (rubble_in_snow): broken stone and a dug pit, marked by `_worked`
 				data[i + 3] = 255
 				if season == "winter":   # only a dusting: a stone's lit top, here and there
 					var wc := Color(r, g, b).lerp(Color(0.93, 0.95, 0.99), 0.55 if _h2(x >> 1, y >> 1, 7) > 0.82 else 0.08)
@@ -4003,6 +4620,35 @@ static func _site_image(id: String, w: int, h: int) -> Image:
 
 
 ## A cut stump: bark sides, a pale ringed top, a little shadow.
+## 1.5: a fruit tree over a tile, in the colours of `look` (FRUIT_LOOKS): the other way round on every other
+## one, so a row of them isn't one tree stamped out.
+static func _fruit_tree(img: Image, v: int, look: Dictionary) -> void:
+	var rows: Array = DRAWN[look.get("rows", "fruit_tree")].rows
+	for y in TILE:
+		for x in TILE:
+			var k: String = rows[y][TILE - 1 - x if (v / 2 + v) % 2 == 1 else x]
+			if k == ".":
+				continue
+			if k == "k":
+				img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.3))   # its shade on the grass
+				continue
+			var c: Color = BARK if k == "T" else BARK.darkened(0.25) if k == "t" else Color(String(look.get(k, look.get("G", ""))))
+			img.set_pixel(x, y, Color(c, float(HELD_A) / 255.0) if bool(look.get("holds", false)) else c)
+	for at in FLOWERS_AT if look.has("flowers") else []:
+		for q in 4:
+			var fx: int = int(at[0]) + q % 2
+			var fy: int = int(at[1]) + q / 2
+			if rows[fy][fx] in "GLdf":   # (on the leaves, never on the crown's edge)
+				img.set_pixel(TILE - 1 - fx if (v / 2 + v) % 2 == 1 else fx, fy, Color(Color(String(look.flowers[[0, 1, 1, 2][q]])), float(HELD_A) / 255.0))
+	if look.has("fruit"):   # (a fruit is four pixels, lit from the top left: one was lost in the leaves)
+		var lit := Color(String(look.fruit))
+		for y in range(1, TILE - 1):
+			for x in range(1, TILE - 1):
+				if rows[y][TILE - 1 - x if (v / 2 + v) % 2 == 1 else x] == "f":
+					for q in 4:
+						img.set_pixel(x + q % 2, y + q / 2, Color([lit.lightened(0.35), lit, lit, lit.darkened(0.3)][q], float(HELD_A) / 255.0))
+
+
 static func _stump(img: Image) -> void:
 	var shadow := Color(0, 0, 0, 0.22)
 	for x in range(4, 13):
@@ -4033,6 +4679,7 @@ static func _worked(c: Color) -> Color:
 ## 1.3.2 (pit_in_winter; the designer: "I think the pit tiles might need a winter version"): a dug pit's
 ## own mark, a step below: the dusting speckled it all over and left its bruised edge summer green.
 const PIT_A := 253
+const HELD_A := 252   # 1.5 (fruit_trees): keeps the colours it is drawn in, whatever the season; a dusting of snow in winter
 
 static func _pit_mark(c: Color) -> Color:
 	return Color(c.r, c.g, c.b, float(PIT_A) / 255.0)
@@ -4377,6 +5024,8 @@ static func variant(x: int, y: int) -> int:
 ## One terrain tile, 16 x 16: variant `v` of a look, with the banks `mask` asks for (see
 ## _mask: bits N E S W NE SE SW NW set where the neighbour is another kind of ground).
 static func _terrain_image(look: Dictionary, v: int, mask: int) -> Image:
+	if mask == 0 and look.has("made"):   # 1.4: an artist's tile: this variant's, else round again from their first
+		return Assets.image("terrain:%s:%d" % [look.made, v % made_run("terrain:" + String(look.made))])
 	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
 	var layers: Array = look.v[v % look.v.size()]
 	var first := 0
@@ -4423,6 +5072,8 @@ static func _terrain_image(look: Dictionary, v: int, mask: int) -> Image:
 				_silver(img, v)
 			elif layers[i] == "fescue":
 				_fescue(img, v)
+			elif FRUIT_LOOKS.has(layers[i]):
+				_fruit_tree(img, v, FRUIT_LOOKS[layers[i]])
 			continue
 		_layer(img, Vector2i.ZERO, layers[i])
 	return img
@@ -4780,6 +5431,9 @@ static func winter_image(r: Dictionary, img: Image) -> Image:
 ## 0.40: how many tiles a structure's sprite stands above its footprint (a watchtower is
 ## drawn tall): the map draws it that much higher, so its foot stays on the footprint.
 static func rise(def: Dictionary) -> int:
+	var made := Assets.row("structure:" + String(def.get("id", "")))   # 1.4: a made picture is as tall as it is
+	if made.has("size"):
+		return int(made.size[1]) / TILE - int(def.footprint[1])
 	return int(_structure_look(def).get("rise", 0))
 
 
@@ -4804,6 +5458,32 @@ static func chimney(def: Dictionary) -> Vector2:
 	return Vector2(c.x, c.y - int(r.get("rise", 0)) * TILE)
 
 
+## 1.4 (view/assets.gd): the picture an artist made for a structure ("unlit", "winter"; "" as it is),
+## falling back to their plain one for "unlit"; null for none.
+static func _made_structure(def: Dictionary, how: String) -> Image:
+	var id := "structure:" + String(def.get("id", ""))
+	if not Assets.has(id):
+		return null
+	return Assets.image(id + ":" + how if how != "" and Assets.has(id + ":" + how) else id)
+
+
+## Whether the map draws a structure under snow: not a pile, nor an open fire (0.54.1: the forge's
+## chimney and hearth take it).
+static func takes_snow(def: Dictionary) -> bool:
+	return not bool(def.get("loose", false)) and not (def.has("burns") and def.get("capacity", 0) == 0 and not has_chimney(def))
+
+
+## A structure's picture in winter: the artist's own where they made one, else `tex` with snow on it
+## (0.31+; 0.84: a picked ridge's own snow first).
+static func in_winter(def: Dictionary, tex: Texture2D) -> Texture2D:
+	var id := "structure:%s:winter" % def.get("id", "")
+	if Assets.has(id):
+		if not _cache.has(id):
+			_cache[id] = ImageTexture.create_from_image(Assets.image(id))
+		return _cache[id]
+	return snowcapped(winter_dress(def, tex), roofed(def))
+
+
 ## A structure's sprite, the size of its footprint (and its `rise` above that): the table's
 ## block of tiles, with its fire lit or out; anything the table doesn't know (or of another
 ## size) is generated.
@@ -4812,6 +5492,10 @@ static func structure(def: Dictionary, lit := true) -> ImageTexture:
 	if _cache.has(key):
 		return _cache[key]
 	var tex: ImageTexture = null
+	var made := _made_structure(def, "" if lit else "unlit")   # 1.4: an artist's (its fire out only where they drew it)
+	if made != null:
+		_cache[key] = ImageTexture.create_from_image(made)
+		return _cache[key]
 	var r := _structure_look(def)
 	if def.has("bridge"):   # 0.44: a section running east-west, banks both sides (the Build tab's picture)
 		tex = bridge(def, "x", true, true)
@@ -4880,13 +5564,124 @@ const HULL_HALF_LEN_DIAG := 27.0     # and on a diagonal (the tiles' centres are
 const HULL_SIDE := 3                 # px of the near side's planks below the deck
 const HULL_PAL := {"o": "3e2c1b", "h": "8a5a2b", "H": "6b4523", "l": "a8743c", "d": "5a3c20", "t": "9a6834",
 		"m": "5a3a1e", "y": "d6b25e", "r": "b03a2e", "e": "f0d890"}
-const HULL_HAS := ["longship"]       # the boats drawn so (any other long boat is drawn as before)
+const HULL_HAS := ["longship", "oxcart"]   # the boats drawn so (1.5: and the oxcart, `long_cart`) (any other long boat is drawn as before)
 const HULL_RIG_AT := Vector2i(10, 16)   # 0.82b: the rig's top-left on the hull's canvas (0.84: x 10, for the wider sail)
 const HULL_RIG_SIZE := Vector2i(28, 25) # the mast (canvas x 23-24, its cap at y 16, its foot at y 40) and the sail on its yard (0.84: 28 wide for the 24 px sail, was 16)
 const HULL_SEAT_DIAG := 12           # 0.82b: on a diagonal a rider stands this many px along each axis from the helm,
 const HULL_SEAT_LIFT := 3            # and this many higher, so their feet are on the deck's middle line where the
                                      # hull narrows (at a tile's centre they stood half off its end, in the water)
 const HULL_SEAT_BEHIND := 20         # 0.82b: facing north or south, the rider at the far end stands this far up (not 16), so their head shows over the sail
+
+## 1.5 (oxcart_long): an oxcart lying along `face`, three tiles on the hulls' canvas, its middle the driver's
+## seat: the wagon on the tile behind, and on the tile ahead the shafts its cow stands between.
+const CART_AT := {"oxcart_side": Vector2i(0, 20), "oxcart_south": Vector2i(15, 9), "oxcart_north": Vector2i(15, 21)}
+const CART_LIFT := 6   # px a driver sits above the ground, on the bed
+
+static func long_cart(face: Vector2i) -> Texture2D:
+	var key := "long cart %s" % face
+	if not _cache.has(key):
+		var part := "oxcart_side" if face.x != 0 else ("oxcart_south" if face.y > 0 else "oxcart_north")
+		var cut := _drawn(part)
+		var img := Image.create(HULL_SIZE.x, HULL_SIZE.y, false, Image.FORMAT_RGBA8)
+		img.blit_rect(cut, Rect2i(Vector2i.ZERO, cut.get_size()), CART_AT[part])
+		if face.x < 0:
+			img.flip_x()
+		_cache[key] = ImageTexture.create_from_image(img)
+	return _cache[key]
+
+
+# --- 1.5 (gate_side_on): a gate in a wall running north and south ----------------------------------
+## The designer: "Need to make it obvious it's a gate though so players aren't thinking they're stuck
+## when they aren't." The way through is open to the eye: the gate's picture is its two posts in the
+## wall's line with the door standing open off the far one (`gate_ns`), and whatever stands next to the
+## south, which would hide it, is drawn from GATE_OPEN px lower (`beside_gate`).
+const GATE_NS := {   # by the gate: its post, its door, and how far in from the tile's west side the post stands
+	"wooden_gate": ["gatepost_wood", "gate_leaf_wood", 4],
+	"stone_gate": ["gatepost_stone", "gate_leaf_stone", 3],
+	"thorn_gate": ["gatepost_thorn", "gate_leaf_thorn", 4],
+}
+const GATE_NS_AT := Vector2i(0, -20)   # the picture's place from its tile's corner
+const GATE_OPEN := 12
+
+
+static func has_gate_ns(def: Dictionary) -> bool:
+	return GATE_NS.has(String(def.get("id", "")))
+
+
+## `far` and `near`: whether it has its post on that side (gates side by side are one wide one).
+static func gate_ns(def: Dictionary, far := true, near := true, winter := false) -> Texture2D:
+	var key := "gate ns %s %s %s %s" % [def.id, far, near, winter]
+	if not _cache.has(key):
+		var g: Array = GATE_NS[String(def.id)]
+		var post := _drawn(g[0])
+		var leaf := _drawn(g[1])
+		var img := Image.create(TILE * 2, 48, false, Image.FORMAT_RGBA8)
+		if far:
+			img.blend_rect(leaf, Rect2i(Vector2i.ZERO, leaf.get_size()), Vector2i(int(g[2]) + post.get_width() - 2, 5))
+			img.blend_rect(post, Rect2i(Vector2i.ZERO, post.get_size()), Vector2i(g[2], 3))
+		if near:
+			img.blend_rect(post, Rect2i(Vector2i.ZERO, post.get_size()), Vector2i(g[2], 28))
+		var tex: Texture2D = ImageTexture.create_from_image(img)
+		_cache[key] = snowcapped(tex, false) if winter else tex
+	return _cache[key]
+
+
+## A wall or a post with the way through gates left clear. `rows`: the gates' tiles down its footprint,
+## -1 for the one just north of it.
+static func beside_gate(def: Dictionary, rows: Array, winter := false) -> Texture2D:
+	var key := "beside gate %s %s %s" % [def.id, rows, winter]
+	if _cache.has(key):
+		return _cache[key]
+	var tex: Texture2D = structure(def)
+	var own := winter and Assets.has("structure:%s:winter" % def.id)   # (an artist's winter is cut as it is; ours falls on the cut wall)
+	if own:
+		tex = in_winter(def, tex)
+	var full: Image = tex.get_image()
+	var tall := int(def.footprint[1])
+	if full.get_size() == Vector2i(TILE, (tall + 1) * TILE):   # (an artist's of another height stays whole)
+		full = full.duplicate()
+		full.convert(Image.FORMAT_RGBA8)
+		tex = ImageTexture.create_from_image(_opened(def, full, rows) if tall > 1 else _shorter(full, 8, 14) if not def.has("caps") else _shorter(full, GATE_OPEN, 15))
+	_cache[key] = snowcapped(tex, false) if winter and not own else tex
+	return _cache[key]
+
+
+## A one-tile picture made `by` px shorter: its top `keep` px moved down over its middle.
+static func _shorter(full: Image, by: int, keep: int) -> Image:
+	var out := Image.create(full.get_width(), full.get_height(), false, Image.FORMAT_RGBA8)
+	out.blit_rect(full, Rect2i(0, 0, TILE, keep), Vector2i(0, by))
+	out.blit_rect(full, Rect2i(0, keep + by, TILE, full.get_height() - keep - by), Vector2i(0, keep + by))
+	return out
+
+
+## A north-south wall with gates in it: each stretch between them has a whole wall's top and its foot.
+static func _opened(def: Dictionary, full: Image, rows: Array) -> Image:
+	var tall := int(def.footprint[1])
+	var cut := full.duplicate()   # the wall from GATE_OPEN down
+	var look := _structure_look(def)
+	if Assets.row("structure:" + String(def.id)).is_empty() and String(look.all[0][2]) == "stake":   # (stakes stand whole: the first ones left out, not sawn through)
+		look = look.duplicate()
+		look["all"] = look["all"].filter(func(e): return int(e[1].y) >= GATE_OPEN + 3)
+		cut = look_image(look)
+	cut.fill_rect(Rect2i(0, 0, TILE, GATE_OPEN), Color(0, 0, 0, 0))
+	if String(look.all[0][2]) == "wall_ns":
+		cut.fill_rect(Rect2i(2, GATE_OPEN, 12, 1), Color(String(DRAWN.wall_ns.pal.o)))
+	var out := Image.create(full.get_width(), full.get_height(), false, Image.FORMAT_RGBA8)
+	var a := 0
+	while a < tall:
+		if a in rows:
+			a += 1
+			continue
+		var b := a
+		while b + 1 < tall and not (b + 1) in rows:
+			b += 1
+		var from: Image = cut if (a - 1) in rows else full
+		var high := (b - a + 2) * TILE   # (with the row it rises over)
+		out.blit_rect(from, Rect2i(0, 0, TILE, high - TILE), Vector2i(0, a * TILE))
+		out.blit_rect(full, Rect2i(0, tall * TILE, TILE, TILE), Vector2i(0, a * TILE + high - TILE))
+		a = b + 1
+	return out
+
 
 static func has_long_hull(def: Dictionary) -> bool:
 	return String(def.get("id", "")) in HULL_HAS
@@ -5283,6 +6078,14 @@ static func field(def: Dictionary, stage: String) -> ImageTexture:
 	var key := "field %s %s" % [fp, stage]
 	if _cache.has(key):
 		return _cache[key]
+	var made := Assets.image("field:" + (stage if stage != "" else "bare"))   # 1.4: an artist's, a tile square, set over the whole of it
+	if made != null:
+		var whole := Image.create(int(fp[0]) * TILE, int(fp[1]) * TILE, false, Image.FORMAT_RGBA8)
+		for y in int(fp[1]):
+			for x in int(fp[0]):
+				whole.blit_rect(made, Rect2i(0, 0, TILE, TILE), Vector2i(x, y) * TILE)
+		_cache[key] = ImageTexture.create_from_image(whole)
+		return _cache[key]
 	if not has_sheets():
 		return _gen_field(def, stage)
 	var tw := int(fp[0])
@@ -5490,15 +6293,15 @@ static func _ashen(layer: Image, band: int) -> void:
 static func _tint(layer: Image, to: Color) -> void:
 	var mid := 0.0
 	var n := 0
-	for y in TILE:
-		for x in TILE:
+	for y in layer.get_height():
+		for x in layer.get_width():
 			var c := layer.get_pixel(x, y)
 			if c.a > 0.5:
 				mid += c.get_luminance()
 				n += 1
 	mid = mid / maxf(1.0, n)
-	for y in TILE:
-		for x in TILE:
+	for y in layer.get_height():
+		for x in layer.get_width():
 			var c := layer.get_pixel(x, y)
 			if c.a <= 0.5:
 				continue
@@ -5697,9 +6500,13 @@ static func player_parts(mine := {}) -> Dictionary:
 ## know, the generated quadruped (or bird) in its definition's colour.
 static func animal(def: Dictionary, colour: Color) -> ImageTexture:
 	var id: String = def.get("id", "")
+	var key := "animal %s" % id
+	if Assets.has("animal:" + id):   # 1.4: an artist's
+		if not _cache.has(key):
+			_cache[key] = ImageTexture.create_from_image(Assets.image("animal:" + id))
+		return _cache[key]
 	if not ANIMALS.has(id):
 		return _gen_animal(def, colour)
-	var key := "animal %s" % id
 	if not _cache.has(key):
 		var a: Dictionary = ANIMALS[id]
 		var pal := {}
@@ -5715,6 +6522,17 @@ static func animal(def: Dictionary, colour: Color) -> ImageTexture:
 					img.set_pixel(x, y, pal[ch])
 		_cache[key] = ImageTexture.create_from_image(img)
 	return _cache[key]
+
+
+## 1.5 (cow_up_and_down; the designer: "if we could draw the cow not-side-on when the cart is heading up or
+## down that would be good"): an animal in the shafts, drawn the way it heads: its back going up the screen, its
+## front coming down it, and side on otherwise, or where there's no such picture of it.
+static func in_harness(def: Dictionary, colour: Color, way: Vector2i) -> ImageTexture:
+	if way.y != 0:
+		var turned := "%s:%s" % [def.get("id", ""), "front" if way.y > 0 else "back"]
+		if ANIMALS.has(turned):
+			return animal({"id": turned}, colour)
+	return animal(def, colour)
 
 
 static func _is_outline(c: Color) -> bool:

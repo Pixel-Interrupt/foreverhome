@@ -57,6 +57,22 @@
       "inputs": [ { "item": "leather", "qty": 1 } ], "outputs": [ { "item": "hide_purse", "qty": 1 } ] },
     { "id": "sew_leather_jerkin", "label": "Sew a leather jerkin", "kind": "craft", "recipe": "learned", "skill": "crafting", "labour_minutes": 180,
       "requires": { "skill_level": 2 },
-      "inputs": [ { "item": "leather", "qty": 2 } ], "outputs": [ { "item": "leather_jerkin", "qty": 1 } ] }
+      "inputs": [ { "item": "leather", "qty": 2 } ], "outputs": [ { "item": "leather_jerkin", "qty": 1 } ] },
+    { "id": "sew_hide_boots", "label": "Sew hide boots", "kind": "craft", "recipe": "default", "skill": "crafting", "labour_minutes": 120,
+      "notes": "1.5 (hide_leather_hands_feet): two raw hides, laced: anyone can make them at home.",
+      "requires": { "skill_level": 1 },
+      "inputs": [ { "item": "hide", "qty": 2 } ], "outputs": [ { "item": "hide_boots", "qty": 1 } ] },
+    { "id": "sew_hide_gloves", "label": "Sew hide gloves", "kind": "craft", "recipe": "default", "skill": "crafting", "labour_minutes": 60,
+      "notes": "1.5 (hide_leather_hands_feet): one raw hide, stitched.",
+      "requires": { "skill_level": 1 },
+      "inputs": [ { "item": "hide", "qty": 1 } ], "outputs": [ { "item": "hide_gloves", "qty": 1 } ] },
+    { "id": "sew_leather_boots", "label": "Sew leather boots", "kind": "craft", "recipe": "default", "skill": "crafting", "labour_minutes": 180,
+      "notes": "1.5 (hide_leather_hands_feet): two leather, cut and stitched to a sole.",
+      "requires": { "skill_level": 3 },
+      "inputs": [ { "item": "leather", "qty": 2 } ], "outputs": [ { "item": "leather_boots", "qty": 1 } ] },
+    { "id": "sew_leather_gloves", "label": "Sew leather gloves", "kind": "craft", "recipe": "default", "skill": "crafting", "labour_minutes": 90,
+      "notes": "1.5 (hide_leather_hands_feet): one leather, cut close.",
+      "requires": { "skill_level": 3 },
+      "inputs": [ { "item": "leather", "qty": 1 } ], "outputs": [ { "item": "leather_gloves", "qty": 1 } ] }
   ]
 }

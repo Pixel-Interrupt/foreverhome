@@ -521,6 +521,8 @@ static func _phase(world, defs, st: Step) -> void:
 				if profiling: st.pt = _lap("night", st.pt)
 			else:
 				Night.old_minute(world, defs)
+			Lazy.l("res://sim/systems/ways.gd").minute(world, defs)   # 1.5: one way between two villages measured, in the small hours
+			if profiling: st.pt = _lap("ways", st.pt)
 		2:
 			Fire.tick(world, defs, Needs.EVERY)
 			if not world.fires.is_empty():   # 0.77: buildings alight (systems/burning.gd): nothing at all while none is

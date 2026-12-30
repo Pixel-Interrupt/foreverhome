@@ -93,7 +93,7 @@ func _run() -> void:
 	if is_instance_valid(m.title):
 		m.title.queue_free()
 	# two things the player doesn't know, for plans to read (any world: the player's knows some)
-	var unknown: Array = Cal.learnable(defs).filter(func(k): return k != BRIDGE and not Cal.knows(w, defs, pc, k))
+	var unknown: Array = Cal.learnable(defs).filter(func(k): return k != BRIDGE and Cal.kind_of(k) == "structure" and not Cal.knows(w, defs, pc, k))   # (1.5: buildings' plans: read under Build)
 	if unknown.size() < 2:   # (a world where the player knows every building: two forgotten, in this copy only)
 		for k in Cal.learnable(defs):
 			if unknown.size() >= 2:
@@ -128,11 +128,14 @@ func _run() -> void:
 	pc.pos = bank
 	Tiers.update(w, defs)
 	# --- Do: Plans (Craft, 0.83.3) and Hemp (Here) ---
-	m._open_craft()
+	m._open_build_list()   # (1.5, written_plans_tabs: a building's plan is read under Build)
 	await _frames(4)
 	var t := _sheet_text()
-	check("Craft offers a plan to read by what it teaches", t.contains("Read: " + Cal.thing_words(defs, FORGE)), t.substr(0, 600))
-	check("Craft offers Write a plan, with the paper and ink carried", t.contains("Write a plan") and t.contains("×2"), t.substr(0, 600))
+	check("Build offers a plan to read by what it teaches", t.contains("Read: " + Cal.thing_words(defs, FORGE)), t)
+	m._open_craft()
+	await _frames(4)
+	t = _sheet_text()
+	check("Craft offers Write a plan, with the paper and ink carried", t.contains("Write a plan") and t.contains("×%d" % Inventory.count(pc.inventory, "paper")), t.substr(0, 600))
 	m.sheet._scroll.scroll_vertical = 100000
 	await _shot("01_craft_plans")
 	m._open_do()

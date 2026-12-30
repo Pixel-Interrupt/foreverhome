@@ -94,7 +94,7 @@
       ],
       "weight": 2,
       "stack": 1, "breaks_in_use": 0.008,
-      "notes": "An iron head on a pole. At work it fells timber, bringing poles and firewood in one go. In a fight: d10, both hands, and it cleaves: each blow carries on into a second foe within reach, for half.",
+      "notes": "An iron head on a pole. At work it fells timber, bringing poles and firewood in one go. In a fight: d10, two-handed, and it cleaves: each blow carries on into a second foe within reach, for half.",
       "icon": "W_Axe001",
       "weapon": {
         "kind": "melee",
@@ -110,7 +110,7 @@
       "id": "handaxe", "look": {"layer": "hand", "shape": "axe"}, "label": "Handaxe",
       "tags": ["tool", "weapon"],
       "weight": 1, "stack": 1, "breaks_in_use": 0.01,
-      "notes": "1.3: A short iron axe for one hand. In a fight: d8, one hand, so a shield goes with it. It fells timber too, but slowly, and brings back less than a felling axe.",
+      "notes": "1.3: A short iron axe. In a fight: d8, one-handed, so a shield goes with it. It fells timber too, but slowly, and brings back less than a felling axe.",
       "icon": "FH_handaxe",
       "weapon": { "kind": "melee", "damage": "d8", "range": 1, "hands": 1, "bonus": 1 }
     },
@@ -130,7 +130,7 @@
         "range": 1
       },
       "dressing": 0.5,
-      "notes": "A hand's length of iron. At work it dresses game, for more meat and hide, and cuts thatch quicker. In a fight: d6, one hand, and light.",
+      "notes": "A hand's length of iron. At work it dresses game, for more meat and hide, and cuts thatch quicker. In a fight: d6, one-handed, and light.",
       "icon": "W_Dagger001"
     },
     {
@@ -148,7 +148,7 @@
         "damage": "d10",
         "range": 2
       },
-      "notes": "A forged head on a pole. In a fight: d10, one hand, and reach: it strikes from two tiles off, so first at a charge.",
+      "notes": "A forged head on a pole. In a fight: d10, one-handed, and reach: it strikes from two tiles off, so first at a charge.",
       "icon": "W_Spear003"
     },
     {
@@ -178,7 +178,7 @@
       "tags": ["tool", "weapon"],
       "weight": 2,
       "stack": 1, "breaks_in_use": 0.0027,
-      "notes": "A steel head on a pole: it fells timber quicker than iron and outlasts it. In a fight: d10, both hands, and it cleaves, harder than an iron axe.",
+      "notes": "A steel head on a pole: it fells timber quicker than iron and outlasts it. In a fight: d10, two-handed, and it cleaves, harder than an iron axe.",
       "icon": "FH_steel_axe",
       "weapon": {"kind": "melee", "damage": "d10", "range": 1, "hands": 2, "bonus": 2, "traits": ["cleave"]}
     },
@@ -191,7 +191,7 @@
       "stack": 1, "breaks_in_use": 0.0027,
       "weapon": {"kind": "melee", "damage": "d6", "range": 1, "bonus": 1},
       "dressing": 0.5,
-      "notes": "A hand's length of steel: it dresses game and cuts thatch, and outlasts an iron knife. In a fight: d6, one hand, and keener than iron.",
+      "notes": "A hand's length of steel: it dresses game and cuts thatch, and outlasts an iron knife. In a fight: d6, one-handed, and keener than iron.",
       "icon": "FH_steel_knife"
     }
   ]

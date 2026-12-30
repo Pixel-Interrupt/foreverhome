@@ -47,7 +47,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var names := ["walls_in_the_data", "a_wall_is_climbed_or_gone_round", "a_climber_cannot_fight",
-			"the_lantern_burns_charcoal", "the_glow_lantern_takes_a_cast",
+			"the_lantern_burns_charcoal", "lanterns_go_out_by_day", "the_glow_lantern_takes_a_cast",
 			"set_alight_needs_a_torch", "it_catches_then_burns_down", "beaten_out_in_time", "rain_slows_it", "stone_resists",
 			"neighbours_drop_work_to_fight_it", "burned_down_is_a_ruin_and_stores_are_lost", "a_burned_building_is_raised_again",
 			"the_border_shrinks", "a_crime_when_seen", "razed_and_struck_off", "salted_ground_grows_nothing_and_nobody_settles",
@@ -294,6 +294,46 @@ func the_lantern_burns_charcoal() -> String:
 	var torch := _put(w, "standing_torch", pc.pos)
 	if not Places.lamp_takes(defs, torch, "firewood") or Places.lamp_takes(defs, s, "firewood") or not Places.lamp_takes(defs, s, "charcoal"):
 		return "a torch takes wood, a lantern charcoal"
+	return _problems(w)
+
+
+## 1.5 (lanterns_out_by_day): from sunrise to sunset a standing lantern is out and keeps its charcoal, then shines
+## again by itself; a torch burns on; a skipped day takes the night's share, whole.
+func lanterns_go_out_by_day() -> String:
+	var w := _world(7, false)
+	var pc := w.pc_entity()
+	var lantern := _put(w, "standing_lantern", pc.pos)
+	var torch := _put(w, "standing_torch", pc.pos)
+	if lantern.is_empty() or torch.is_empty():
+		return "no ground"
+	var day0 := w.time / Clock.DAY * Clock.DAY
+	var hrs: Array = Clock.daylight_hours(day0, defs.config.calendar)
+	var burned := {}
+	var seen := {}
+	for h in 24:
+		w.time = day0 + h * Clock.HOUR + 1800
+		lantern["fuel"] = 5.0
+		torch["fuel"] = 5.0
+		for i in 60:
+			Fire.tick(w, defs, 60)
+		var sun: bool = h + 0.5 >= float(hrs[0]) and h + 0.5 < float(hrs[1])
+		seen[sun] = true
+		if (5.0 - float(lantern.fuel) > 0.001) == sun:
+			return "at %d:30 (sun up: %s) the lantern burned %.3f" % [h, sun, 5.0 - float(lantern.fuel)]
+		if Fire.shining(w, defs, lantern) == sun or not Fire.shining(w, defs, torch) or 5.0 - float(torch.fuel) < 0.001:
+			return "at %d:30 (sun up: %s) it shines: %s, the torch: %s" % [h, sun, Fire.shining(w, defs, lantern), Fire.shining(w, defs, torch)]
+		burned["l"] = float(burned.get("l", 0.0)) + 5.0 - float(lantern.fuel)
+	if seen.size() != 2:
+		return "a day has light and dark"
+	for type in ["glow_lantern", "sung_lantern"]:   # (magic too, so a waking lasts twice the nights)
+		if not bool(defs.get_def("structures", type).burns.get("night_only", false)):
+			return "%s burns by day" % type
+	w.time = day0
+	var skipped := Fire.burn_for(w, defs, lantern, 24.0)
+	if absf(skipped - float(burned.l)) > 0.09:
+		return "a skipped day burns %.2f, a day lived %.2f" % [skipped, burned.l]
+	if skipped > 0.08 * 24.0 * 0.75:
+		return "a night's charcoal, not a day's: %.2f" % skipped
 	return _problems(w)
 
 

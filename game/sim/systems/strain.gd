@@ -187,10 +187,13 @@ static func on_cast(world, defs, e, spell: String) -> Dictionary:
 	if tends(defs, spell):   # 0.58: tending the land is the one cast the land doesn't pay for: no strain, never awry, its plain price
 		return {"mult": 1.0, "awry": false, "sev": sev, "place": place, "draw_on": false}
 	var awry: bool = sev > 0.0 and world.rng.randf() < awry_chance(defs, sev)
+	var scar: float = Lazy.l("res://sim/systems/spoil.gd").fails(world, e.pos)   # 1.5 (scarred_land_costs)
+	var scarred: bool = not awry and scar > 0.0 and world.rng.randf() < scar
+	awry = awry or scarred
 	var draw_on: bool = sev > float(c.draws_from) and world.rng.randf() < float(c.draw_at_full) * _past(sev, float(c.draws_from))
 	if not lays(defs, spell):   # 0.64: laying the land's own dead to rest puts no strain on it (it may still go awry)
 		_add(world, place, draw_of(defs, spell) * (1.0 - Lazy.l("res://sim/systems/bent.gd").strain_guard(world, defs, place)))   # 0.54: land against magic takes little of its strain
-	return {"mult": 1.0 + float(c.cost_at_full) * sev, "awry": awry, "sev": sev, "place": place, "draw_on": draw_on}
+	return {"mult": 1.0 + float(c.cost_at_full) * sev, "awry": awry, "sev": sev, "place": place, "draw_on": draw_on, "scar": scarred}
 
 
 ## 0.64: Lay to rest, which adds no strain of its own (on_cast) and eases it where the dead go down.
@@ -233,7 +236,9 @@ static func ease(world, defs, e, amount: float) -> float:
 ## near is done (`terms` from on_cast).
 static func after_cast(world, defs, e, spell: String, need: String, drain: float, terms: Dictionary) -> void:
 	if bool(terms.get("awry", false)) and not terms.has("unwoven"):   # 0.64: an unweaving's is its own event (Magic.unweave_for)
-		world.record("cast_awry", [e.id], {"spell": spell, "place": String(terms.place)}, e.id == world.pc)
+		# (1.5: `cast_failed` when it is the dug-out ground's doing, not the strain of magic: nobody's repute)
+		var scarred: bool = bool(terms.get("scar", false))
+		world.record("cast_failed" if scarred else "cast_awry", [e.id], {"spell": spell, "place": String(terms.place)}, e.id == world.pc)
 	if bool(terms.get("draw_on", false)):
 		var victim = _beside(world, e)
 		if victim != null:
@@ -308,6 +313,13 @@ static func known_severity(world, defs, e, place_id: String) -> float:
 	return best
 
 
+## 1.5 (stones_seen): how sour `e`, who lives there, knows their land to be: what they read or were told, or,
+## once it has soured past a quarter, what anyone can see for themselves.
+static func seen_severity(world, defs, e, place_id: String) -> float:
+	var seen := severity(world, defs, place_id)
+	return maxf(known_severity(world, defs, e, place_id), seen if seen >= SEEN_BY_ALL else 0.0)
+
+
 ## 1.3 (century_strain): how much strain `e` knows the land of `place_id` to bear, in strain units:
 ## a reader reads it whole, from the first ("faintly worn" counts, before anything is felt); anyone
 ## else knows it from the word they carry (`known_severity`) or, once the land has soured past a
@@ -317,10 +329,7 @@ static func known_strain(world, defs, e, place_id: String) -> float:
 		return 0.0
 	if reads(defs, e):
 		return strain_of(world, place_id)
-	var sev := known_severity(world, defs, e, place_id)
-	var seen := severity(world, defs, place_id)
-	if seen >= SEEN_BY_ALL:
-		sev = maxf(sev, seen)
+	var sev := seen_severity(world, defs, e, place_id)
 	if sev <= 0.0:
 		return 0.0
 	var c := cfg(defs)
@@ -334,6 +343,8 @@ static func holds_back(world, defs, e) -> bool:
 		return true   # 0.54: a caster at home in a village against magic keeps it to themselves
 	if e != null and Lazy.l("res://sim/systems/covenant.gd").keeps(world, defs, e, "cast"):
 		return true   # 0.84: ...or one whose village keeps a covenant against casting
+	if e != null and e.id != world.pc and Lazy.l("res://sim/systems/spoil.gd").scarred(world, e.pos) >= 0.5:
+		return true   # 1.5 (scarred_land_costs): a quarter and more of what they cast here fails: only for need
 	if e == null or e.id == world.pc or not any_strain(world):
 		return false
 	var place := place_of(world, defs, e)
@@ -445,7 +456,7 @@ static func shrine_want(world, defs, home_id: String, people: Array) -> Dictiona
 		return NONE
 	var by = null
 	for o in people:
-		if o.id != world.pc and known_severity(world, defs, o, home_id) >= float(c.shrine_from):
+		if o.id != world.pc and seen_severity(world, defs, o, home_id) >= float(c.shrine_from):   # (1.5: seen by anyone once it is sour enough; it asked only readers and those told)
 			by = o
 			break
 	if by == null or has_shrine(world, defs, home_id) or _shrine_planned(world, defs, home_id):

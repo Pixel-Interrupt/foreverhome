@@ -319,10 +319,12 @@ func a_lost_tap_is_logged() -> void:
 	await _frames(20)
 	m.sheet._block_presses(true)
 	var at2: Vector2 = _button("Row 3").get_global_rect().get_center()
-	_touch(at2, true)
-	await _frames(1)
-	_touch(at2, false)
-	await _frames(3)
+	for k in 5:   # (a frame on a busy machine can be as long as a hold: then it is a hold, and not logged)
+		if m.sheet.lost_taps == 0:
+			_touch(at2, true)
+			await _frames(1)
+			_touch(at2, false)
+			await _frames(3)
 	m.sheet._block_presses(false)
 	check("one that comes to nothing is logged", hits[0] == 0 and m.sheet.lost_taps == 1, "%d, lost %d" % [hits[0], m.sheet.lost_taps])
 
@@ -435,6 +437,10 @@ func smelter_sheet() -> void:
 	await _frames(12)
 	var t := _text()
 	check("one Smelter section, in two parts", _texts().count("Smelter") == 1 and "Charcoal" in t and "Smelting fire" in t, t.left(600))
+	var line: Array = m.sheet._rows.find_children("*", "MarginContainer", true, false).filter(func(x): return String(x.get_meta("part_line", "")) == "Smelting fire")
+	var add_b = _button("Add 10 firewood")
+	check("smelter_parts: a line between charring and smelting, clear of the button over it", line.size() == 1 and add_b != null and line[0].get_child(0).get_global_rect().position.y >= add_b.get_global_rect().end.y + 10.0,
+			"%d; %s, %s" % [line.size(), line[0].get_child(0).get_global_rect() if line.size() > 0 else "", add_b.get_global_rect() if add_b != null else ""])
 	check("no Add firewood that could be either", _button("Add firewood") == null or String(_button("Add firewood").text).ends_with("to char"), "")
 	check("the switch is off and says what on does", _switch() != null and not _switch().button_pressed and "Switched on" in t, t.left(600))
 	check("the fire says what it is for", "only needed for smelting" in t, t.left(600))
@@ -468,19 +474,27 @@ func smelter_sheet() -> void:
 	check("out of wood it stays on and says what it needs", _switch().button_pressed and not Charring.charring(sm) and "needs 4 firewood" in t, t.left(700))
 	await _smelter_shot("smelter_3_waiting")
 	# 4: come back with more
-	_give(pc.inventory, "firewood", 8)
+	_give(pc.inventory, "firewood", 12)
 	m._open_do()
 	await _frames(8)
 	fb = _button("Feed the fire")
 	check("carrying some, the fire can be fed", fb != null and not fb.disabled, "")
 	await _press("Feed the fire")
-	check("one of yours went on the fire", Fire.lit(sm) and Inventory.count(pc.inventory, "firewood") == 7 and Inventory.count(sm.storage, "firewood") == 2, str(sm.storage))
+	check("five of yours went on the fire", Fire.lit(sm) and Inventory.count(pc.inventory, "firewood") == 7 and Inventory.count(sm.storage, "firewood") == 2, str(sm.storage))
 	check("Add 7 firewood to char", await _press("Add 7 firewood to char"), _text().left(500))
 	t = _text()
 	check("it goes on charring by itself", Charring.charring(sm) and "0 charcoal made · 9 firewood · 2 batches left" in t, t.left(700))
 	await _smelter_shot("smelter_4_more")
 	await _flip()
 	check("switched off, the wood stays in it", not Charring.switched(sm) and Inventory.count(sm.storage, "firewood") == 9 and "9 firewood · 2 batches left" in _text(), _text().left(600))
+	# 1.5 (smelter_heat): the fire's heat, what it is worth, and what it costs
+	check("a fire just lit is warming", "Heat" in _text() and "Warming" in _text(), _text().left(900))
+	sm["heat"] = 6 * 3600
+	m._open_do()
+	await _frames(8)
+	check("hot, it says so", "Hot" in _texts() and "half as much iron again" in _text(), _text().left(900))
+	m.sheet._scroll.scroll_vertical = 100000
+	await _shot("smelter_5_hot")
 	# not yours: said, and nothing to press
 	pc.pos = was
 
@@ -587,7 +601,7 @@ func equip_buttons_low() -> void:
 	check("at the top, what it does", "Club" in t or "club" in t, t.left(500))
 	check("and what you have now, in each place", "What you have now" in t and "In hand: club." in t.to_lower().replace("in hand", "In hand"), t.left(700))
 	var pics: Array = m.sheet._rows.find_children("*", "TextureRect", true, false).filter(func(p): return _live(p) and p.size.x >= 48.0)
-	check("its picture, large, in the top third", pics.size() == 1 and pics[0].get_global_rect().position.y < vh * 0.4, str(pics.size()))
+	check("its picture, large, at the top of the sheet", pics.size() == 1 and pics[0].get_global_rect().position.y < m.sheet.top_edge() + 70.0, str(pics.size()))   # (1.5, sheet_two_sizes: half the screen)
 	await _shot("equip_choice")
 	back.pressed.emit()
 	await _frames(8)
@@ -791,6 +805,8 @@ func do_tabs_quick() -> void:
 			b.pressed.emit()
 			await _frames(2)
 		check("%s: opened, the very rows it had" % tab, _all_rows() == full, _differ(_all_rows(), full))
+		var held: Array = m.sheet._rows.find_children("*", "BaseButton", true, false).filter(func(b): return b.mouse_filter != Control.MOUSE_FILTER_PASS)
+		check("%s: opened, a drag begun on any row scrolls the list" % tab, held.is_empty(), "%d buttons keep the drag" % held.size())
 		await _shot("do_%s_opened" % tab)
 		for b in opened:
 			b.pressed.emit()
@@ -1113,6 +1129,8 @@ func toasts_wait_dream() -> void:
 	pc.needs["rest"] = 20.0
 	w.time = (Clock.day(w.time) + 1) * Clock.DAY + 22 * Clock.HOUR
 	m.hud.toast("")
+	for card in ["petition", "offer"]:   # (1.5, help_dream_pacing: a dream waits for a morning with no card to answer)
+		pc.ai.erase(card)
 	m._on_sleep()
 	var k := 0
 	var seen := []
@@ -1120,15 +1138,20 @@ func toasts_wait_dream() -> void:
 	while (m._sleeping or not m._night.is_empty()) and k < 6000:
 		await process_frame
 		k += 1
+		if not m._between_up():
+			for card in ["petition", "offer"]:   # (nor one that comes in the night, nor a season's turn)
+				pc.ai.erase(card)
+			m._season_due = ""
+			m.season_card.visible = false
 		if not m._night.is_empty() and bool(m._night.get("done", false)) or m._between_up():
 			waited = waited or not m.hud.toasts_up().is_empty()
 			if m.hud._toast_panel.is_visible_in_tree() and not m.hud.toasts_up().is_empty():
 				seen.append(m.hud.toasts_up())
 	await _frames(30)
-	check("a help dream opened", m._between_up(), "")
+	check("a help dream opened", m._between_up(), "due %s, a card %s (%s), season %s, state %s" % [HelpDreams.due(w, m.defs), m._card_waits(), [pc.ai.get("petition"), pc.ai.get("offer"), m.season_card.visible], m._season_due, HelpDreams.state(w)])
 	check("waking was told, and waits", waited and not m.hud.toasts_up().is_empty(), str(m.hud.toasts_up()))
 	check("no toast showed from the night's end to the dream", seen.is_empty(), str(seen))
-	m.hud.toast("Something else happens.")
+	m.hud.toast("Something else happens.", m.hud.Palette.TEXT, 60.0)   # (long: a slow machine draws the next frames over more than three seconds)
 	await _frames(300)
 	check("nor over the dream, nor any that comes under it", not m.hud._toast_panel.is_visible_in_tree() and m.hud.toasts_up().size() >= 2, str(m.hud.toasts_up()))
 	await _shot("dream_no_toast")

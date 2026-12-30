@@ -14,6 +14,7 @@ extends RefCounted
 ## Ties and cost: Moving's daily chance, the head rule (Trouble), Petitions' card, regard; one
 ## dictionary look per mover per day.
 const Lazy := preload("res://sim/core/lazy.gd")
+const Words := preload("res://sim/core/words.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const Social := preload("res://sim/systems/social.gd")
 const Places := preload("res://sim/systems/places.gd")
@@ -78,7 +79,9 @@ static func _ask(world, defs, e, to: String, why: String) -> void:
 	var Petitions = Lazy.l("res://sim/systems/petitions.gd")
 	if not Petitions.pending(world).is_empty():
 		return
-	Petitions.arrive(world, defs, {"kind": KIND, "need": KIND, "from": int(e.id), "who": int(e.id), "nm": String(e.name),
+	var Moving = Lazy.l("res://sim/systems/moving.gd")   # 1.5 (partners_move_together): who would come with them
+	var mates: Array = Moving.partners_in(world, e, Places.home_id(world, e)) if Moving.all_follow(world, defs, e, to) else []
+	Petitions.arrive(world, defs, {"mates": mates.map(func(m): return String(m.name)), "kind": KIND, "need": KIND, "from": int(e.id), "who": int(e.id), "nm": String(e.name),
 			"place": to, "far_name": Places.label(world, to), "home": Places.home_id(world, e), "why": why, "hours": HOURS})
 
 
@@ -108,9 +111,10 @@ const WHY := {"food": "there's too little to eat at home", "bed": "there's no be
 
 static func words(world, _defs, p: Dictionary) -> String:
 	var from := String(p.get("home", ""))
-	return "%s%s asks to come and live in %s: %s. As its head, it's yours to say." % [String(p.get("nm", "Someone")),
+	return "%s%s asks to come and live in %s: %s.%s As its head, it's yours to say." % [String(p.get("nm", "Someone")),
 			(" of " + Places.label(world, from)) if from != "" and world.place_ids.has(from) else "", String(p.get("far_name", "the village")),
-			WHY.get(String(p.get("why", "")), "life looks better there")]
+			WHY.get(String(p.get("why", "")), "life looks better there"),
+			"" if p.get("mates", []).is_empty() else " %s, their partner%s, would come too." % [Words.and_list(p.mates), "s" if p.mates.size() > 1 else ""]]
 
 
 static func lapse_words(_p: Dictionary) -> String:
@@ -133,7 +137,7 @@ static func answered(world, defs, p: Dictionary, choice: String) -> void:
 	var pc = world.pc_entity()
 	if choice == "take_in":
 		Social.shift(world, e.id, pc.id, THANKS)
-		Lazy.l("res://sim/systems/moving.gd").move(world, defs, e, pid, String(p.get("why", "")))
+		Lazy.l("res://sim/systems/moving.gd").go(world, defs, e, pid, String(p.get("why", "")))
 		return
 	_turned(world, e, pid)
 	if choice == "turn_away":

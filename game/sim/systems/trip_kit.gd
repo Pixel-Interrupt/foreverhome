@@ -111,6 +111,9 @@ static func draw(world, defs, tr: Dictionary, e, going: Dictionary) -> Dictionar
 	if k == "quarry":   # 1.2: the household's handcart if one stands at home, to bring the haul back (systems/parties.gd); first, for the room it gives
 		if defs.has("items", "handcart") and Inventory.count(e.inventory, "handcart") == 0 and Places.count_at(world, defs, area, "handcart") > 0:
 			_take(world, defs, e, area, "handcart", 1, got)
+	var bridge: bool = k == "quarry" and Lazy.l("res://sim/systems/crossings.gd").is_bridge(String(tr.get("to", "")))   # 1.5
+	if bridge:
+		Lazy.l("res://sim/systems/crossings.gd").kit(tr, func(item, n): return _take(world, defs, e, area, item, n, got))
 	if not k in NO_PACK:
 		_pack(world, defs, e, area, got)
 	_food(world, defs, e, area, staying, hours_out(world, defs, e, k, at, tr.has("far")), got)
@@ -122,14 +125,14 @@ static func draw(world, defs, tr: Dictionary, e, going: Dictionary) -> Dictionar
 		_take(world, defs, e, area, TORCH, 1, got)   # 1.3 (band_raze): a torch a head, for the order to raze
 	var Trip = Lazy.l("res://sim/systems/trip.gd")
 	if Trip.gathers(k):
-		_tools(world, defs, e, area, Trip.GATHERS.get(k, NO_LIST), got)
+		_tools(world, defs, e, area, Trip.GATHERS.get(k, NO_LIST) if not bridge else ["fell_timber", "cut_poles", "cut_thatch", "quarry_stone"], got)
 		if k == "hunt":
 			_bow(world, defs, e, area, staying, got)
 	if k == "explore":
 		_light(world, defs, e, area, got)
 	if k == "prospect":   # 0.96: a pickaxe, to dig at a find (systems/prospect.gd)
 		_tools(world, defs, e, area, ["mine_ore"], got, true)
-	if k == "quarry":   # 1.2: a pickaxe (the handcart is drawn first, above)
+	if k == "quarry" and not bridge:   # 1.2: a pickaxe (the handcart is drawn first, above)
 		_tools(world, defs, e, area, ["mine_ore"], got, true)
 	_tent(world, defs, e, area, k, hours_out(world, defs, e, k, at, tr.has("far")), tr.has("far"), got)
 	return got

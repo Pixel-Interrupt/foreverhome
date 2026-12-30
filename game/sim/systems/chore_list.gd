@@ -35,7 +35,7 @@ const WANTS := {
 	"fields": ["A new field for the spare seed", ["plan_build", "build"]],
 	"beds": ["Another bed: a house to build", ["plan_build", "build"]],
 	"nest": ["A nest beside the pen", ["plan_build", "build"]],
-	"pen": ["Another pen: the animals want room", ["plan_build", "build"]],   # 0.57 (systems/pens.gd)
+	"pen": ["Another pen: the animals want more pasture", ["plan_build", "build"]],   # 0.57 (systems/pens.gd)
 	"plan": ["Materials for the building planned", ["supply_plan", "build"]],
 	"keep": ["Keep cast on the store (food starting to go off)", ["keep_store"]],
 	"arms": ["Arming before the wolves", ["arm"]],   # (1.3.2, arming_words: no list; what they take is whatever suits them best)
@@ -128,8 +128,22 @@ static func now(world, defs, place_id: String) -> Array:
 	_animals_now(world, defs, place_id, area, out)
 	_fields_now(world, defs, area, out)
 	_plantings_now(world, defs, place_id, out)   # 0.54.1: the young trees and bushes of home that want a hand
+	_smelter_now(world, defs, area, out)   # 1.5 (smelter_heat)
 	_char_now(world, defs, place_id, area, out)   # 1.3: the smelter loaded with the spare firewood to char
 	return out
+
+
+## 1.5 (smelter_heat): "Feed the smelter: about 5 hours of fire left, and hot it makes more." While one of
+## home is warm, or there is ore to smelt, and its fire is low.
+static func _smelter_now(world, defs, area: Rect2i, out: Array) -> void:
+	var Heat = Lazy.l("res://sim/systems/smelter_heat.gd")
+	var s = Heat.low(world, defs, area)
+	if s == null or (Heat.share(defs, s) <= 0.0 and not Heat.ore_at(world, defs, area)):
+		return
+	var h: float = Lazy.l("res://sim/systems/fire.gd").hours_left(defs, s, world)
+	var name := String(defs.get_def("structures", s.type).label).to_lower()
+	out.append({"id": "smelter", "text": ("Feed the %s: it's out. " % name if h <= 0.0 else "Feed the %s: %s of fire left. " % [name, _hours(h)]) + "Hot, it makes more iron.",
+			"pic": "structure:" + String(s.type), "keys": [], "goals": [Heat.GOAL], "tone": "now"})
 
 
 ## 1.3 (charcoal_unattended; the designer: "a chore or a project I can give to villagers so they do it
@@ -586,6 +600,10 @@ static func option_for(world, defs, e, cid: String, options: Array, home: Rect2i
 				return {"name": "build", "plan": int(pl.id), "score": 0.29, "claim": "plan:%d" % int(pl.id)}
 		"tend_plantings":   # 0.54.1 (systems/saplings.gd)
 			return Lazy.l("res://sim/systems/saplings.gd").tend_chore(world, defs, e)
+		"smelter":   # 1.5 (smelter_heat)
+			var Heat = Lazy.l("res://sim/systems/smelter_heat.gd")
+			if Heat.low(world, defs, home) != null and Inventory.count(Places.stock(world, defs, home), Heat.WOOD) + Inventory.count(e.inventory, Heat.WOOD) > 0:
+				return {"name": Heat.GOAL, "score": 0.3}
 		"char":   # 1.3 (charcoal_unattended): the smelter loaded with the spare firewood and set charring
 			var cl := char_load(world, defs, Places.home_id(world, e), home, e)
 			if not cl.is_empty():

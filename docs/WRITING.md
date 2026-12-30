@@ -36,7 +36,7 @@ not a manual.
 ## Keep
 
 - **The one number that defines the thing**, when the player chooses by it: a weapon's dice and hands
-  ("d8, one hand"), what a purse holds ("up to 60 coin"), a reach in tiles. In the sentence, not in brackets.
+  ("d8, one-handed"; always "one-handed" or "two-handed"), what a purse holds ("up to 60 coin"), a reach in tiles. In the sentence, not in brackets.
 - **What it's for and what's special about it**: "it cleaves", "turns a blow", "the best in rain".
 - **The scene**: "Linen outside, wool cloth within, raw wool quilted between." One clause of
   picture is worth keeping; three is a paragraph.

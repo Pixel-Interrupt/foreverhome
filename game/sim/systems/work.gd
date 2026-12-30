@@ -24,6 +24,7 @@ const Tools := preload("res://sim/systems/tools.gd")   # 0.54.2: tools in tiers,
 const Knowledge := preload("res://sim/systems/knowledge.gd")   # 0.68: what someone knows how to make
 
 const DOORS := "res://sim/systems/doors.gd"   # 1.1: a hearth behind a shut door (shut_hearth)
+const STONE := "res://sim/systems/stone.gd"   # 1.5: rubble that runs out, and a ruin's stone
 const NONE_D := {}
 const AROUND := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
@@ -58,9 +59,14 @@ static func check(world, defs, e, pid: String) -> Dictionary:
 		var bare := false
 		for off in AROUND:
 			var p: Vector2i = e.pos + off
+			if d.get("ruins", false) and Lazy.l(STONE).ruin_beside(world, defs, e, p) != null:   # 1.5 (ruin_salvage): the stone in a ruin
+				out.source = p
+				break
 			if world.built_over(p):
 				continue   # 0.91.1: nothing is gathered under a standing building (World.built_over)
 			if world.map.has_tag(p, req.terrain_tag) and on_ground(world, req, p):
+				if req.has("wild_share") and not bears(p, pid, float(req.wild_share)):
+					continue   # 1.5 (systems/orchard.gd): no wild fruit tree among these
 				tagged = true
 				if felled != "":
 					if felled_at(world, req, p) and not depleted(world, p, pid):
@@ -75,6 +81,9 @@ static func check(world, defs, e, pid: String) -> Dictionary:
 		if out.source == null:
 			if felled != "":
 				out.why = "Fell a tree first: only stumps can be grubbed out." if tagged else "Needs %s close by." % _tag_words(defs, req.terrain_tag)
+				return out
+			if req.has("wild_share") and not tagged:   # 1.5
+				out.why = "No wild fruit tree here. A few stand among the woods: look for their blossom in spring."
 				return out
 			if bare:
 				out.why = "Cut over or picked bare around here: it has to come from what's still standing. Try further along."
@@ -398,6 +407,18 @@ static func at_hand(world, defs, e) -> Array:
 			if Theft.owner(world, defs, s, e) == "":
 				out.append(s)
 	return out
+
+
+## 1.5.3 (found by check_forest095: a weaver beside the infirmary left cloth and a cloak in it, which takes
+## remedies and herbs only): the store beside `e` that takes `item`, `shelf` first, or null.
+static func shelf_taking(world, defs, e, shelf, item: String) -> Variant:
+	var P = Lazy.l("res://sim/systems/places.gd")
+	if P.accepts(defs, shelf, item):
+		return shelf
+	for s in home_stores_beside(world, defs, e):
+		if P.accepts(defs, s, item):
+			return s
+	return null
 
 
 ## 0.58: every store beside `e` that isn't someone else's (home_store_beside's first, then the
@@ -752,11 +773,17 @@ static func _complete(world, defs, e, pid: String, source, k := 0) -> void:
 			for inp in d.inputs:
 				var short: int = int(inp.qty) - Inventory.count(e.inventory, inp.item)
 				if short > 0:
-					Inventory.move(sh.storage, e.inventory, inp.item, short)
+					Inventory.move(sh.storage, e.inventory, inp.item, short, Inventory.BEST if d.has("plants") else Inventory.LOWEST)
 	Lazy.l("res://sim/systems/covenant.gd").on_work(world, defs, e, pid)   # 0.84: a round that breaks a village's covenant, seen
 	Tools.wear_out(world, defs, e, d)   # 0.91: a snare may break in use (after the round: it was there for it)
 	var over: String = Quality.made_over(defs, d)
 	var over_q: int = Quality.over_grade(defs, d, e.inventory) if over != "" else 0   # 1.3.2: a tunic dyed is no plainer for it
+	var sown_q := 0
+	if d.has("plants"):   # 1.5 (good_seed): the grade of the seed this sowing uses, the best they carry
+		for inp in d.inputs:
+			sown_q = Lazy.l("res://sim/systems/seeds.gd").best(e.inventory, String(inp.item), int(inp.qty))
+	if d.has("sung") and Lazy.l(OAK).falters(world, defs, e, d, pid):   # 1.5 (scarred_land_costs): the song fails by dug-out ground: its price paid, nothing made or taken
+		return
 	var saved := Quality.spend_inputs(world, defs, e, d, e.inventory)  # 0.30: skill sometimes saves a unit of the materials
 	if d.has("sung"):
 		Lazy.l(OAK).paid(world, defs, e, d)   # 0.95: a song's rest, and the land's strain
@@ -793,7 +820,7 @@ static func _complete(world, defs, e, pid: String, source, k := 0) -> void:
 	elif d.has("sward"):   # 0.68: a tile of the pen beside them sown with fescue (systems/sward.gd: it records its own event)
 		Lazy.l("res://sim/systems/sward.gd").sow(world, defs, e)
 	elif Farming.is_crop_work(d):  # slice 4: the field beside them is sown, tended or harvested (the harvest is what's made)
-		made = Farming.complete(world, defs, e, d)
+		made = Farming.complete(world, defs, e, d, sown_q)
 	elif d.has("animal_work"):  # slice 5: the herd within reach is milked or slaughtered (the product or the drops are what's made)
 		made = Livestock.complete(world, defs, e, pid, d)
 	var lm := 1.0   # 0.50 (systems/land.gd): the land about the spot, as hard as it has been worked
@@ -818,16 +845,24 @@ static func _complete(world, defs, e, pid: String, source, k := 0) -> void:
 		var worn = e.ai.wear.get(ws)
 		if worn is Array and String(worn[0]) == over and not d.outputs.is_empty() and String(defs.get_def("items", String(d.outputs[0].item)).get("slot", "")) == ws:
 			e.ai.wear[ws] = [String(d.outputs[0].item), int(grades.get(String(d.outputs[0].item), 0))]
+	var handed: bool = source != null and Lazy.l("res://sim/systems/orchard.gd").picked(world, defs, e, d, source, made)   # 1.5: fruit off another village's tree went to their store (it records its own `made`)
 	finds(world, defs, e, d, source, e.inventory, made)   # 0.46: now and then something rarer (a bush that bears emberberries)
 	if shelf != null:   # 0.32+: what won't fit in the pack goes on the shelf
 		var limit: float = Inventory.carry_limit(defs, e)
 		for o in d.outputs:
-			while Inventory.weight(defs, e.inventory) > limit + 1e-6 and Inventory.count(e.inventory, o.item) > 0:
-				if Inventory.move(e.inventory, shelf.storage, o.item, 1, Inventory.BEST).qty <= 0:
+			if Inventory.weight(defs, e.inventory) <= limit + 1e-6:
+				break
+			var into = shelf_taking(world, defs, e, shelf, String(o.item))
+			while into != null and Inventory.weight(defs, e.inventory) > limit + 1e-6 and Inventory.count(e.inventory, o.item) > 0:
+				if Inventory.move(e.inventory, into.storage, o.item, 1, Inventory.BEST).qty <= 0:
 					break
+		if e.action is Dictionary and String(e.action.get("process", "")) == pid:   # (what no store beside them takes)
+			_spill_over(world, defs, e, made)
 	elif e.action != null and e.action is Dictionary and String(e.action.get("process", "")) == pid:   # 0.72.1: a round under way (Work.tick): the rest onto a pile at their feet
 		_spill_over(world, defs, e, made)
-	if source != null and d.has("depletes_source"):
+	if source != null and Lazy.l(STONE).spend(world, defs, d, source):
+		pass   # 1.5 (rubble_runs_out): used up, not resting
+	elif source != null and d.has("depletes_source"):
 		if not world.depleted.has(pid):
 			world.depleted[pid] = {}
 		world.depleted[pid][source] = maxi(world.time + int(d.depletes_source.regrows_after_days * Clock.DAY), Lazy.l("res://sim/systems/salt.gd").until_at(world, source))   # (0.77: salted ground grows back only when the salt is gone)
@@ -852,7 +887,9 @@ static func _complete(world, defs, e, pid: String, source, k := 0) -> void:
 	# over many rounds), so a round may give none of either; the event then listed each output at 0 and
 	# the toast read "+0 poles, +0 firewood". Now a nothing is left out of `made`, and a round of the
 	# land that gave nothing at all records `made_nothing` {process}: the toast says so plainly.
-	if made.is_empty() and wild:
+	if handed:
+		pass
+	elif made.is_empty() and wild:
 		world.record("made_nothing", [e.id], {"process": pid})
 	elif not made.is_empty() or not (Farming.is_crop_work(d) or d.has("animal_work") or d.get("buries", false) or d.get("buries_body", false) or d.has("drill") or d.get("tends_planting", false) or d.get("sings_stump", false) or d.has("sings_wall") or d.has("sward") or d.get("opens_cairn", false) or d.has("snare") or d.get("tracks", false)):  # (1.1: tracks record theirs; 0.96: the snares record theirs; 0.95: a cairn records `cache_found`; 0.68: sowing a pen records `sowed_sward`; 0.58: tending the land is a spell now, tend_land; 0.50.3: a burial `buried_animal`) sowing, tending and feeding make nothing: they record their own events
 		var md := made_data(pid, made, grades, saved, mix)
@@ -978,6 +1015,7 @@ static func yield_of(world, defs, e, d: Dictionary, qty: float, least := 1) -> i
 		return int(qty)   # 1.3.2 (playtest: "dyeing my tunic created two new tunics"): one made over is one
 	var x: float = qty * skill_mult(defs, d, float(e.skills.get(d.get("skill", ""), 0.0))) * aided(defs, e, d, "yield_mult")   # 0.43: a knife dresses snared game
 	x *= Lazy.l("res://sim/systems/buildings.gd").works_mult(world, defs, e, d)   # 0.54: a quarry works at home (stone, ore)
+	x *= Lazy.l("res://sim/systems/smelter_heat.gd").yield_mult(world, defs, e, d)   # 1.5: a hot smelter
 	x *= Aims.yield_mult(e, String(d.get("skill", "")))   # 0.76: a life's path's boons, and luck
 	var n := int(floor(x))
 	if world.rng.randf() < x - n:
@@ -1069,6 +1107,7 @@ static func work_out(world, defs, p: Vector2i, to_terrain := "") -> void:
 	var was_walkable: bool = world.map.walkable(p)
 	world.map.set_terrain(p, to)
 	Pathing.patch_tiles(world.map, [p], old_key)   # 0.55: in place, not a new grid for the map
+	Lazy.l("res://sim/systems/ways.gd").touch(world, [p])   # 1.5: the ways between villages by here are measured again
 	if was_walkable and not world.map.walkable(p):   # 0.72.1 (a ford broken up): nobody left standing in the water
 		Lazy.l("res://sim/systems/fords.gd").step_off(world, p, defs)
 	var home = world.entities.get(world.homestead)
@@ -1215,7 +1254,7 @@ static func source_ok(world, req: Dictionary, p: Vector2i, pid: String) -> bool:
 	var felled := String(req.get("felled", ""))
 	if felled != "":
 		return felled_at(world, req, p) and not depleted(world, p, pid)
-	if depleted(world, p, pid):
+	if depleted(world, p, pid) or (req.has("wild_share") and not bears(p, pid, float(req.wild_share))):   # (1.5: a wild fruit tree)
 		return false
 	for sp in req.get("standing", NO_LIST):
 		if depleted(world, p, String(sp)):
@@ -1322,6 +1361,11 @@ static func placed(world, defs, e, pid: String, here = null) -> bool:
 		var near := false
 		var felled := String(req.get("felled", ""))
 		for off in AROUND:
+			if d.get("ruins", false) and Lazy.l(STONE).ruin_beside(world, defs, e, e.pos + off) != null:   # 1.5
+				near = true
+				break
+			if req.has("wild_share") and not bears(e.pos + off, pid, float(req.wild_share)):
+				continue   # 1.5 (systems/orchard.gd): a wild fruit tree's graft is offered beside one
 			if world.map.has_tag(e.pos + off, req.terrain_tag) and on_ground(world, req, e.pos + off) and (felled == "" or felled_at(world, req, e.pos + off)) and not world.built_over(e.pos + off):   # (0.91.1: not under a building)
 				near = true
 				break

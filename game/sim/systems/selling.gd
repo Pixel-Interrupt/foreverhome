@@ -125,7 +125,7 @@ static func buyer(world, defs, home_id: String, from: Vector2, item: String, n :
 	for m in _markets(world, defs):
 		if String(m.id) == home_id or m.get("lone", false):
 			continue
-		var d: float = (m.mid as Vector2).distance_to(from)
+		var d: float = Lazy.l("res://sim/systems/ways.gd").between(world, home_id, String(m.id)) if world.place_ids.has(home_id) else (m.mid as Vector2).distance_to(from)   # 1.5: by the way there is
 		if d > R.FAR_REACH or d >= bd or float(m.days) - float(m.keep) < R.SPARE_LEAST:
 			continue
 		var folk: Array = Places.members(world, String(m.id))
@@ -166,8 +166,10 @@ static func best_for(world, defs, e, home: Rect2i, hid: String, supply = null) -
 	var Movement = Lazy.l("res://sim/systems/movement.gd")
 	var Needs = Lazy.l("res://sim/systems/needs.gd")
 	var have := {}
+	var kept: Dictionary = Lazy.l("res://sim/systems/smithing.gd").kept_for_plans(world, defs, home)   # 1.5: a building's iron is no spear to sell
 	for st in Places.stock(world, defs, home):
 		have[String(st.item)] = int(have.get(String(st.item), 0)) + int(st.qty)
+	_leave(have, kept)
 	var own_fp := food_price(world, defs, hid, e)
 	var from := Vector2(home.get_center())
 	var per_hour := float(Movement.tiles_an_hour(defs, e))
@@ -308,7 +310,8 @@ static func appraise(world, defs, e, home: Rect2i, hid: String, supply = null) -
 	return out
 
 
-## The land's best food for `e` today, in nutrition an hour (the day step's ranking's first).
+## The land's best food for `e` today, in nutrition an hour (the day step's ranking's first; 1.5: fruit only for
+## as much of the day as there is ripe fruit on the household's own trees, then the next best).
 static func land_rate(world, defs, e, hid: String, foods: Array) -> float:
 	if foods.is_empty():
 		return 0.0
@@ -317,9 +320,16 @@ static func land_rate(world, defs, e, hid: String, foods: Array) -> float:
 	var Land = Lazy.l("res://sim/systems/land.gd")
 	var AI = Lazy.l("res://sim/systems/ai.gd")
 	var best := 0.0
-	for pid in C.rank_by_land(world, defs, hid, foods, e).slice(0, 1):
+	var left := 1.0
+	for pid in C.rank_by_land(world, defs, hid, foods, e):
+		var part: float = left * float(Lazy.l("res://sim/systems/orchard.gd").day_share(world, defs, hid, String(pid)))
+		if part <= 0.0:
+			continue
 		var hand: float = Work.yield_mult(defs, e, defs.get_def("processes", pid))
-		best = AI._food_rate(defs, pid) * 60.0 * Land.abstract_yield(world, defs, hid, pid) * hand
+		best += part * AI._food_rate(defs, pid) * 60.0 * Land.abstract_yield(world, defs, hid, pid) * hand
+		left -= part
+		if left <= 0.0:
+			break
 	return best
 
 
@@ -410,18 +420,26 @@ static func member_day(world, defs, d, hours: float) -> float:
 	return used
 
 
+## 1.5 (smelter_iron): `have` less what the household's buildings wait for (Smithing.kept_for_plans).
+static func _leave(have: Dictionary, kept: Dictionary) -> void:
+	for item in kept:
+		have[item] = maxi(0, int(have.get(item, 0)) - int(kept[item]))
+
+
 ## 1.2: the inputs of a round of `pd` the stores and pack lack that are made by a craft of the
 ## worker's (`source`: iron smelted from ore, the ore dug if the stores have none), made first, a round
 ## at a time while the hours last. The hours used.
 static func _ready_inputs(world, defs, d, pd: Dictionary, hours: float, depth := DEPTH) -> float:
 	var e = d.e
 	var used := 0.0
+	var kept: Dictionary = Lazy.l("res://sim/systems/smithing.gd").kept_for_plans(world, defs, d.home)
 	for i in pd.inputs:
 		var item := String(i.item)
 		for k in 8:
 			var have := {}
 			for st in Places.stock(world, defs, d.home):
 				have[String(st.item)] = int(have.get(String(st.item), 0)) + int(st.qty)
+			_leave(have, kept)
 			if Inventory.count(e.inventory, item) + int(have.get(item, 0)) >= int(i.qty) or used >= hours:
 				break
 			var src := source(world, defs, e, item, have, d.supply, d.home, depth)

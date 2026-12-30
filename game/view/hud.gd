@@ -1205,13 +1205,19 @@ func _sheet_up() -> bool:
 
 
 ## A sheet opened: what was up goes behind it, but for the urgent and what the same tap said. The sheet
-## closed: what waited comes up (the newest STACK_MOST; the bell has them all).
+## closed: what waited comes up (the newest STACK_MOST; the bell has them all). 1.5 (toast_stays): a card that
+## came up by itself hides nothing.
 func _mind_sheet() -> void:
 	var up := _sheet_up()
 	if up == _sheet_was_up:
 		return
 	_sheet_was_up = up
 	var now := Time.get_ticks_msec()
+	_held_foot = 0.0
+	if up and sheet.centred and not _stack.is_empty():   # (said as the card opened: its slot)
+		_held_foot = _toast_foot if _toast_foot > 0.0 else _toast_slot.get_global_rect().end.y
+	if up and sheet.centred:
+		return   # 1.5 (toast_stays): a card leaves what was up where it was (what is said while it is up still waits)
 	if up:
 		var stay := []
 		for t in _stack:
@@ -1463,10 +1469,18 @@ const TOAST_GAP := 6.0
 ## 0.98 (the designer: "if a toast notification is showing and I open a sheet, move it right to the
 ## bottom of the screen... Not RIGHT to the bottom of the screen, don't obscure where we put the close
 ## button for sheets"): with a sheet open, the toast sits just above the sheet's Close bar, never over it.
+## 1.5 (toast_stays): under a card that came up by itself (Sheet.centre_card: a lesson offer, a request)
+## it stays where it was (the card's Close is up the screen, and the toast went up with it), even as the
+## status line beneath it grows a line for the same offer (`_held_foot`: where its foot was).
+var _held_foot := 0.0
+var _toast_foot := 0.0   # its foot as last placed with no sheet up
+
 func toast_rect() -> Rect2:
 	var r: Rect2 = _toast_slot.get_global_rect()
 	var h: float = _toast_panel.get_combined_minimum_size().y
-	if sheet != null and is_instance_valid(sheet) and sheet.visible:
+	if _held_foot > 0.0 and _sheet_up() and sheet.centred:
+		return Rect2(Vector2(r.position.x, _held_foot - h), Vector2(r.size.x, h))
+	if _sheet_up() and (not sheet.centred or sheet._panel.get_global_rect().end.y > r.end.y - h):   # (the answer to a tap on a card down to its slot: over Close, as on any sheet)
 		var cb = sheet.get("close_button")
 		if cb is Control and cb.is_visible_in_tree():
 			var bottom: float = (cb as Control).get_global_rect().position.y - TOAST_GAP
@@ -1510,6 +1524,14 @@ func _input(ev: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## 1.5 (toast_stays): the top of the toasts up in their slot, for a card to sit over; INF with none up.
+func toast_top() -> float:
+	if _stack.is_empty() or _toast_slot == null or not _toast_panel.is_visible_in_tree():
+		return INF
+	var foot: float = _toast_foot if _toast_foot > 0.0 else _toast_slot.get_global_rect().end.y
+	return minf(foot, _toast_slot.get_global_rect().end.y) - _toast_panel.get_combined_minimum_size().y
+
+
 ## Where the toasts are on the screen, in the input's own coordinates (the viewport's).
 func toast_screen_rect() -> Rect2:
 	var xf: Transform2D = _toast_panel.get_global_transform_with_canvas()
@@ -1527,6 +1549,8 @@ func _place_toast() -> void:
 		_toast_panel.global_position = t.position
 	if _toast_panel.size != t.size:
 		_toast_panel.size = t.size
+	if not _sheet_up():
+		_toast_foot = t.end.y if not _stack.is_empty() else 0.0   # 1.5 (toast_stays)
 
 
 ## 0.57: a fight's screen. 0.80 (the designer, 2026-12-06: no teammate panel, no target panel, no

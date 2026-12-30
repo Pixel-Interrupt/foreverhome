@@ -323,6 +323,17 @@ static func site_refusal(world, defs, rect: Rect2i) -> String:
 	return ""
 
 
+## The village whose ground or border `at` lies in ("" for none).
+static func village_at(world, at) -> String:
+	if at == null or world.map == null:
+		return ""
+	var Culture = Lazy.l("res://sim/systems/culture.gd")
+	for p in world.map.places:
+		if (p.area as Rect2i).has_point(at) or Culture.border(world, String(p.id)).has_point(at):
+			return String(p.id)
+	return ""
+
+
 ## Why the player can't found a village at the spot now ("" if they can): the place, then its draw.
 static func refusal(world, defs, pc, r := NONE) -> String:
 	if r.is_empty():

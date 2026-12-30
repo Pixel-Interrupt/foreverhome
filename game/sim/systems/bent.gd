@@ -1425,7 +1425,7 @@ static func drive_out(world, defs, e, place_id: String, by) -> void:
 			e.bed = null
 			world._home_cache = {}
 		else:
-			var to := refuge(world, defs, e, place_id)
+			var to := "" if Lazy.l("res://sim/systems/outlaws.gd").takes_road(world, defs, e, place_id) else refuge(world, defs, e, place_id)   # 1.5: or to the band camped near
 			if to != "":
 				Lazy.l("res://sim/systems/moving.gd").move(world, defs, e, to, "driven_out")
 			else:

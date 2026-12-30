@@ -125,13 +125,14 @@ static func _theirs(world, defs, e, s) -> bool:
 	return s in Places.in_area(world, home)
 
 
-## The dwelling of `e`'s household `e` stands in or beside, the one with the barest wall first; null.
+## The dwelling of `e`'s household `e` stands in or beside, the one with the barest wall first
+## (1.5, underfoot_first: of two as bare, the one stood in); null.
 static func dwelling_beside(world, defs, e):
 	if e.pos == null:
 		return null
 	var best = null
 	for s in Places.in_area(world, Places.home_area(world, e)):
-		if Places.dwelling(defs, s) and Places.touches(defs, s, e.pos) and (best == null or hung(s) < hung(best)):
+		if Places.dwelling(defs, s) and Places.touches(defs, s, e.pos) and (best == null or hung(s) < hung(best) or (hung(s) == hung(best) and Places.on(defs, s, e.pos) and not Places.on(defs, best, e.pos))):
 			best = s
 	return best
 

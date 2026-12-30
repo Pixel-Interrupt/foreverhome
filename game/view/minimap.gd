@@ -7,7 +7,7 @@ extends PanelContainer
 ## parchment fog over the rest, soft at its edge (`_fog`, a shader over the explored cells
 ## stretched with linear filtering). Places, dwellings and people show where seen. Ruins and
 ## sites once seen are marked (a stone square; faded once picked over), and a site heard of
-## in the news but not yet seen is a "?" where it is said to be.
+## in the news but not yet seen is a "?" where it is said to be; a tap on it says what the rumour is (1.5).
 ##
 ## 0.67 (sim/systems/flags.gd; the designer: "long-press the minimap to place a flag with a short
 ## note, like 'Left raft here'... tap to read or delete"): a hold on the map (LONG_MS, still within
@@ -17,13 +17,13 @@ extends PanelContainer
 
 signal flag_wanted(tile: Vector2i)
 signal flag_tapped(id: int)
-signal site_tapped(words: String)   # 0.72.1: a tap on a ruin's square: what it is and how searched (the screen toasts it)
 
 const Palette := preload("res://view/palette.gd")
 const UI := preload("res://view/ui_theme.gd")
 const Explore := preload("res://sim/systems/explore.gd")
 const Ruins := preload("res://sim/systems/ruins.gd")
 const Tales := preload("res://sim/systems/tales.gd")   # 0.96: tall tales on the map
+const NewsText := preload("res://view/news_text.gd")   # 1.5: a rumour told
 const Flags := preload("res://sim/systems/flags.gd")   # 0.67
 const FlagMarks := preload("res://view/flag_marks.gd")
 const Trip093 := preload("res://sim/systems/trip.gd")
@@ -40,6 +40,7 @@ const LONG_MS := 450        # 0.67: a hold this long places a flag (UI.LONG_MS, 
 const HOLD_SLOP := 12.0     # ...without moving more than this (px)
 const FLAG_H := 10.0        # a pennant's height on the minimap (px)
 const SITE_NAMES_ZOOM := 2.0   # 0.72.1: zoomed in this far, the ruins found are named (where a name fits)
+const RUMOUR_HIT := 16.0       # ...and this near a question mark, what the rumour is
 const SITE_HIT := 9.0          # ...and a tap this near a ruin's square says what it is (px)
 
 const FOG := Color("ead6a6")   # unknown land is blank parchment (0.92: OldMap.PAPER, the sheet's own)
@@ -556,6 +557,8 @@ func _view_input(ev: InputEvent) -> void:
 ## A finger (or the mouse) down or up at `at` (view coordinates); `fingers`: how many are down now.
 ## Down with one: a hold begins. Up before LONG_MS without moving: a tap (on a flag: read it).
 func _hold_input(down: bool, at: Vector2, fingers: int) -> void:
+	if down and _note != null:
+		_note.hide()
 	if down:
 		_hold = {"at": at, "ms": Time.get_ticks_msec(), "moved": false} if fingers == 1 else {}
 		return
@@ -568,9 +571,53 @@ func _hold_input(down: bool, at: Vector2, fingers: int) -> void:
 		var site = site_at(at)   # 0.72.1: a ruin found: what it is
 		if site != null:
 			_hold = {}
-			site_tapped.emit(site_words(defs, site, true))
+			tell(site_words(defs, site, true), at)
+			return
+		var r := rumour_at(at)   # 1.5 (rumour_tapped): a question mark: what they say is there
+		if not r.is_empty():
+			_hold = {}
+			tell(rumour_words(r), at)
 			return
 	_hold = {}
+
+
+## 1.5: what a tap on the map is told, in a note on the map itself, at the end of it away from the tap; it goes
+## at the next touch, or in time to have read it. (A toast sits behind the open map: 0.86.)
+var _note: PanelContainer
+var _note_label: Label
+var _note_left := 0.0
+
+func tell(words: String, at: Vector2) -> void:
+	if _note == null:
+		_note = PanelContainer.new()
+		var look := StyleBoxFlat.new()
+		look.bg_color = Palette.PANEL
+		look.border_color = Palette.BUTTON_BORDER
+		look.set_border_width_all(2)
+		look.set_corner_radius_all(4)
+		look.set_content_margin_all(8)
+		_note.add_theme_stylebox_override("panel", look)
+		_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_note_label = UI.label("", 14, Palette.TEXT)
+		_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_note_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_note.add_child(_note_label)
+		_view.add_child(_note)
+	_view.move_child(_note, -1)
+	_note_label.custom_minimum_size.x = _view.size.x - 12.0 - 16.0   # (as wide as it will be, or it wraps a letter a line the first time)
+	_note_label.size.x = _note_label.custom_minimum_size.x
+	_note_label.text = words
+	_note_left = maxf(4.0, words.length() / 12.0)
+	var high := at.y > _view.size.y * 0.5
+	_note.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if high else Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 6)
+	_note.grow_vertical = Control.GROW_DIRECTION_END if high else Control.GROW_DIRECTION_BEGIN
+	_note.show()
+	_note.reset_size()
+
+
+## The note's words while it is up ("" for none).
+func told() -> String:
+	return _note_label.text if _note != null and _note.visible else ""
 
 
 func _hold_moved(at: Vector2) -> void:
@@ -636,6 +683,36 @@ func site_at(at: Vector2):
 	return best
 
 
+## 1.5 (rumour_tapped; the designer: "Tapping a rumour question mark on the map should tell me what the rumour
+## is"): the rumours drawn as question marks, each as its piece of news ({k, s, x, y}).
+func rumours() -> Array:
+	var out := []
+	for site in Explore.heard_unseen(world, defs):
+		var c := Explore.centre(defs, site)
+		out.append({"k": "site", "s": String(site.type), "x": c.x, "y": c.y})
+	for r in Tales.unseen(world):
+		out.append({"k": String(r[2]), "s": String(r[4]) if r.size() > 4 else "", "x": int(r[0]), "y": int(r[1])})
+	return out
+
+
+## The question mark under `at` (view coordinates), the nearest; {} for none.
+func rumour_at(at: Vector2) -> Dictionary:
+	var best := {}
+	var bd := RUMOUR_HIT
+	for r in rumours():
+		var d := at.distance_to(to_view(Vector2(int(r.x) + 0.5, int(r.y) + 0.5)))
+		if d <= bd:
+			bd = d
+			best = r
+	return best
+
+
+## What was said of it, as it was told, with the way there from where you stand now. A false one reads as a
+## true one does: only going there tells.
+func rumour_words(r: Dictionary) -> String:
+	return NewsText.words(world, defs, r, world.pc_entity())
+
+
 ## A ruin's name and how far it has been searched: "Mason's ruin (2 left)" on the map, "Mason's
 ## ruin: 2 searches left." in a toast (`whole`); "(searched out)" once it's picked over.
 static func site_words(p_defs, site, whole := false) -> String:
@@ -694,6 +771,10 @@ func _fit() -> void:
 
 
 func _process(delta: float) -> void:
+	if _note != null and _note.visible:
+		_note_left -= delta
+		if _note_left <= 0.0 or not visible:
+			_note.hide()
 	if visible:
 		_t += delta
 		_fog_t += delta

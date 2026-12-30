@@ -18,6 +18,7 @@ const News := preload("res://sim/systems/news.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const Merc := preload("res://sim/systems/mercantile.gd")
 const Consign := preload("res://sim/systems/consign.gd")
+const PLAN_KEY := "structure:stone_bridge"
 
 var m
 var n := 0
@@ -84,6 +85,42 @@ func _button(words: String) -> Button:
 	return null
 
 
+## 1.5: the − and + row that says `words`, in sight; and its +.
+func _counter(words: String) -> Node:
+	for h in m.sheet.find_children("*", "HBoxContainer", true, false):
+		if h.is_visible_in_tree() and h.get_children().any(func(c): return c is Label and c.has_meta("count")) \
+				and h.get_children().any(func(c): return c is Label and c.text.begins_with(words)):
+			return h
+	return null
+
+
+func _counter_shown(words: String) -> bool:
+	return _counter(words) != null
+
+
+func _plus(words: String) -> Button:
+	for c in _counter(words).get_children():
+		if c is Button and c.text == "+":
+			return c
+	return null
+
+
+func _hold(b: Button) -> void:
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = b.get_global_rect().get_center()
+		ev.global_position = ev.position
+		root.push_input(ev)
+		await _frames(50 if down else 6)
+
+
+func _coin_chip(n: String) -> bool:
+	var b := _button("Collect")
+	return b != null and b.find_children("*", "Label", true, false).any(func(l): return l.text == n) and not b.find_children("*", "TextureRect", true, false).is_empty()
+
+
 func _stall_in(w, defs, pid: String):
 	var s = Buildings.market(w, defs, pid)
 	if s != null:
@@ -145,6 +182,34 @@ func _run() -> void:
 	check("2: home's partners", t.contains("Trades with"), t.substr(0, 800))
 	await _shot("mercantile130_realm")
 	m.sheet.close()
+	# --- 1.5 (own_stall_says_how): at home's own stall there's nobody to leave things with, and Do says so ---
+	var was: Vector2i = pc.pos
+	var ha := Places.area(w, home)
+	var own = _stall_in(w, defs, home)
+	if own == null:
+		own = w.add_structure(defs, "market_stall", Places.free_beside(w, ha, ha.get_center()))
+	pc.pos = Vector2i(int(own.pos[0]), int(own.pos[1]) + 1)
+	pc.action = null
+	m._open_do()
+	await _frames(8)
+	t = _texts(m.sheet)
+	check("own_stall_says_how", t.contains("tap one of them to deal") and t.contains("another village's stall") and _button("Leave goods to sell") == null, "%s: %s" % [Consign.stall_beside(w, defs, pc), t.substr(0, 800)])
+	await _shot("mercantile130_own_stall")
+	# --- 1.5 (no_bare_headings): a heading over nothing but greyed buttons goes with them; one with a row stays ---
+	m.sheet.open("Test")
+	m.sheet.heading("Emptied")
+	m.sheet.action("Read it", "Too hard.", false, func(): pass)
+	m.sheet.heading("Kept")
+	m.sheet.action("Not this", "No.", false, func(): pass)
+	m.sheet.action("But this", "", true, func(): pass)
+	m.sheet.heading("Last")
+	m.sheet.action("Nor that", "No.", false, func(): pass)
+	m.sheet.fit()
+	await _frames(4)
+	t = _texts(m.sheet)
+	check("no_bare_headings", not t.contains("Emptied") and not t.contains("Last") and t.contains("Kept") and _button("But this") != null, t.substr(0, 400))
+	m.sheet.close()
+	pc.pos = was
 	# --- 3. leave goods to sell ---
 	var s = _stall_in(w, defs, a)
 	var spot: Vector2i = Places.free_beside(w, Rect2i(Vector2i(int(s.pos[0]), int(s.pos[1])), Vector2i(2, 1)), Vector2i(int(s.pos[0]), int(s.pos[1])))
@@ -158,18 +223,52 @@ func _run() -> void:
 	t = _texts(m.sheet)
 	check("3: Do offers to leave goods", _button("Leave goods to sell") != null, t.substr(0, 800))
 	await _shot("mercantile130_do")
+	# 1.5: leave_equipped, leave_by_the_piece, leave_writings, collect_coin
+	Inventory.add(pc.inventory, "wool_tunic", 1)   # (worn: the body's)
+	w.ledger_change("wool_tunic", 1)
+	Inventory.add(pc.inventory, "written_plan", 2, 0.0, 0, Inventory.NO_EN, PLAN_KEY)
+	w.ledger_change("written_plan", 2)
+	Inventory.add(pc.inventory, "berries", 3)
+	w.ledger_change("berries", 3)
+	check("collect_coin: Collect is there, greyed, at 0 coin", _button("Collect") != null and _button("Collect").disabled and _coin_chip("0"), t.substr(0, 800))
 	m._open_leave(a)
 	await _frames(8)
 	t = _texts(m.sheet)
-	var leave := _button("Leave 3 wool cloaks")
-	check("3: the cloaks listed", leave != null, t.substr(0, 600))
-	if leave != null:
-		leave.pressed.emit()
-		await _frames(8)
-	check("3: left with the keeper", int(Consign.left_of(w, a, pc.id).get("wool_cloak", 0)) == 3 and Inventory.count(pc.inventory, "wool_cloak") == 0, str(Consign.left_of(w, a, pc.id)))
+	await _shot("leave150_open")
+	var on: int = m._equipped(pc).size()
+	check("leave_equipped: a fold of its own, closed", on > 0 and _button("Equipped (") != null, t.substr(0, 800))
+	check("leave_equipped: the tunic you wear isn't in the list", not _counter_shown("Wool tunic"), t.substr(0, 800))
+	check("leave_equipped: the cloaks you don't wear are", _counter_shown("Wool cloak"), t.substr(0, 800))
+	check("leave_writings: the plan is offered by what it teaches", _counter_shown("Plan: "), t.substr(0, 1200))
+	check("leave_writings: what they won't take, with why", _button("The keeper won't take") != null, t.substr(0, 1200))
+	check("leave_by_the_piece: nothing picked, nothing to leave", _button("Leave with the keeper") != null and _button("Leave with the keeper").disabled, t.substr(0, 600))
+	var spare := Inventory.count(pc.inventory, "wool_cloak") - 1   # (one is over your shoulders)
+	_plus("Wool cloak").pressed.emit()
+	await _frames(4)
+	check("leave_by_the_piece: a tap picks one", m._leave_picked() == {"wool_cloak": 1}, str(m._leave_picked()))
+	await _hold(_plus("Wool cloak"))
+	check("leave_by_the_piece: held, all but the one worn", m._leave_picked() == {"wool_cloak": spare} and spare >= 2, "%s of %d" % [m._leave_picked(), spare])
+	_plus("Plan: ").pressed.emit()
+	await _frames(4)
+	await _shot("leave150_picked")
+	var worn0: int = m._equipped(pc).size()
+	_button("Leave with the keeper").pressed.emit()
+	await _frames(8)
+	check("3: left with the keeper", Consign.left_of(w, a, pc.id) == {"wool_cloak": spare, "written_plan#" + PLAN_KEY: 1} and Inventory.count(pc.inventory, "written_plan") == 1, str(Consign.left_of(w, a, pc.id)))
+	check("leave_equipped: still wearing what was worn", m._equipped(pc).size() == worn0, "%d of %d" % [m._equipped(pc).size(), worn0])
+	w.entities[int(w.place_ids[a])].ai["owed"] = {str(pc.id): 14}
 	m._open_do()
 	await _frames(8)
-	check("3: Collect offered", _button("Collect") != null, _texts(m.sheet).substr(0, 800))
+	await _shot("leave150_collect")
+	check("collect_coin: 14 coin on the button", _button("Collect") != null and not _button("Collect").disabled and _coin_chip("14"), _texts(m.sheet).substr(0, 800))
+	var c0 := Inventory.count(pc.inventory, "coin")
+	_button("Collect").pressed.emit()
+	await _frames(8)
+	check("collect_coin: the coin, and the goods stay on sale", Inventory.count(pc.inventory, "coin") == c0 + 14 and int(Consign.left_of(w, a, pc.id).get("wool_cloak", 0)) == spare, str(Consign.left_of(w, a, pc.id)))
+	check("collect_coin: greyed again", _button("Collect") != null and _button("Collect").disabled, _texts(m.sheet).substr(0, 600))
+	_button("Take back what hasn't sold").pressed.emit()
+	await _frames(8)
+	check("collect_coin: the goods back by their own button, the plan as it was written", Consign.left_of(w, a, pc.id).is_empty() and Inventory.count_plan(pc.inventory, "written_plan", PLAN_KEY) == 2, str(pc.inventory))
 	_end()
 
 

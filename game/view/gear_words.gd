@@ -13,6 +13,7 @@ const Words := preload("res://sim/core/words.gd")   # 0.93: lists take the seria
 const Needs := preload("res://sim/systems/needs.gd")
 const Arms := preload("res://sim/systems/arms.gd")
 const Tools := preload("res://sim/systems/tools.gd")
+const Finery := preload("res://sim/systems/finery.gd")   # 1.5 (fine_clothes_social)
 
 const SLOT_WORDS := {"body": "body", "cloak": "cloak", "head": "head", "feet": "feet", "hands": "hands"}
 
@@ -71,6 +72,8 @@ static func _clothing(defs, e, item: String, d: Dictionary, slot: String) -> Dic
 		parts.append("armour %d" % arm)
 	if float(props.get("weatherproofing", 0.0)) > 0.0:
 		parts.append("rainproof")
+	if Finery.piece(defs, item) > 0:
+		parts.append("finery %d" % Finery.piece(defs, item))   # 1.5
 	var out := {"stats": " · ".join(parts), "vs": "", "tone": ""}
 	if e == null or slot == "":
 		return out
@@ -129,7 +132,7 @@ static func _weapon(defs, e, item: String, d: Dictionary) -> Dictionary:
 		parts.append("%d tiles" % int(w.get("range", 1)))
 	elif int(w.get("range", 1)) > 1:
 		parts.append("reach %d" % int(w.range))
-	parts.append("two hands" if Arms.hands(w) == 2 else "one hand")
+	parts.append(Arms.hands_word(w))
 	var out := {"stats": " · ".join(parts), "vs": "", "tone": ""}
 	if e == null:
 		return out

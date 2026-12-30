@@ -129,7 +129,7 @@ func _run() -> void:
 	check("1: Into the world closes it", not m.sheet.visible, _title())
 	m._open_character()
 	await _frames(3)
-	check("1: the character sheet shows the title", _sheet_text().find("apprentice oaksinger") >= 0, _sheet_text().left(300))
+	check("1: the character sheet shows the title", _sheet_text().find("Apprentice oaksinger") >= 0, _sheet_text().left(300))
 	m.sheet.close()
 	await _frames(2)
 

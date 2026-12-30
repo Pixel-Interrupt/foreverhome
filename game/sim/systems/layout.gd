@@ -95,7 +95,7 @@ static func _group_of(d: Dictionary, id: String, by_station: Dictionary) -> Stri
 		return String(TABLE[id])
 	var eff: Dictionary = d.get("effects", {})
 	if not d.has("build") or eff.has("defence") or d.has("grave") or d.has("bridge") or d.has("raft") \
-			or d.has("lamp") or d.has("god_shrine") or d.has("turned"):
+			or d.has("lamp") or d.has("god_shrine") or d.has("turned") or d.has("caps"):   # (1.5: a wall's post)
 		return ""
 	if int(d.get("capacity", 0)) > 0:
 		return "home"
@@ -124,6 +124,70 @@ static func _group_of(d: Dictionary, id: String, by_station: Dictionary) -> Stri
 		if EFFECT_GROUP.has(String(k)):
 			return String(EFFECT_GROUP[k])
 	return ""
+
+
+# --- 1.5 (plant_style): how a village lays out its fields ----------------------------------------
+# The designer (2026-12-12): "Planting style by village kind (rows, clusters, outside the border)". Its
+# strongest way of life says (themes.json `fields_lie`): a farming village ploughs in straight rows, one
+# field in line with the next; where they arm, mine, or herd, the fields lie outside the village's first
+# ground, which is kept for the yard and the pens; anyone else digs plots beside each other, as before. As a
+# village's ways change, its new fields follow; none is ever moved.
+# Driven by: food. How many fields, and when, is still the household's own want (Priorities.fields_wanted).
+# Over-optimised: fields side by side are quick to work, and blight and deer go from one to the next.
+# Ties and cost: Priorities.site_for's own search, a few sums a candidate; nothing kept, nothing a tick.
+
+const ROW := 60            # tiles nearer the middle a field in line with another beside it is worth...
+const COLUMN := 40         # ...and one squarely above or below another, so rows stack into a block
+const BESIDE := 20         # plots: worth this a field within three tiles
+const OUT_COST := 400      # outside: a field on the village's first ground (only if there's nowhere else)
+
+const OVER_WATER := 200    # outside: ...or across a stream from it, the long way round to work
+
+## What `field_cost` reads for the village whose area is `home`: {lie, at: {field's corner: true}, keep: Rect2i}.
+static func fields_about(world, defs, home: Rect2i) -> Dictionary:
+	var out := {"lie": "plots", "at": {}, "keep": Rect2i()}
+	var mid := home.get_center()
+	var pl: Dictionary = world.map.place_at(mid) if world.map.in_bounds(mid) else {}
+	if pl.is_empty():
+		return out
+	var Bent = Lazy.l("res://sim/systems/bent.gd")
+	for th in Bent.top(world, defs, String(pl.id), 1):
+		out.lie = String(Bent.theme(defs, th).get("fields_lie", "plots"))
+	if out.lie == "outside":
+		out.keep = Places.base_area(world, String(pl.id))
+		out["map"] = world.map
+	elif out.lie == "rows":
+		for s in world.structures + world.plans:
+			if String(s.type) == "field":
+				out.at[Vector2i(int(s.pos[0]), int(s.pos[1]))] = true
+	return out
+
+
+## What a field `fw` x `fh` at (x, y) costs beyond the walk, `beside` the fields within three tiles of it.
+static func field_cost(about: Dictionary, x: int, y: int, fw: int, fh: int, beside: int) -> int:
+	match String(about.lie):
+		"rows":   # (a tile's walk between one and the next, as every building has)
+			var at: Dictionary = about.at
+			var c := 0
+			if at.has(Vector2i(x - fw - 1, y)) or at.has(Vector2i(x + fw + 1, y)):
+				c -= ROW
+			if at.has(Vector2i(x, y - fh - 1)) or at.has(Vector2i(x, y + fh + 1)):
+				c -= COLUMN
+			return c
+		"outside":
+			return (OUT_COST if (about.keep as Rect2i).intersects(Rect2i(x, y, fw, fh)) else (OVER_WATER if _over_water(about.map, about.keep, Vector2i(x, y)) else 0)) - beside * BESIDE
+	return -beside * BESIDE
+
+
+## Whether water lies straight between `p` and the nearest of the ground `keep`.
+static func _over_water(map, keep: Rect2i, p: Vector2i) -> bool:
+	var to := p.clamp(keep.position, keep.end - Vector2i.ONE)
+	var n := maxi(absi(to.x - p.x), absi(to.y - p.y))
+	for k in range(1, n):
+		var q := Vector2i((Vector2(p).lerp(Vector2(to), float(k) / n)).round())
+		if map.has_tag(q, "water"):
+			return true
+	return false
 
 
 # --- clustering --------------------------------------------------------------------------------

@@ -107,7 +107,7 @@ func the_table_names_real_tiles() -> String:
 			if String(r).length() != w:
 				return "drawing %s: its rows aren't all %d wide" % [id, w]
 			for ch in String(r):
-				if ch != "." and not dr.pal.has(ch):
+				if ch != "." and not dr.pal.is_empty() and not dr.pal.has(ch):   # (1.5: a fruit tree's is by its kind, FRUIT_LOOKS)
 					return "drawing %s uses '%s', which its palette doesn't have" % [id, ch]
 	for stage in ["sprouting", "growing", "ripe", "failed"]:
 		if _blank(TileArt.LAND, TileArt.FIELD[stage].plant):

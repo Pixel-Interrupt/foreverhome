@@ -441,6 +441,13 @@ func _long_press() -> void:
 		return
 	sc.scroll_vertical = int(bar.max_value)
 	await _frames(3)
+	# (1.5: the list ends in rows greyed; down there, but with a row that can be pressed at the foot of the view)
+	var last := 0.0
+	for b in m.sheet._rows.find_children("*", "Button", true, false):
+		if not b.disabled and b.is_visible_in_tree() and b.get_children().any(func(c): return c is Sheet.DogEar):
+			last = maxf(last, b.get_global_rect().end.y)
+	sc.scroll_vertical = int(minf(bar.max_value, sc.scroll_vertical + last + 20.0 - sc.get_global_rect().end.y))
+	await _frames(3)
 	var at := sc.scroll_vertical
 	# a row with more to say (the folded corner), in sight in the lower part of the list
 	var view := sc.get_global_rect()

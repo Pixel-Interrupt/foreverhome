@@ -1,0 +1,39 @@
+{
+	"ansimuz": {
+		"name": "Luis Zuno (ansimuz)",
+		"band": "human",
+		"licence": "CC0",
+		"link": "https://ansimuz.com"
+	},
+	"foreverhome": {
+		"name": "Foreverhome's own",
+		"band": "ai",
+		"licence": "GPL-3.0",
+		"link": "",
+		"how": "Drawn by the game's code, written with Claude Code."
+	},
+	"foreverhome_ai": {
+		"name": "Foreverhome AI",
+		"band": "ai",
+		"licence": "CC-BY 4.0",
+		"link": "https://foreverhome.pixelinterrupt.nz/"
+	},
+	"kenney": {
+		"name": "Kenney Vleugels, with Lynn Evers",
+		"band": "human",
+		"licence": "CC0",
+		"link": "https://opengameart.org/content/roguelikerpg-pack-1700-tiles"
+	},
+	"kenney_people": {
+		"name": "Kenney",
+		"band": "human",
+		"licence": "CC0",
+		"link": "https://kenney.nl"
+	},
+	"lazarini": {
+		"name": "Henrique Lazarini (7Soul1)",
+		"band": "human",
+		"licence": "CC0",
+		"link": "https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg"
+	}
+}

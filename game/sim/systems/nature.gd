@@ -335,6 +335,9 @@ static func _read(world, defs, pc, ev: Dictionary) -> void:
 		"mended":
 			if first == me and int(d.get("thanked", 0)) > 0:
 				add(world, defs, pc, "mended_theirs")
+		"raided":   # 1.5 (the greedy trait): goods taken from a village by the player, or a band they led
+			if first == me:
+				add(world, defs, pc, "robbed")
 		"given_food":
 			if first == me and second != me:
 				add(world, defs, pc, "gave_food")

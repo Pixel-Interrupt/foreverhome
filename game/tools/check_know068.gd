@@ -193,6 +193,8 @@ func the_defaults_are_the_designers_list() -> String:
 	decided.append("smelt_blooms")
 	# 1.2 bands (travel_pack): the sumpter pack, poles and hide at crafting 4, made by anyone like the hide tent
 	decided.append("make_sumpter_pack")
+	# 1.5 (hide_leather_hands_feet, the designer's ask): home-made, as the purses and belts; plums dried as berries are
+	decided.append_array(["sew_hide_boots", "sew_hide_gloves", "sew_leather_boots", "sew_leather_gloves", "dry_plums"])
 	extra.sort()
 	decided.sort()
 	if extra != decided:

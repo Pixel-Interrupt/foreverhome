@@ -47,7 +47,7 @@
         "taboo": "rot", "taboo_words": "letting food rot",
         "answer": {"kind": "yield", "skills": ["farming", "cooking", "animal_handling"]}, "answer_words": "a good yield from the fields, the kitchen, and the herd for a few days",
         "prayer_words": ["Seed to sheaf.", "From seed to feast.", "Rain in its season.", "Bread on every board."],
-        "offerings": ["rye_bread", "porridge", "barley", "oats", "rye", "rice"],
+        "offerings": ["rye_bread", "porridge", "barley", "oats", "rye", "rice", "apples"],
         "traits": {"steady": 1.6, "caring": 1.3, "devout": 1.3, "lazy": 0.7},
         "aims": {"land": 3.0, "family": 2.0, "partner": 1.3, "faith": 1.5}},
       {"id": "green", "label": "The Green", "of": "the wild",

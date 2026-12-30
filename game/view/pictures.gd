@@ -11,11 +11,13 @@ extends RefCounted
 ## `figure(world, defs, e)`: a person or an animal as the map draws them.
 
 const TileArt := preload("res://view/tile_art.gd")
+const Assets := preload("res://view/assets.gd")   # 1.4: an artist's picture in place of ours
 const Hollow := preload("res://sim/systems/hollow.gd")   # 0.86: the hollow mark on a figure
 const UI := preload("res://view/ui_theme.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const GearArt := preload("res://view/gear_art.gd")   # 0.73
 const Dyes := preload("res://sim/systems/dyes.gd")   # 1.3: dyed clothes worn colour the tunic
+const Aims := preload("res://sim/systems/aims.gd")   # 1.5: a purpose's road
 
 
 static func of(defs, key: String) -> Texture2D:
@@ -164,7 +166,8 @@ static var _stats := {}
 static func stat(id: String) -> Texture2D:
 	if not _stats.has(id):
 		var path := "res://art/stats/FH_stat_%s.png" % id
-		_stats[id] = load(path) if ResourceLoader.exists(path) else null
+		var made: Texture2D = Assets.texture("stat:" + id)   # 1.4
+		_stats[id] = made if made != null else load(path) if ResourceLoader.exists(path) else null
 	return _stats[id]
 
 
@@ -182,6 +185,67 @@ static func skill(defs, id: String) -> Texture2D:
 	return tex if tex != null else stat("tool")
 
 
+## 1.5 (purpose_icons; the designer: "Learn the old ways has the skill bar graph icon, it should be the
+## spell icon. Most other purpose icons are the spade... yeah all of those need updating pretty much"):
+## a purpose's picture, by the road it is on (its later steps keep it): a picture's key as `of` and
+## `stat` read them, or one put together here (`skill`: the craft's own; `crossed`: two swords;
+## `family`: one grown and one small; `god`: their god's sign, else a shrine; `barred`: a spell struck
+## out). A road not listed (new data) shows nothing of its own: ui_small150_check's `every_purpose_has_its_picture`.
+const PURPOSES := {"master_craft": "skill", "partner": "stat:belonging", "friends": "stat:band", "family": "family",
+		"build": "item:hammer", "magic": "spell:glimmer", "land": "item:barley", "trade": "item:coin", "warrior": "crossed",
+		"forge": "item:iron", "hunt": "animal:deer", "care": "stat:heal", "no_magic": "barred", "faith": "god", "explore": "item:written_map"}
+static var _made := {}
+
+## `sk`: the skill a craft's purpose is in; `e`: whose it is (which way they came to a step two roads
+## share); `god`: the one they follow ("" none).
+static func purpose(defs, id: String, sk := "", e = null, god := "") -> Texture2D:
+	var key := String(PURPOSES.get(Aims.road_of(defs, id, e), ""))
+	match key:
+		"":
+			return null
+		"skill":
+			return skill(defs, sk)
+		"god":
+			var sign: Texture2D = stat("god_" + god) if god != "" else null
+			return sign if sign != null else of(defs, "structure:god_shrine")
+		"crossed", "family", "barred":
+			if not _made.has(key):
+				_made[key] = _put_together(defs, key)
+			return _made[key]
+	return stat(key.get_slice(":", 1)) if key.begins_with("stat:") else of(defs, key)
+
+
+static func _put_together(defs, key: String) -> Texture2D:
+	var img: Image
+	match key:
+		"crossed":
+			img = _picture_image(stat("melee"))
+			var other: Image = img.duplicate()
+			other.flip_x()
+			img.blend_rect(other, Rect2i(Vector2i.ZERO, other.get_size()), Vector2i.ZERO)
+		"family":
+			var one := _picture_image(stat("people"))
+			img = Image.create(one.get_width(), one.get_height(), false, Image.FORMAT_RGBA8)
+			img.blend_rect(one, Rect2i(Vector2i.ZERO, one.get_size()), Vector2i(-one.get_width() / 6, 0))
+			var small: Image = one.duplicate()
+			small.resize(one.get_width() * 6 / 10, one.get_height() * 6 / 10, Image.INTERPOLATE_NEAREST)
+			img.blend_rect(small, Rect2i(Vector2i.ZERO, small.get_size()), one.get_size() - small.get_size())
+		"barred":
+			img = _picture_image(spell(defs, "glimmer"))
+			var far := Vector2(img.get_size()) - Vector2(5, 5)
+			_rod(img, Vector2(5, 5), far, 3.4, Color("2a1210"))
+			_rod(img, Vector2(5, 5), far, 2.0, Color("d83a3a"))
+	return ImageTexture.create_from_image(img)
+
+
+static func _picture_image(t: Texture2D) -> Image:
+	var img: Image = t.get_image().duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
 ## 0.65: a spell's picture (playtest: "let's find better icons for the spells. Those are thin and
 ## hard to see, and all look very similar"): art/spells/FH_spell_<id>.png, drawn by
 ## tools/make_ui_icons.gd, else `spell_fallback`. Loaded or drawn once.
@@ -189,7 +253,8 @@ static var _spells := {}
 static func spell(defs, id: String) -> Texture2D:
 	if not _spells.has(id):
 		var path := "res://art/spells/FH_spell_%s.png" % id
-		_spells[id] = load(path) if ResourceLoader.exists(path) else spell_fallback(defs, id)
+		var made: Texture2D = Assets.texture("spell:" + id)   # 1.4
+		_spells[id] = made if made != null else load(path) if ResourceLoader.exists(path) else spell_fallback(defs, id)
 	return _spells[id]
 
 

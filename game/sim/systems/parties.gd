@@ -35,6 +35,7 @@ const KIND := "quarry"
 const REACH := 150            # tiles from home a party goes
 const STAY_HOURS := 20        # at the ground (a day, and the night camped)
 const CHANCE := 0.15          # a wanting village's day, hashed
+const CROSSINGS := "res://sim/systems/crossings.gd"   # 1.5 (cart_bridges)
 const REST_DAYS := 12         # between a village's parties
 const MIN_FOLK := 3           # able people a village needs to send one
 const MOST := 5               # in a party
@@ -99,6 +100,7 @@ static func targets(world, defs, e) -> Array:
 		var rock: Vector2i = Lazy.l("res://sim/systems/ai.gd")._nearest_tag_spot(world, defs, c, "rock", "quarry_stone")
 		if rock.x >= 0 and C.dist(c, rock) <= REACH:
 			out.append({"to": "stone", "nm": "the nearest rock", "x": rock.x, "y": rock.y, "d": C.dist(e.pos, rock), "what": "stone"})
+	out.append_array(Lazy.l(CROSSINGS).targets(world, defs, e, home))   # 1.5: a stream to bridge on the way to another village
 	return out
 
 
@@ -128,7 +130,7 @@ static func want_of(world, defs, pid: String, area: Rect2i) -> String:
 
 ## The party of `pid`: its leader first, then up to MOST - 1 more, the best at construction and
 ## smithing first (ties by id); [] when fewer than MIN_FOLK can go.
-static func party_of(world, defs, pid: String) -> Array:
+static func party_of(world, defs, pid: String, builds := false) -> Array:   # (1.5: `builds`, led by who can lay a bridge)
 	var R = Lazy.l("res://sim/systems/rounds.gd")
 	var able := []
 	for m in Places.members(world, pid):
@@ -140,6 +142,12 @@ static func party_of(world, defs, pid: String) -> Array:
 		var ka := float(a.skills.get("construction", 0.0)) + float(a.skills.get("smithing", 0.0))
 		var kb := float(b.skills.get("construction", 0.0)) + float(b.skills.get("smithing", 0.0))
 		return ka > kb or (ka == kb and int(a.id) < int(b.id)))
+	if builds:
+		var l = Lazy.l(CROSSINGS).layer(world, defs, able)
+		if l == null:
+			return []
+		able.erase(l)
+		able.push_front(l)
 	return able.slice(0, mini(MOST, able.size() - 1 if able.size() > MIN_FOLK else able.size()))   # (one stays home when they can)
 
 
@@ -159,15 +167,15 @@ static func npc_day(world, defs):
 		if pe == null or d - int(pe.ai.get(LAST, -REST_DAYS)) < REST_DAYS or out_from(world, pid):
 			continue
 		var want := want_of(world, defs, pid, p.area)
-		if want == "":
-			continue
-		var party := party_of(world, defs, pid)
+		var party := party_of(world, defs, pid, want == "")
 		if party.is_empty():
 			continue
 		var l = party[0]
-		var to := ""
+		var to: String = Lazy.l(CROSSINGS).want(world, defs, pid, l) if want == "" else ""   # 1.5: nothing to dig for: a stream to bridge?
+		if want == "" and to == "":
+			continue
 		var best := 1 << 30
-		for t in targets(world, defs, l):
+		for t in (targets(world, defs, l) if want != "" else NO_LIST):
 			var fits: bool = String(t.what) == want or (want == "ore" and String(t.what) == "silver")
 			if fits and int(t.d) < best:
 				best = int(t.d)
@@ -216,6 +224,8 @@ static func settle_now(world, defs, party: Array, to: String) -> bool:
 	var spot := Vector2i(int(t.x), int(t.y))
 	var home := Places.home_id(world, l)
 	var area: Rect2i = Places.area(world, home)
+	if String(t.what) == Lazy.l(CROSSINGS).WHAT:
+		return _bridge_now(world, defs, party, t, home, area)
 	var pids: Array = Trip.GATHERS[KIND]
 	var items := []
 	for pid in pids:
@@ -262,6 +272,23 @@ static func settle_now(world, defs, party: Array, to: String) -> bool:
 			if into != null:
 				Inventory.move(m.inventory, into.storage, it, n, Inventory.BEST)
 	world.record("trip_over", party.map(func(m): return int(m.id)), {"k": KIND, "nm": String(t.nm), "n": party.size() - 1, "lost": 0, "place": home, "outcome": "hunted", "got": got, "away": 1}, false)
+	return true
+
+
+## 1.5: a bridge by the numbers, home's stores to draw on.
+static func _bridge_now(world, defs, party: Array, t: Dictionary, home: String, area: Rect2i) -> bool:
+	var X = Lazy.l(CROSSINGS)
+	var tr := {"to": String(t.to), "x": int(t.x), "y": int(t.y), "p": home}
+	var who := party.map(func(m): return int(m.id))
+	world.record("trip_out", who, {"k": KIND, "nm": String(t.nm), "n": party.size() - 1, "to": String(t.to), "si": -1, "place": home, "away": 1}, false)
+	X.ready_trip(world, defs, tr, party)
+	var was := party.map(func(m): return m.pos)
+	var stands: bool = X.toil(world, defs, party, tr, X.STAY_HOURS, Places.stores(world, defs, area).map(func(s): return s.storage))
+	for i in party.size():
+		party[i].pos = was[i]
+		party[i].t2.erase("work")
+		party[i].t2.erase("spot")
+	world.record("trip_over", who, {"k": KIND, "nm": String(t.nm), "n": party.size() - 1, "lost": 0, "place": home, "outcome": "bridged" if stands else "unbridged", "away": 1}, false)
 	return true
 
 

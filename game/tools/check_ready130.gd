@@ -156,9 +156,13 @@ func a_new_land_meets_you_with_its_fields() -> String:
 				if Villages.name_of(w, String(p.id)) == f.place:
 					pid = String(p.id)
 			var ppl := Priorities.members(w, pid)
+			var busy := []   # (the day step plans one thing at a time: what it is at instead)
+			for pl in w.plans:
+				if Places.on_outskirts(w, Places.area(w, pid), Vector2i(pl.pos[0], pl.pos[1])):
+					busy.append(String(pl.type))
 			var said: String = Priorities.plan(w, defs, ppl[0], Priorities.FIELD) if not ppl.is_empty() else "nobody"
-			print("    %s (%s) wants fields and has none being laid out: laying one out says '%s'" % [f.place, Rings.kind_of(w, pid), said])
-			if said == "":
+			print("    %s (%s) wants fields and has none being laid out: laying one out says '%s' (being built there: %s)" % [f.place, Rings.kind_of(w, pid), said, busy])
+			if said == "" and int(f.have) * 2 < int(f.wanted):   # (1.5: the big need gap it is about; one of its last few comes after what was finished that morning)
 				short += 1
 	if short > 0:
 		return "%d households met the player wanting fields with none being laid out" % short

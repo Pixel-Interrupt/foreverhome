@@ -76,6 +76,14 @@ static func refusal(world, defs, e) -> String:
 	return ""
 
 
+## Whether `e` could go for it as things stand: a beast living minute by minute about the player is hunted
+## by those who are there too, on foot and in sight. (1.5; the designer: "rabbit dropped dead next to me for
+## no reason": somebody across the village, living by the hour, had taken it from where they were.)
+static func within_reach(world, e, target_id: int) -> bool:
+	var t = world.entities.get(target_id)
+	return t != null and (int(e.tier) == 1 or int(t.tier) != 1)
+
+
 ## The bubble's turn: to the beast and at it.
 static func act(world, defs, e, target_id: int) -> void:
 	var t = world.entities.get(target_id)
@@ -92,9 +100,9 @@ static func act(world, defs, e, target_id: int) -> void:
 		AI._walk(world, defs, e, to)
 
 
-## The hourly tier's: the hour's hunt kills it.
+## The hourly tier's: the hour's hunt kills it, away from the player (`within_reach`).
 static func hour(world, defs, e, target_id: int) -> void:
 	var t = world.entities.get(target_id)
-	if t == null or not is_game(world, defs, t) or not Places.on_outskirts(world, Places.home_area(world, e), t.pos):
+	if not within_reach(world, e, target_id) or not is_game(world, defs, t) or not Places.on_outskirts(world, Places.home_area(world, e), t.pos):
 		return
 	Lazy.l(COMBAT)._kill(world, defs, e, t)

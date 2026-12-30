@@ -65,6 +65,22 @@ static func before(defs, id: String) -> Array:
 	return _prev.get(id, NO_LIST)
 
 
+## 1.5 (step_says_what, purpose_icons): the first step of the road `id` is on. Where roads join, the one
+## `e` came by (a step of it reached), else the first; `id` itself for a road's start.
+static func road_of(defs, id: String, e = null) -> String:
+	var done: Array = done_ids(e) if e != null else NO_LIST
+	var at := id
+	var seen := {}
+	while not seen.has(at):
+		seen[at] = true
+		var froms: Array = before(defs, at)
+		if froms.is_empty():
+			break
+		var came := froms.filter(func(g): return String(g) in done)
+		at = String(came[0] if not came.is_empty() else froms[0])
+	return at
+
+
 ## How many tiers the path has, through `id` (the longest run of `next` from its start).
 static func tiers_of(defs, id: String) -> int:
 	var most := tier(defs, id)

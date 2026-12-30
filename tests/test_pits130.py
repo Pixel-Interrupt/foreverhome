@@ -15,7 +15,7 @@ def test_pits130():
 
 
 def test_ui_pits130(tmp_path):
-    args = ["--script", "res://tools/ui_pits130_check.gd", "--", "--world-dir", str(tmp_path), "--no-new-world", "--no-title"]
+    args = ["--script", "res://tools/ui_pits130_check.gd", "--", "--world-dir", str(tmp_path), "--no-new-world", "--no-title", "--world-seed", "7"]
     if shutil.which("xvfb-run"):
         p = subprocess.run(["xvfb-run", "-a", GODOT, "--path", str(GAME), "--rendering-driver", "opengl3",
                             "--resolution", "411x888", "--fixed-fps", "60"] + args, capture_output=True, text=True, timeout=1500)

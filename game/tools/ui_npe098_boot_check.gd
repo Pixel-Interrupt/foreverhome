@@ -90,7 +90,7 @@ func _begin_new_world() -> void:
 	var nw = m.new_world
 	if nw == null:
 		return
-	for i in 5:
+	for i in nw.pages.size() - 1:
 		nw.next()
 	nw.next()
 	for i in 36000:

@@ -883,6 +883,8 @@ func _draw_glow() -> void:
 	if not world.fires.is_empty():
 		_draw_flames(v.x, v.y, v.z, v.w)   # 0.77
 	_pp = Prof.lap("fx glow:burning", _pp)
+	_draw_smelters(v.x, v.y, v.z, v.w)   # 1.6
+	_pp = Prof.lap("fx glow:smelters", _pp)
 	_draw_spells(v.x, v.y, v.z, v.w)
 	_pp = Prof.lap("fx glow:spells", _pp)
 	_draw_quick(Rect2(Vector2(v.x, v.z) * T, Vector2(v.y - v.x + 1, v.w - v.z + 1) * T))
@@ -892,6 +894,70 @@ func _draw_glow() -> void:
 	_draw_cairns(v.x, v.y, v.z, v.w)   # 0.95
 	Prof.lap("fx glow:cairns", _pp)
 	Prof.lap("fx glow", _pt)
+
+
+## 1.6 (smelter_glow; the designer: "If the smelter is charring it should glow, if it's smelting it should
+## burn. The building on the map I mean"): over each smelter in view, on the unshaded layer: charring, its
+## mouth is a bed of embers in a warm halo that swells and dims over some four seconds; somebody working at
+## it, flames stand in the mouth and at the top of its stack. All of it moves slowly (nothing turns faster
+## than about once a second). The smelters are listed again only when the structures change, and who is
+## working at one is asked twice a second, only of those in view.
+const Charring := preload("res://sim/systems/charring.gd")
+const SMELTER_MOUTH := Vector2(16, 24)   # from the footprint's top left: the foot of the fire in its mouth
+const SMELTER_STACK := Vector2(16, -16)  # the top of its chimney
+const SMELTER_ASK := 0.5                 # seconds between looks at who is working there
+var _smelters_key := []
+var _smelters: Array = []
+var _smelting := {}         # structure id -> [asked at (_t), somebody working at it]
+var smelters_drawn := {}    # (for the checks: structure id -> "glow" or "burn", the last frame)
+
+
+func _draw_smelters(x0: int, x1: int, y0: int, y1: int) -> void:
+	var key := [world.get_instance_id(), world.structures_gen, world.structures.size()]
+	if key != _smelters_key:
+		_smelters_key = key
+		_smelting = {}
+		_smelters = world.structures.filter(func(s): return Charring.process_of(defs, String(s.type)) != "")
+	smelters_drawn = {}
+	for s in _smelters:
+		var sx: int = s.pos[0]
+		var sy: int = s.pos[1]
+		if sx < x0 - 2 or sx > x1 + 1 or sy < y0 - 1 or sy > y1 + 2:
+			continue
+		var asked: Array = _smelting.get(int(s.id), [-1.0, false])
+		if float(asked[0]) < 0.0 or absf(_t - float(asked[0])) >= SMELTER_ASK:
+			asked = [_t, Charring.worker_at(world, defs, s) != null]
+			_smelting[int(s.id)] = asked
+		var mouth := Vector2(sx, sy) * T + SMELTER_MOUTH
+		var h := _hash(sx, sy)
+		if bool(asked[1]):
+			var sway := 0.9 + 0.1 * sin(_t * 2.2 + h)
+			_glow_ring(mouth + Vector2(0, -3), 22.0 * sway, Color(1.0, 0.55, 0.18), 0.75 + 0.25 * _dark)
+			_glow_ring(Vector2(sx, sy) * T + SMELTER_STACK, 11.0 * sway, Color(1.0, 0.5, 0.15), 0.7 + 0.3 * _dark)
+			_licks(mouth, 5, 7.0, 2.2, h)
+			_licks(Vector2(sx, sy) * T + SMELTER_STACK, 3, 7.0, 1.8, h >> 3)
+			smelters_drawn[int(s.id)] = "burn"
+		elif Charring.charring(s):
+			var swell := 0.5 + 0.5 * sin(_t * 1.5 + h)
+			_glow_ring(mouth + Vector2(0, -2), 19.0 + 3.0 * swell, Color(1.0, 0.42, 0.12), 0.6 + 0.3 * swell)
+			for i in 7:
+				var a := 0.6 + 0.4 * sin(_t * 1.1 + float(i) * 1.9 + h)
+				_glow.draw_rect(Rect2(mouth + Vector2(-5 + i * 1.5, -1 - (i * 5 + h) % 3).round(), Vector2(2, 1)), Color(1.0, 0.36 + 0.3 * a, 0.1, 0.55 + 0.4 * a))
+			smelters_drawn[int(s.id)] = "glow"
+
+
+## A few low flames side by side from `foot`: yellow at the heart, red at the tips, each rising and sinking
+## on its own slow beat.
+func _licks(foot: Vector2, n: int, tall: float, apart: float, h: int) -> void:
+	for i in n:
+		var mid := 1.0 - absf(float(i) - float(n - 1) * 0.5) / float(n)
+		var high := int(roundf(tall * mid * (0.72 + 0.28 * sin(_t * (3.2 + 0.5 * float(i % 3)) + float(i) * 2.3 + h))))
+		var x := (float(i) - float(n - 1) * 0.5) * apart
+		for k in high:
+			var up := float(k) / maxf(1.0, float(high))
+			var w := 2.0 if up < 0.55 else 1.0
+			_glow.draw_rect(Rect2((foot + Vector2(x - w * 0.5 + sin(_t * 2.0 + up * 3.0 + i) * up, -k - 1)).round(), Vector2(w, 1)),
+					Color(1.0, 0.9 - 0.55 * up, 0.42 - 0.34 * up, 0.95 - 0.4 * up))
 
 
 ## 0.83.3 (the designer: "Shrines - make it obvious who the shrine is to... Maybe a glowing icon of
@@ -1489,7 +1555,30 @@ func _draw_flights(view_r: Rect2) -> void:
 var _kept: Array = []
 var _kept_key: Array = []
 
+## 1.6 (experiment_glow; the designer: "Experiment (magic) should have a cool glowing blue animation around the
+## character doing it"): a blue light about them that breathes over some four seconds, two arcs turning slowly
+## round them, a ring on the ground, and a few motes circling up. Whoever it is, the player or a villager.
+const EXPERIMENT_BLUE := Color(0.36, 0.66, 1.0)
+const EXPERIMENT_MOTES := 7
+var experiments_drawn := []   # (for the checks: whose experiments glowed the last frame)
+
+func _draw_experiment(e, at: Vector2, h: int) -> void:
+	var br := 0.5 + 0.5 * sin(_t * 1.5 + h)
+	_glow_ring(at, 20.0 + 3.0 * br, EXPERIMENT_BLUE, 0.6 + 0.3 * br)
+	_ground_ring(at, 11.0 + 1.5 * br, Color(EXPERIMENT_BLUE.r, EXPERIMENT_BLUE.g, EXPERIMENT_BLUE.b, 0.45 + 0.3 * br), 1.0)
+	for k in 2:
+		var a := _t * 0.9 + float(k) * PI
+		_glow.draw_arc(at, 11.0, a, a + 1.5, 10, Color(0.62, 0.86, 1.0, 0.85), 1.0)
+	for i in EXPERIMENT_MOTES:
+		var p := fmod(_t * 0.28 + float(i) / float(EXPERIMENT_MOTES) + float(h % 17) / 17.0, 1.0)
+		var turn := _t * 1.1 + float(i) * 2.4
+		var mp := (at + Vector2(cos(turn) * (9.0 - 3.0 * p), 7.0 + sin(turn) * 2.5 - p * 20.0)).round()
+		_glow.draw_rect(Rect2(mp, Vector2(2, 2) if p < 0.45 else Vector2(1, 1)), Color(0.55 + 0.4 * p, 0.82 + 0.13 * p, 1.0, 0.95 * sin(p * PI)))
+	experiments_drawn.append(e.id)
+
+
 func _draw_spells(x0: int, x1: int, y0: int, y1: int) -> void:
+	experiments_drawn = []
 	for e in world.living_people():   # 0.47: the living people, in id order (as the old filter of entity_ids)
 		if e.kind != "person" or not e.alive or e.pos == null:
 			continue
@@ -1528,6 +1617,8 @@ func _draw_spells(x0: int, x1: int, y0: int, y1: int) -> void:
 				var p := fmod(_t * 0.35 + float(i) * 0.618034 + float(h % 13) / 13.0, 1.0)
 				var lp := (at + Vector2(sin(p * 6.0 + i * 1.9) * 7.0, 5.0 - p * 18.0)).round()
 				_glow.draw_rect(Rect2(lp, Vector2(2, 1)), Color(0.55 + 0.3 * float(i % 2), 0.8, 0.32, 0.9 * (1.0 - p)))
+		if e.action != null and String(e.action.type) == "experiment":   # 1.6 (experiment_glow)
+			_draw_experiment(e, at, h)
 		if e.action != null and String(e.action.type) == "channel":   # 0.58: tending the land (0.68: the rite glows green about them)
 			_halo(at + Vector2(0, TEND_GROUND), 24.0, _spell_glow(String(e.action.get("spell", "tend_land")), TEND_GREEN), 0.8)
 			_tend_motes(e, at, h)

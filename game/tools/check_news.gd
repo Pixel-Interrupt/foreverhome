@@ -67,6 +67,11 @@ func _heard(w: World) -> Array:
 	return w.events.filter(func(e): return e.kind == "heard")
 
 
+## 1.6 (village_whereabouts): those but where a village is, which anybody near may say when they have no other news.
+func _heard_news(w: World) -> Array:
+	return _heard(w).filter(func(e): return String(e.data.k) != "way")
+
+
 func _knows_kind(e, k: String) -> bool:
 	return e.ai.get("news", []).any(func(it): return it.k == k)
 
@@ -89,7 +94,7 @@ func a_death_is_known_at_home_and_passes_in_a_chat() -> String:
 		return "a chat passes it on"
 	if int(it[0].by) != orrin.id or int(it[0].h) != 1:
 		return "told by Orrin, one hop: %s" % [it[0]]
-	return "" if _heard(w).is_empty() else "the player wasn't there"
+	return "" if _heard_news(w).is_empty() else "the player wasn't there"
 
 
 func housemates_tell_the_player_of_an_evening() -> String:
@@ -207,7 +212,7 @@ func each_place_knows_its_prices_and_a_trade_shows_them() -> String:
 	var pcs: Array = w.pc_entity().ai.get("news", []).filter(func(x): return x.k == "prices" and x.p == "brackenford")
 	if pcs.is_empty():
 		return "a trade shows you what things cost there"
-	if not _heard(w).is_empty():
+	if not _heard_news(w).is_empty():
 		return "you saw it yourself: nobody told you"
 	var rows := NewsText.price_rows(defs, pcs[0])
 	return "" if rows.size() == defs.config.news.price_items.size() else "every staple in the Prices tab: %s" % [rows]
@@ -259,7 +264,12 @@ func someone_beside_you_mentions_something_once_a_day() -> String:
 		return "one mentioned: %d" % n
 	w.time += Clock.HOUR
 	News.hour(w, defs)
-	return "" if _heard(w).size() == 1 else "once a day each"
+	if _heard_news(w).size() != 1:
+		return "once a day each"
+	var by := {}
+	for ev in _heard(w):   # (each of them, where a village is counted too)
+		by[int(ev.who[1])] = int(by.get(int(ev.who[1]), 0)) + 1
+	return "" if by.values().all(func(c): return int(c) == 1) else "somebody spoke up twice in a day: %s" % [by]
 
 
 func three_said_aloud_a_day() -> String:
@@ -279,9 +289,10 @@ func three_said_aloud_a_day() -> String:
 	News.learn(w, pc, {"k": "raided", "p": "homestead", "t": w.time, "a": 900, "n": 1, "nm": "seen"})
 	News.learn(w, hale, News.prices_of(w, defs, "brackenford"))
 	News.tell(w, defs, hale, pc, 9)
-	if News.unread(w, pc).size() != n or News.unread_prices(w, pc).is_empty():
-		return "prices, or what they saw, counted: %d, not %d (prices %d)" % [News.unread(w, pc).size(), n, News.unread_prices(w, pc).size()]
-	pc.ai["news"] = pc.ai.news.filter(func(it): return String(it.k) != "raided")
+	var now := News.unread(w, pc).filter(func(it): return String(it.k) != "way").size()   # (1.6: Hale, out of other news, says where a village is: told, so it counts)
+	if now != n or News.unread_prices(w, pc).is_empty():
+		return "prices, or what they saw, counted: %d, not %d (prices %d)" % [now, n, News.unread_prices(w, pc).size()]
+	pc.ai["news"] = pc.ai.news.filter(func(it): return not String(it.k) in ["raided", "way"])
 	return "" if News.unread(w, pc).is_empty() else "forgotten pieces still count"
 
 
@@ -350,6 +361,7 @@ func an_hour_of_news_is_cheap() -> String:
 			for i in News.MAX_CARRIED:
 				News.learn(w, e, {"k": "joined", "p": "eastmere", "t": w.time - i * 60, "a": 1000 + i, "nm": "n%d" % i})
 	_season(w, 0, 2, News.EVENING_HOUR)
+	load("res://sim/systems/explore.gd").grid(w, defs)   # (1.6: the land seen is unpacked once, by the first step taken; telling the player where villages are reads it)
 	var t0 := Time.get_ticks_usec()
 	News.hour(w, defs)
 	var us := Time.get_ticks_usec() - t0

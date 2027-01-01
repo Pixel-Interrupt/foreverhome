@@ -136,8 +136,11 @@ func _run() -> void:
 	await _frames(3)
 	check("1: modal: a tap outside leaves it up", _title() == "Dream first?", _title())
 	check("1: No, wake now", String(m.sheet.close_button.text) == "No, wake now", String(m.sheet.close_button.text))
+	m._welcome = ["Welcome to the test.", Color.WHITE, 5.0]
 	m.sheet.dismiss()
 	await _frames(3)
+	var said: Array = (m.hud._stack + m.hud._behind).map(func(t): return String(t.text))
+	check("1: the welcome waits till you are in the world", "Welcome to the test." in said and m._welcome.is_empty(), "%s" % [said])
 	check("1: No closes it", not m.sheet.visible, _title())
 	check("1: No changes nothing", m.world == real and not m._in_dream() and _form(real) == form0)
 
@@ -189,7 +192,7 @@ func _run() -> void:
 	m.hud.tutor.eat.pressed.emit()
 	await _frames(3)
 	check("4: eating out of order is seen", d.dreaming.seen.has("eat"), "%s" % [d.dreaming.seen])
-	var why: String = m._apply({"type": "walk_to", "x": pc.pos.x + 5, "y": pc.pos.y})
+	var why: String = m._apply({"type": "walk_to", "x": pc.pos.x + 4, "y": pc.pos.y})
 	Sim.run(d, defs, 30 * 60)
 	m._refresh_hud()
 	await _frames(4)

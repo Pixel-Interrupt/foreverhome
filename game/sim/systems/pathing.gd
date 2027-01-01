@@ -82,6 +82,10 @@ static func build(map: Map) -> AStarGrid2D:
 		var pp := Vector2i(i % w, i / w)
 		if not g.is_point_solid(pp):
 			g.set_point_weight_scale(pp, map.move_cost(pp))
+	for i: int in map.slow_tiles():   # 1.6: a trench (systems/trench.gd)
+		var sp := Vector2i(i % w, i / w)
+		if not g.is_point_solid(sp):
+			g.set_point_weight_scale(sp, map.move_cost(sp))
 	return g
 
 

@@ -21,7 +21,7 @@ const Words := preload("res://sim/core/words.gd")   # 0.93: lists take the seria
 ##  - **Offerings**: once a day in the daily pass a villager offers from the household's stores (no
 ##    walk: as kept animals feed since 0.79), at the household's best shrine of their god, if the
 ##    household has `spare_days` of food a head; the player walks to a shrine of theirs and offers
-##    from the pack (`offer`).
+##    from the pack (`offer`). None is made of what home's crafts or its herd's winter need kept.
 ##  - **Answered prayers** (`_answer`): a day's chance `answer_chance` x favour, real but rare:
 ##    yield or pace in the god's skills (Aims.yield_mult / pace_mult read `ai.blessed`), nerve in
 ##    a fight (Combat.morale_check), mood, or the household's sick and hurt made well.
@@ -431,7 +431,7 @@ static func day(world, defs) -> void:
 			_answer(world, defs, e, g)
 
 
-## A place's faith for the day: {n: god -> followers, sh: god -> [shrine, level], area, spare}.
+## A place's faith for the day: {n: god -> followers, sh: god -> [shrine, level], area, hid, spare, heads}.
 static func _place(world, defs, home: String) -> Dictionary:
 	var c := cfg(defs)
 	var area := Places.area(world, home)
@@ -449,7 +449,7 @@ static func _place(world, defs, home: String) -> Dictionary:
 				heads += 1
 		var per: float = Lazy.l("res://sim/systems/raids.gd").per_day_food(defs)
 		spare = Places.food_at(world, defs, area) >= float(c.spare_days) * per * maxi(1, heads)
-	return {"n": n, "sh": sh, "area": area, "spare": spare, "heads": Places.members(world, home).size()}
+	return {"n": n, "sh": sh, "area": area, "hid": home, "spare": spare, "heads": Places.members(world, home).size()}
 
 
 static func _tally(world, home: String) -> Dictionary:
@@ -482,14 +482,15 @@ static func _set_n(world, e, home: String, n: Dictionary) -> void:
 static func _offer_from_stores(world, defs, pl: Dictionary, g: String) -> bool:
 	var area: Rect2i = pl.area
 	var item := ""
+	var herd: Dictionary = Lazy.l("res://sim/systems/livestock.gd").herd_keep(world, defs, String(pl.hid))   # 1.6: nor the grain the hens winter on
 	for it in god(defs, g).get("offerings", NO_LIST):
 		if "material" in defs.get_def("items", String(it)).get("tags", NO_LIST) or "metal" in defs.get_def("items", String(it)).get("tags", NO_LIST):
 			continue
-		if Places.count_at(world, defs, area, String(it)) > _kept_for_crafts(defs, String(it), int(pl.get("heads", 1))):
+		if Places.count_at(world, defs, area, String(it)) > _kept_for_crafts(defs, String(it), int(pl.get("heads", 1))) + int(herd.get(String(it), 0)):
 			item = String(it)
 			break
 	if item == "":
-		item = _any_food(world, defs, area)
+		item = _any_food(world, defs, area, herd)
 	if item == "":
 		return false
 	var got := Places.take_at(world, defs, area, item, 1)
@@ -511,10 +512,11 @@ static func _kept_for_crafts(defs, item: String, heads: int) -> int:
 	return most
 
 
-static func _any_food(world, defs, area: Rect2i) -> String:
+static func _any_food(world, defs, area: Rect2i, herd: Dictionary) -> String:
 	for s in Places.stores(world, defs, area):
 		for st in s.storage:
-			if "food" in defs.get_def("items", String(st.item)).get("tags", NO_LIST):
+			if "food" in defs.get_def("items", String(st.item)).get("tags", NO_LIST) \
+					and (not herd.has(String(st.item)) or Places.count_at(world, defs, area, String(st.item)) > int(herd[String(st.item)])):
 				return String(st.item)
 	return ""
 

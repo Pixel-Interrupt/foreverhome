@@ -65,7 +65,7 @@ const BY_BOOK := {
 	"gods": ["structure:god_sticks", "structure:god_shrine", "structure:god_temple"],
 	"ruins": ["structure:ruin"],
 	"water": ["structure:raft", "structure:coracle", "structure:longship"],
-	"carrying": ["item:handcart", "item:sumpter_pack"],
+	"carrying": ["item:handcart", "item:sumpter_pack", "item:pikau"],
 	"markets": ["structure:market_stall"],   # 1.5 (help_dream_market): a stall first seen, or being told of a market (main's `_market_watch`, by `meet`)
 	"oaksinging": ["structure:thornwall", "structure:thorn_gate", "item:oaksung_longbow", "item:oaksung_glaive", "item:lantern_staff"],
 }

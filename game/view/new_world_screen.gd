@@ -44,14 +44,16 @@ const Atlas := preload("res://sim/systems/atlas.gd")   # 0.79: the world is many
 const WorldGrid := preload("res://view/world_grid.gd")
 const OldMap := preload("res://view/old_map.gd")   # 0.99.1: a row's climate in words
 const Climate := preload("res://sim/systems/climate.gd")   # 1.0: a row's band (climate_rows)
+const Nature := preload("res://sim/systems/nature.gd")   # 1.6 (pick_your_traits)
+const Traits := preload("res://sim/systems/traits.gd")
 const Gods := preload("res://sim/systems/gods.gd")   # 0.96: a god (or none) chosen at creation
 const GodArt := preload("res://view/god_art.gd")
 const Lands := preload("res://sim/systems/lands.gd")   # 0.99: the start land's thumb of its real ground, for the world grid
 
-const PAGES := ["world", "you", "look", "aim", "god", "ready"]
-const CHARACTER_PAGES := ["you", "look", "aim", "god", "ready"]   # 0.94: a new character in a world already made
-const WHERE_PAGES := ["where", "you", "look", "aim", "god", "ready"]   # 1.2.1 (new_land_world_grid): ...picking where first
-const TITLES := {"where": "Where in the world", "world": "The world", "you": "Who you are", "look": "How you look", "aim": "What you live for", "god": "Your god", "ready": "Ready"}
+const PAGES := ["world", "you", "look", "nature", "aim", "god", "ready"]
+const CHARACTER_PAGES := ["you", "look", "nature", "aim", "god", "ready"]   # 0.94: a new character in a world already made
+const WHERE_PAGES := ["where", "you", "look", "nature", "aim", "god", "ready"]   # 1.2.1 (new_land_world_grid): ...picking where first
+const TITLES := {"where": "Where in the world", "world": "The world", "you": "Who you are", "look": "How you look", "nature": "What you're like", "aim": "What you live for", "god": "Your god", "ready": "Ready"}
 const TAP_SLOP := 14.0        # a press that moves further than this is a scroll, not a choice
 const PREVIEW_SCALE := 7
 const CANCEL_ARMED_MS := 4000
@@ -160,6 +162,7 @@ func build(insets: Vector2, p_defs, p_can_cancel := false, p_character := false,
 	SeasonFrame.dress(panel)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UI.steady_scroll(_scroll)
 	_scroll.scroll_deadzone = 12
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_child(_scroll)
@@ -196,7 +199,7 @@ func build(insets: Vector2, p_defs, p_can_cancel := false, p_character := false,
 func _defaults() -> void:
 	if character:
 		choice = {"people": Peoples.default_id(defs), "tunic": String(TileArt.FOLK_PLAYER.tunic), "cut": TileArt.PLAYER_HAIR.get_slice(":", 0),
-			"shade": TileArt.PLAYER_HAIR.get_slice(":", 1), "skin": _default_skin(), "eyes": TileArt.PLAYER_EYE, "aim": "", "aim_skill": "", "god": ""}
+			"shade": TileArt.PLAYER_HAIR.get_slice(":", 1), "skin": _default_skin(), "eyes": TileArt.PLAYER_EYE, "aim": "", "aim_skill": "", "god": "", "traits": []}
 		choice["name"] = suggest_name()
 		if game_world != null:   # 1.2.1: the land they are on, and its likeliest village
 			choice["cell"] = String(game_world.cell)
@@ -205,7 +208,7 @@ func _defaults() -> void:
 	var s := rng.randi()
 	choice = {"seed": s, "seed_text": str(s), "cell": default_cell(s), "start_place": _default_start(), "people": Peoples.default_id(defs),
 		"tunic": String(TileArt.FOLK_PLAYER.tunic), "cut": TileArt.PLAYER_HAIR.get_slice(":", 0), "shade": TileArt.PLAYER_HAIR.get_slice(":", 1),
-		"skin": _default_skin(), "eyes": TileArt.PLAYER_EYE, "aim": "", "aim_skill": "", "god": ""}
+		"skin": _default_skin(), "eyes": TileArt.PLAYER_EYE, "aim": "", "aim_skill": "", "god": "", "traits": []}
 	choice["village_name"] = _village_default()
 	choice["name"] = suggest_name()
 
@@ -224,6 +227,8 @@ func opts() -> Dictionary:
 		pc["aim"] = {"id": String(choice.aim), "skill": String(choice.aim_skill)}
 	if not Gods.cfg(defs).is_empty():
 		pc["god"] = String(choice.get("god", ""))   # 0.96: "" is no god, chosen
+	if not (choice.get("traits", []) as Array).is_empty():   # 1.6 (pick_your_traits)
+		pc["traits"] = choice.traits.duplicate()
 	if character:
 		return {"pc": pc}
 	return {"seed": int(choice.seed), "village_name": World.clean_name(String(choice.village_name)), "start_place": String(choice.start_place), "pc": pc, "map": "made",
@@ -1184,6 +1189,44 @@ func _page_look() -> void:
 			_redraw_pictures()))
 
 
+## 1.6 (pick_your_traits): the traits a character is made with, none, one, or two, theirs for life. Each card:
+## what such a person is like, and what it does for the player (config `traits`, `you`). A tap picks it, or puts it
+## back; one whose opposite is picked takes its place; past two, the tap says so and changes nothing.
+func _page_nature() -> void:
+	var most := int(Nature.cfg(defs).get("max_held", 2))
+	if not choice.has("traits"):   # (a choice kept from before)
+		choice["traits"] = []
+	_note("Pick two traits, one, or none. What you pick is yours for life. A place you leave empty is filled by the way you live, and can change.")
+	var left := UI.label("", 15, Palette.HEARTH)
+	left.set_meta("traits_left", true)
+	_body.add_child(left)
+	var say := func(full := false):
+		var n: int = choice.traits.size()
+		left.text = "That's two already: tap one of them to put it back." if full else ("None picked." if n == 0 else "Picked: %s%s." % [
+				Words.and_list(choice.traits.map(func(t): return String(Traits.def_of(defs, t).label))), "" if n >= most else ", with room for one more"])
+	for td in Traits.list(defs):
+		var t := String(td.id)
+		var opp := PackedStringArray()
+		for o in Traits.list(defs):
+			if Nature.clash(defs, t, String(o.id)):
+				opp.append(String(o.label))
+		var words := PlainNotes.of(String(td.get("notes", ""))) + " " + String(td.get("you", "")) + (" Never with %s." % Words.or_list(Array(opp)) if not opp.is_empty() else "")
+		_card("trait", t, String(td.label), words, func():
+			var now: Array = choice.traits.duplicate()
+			if t in now:
+				now.erase(t)
+			else:
+				now = now.filter(func(o): return not Nature.clash(defs, o, t))
+				if now.size() >= most:
+					say.call(true)
+					return
+				now.append(t)
+			choice.traits = now
+			say.call()
+			_marks())
+	say.call()
+
+
 func _page_aim() -> void:
 	_note("Everyone lives for something: reaching it lifts the heart, and it can be changed later on the Character sheet.")
 	_card("aim", "", "Decide later", "Choose on the Character sheet once you've found your feet.", func():
@@ -1321,6 +1364,8 @@ func _page_ready() -> void:
 		if e[0] == String(choice.get("eyes", "")):
 			eye_words = ", %s eyes" % String(e[1]).to_lower()
 	_card("goto", "look", "How you look", "%s hair %s%s; a %s shirt." % [_cap(shade_words), cut_words, eye_words, colour_words(Color(String(choice.tunic)))], func(): show_page(pages.find("look")))
+	if pages.has("nature"):
+		_card("goto", "nature", "What you're like", ("%s, for life." % _cap(Words.and_list(choice.traits.map(func(t): return String(Traits.def_of(defs, t).label).to_lower())))) if not choice.traits.is_empty() else "It will show in what you do.", func(): show_page(pages.find("nature")))
 	_card("goto", "aim", "Living for", aim, func(): show_page(pages.find("aim")))
 	if pages.has("god"):
 		_card("goto", "god", "Faith", Gods.label(defs, String(choice.get("god", ""))) if String(choice.get("god", "")) != "" else "No god", func(): show_page(pages.find("god")))
@@ -1615,6 +1660,8 @@ func _marks() -> void:
 	for key in _cards:
 		var group := String(key).get_slice(":", 0)
 		var on: bool = now.has(group) and String(now[group]) == String(key).substr(group.length() + 1)
+		if group == "trait":   # 1.6: up to two at once
+			on = String(key).substr(group.length() + 1) in choice.get("traits", [])
 		var c: Control = _cards[key]
 		if c is Button:
 			c.set_pressed_no_signal(on)

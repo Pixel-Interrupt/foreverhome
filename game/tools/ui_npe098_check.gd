@@ -85,7 +85,7 @@ func _sheet_text() -> String:
 ## Begins the world on the new-world screens with what they suggest, waiting out the founding.
 func _begin_new_world() -> void:
 	var nw = m.new_world
-	for i in 5:
+	for i in nw.pages.size() - 1:
 		nw.next()
 	nw.next()   # Begin
 	for i in 36000:

@@ -325,7 +325,7 @@ static func _why(world, defs, e, d: Dictionary, f: Dictionary) -> String:
 	for y in defs.get_def("crops", String(crop.id)).yields:
 		added += float(defs.get_def("items", y.item).get("weight", 0.0)) * ceili(int(y.qty) * Work.yield_mult_for(defs, e, String(d.get("skill", "farming"))))
 	if Inventory.weight(defs, e.inventory) + added > Inventory.carry_limit(defs, e) + 1e-6 and not Work.spills(world, defs, e) and not Work.piles_anyway(world, defs, e, d):   # (0.72.1: under way, the rest goes on a pile; 0.96: a harvest starts on a full pack too, piling what won't fit)
-		return "%s's pack is too full. Store or use something first." % e.name
+		return Work.no_room(e)
 	return ""
 
 

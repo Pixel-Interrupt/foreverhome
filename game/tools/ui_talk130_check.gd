@@ -138,7 +138,7 @@ func _cut_titles(cells: Array) -> Array:
 	var out := []
 	for c in cells:
 		if not c.has_meta("inside"):   # (its own text, on one line)
-			var room: float = c.size.x - 24.0 - (Sheet.BUTTON_ICON + 6 if c.icon != null else 0)
+			var room: float = c.size.x - (Sheet.UI.ICON_IN + Sheet.BUTTON_ICON + 22.0 if c.icon != null else 24.0)
 			if c.get_theme_font("font").get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x > room:
 				out.append(c.text)
 		for l in c.find_children("*", "Label", true, false):
@@ -386,7 +386,7 @@ func _run() -> void:
 
 	# --- nothing dropped ---
 	var all := "\n".join(PackedStringArray(texts))
-	var want := ["Thinks of you", "About %s" % who.name, "What they need", "Their story", "As %s looks now" % who.name, "Ask what's new",
+	var want := ["Thinks of you", "About %s" % who.name, "What they need", "Their story", "Ask what's new",
 			"Give ", "Attack %s" % who.name, "Can't ask now", "Chat", "Call %s over" % who.name, "Wake %s" % who.name]
 	if who.kind == "person" and m._knows_how_they_fight(who):
 		want.append("Fights: ")

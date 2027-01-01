@@ -117,6 +117,7 @@ func _run() -> void:
 		await process_frame
 	await _frames(10)
 	check("begun: \"Dream first?\" is offered", m.sheet.visible and m.sheet._name == "Dream first?", m.sheet._name)
+	check("no notification over it, and the welcome kept for later", m.hud._stack.is_empty() and m._welcome.size() == 3, "%s, kept %s" % [m.hud._stack, m._welcome])   # (1.6.2, npe_toast_off_buttons)
 	var real = m.world
 	var yes := _button("Dream first")
 	check("a Dream first button", yes != null)

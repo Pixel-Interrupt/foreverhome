@@ -392,6 +392,7 @@ func _take_hold() -> void:
 	m.hud.toast("")   # (a toast over the row would take the press: a tap on one puts it away)
 	_mouse(at, true)
 	var held_from := Time.get_ticks_msec()   # (held: past UI.LONG_MS in real time, not frames: under --fixed-fps frames can run faster than the clock)
+	await _frames(40)   # (and past it in frames: the button's timer counts those, and a busy machine draws too few in 700 ms)
 	while Time.get_ticks_msec() - held_from < 700:
 		await _frames(1)
 	_mouse(at, false)

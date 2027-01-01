@@ -41,7 +41,7 @@ const Needs := preload("res://sim/systems/needs.gd")
 
 const NONE := {}
 const KEY := "share"
-const AWAY_ON := ["calling", "visit", "raid", "commit", "trader", "round"]   # the household's business, or someone else's errand
+const AWAY_ON := ["calling", "visit", "raid", "commit", "trader", "round", "escort"]   # the household's business, or someone else's errand
 
 ## The abstract tiers count their working day themselves (Chronicle._member_day): while set,
 ## the rounds and building inside it don't count again.
@@ -63,6 +63,13 @@ static func credit(world, defs, e, hours: float) -> void:
 	s["t"] = int(s.get("t", 0)) + roundi(hours * 100.0)
 	if e.id == world.pc:
 		Lazy.l("res://sim/systems/nature.gd").worked(world, e, hours)   # 0.54.2: a steady day, or not an idle hour
+
+
+## 1.6 (systems/longing.gd): `hours` of a day already credited that went to themselves instead.
+static func uncredit(e, hours: float) -> void:
+	var s: Dictionary = e.ai.get(KEY, NONE)
+	if hours > 0.0 and not s.is_empty():
+		s["t"] = maxi(0, int(s.get("t", 0)) - roundi(hours * 100.0))
 
 
 ## Fuel fed to a fire at home counts a little (`fire_feed_hours` a unit).

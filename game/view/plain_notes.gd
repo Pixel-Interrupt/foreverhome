@@ -9,12 +9,14 @@ extends RefCounted
 
 static var _version: RegEx
 static var _lead: RegEx
+static var _name: RegEx   # 1.6.2: the code's own name for a thing (cut_hay, carry_mult), in a bracket
 
 
 static func _init_rx() -> void:
 	if _version != null:
 		return
-	_version = RegEx.create_from_string("^0\\.\\d{2}(\\.\\d)?\\+?")
+	_version = RegEx.create_from_string("^(0\\.\\d{2}|[1-9]\\.\\d{1,2})(\\.\\d)?\\+?")
+	_name = RegEx.create_from_string("^[a-z0-9]+(_[a-z0-9]+)+\\s*([;,:]\\s*|$)")
 	_lead = RegEx.create_from_string("^\\s*[:.;,]?\\s*")
 
 
@@ -59,9 +61,9 @@ static func _close(s: String, at: int) -> int:
 ## Only provenance: a playtest, a file of the code, a Slice, or nothing but a tag.
 static func _provenance(inner: String) -> bool:
 	var t := inner.strip_edges()
-	if t == "" or t.contains("playtest") or t.contains(".gd") or t.contains("systems/") or t.begins_with("Slice ") or t.begins_with("piece "):
+	if t == "" or t.contains("playtest") or t.contains(".gd") or t.contains("systems/") or t.begins_with("Slice ") or t.begins_with("design ") or t.begins_with("piece "):
 		return true
-	return t.begins_with("it was ")
+	return t.begins_with("it was ") or _name.sub(t, "") == ""
 
 
 static func of(notes: String) -> String:
@@ -108,6 +110,11 @@ static func of(notes: String) -> String:
 			if k > 0 and _provenance(s.substr(i + 1, k - i - 1)):
 				out = out.rstrip(" ")
 				i = k + 1
+				continue
+			var named := _name.search(s.substr(i + 1, k - i - 1)) if k > 0 else null
+			if named != null:   # "(tan_hide; a cow gives three hides)" -> "(a cow gives three hides)"
+				out += "("
+				i += 1 + named.get_end()
 				continue
 		if sentence and c != " ":
 			c = c.to_upper()

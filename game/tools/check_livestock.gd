@@ -605,6 +605,9 @@ func a_kid_in_spring() -> String:
 	return "" if _events(x, "born_animal").is_empty() else "hungry goats have no kids"
 
 
+const HAY_EACH := 24
+
+
 func the_day_step_tends_the_herd() -> String:
 	var w := _world(7, true)
 	w.skipping = true
@@ -627,26 +630,28 @@ func the_day_step_tends_the_herd() -> String:
 	_season(w, 3)
 	var store = Places.store(w, defs, _who(w, "Orrin"), village)
 	_give(w, _who(w, "Orrin"), "hay", 0)
-	# Six hay a goat: a kid may have come in the three spring days above (it depends on the dice).
+	# Hay for the winter and over (1.6, cull_for_winter: with less, those it won't feed are slaughtered ahead): a kid may have come in the three spring days above (it depends on the dice).
 	var goats: int = _herd(w, "brackenford", "goat").size()
 	if goats < 2:
 		return "the village starts with two goats, has %d" % goats
-	w.ledger_change("hay", 6 * goats - Inventory.take(store.storage, "hay", 999).qty)   # (1.3.2: a market round may have brought some)
-	Inventory.add(store.storage, "hay", 6 * goats)
+	w.ledger_change("hay", HAY_EACH * goats - Inventory.take(store.storage, "hay", 999).qty)   # (1.3.2: a market round may have brought some)
+	Inventory.add(store.storage, "hay", HAY_EACH * goats)
 	Chronicle.run_days(w, defs, 5)
 	var hay := _count(store.storage, "hay")
-	if hay > 4 * goats or hay < goats:
-		return "five winter days should eat most of the hay (left %d of %d)" % [hay, 6 * goats]
+	var eaten := HAY_EACH * goats - hay
+	if eaten < 2 * goats or eaten > 5 * goats:
+		return "five winter days should eat two to five hay a goat (ate %d, %d goats)" % [eaten, goats]
 	if _herd(w, "brackenford", "goat").size() != goats:
 		return "fed goats live through the winter days"
-	# Then nothing left: the goats starve in about six days and are cleared away.
+	# Then nothing left: the goats are starving in two days or so, and 1.6 (cull_for_winter) they are
+	# slaughtered for their meat before they die for nothing, the deaths told and the carcasses cleared away.
 	w.ledger_change("hay", -Inventory.take(store.storage, "hay", 99).qty)
 	Chronicle.run_days(w, defs, 8)
 	if not _herd(w, "brackenford", "goat").is_empty():
-		return "unfed goats should starve within eight winter days"
-	var starved := _events(w, "livestock_starved")
-	if starved.size() < 2:
-		return "their deaths should be recorded: %s" % [starved]
+		return "unfed goats should be gone within eight winter days"
+	var starving := _events(w, "slaughtered").filter(func(ev): return ev.data.animal == "goat" and int(ev.data.get("starving", 0)) == 1)
+	if starving.size() < 2 or not _events(w, "livestock_starved").filter(func(ev): return ev.data.animal == "goat").is_empty():
+		return "starving, they should be slaughtered, and recorded so: %s" % [starving]
 	for id in w.entity_ids():
 		var e = w.entities[id]
 		if e.kind == "animal" and not e.alive and w.time - e.died > Clock.DAY:
@@ -813,18 +818,20 @@ func a_loose_goat_away_from_home_may_stray() -> String:
 	for i in 60:
 		w.time += Clock.DAY
 		Livestock.day_change(w, defs)
-		if not w.entities.has(far.id):
+		if far.owner < 0:   # (1.6: nobody's, and gone wild; it was gone from the world)
 			lost = i
 			break
 	if lost < 0:
-		return "a goat left out in the wild should be lost within sixty nights (a quarter a night)"
+		return "a goat left out in the wild should stray within sixty nights (a quarter a night)"
 	var strayed := _events(w, "strayed")
 	if strayed.size() != 1 or strayed[0].data.animal != "goat" or not w.events.any(func(ev): return ev.kind == "strayed"):
 		return "a stray is recorded and history: %s" % [strayed]
+	if not w.entities.has(far.id) or not far.alive:
+		return "it is still in the world"
 	for i in 60:
 		w.time += Clock.DAY
 		Livestock.day_change(w, defs)
-	if not w.entities.has(penned.id) or not w.entities.has(yard.id):
+	if not w.entities.has(penned.id) or not w.entities.has(yard.id) or penned.owner < 0 or yard.owner < 0:
 		return "a penned goat and one in the home area never stray"
 	return _problems(w)
 

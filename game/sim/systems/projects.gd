@@ -38,6 +38,17 @@ extends RefCounted
 ##    SCORE, between a life's aim (0.2) and the least chore (a lamp's 0.21), so every chore and want
 ##    comes first. Nothing new in the act: the option is an existing goal (gather_food, supply_plan,
 ##    build).
+##  - **1.6.2** (food_project_gives_way; the designer's village, 57 days of food a head and a project for 73: 71
+##    daytime hours went on food and an hour and a half on anyone's own wants): a food project pulls as hard as
+##    the household is short of plenty (`pull`, Surplus's own measure: all of it under `enough_days` a head, more
+##    in a hard year's wake, none once the surplus is full). Between, its score runs from SCORE down to LAID_BY,
+##    so what people want for themselves (Longing, 0.125 to 0.207) and a life's aim come before it by as much as
+##    they are short of them; the day step gives it that share of the spare hours, and what is left at the end.
+##    Driven by: Food (the household's, in days laid by) against Purpose, Esteem, and Comfort.
+##    Over-optimised: a village that only ever lays by food has full stores and an unhappy, idle-handed people.
+##  - **1.6** (trade_projects, projects_by_backing): beside these four, a village has projects of its own
+##    trade (systems/undertakings.gd, which picks, measures, and ends them all: "14/40"), chosen by who
+##    is behind them (systems/backing.gd). `pick` and `covered` here are 1.5's way, for tools with those off.
 ## State (whole numbers and words, no format change): the place entity's `ai.proj` {k, x, t (the day
 ## set), n (food days a head wanted), p (the draw part), b (the day a band was last sent)}; `proj` on a
 ## project's plan (carried by the codec). Event `project_set` {place, k, x}.
@@ -60,6 +71,7 @@ const SURPLUS := "res://sim/systems/surplus.gd"
 const TROUBLE := "res://sim/systems/trouble.gd"
 const BENT := "res://sim/systems/bent.gd"
 const RAIDS := "res://sim/systems/raids.gd"
+const UNDERTAKINGS := "res://sim/systems/undertakings.gd"   # 1.6 (trade_projects): the projects of a village's own trade, and how the head weighs them
 
 const KEY := "proj"
 const SCORE := 0.205               # below every chore (a lamp 0.21, a hearth 0.22, the wants 0.24 up), above a life's aim (0.2)
@@ -75,6 +87,7 @@ const FIELDS_OVER := 2             # a plant project digs to this many fields pa
 const BUILD_KINDS := ["drying_rack", "smokehouse", "root_cellar", "storehouse", "workshop", "well", "loom", "forge",
 		"granary", "infirmary", "armoury", "training_yard", "archery_butts", "market_stall", "quarry", "watchtower", "mint"]
 const CHOOSE := ["food", "build", "plant", "none"]   # what the player may set as their village's project
+const LAID_BY := 0.13              # 1.6.2 (food_project_gives_way): a food project's score once the stores hold all the household could want: above idling (0.05), a spare hour's practice (0.12), and the least of anyone's own wants (Longing.LOW)
 const NONE := {}
 
 
@@ -125,7 +138,9 @@ static func day(world, defs) -> void:
 			_keep_chosen(world, defs, pid)   # (the player's choice stands: kept current, never picked for them)
 			lay(world, defs, pid)
 			continue
-		if covered(world, defs, pid, head):
+		if not Lazy.l(UNDERTAKINGS).off:
+			Lazy.l(UNDERTAKINGS).pick(world, defs, pid, head)   # 1.6: from what the village is about, and all it is short of
+		elif covered(world, defs, pid, head):
 			pick(world, defs, pid, head)
 		lay(world, defs, pid)   # (a build's or a field's plan, when none stands)
 		var p := of(world, pid)
@@ -191,7 +206,7 @@ static func pick(world, defs, pid: String, head) -> void:
 static func _assign(world, pid: String, by, p: Dictionary) -> void:
 	var pe = _pe(world, pid)
 	pe.ai[KEY] = p
-	world.record("project_set", [by.id] if by != null else [], {"place": pid, "k": String(p.k), "x": String(p.get("x", ""))}, pid == _pc_home(world))
+	world.record("project_set", [by.id] if by != null else [], {"place": pid, "k": String(p.k), "x": String(p.get("id", p.get("x", "")))}, pid == _pc_home(world))
 
 
 ## A project for part `i` of `pid`'s draw that the village can work at, or {}.
@@ -232,13 +247,15 @@ static func done(world, defs, pid: String, p: Dictionary) -> bool:
 		"food":
 			return _food_days(world, defs, pid) >= float(p.get("n", 0))
 		"build":
-			return _has_kind(world, defs, pid, String(p.get("x", "")))
+			return _stands(world, pid, String(p.get("x", "")))   # 1.6: (a plan laid was called done, and another project taken up over it)
 		"plant":
 			return int(p.get("laid", 0)) == 1 and plan_of(world, pid) == null
+		"wealth":   # 1.6: whoever was sent for it is home again (it had no end: let go after BAND_REST_DAYS, to nobody's credit)
+			return int(p.get("b", -1)) >= int(p.get("t", 0)) and Clock.day(world.time) > int(p.b) and not _band_out(world, pid)
 		"seek":
 			var key := String(p.get("x", ""))
 			return Lazy.l(PRIORITIES).members(world, pid).any(func(m): return Lazy.l(SEEK).knows(world, defs, m, key))
-	return false
+	return Lazy.l(UNDERTAKINGS).done(world, pid, p) if p.has("k") else false
 
 
 ## Whether `pid` would work another field: fewer than the household works (Priorities.fields_wanted)
@@ -253,6 +270,29 @@ static func _food_days(world, defs, pid: String) -> float:
 	return float(Places.food_days(world, defs, pid, float(Lazy.l(RAIDS).per_day_food(defs))).days)
 
 
+## 1.6.2 (food_project_gives_way): how hard `pid`'s project pulls, 0 to 1: more food laid by, as the household is
+## short of plenty (Surplus); any other, in full.
+static func pull(world, defs, pid: String, p: Dictionary) -> float:
+	if String(p.get("k", "")) != "food":
+		return 1.0
+	return 1.0 - float(Lazy.l(SURPLUS).reckon(world, defs, pid).get("s", 0.0))
+
+
+## The day step: the spare hours `e` has left after their own wants and practice, to a food project that gave way to
+## them. The hours used.
+static func last_hours(world, defs, e, hours: float, d) -> float:
+	if hours <= 0.0 or e.id == world.pc:
+		return 0.0
+	var pid := Places.home_id(world, e)
+	var p := of(world, pid)
+	if String(p.get("k", "")) != "food" or pull(world, defs, pid, p) >= 1.0 or _food_days(world, defs, pid) >= float(p.get("n", 0)):
+		return 0.0
+	e.ai[Lazy.l(UNDERTAKINGS).FOR_ALL] = 1
+	var used: float = Lazy.l("res://sim/systems/chronicle.gd").food_round(world, defs, d, hours)
+	e.ai.erase(Lazy.l(UNDERTAKINGS).FOR_ALL)
+	return used
+
+
 ## The kinds of BUILD_KINDS `pid` lacks (none standing, none planned), not against its ways, in order.
 static func lacking(world, defs, pid: String) -> Array:
 	var out := []
@@ -262,11 +302,17 @@ static func lacking(world, defs, pid: String) -> Array:
 	return out
 
 
-static func _has_kind(world, defs, pid: String, type: String) -> bool:
-	var area := Places.area(world, pid)
-	for s in Places.in_area(world, area):
+static func _stands(world, pid: String, type: String) -> bool:
+	for s in Places.in_area(world, Places.area(world, pid)):
 		if String(s.type) == type:
 			return true
+	return false
+
+
+static func _has_kind(world, defs, pid: String, type: String) -> bool:
+	var area := Places.area(world, pid)
+	if _stands(world, pid, type):
+		return true
 	var B = Lazy.l(BUILDING)
 	for pl in world.plans:
 		if String(pl.type) == type and B.of_home(world, pl, area):
@@ -313,6 +359,9 @@ static func craft_to_seek(world, defs, pid: String) -> String:
 ## it stands; done food raised again).
 static func _keep_chosen(world, defs, pid: String) -> void:
 	var p := of(world, pid)
+	if not p.is_empty() and p.has("id") and not Lazy.l(UNDERTAKINGS).off:   # 1.6: one of its own trade: counted, and over once it's done
+		Lazy.l(UNDERTAKINGS).keep(world, defs, pid, world.pc_entity())
+		return
 	if p.is_empty() or not done(world, defs, pid, p):
 		return
 	var pc = world.pc_entity()
@@ -366,7 +415,7 @@ static func _seeker(world, defs, pid: String, key: String) -> bool:
 ## Whether one of `pid`'s people is out on a band or a round already.
 static func _band_out(world, pid: String) -> bool:
 	for m in Places.members(world, pid):
-		if m.ai.has("sally") or m.ai.has("seek_far") or m.ai.has("round"):
+		if m.ai.has("sally") or m.ai.has("seek_far") or m.ai.has("round") or m.ai.has("escort"):
 			return true
 	return false
 
@@ -394,10 +443,12 @@ static func is_project_plan(pl) -> bool:
 ## Live at the day's turn (from `day`'s pick and from the day's work); "" or why not.
 static func lay(world, defs, pid: String) -> String:
 	var p := of(world, pid)
-	if not String(p.get("k", "")) in ["build", "plant"] or plan_of(world, pid) != null:
+	if not String(p.get("k", "")) in ["build", "plant", "raise"] or plan_of(world, pid) != null:
 		return "nothing to lay"
-	if String(p.k) == "plant" and int(p.get("laid", 0)) == 1:
+	if int(p.get("laid", 0)) == 1:
 		return "laid"
+	if String(p.k) == "raise":
+		return Lazy.l(UNDERTAKINGS).lay(world, defs, pid, p)
 	var type := String(p.get("x", ""))
 	var by = maker(world, defs, pid, type)
 	if by == null:
@@ -427,13 +478,14 @@ static func option(world, defs, e, home: Rect2i, board: Dictionary) -> Dictionar
 	var p := of(world, pid)
 	if p.is_empty():
 		return NONE
+	var U = Lazy.l(UNDERTAKINGS)
 	match String(p.get("k", "")):
 		"food":
 			if _food_days(world, defs, pid) < float(p.get("n", 0)):
-				return {"name": "gather_food", "score": SCORE, "project": 1}
-		"build", "plant":
+				return {"name": "gather_food", "score": lerpf(LAID_BY, SCORE, pull(world, defs, pid, p)), "project": 1}
+		"build", "plant", "raise":
 			var pl = plan_of(world, pid)
-			if pl == null:
+			if pl == null or not (U.off or U.fed(world, defs, pid)):
 				return NONE
 			var B = Lazy.l(BUILDING)
 			var AI = Lazy.l("res://sim/systems/ai.gd")
@@ -452,13 +504,21 @@ static func option(world, defs, e, home: Rect2i, board: Dictionary) -> Dictionar
 					continue
 				if AI.can_supply(world, defs, e, String(item), home):
 					return {"name": "supply_plan", "plan": int(pl.id), "item": String(item), "score": SCORE, "claim": skey, "project": 1}
-	return NONE
+			return NONE
+	return U.option(world, defs, e, pid, p, SCORE)
 
 
 ## The day step's and tier 3's share of the project, a member's spare hours (Chronicle._member_day's
 ## last part, after every chore): a build's plan worked (Chronicle._build), or food gathered while short
 ## (Chronicle's food round). The hours used.
 static func member_day(world, defs, e, hours: float, d) -> float:
+	e.ai[Lazy.l(UNDERTAKINGS).FOR_ALL] = 1   # 1.6: work the village asked for is work others value (Longing.gave)
+	var used := _member_day(world, defs, e, hours, d)
+	e.ai.erase(Lazy.l(UNDERTAKINGS).FOR_ALL)
+	return used
+
+
+static func _member_day(world, defs, e, hours: float, d) -> float:
 	if hours <= 0.0 or e.id == world.pc:
 		return 0.0
 	var pid := Places.home_id(world, e)
@@ -469,14 +529,17 @@ static func member_day(world, defs, e, hours: float, d) -> float:
 	match String(p.get("k", "")):
 		"food":
 			if _food_days(world, defs, pid) < float(p.get("n", 0)):
-				return Chronicle.food_round(world, defs, d, hours)
-		"build", "plant":
+				return Chronicle.food_round(world, defs, d, hours * pull(world, defs, pid, p))
+		"build", "plant", "raise":
+			if not (Lazy.l(UNDERTAKINGS).off or Lazy.l(UNDERTAKINGS).fed(world, defs, pid)):
+				return 0.0
 			if plan_of(world, pid) == null:
 				lay(world, defs, pid)
 			var pl = plan_of(world, pid)
 			if pl != null:
 				return Chronicle._build(world, defs, e, pl, hours, d.supply, d.taken)
-	return 0.0
+			return 0.0
+	return Lazy.l(UNDERTAKINGS).member_day(world, defs, e, pid, p, hours, d)
 
 
 # --- the player's village -------------------------------------------------------------------------
@@ -493,6 +556,11 @@ static func chosen(world, defs, e, k: String) -> Dictionary:
 			for type in lacking(world, defs, pid):
 				if maker(world, defs, pid, type) != null or Lazy.l(PLANS).place_refusal(defs, e, type) == "":
 					return {"k": "build", "p": 1, "x": type}
+	if Lazy.l(UNDERTAKINGS).row(k).is_empty():
+		return NONE
+	for o in Lazy.l(UNDERTAKINGS).offers(world, defs, pid, e):   # 1.6: one of the village's own trade, if anybody could begin on it now
+		if String(o.id) == k:
+			return o.p
 	return NONE
 
 
@@ -506,7 +574,7 @@ static func heads(world, defs, e, pid: String) -> bool:
 
 ## Why the player can't set `k` as their village's project ("" if they can).
 static func refusal(world, defs, e, k: String) -> String:
-	if not k in CHOOSE:
+	if not k in CHOOSE and Lazy.l(UNDERTAKINGS).row(k).is_empty():
 		return "That's no project."
 	var pid := Places.home_id(world, e)
 	if pid == "" or not world.place_ids.has(pid) or Places.is_group_home(pid):
@@ -529,10 +597,12 @@ static func set_by(world, defs, e, k: String) -> String:
 		return why
 	var pid := Places.home_id(world, e)
 	if k == "none":
-		_pe(world, pid).ai.erase(KEY)
+		Lazy.l(UNDERTAKINGS).drop(world, defs, pid, e)
 		return ""
 	var p := chosen(world, defs, e, k)
 	p["t"] = Clock.day(world.time)
+	if not of(world, pid).is_empty():
+		Lazy.l(UNDERTAKINGS).drop(world, defs, pid, e)
 	_assign(world, pid, e, p)
 	return ""
 
@@ -540,6 +610,8 @@ static func set_by(world, defs, e, k: String) -> String:
 ## The project in the player's words: "Laying more food by." "Raising a granary." ... ("" for none).
 static func words(world, defs, pid: String) -> String:
 	var p := of(world, pid)
+	if p.has("id"):
+		return Lazy.l(UNDERTAKINGS).words(world, defs, pid, p)
 	match String(p.get("k", "")):
 		"food":
 			return "Laying more food by."

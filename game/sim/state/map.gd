@@ -239,6 +239,39 @@ func walled_tiles() -> Dictionary:
 	return _walled
 
 
+## 1.6 (systems/trench.gd): the tiles of a structure that `slows`, tile index -> how many times open ground's pace,
+## set from the world's structures as walls are. `slow_sig` keys the route grid with them.
+var _slow := {}
+var slow_sig := ""
+
+func set_slow(slow: Dictionary) -> Array:
+	if slow == _slow:
+		return []
+	var changed := []
+	for k in slow:
+		if not _slow.has(k) or _slow[k] != slow[k]:
+			changed.append(Vector2i(int(k) % width, int(k) / width))
+	for k in _slow:
+		if not slow.has(k):
+			changed.append(Vector2i(int(k) % width, int(k) / width))
+	_slow = slow
+	var keys: Array = slow.keys()
+	keys.sort()
+	slow_sig = ""
+	for k in keys:
+		slow_sig += "%d=%s;" % [k, slow[k]]
+	_rkey = ""
+	return changed
+
+
+func slow_tiles() -> Dictionary:
+	return _slow
+
+
+func slow_at(p: Vector2i) -> float:
+	return float(_slow.get(p.y * width + p.x, 1.0)) if not _slow.is_empty() and in_bounds(p) else 1.0
+
+
 ## The bridged tiles as [Vector2i, cost] (the route grid opens them).
 func bridged() -> Array:
 	var out := []
@@ -277,7 +310,9 @@ func move_cost(p: Vector2i) -> float:
 	if not _path_cost.is_empty():
 		var pc = _path_cost.get(i)
 		if pc != null and pc < c:
-			return pc
+			c = pc
+	if not _slow.is_empty() and _slow.has(i):   # 1.6: a trench, whatever ground it was dug in
+		c = maxf(c, float(_slow[i]))
 	return c
 
 
@@ -309,7 +344,7 @@ func route_key() -> String:
 	if _rkey == "":
 		_rkey = id + "|" + ("" if worked_sig == "" else worked_sig.md5_text()) + "|" \
 				+ ("" if bridge_sig == "" else bridge_sig.md5_text()) + "|" + path_sig \
-				+ ("" if wall_sig == "" else "|w" + wall_sig.md5_text())
+				+ ("" if wall_sig == "" else "|w" + wall_sig.md5_text()) + ("" if slow_sig == "" else "|s" + slow_sig.md5_text())
 	return _rkey
 
 

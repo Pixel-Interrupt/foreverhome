@@ -24,10 +24,8 @@ extends RefCounted
 ##    fails ("soured") with chance crop_fail_at_full x sev^2 a day; each kept animal sickens and
 ##    dies with chance animal_loss_at_full x sev^2 a day.
 ##  - the restless dead: past `restless_from`, a night's chance (rising to restless_at_full) that
-##    the dead buried there walk, up to `restless_most` of them. Where the player is near they
-##    rise from the graves as masterless undead (Undead.tick hunts the living) and go back into
-##    the ground at dawn; away from the player each that walks hurts one of the household, or
-##    kills them with chance restless_kill x sev.
+##    the dead buried there walk, up to `restless_most` of them, and with them the game the village
+##    has overhunted (1.6: who they are, whom they come for, and what they do is systems/restless.gd).
 ## Answers (anyone, the player too): cast less, cast elsewhere, let it rest; tend the land
 ## (0.58: the spell `tend_land`, known to anyone with the magic skill, three quarters of an hour
 ## standing still and a little of everything: rite_restores off, more for a skilled mage, double
@@ -47,7 +45,8 @@ const MILLI := 1000.0
 const TEND := "tend_land"   # 0.58: the spell that tends the land (was the process keep_rite, open to anyone)
 const WORDS := ["at rest", "uneasy", "strained", "sour", "sick"]   # by severity: 0, <0.25, <0.5, <0.75, else
 const NEAR_CASTER := 4    # tiles: who the land may draw on beside a caster (Dark.WITNESS_WITHIN's reach)
-const RISEN_HP := 6
+const RISEN_HP := 6       # (1.6: only for one nobody remembers: else as they were, systems/restless.gd)
+const RESTLESS := "res://sim/systems/restless.gd"
 const DAWN_HOUR := 6
 const SEEN_BY_ALL := 0.25   # 1.3: soured land past a quarter shows to anyone (reading_words' rule)
 
@@ -151,6 +150,7 @@ static func _add(world, place_id: String, amount: float) -> void:
 	pe.ai["strain"] = maxi(0, int(pe.ai.get("strain", 0)) + int(round(amount * MILLI)))
 	if int(pe.ai.strain) == 0:
 		pe.ai.erase("strain")
+	Lazy.l("res://sim/systems/land.gd")._rev += 1   # 1.6: the mushrooms' yield reads it (gone_wild.gd)
 
 
 # --- casting -------------------------------------------------------------------------------
@@ -494,6 +494,7 @@ static func day(world, defs) -> void:
 	var c := cfg(defs)
 	if c.is_empty():
 		return
+	Lazy.l(RESTLESS).day(world, defs)   # 1.6 (dead_game): the tallies of game fade
 	var heal := pow(0.5, 1.0 / float(c.half_life_days))
 	var today := Clock.day(world.time)
 	var strained := {}
@@ -546,6 +547,8 @@ static func day(world, defs) -> void:
 			_sour_herd(world, defs, id, sev)
 			if sev >= float(c.restless_from):
 				_restless(world, defs, pl, sev, graves.get(id, []))
+		if sev < float(c.restless_from) and pe.ai.has("stood"):
+			Lazy.l(RESTLESS).mended(pe)   # 1.6 (dead_come_in): nobody rises from it now, and who stood at whose door is forgotten
 		_tell(world, defs, id, s, sev)
 		var h := heal
 		if stones.has(id):
@@ -593,98 +596,28 @@ static func _sour_herd(world, defs, place_id: String, sev: float) -> void:
 				place_id == String(Lazy.l("res://sim/systems/places.gd").home_id(world, world.pc_entity())))
 
 
-## A night of the restless dead at a place, at its chance (`graves`: those in its land with
-## someone under them; none, nobody walks and nothing is drawn).
+## A night of the restless dead at a place, at its chance (`graves`: those in its land with someone
+## under them). 1.6: who can walk is the unquiet dead (none brought down before) and the game the
+## village has overhunted (systems/restless.gd); neither, and nobody walks and nothing is drawn.
 static func _restless(world, defs, pl: Dictionary, sev: float, graves: Array) -> void:
 	var c := cfg(defs)
-	if graves.is_empty():
-		return   # nobody lies here to walk
+	var id := String(pl.id)
+	var R = Lazy.l(RESTLESS)
+	var dead: Array = R.unquiet(world, graves)
+	var game: Dictionary = R.rising(world, defs, id, sev)
+	if dead.is_empty() and game.is_empty():
+		return   # nothing lies here to walk
 	var ramp := _past(sev, float(c.restless_from))
 	if world.rng.randf() >= float(c.restless_at_full) * ramp:
 		return
-	var id := String(pl.id)
-	var n: int = mini(graves.size(), 1 + int(floor(ramp * float(int(c.restless_most) - 1) + 0.5)))
-	var Places = Lazy.l("res://sim/systems/places.gd")
-	var members: Array = Places.members(world, id).filter(func(o): return o.kind == "person" and o.alive and not o.ai.has("undead"))
-	if _player_near(world, defs, graves) and not world.skipping:
-		var risen := []
-		for i in n:
-			var g: Dictionary = graves[world.rng.randi_range(0, graves.size() - 1)]
-			risen.append(_rise(world, defs, g, id).id)
-		world.record("restless_dead", risen, {"place": id, "n": risen.size(), "risen": true}, true)
-		_word_of_night(world, defs, id, members, risen.size())
-		return
-	var hurt := []
-	var killed := []
-	var Needs = Lazy.l("res://sim/systems/needs.gd")
-	var Injuries = Lazy.l("res://sim/systems/injuries.gd")
-	for i in n:
-		var living := members.filter(func(o): return o.alive)   # (away from the player: whoever the night finds)
-		if living.is_empty():
-			break
-		var who = living[world.rng.randi_range(0, living.size() - 1)]
-		if world.rng.randf() < float(c.restless_kill) * sev:
-			Needs.die(world, defs, who, "restless_dead")
-			killed.append(who.id)
-		else:
-			who.hp = maxi(1, int(who.hp) - world.rng.randi_range(2, 5))
-			if defs.has("injuries", "deep_cut") and not Injuries.has(who, "deep_cut"):
-				Injuries.inflict(world, defs, who, "deep_cut")
-			if who.needs.has("rest"):
-				who.needs["rest"] = maxf(0.0, float(who.needs.rest) - 30.0)
-			hurt.append(who.id)
-	if hurt.is_empty() and killed.is_empty():
-		return
-	var at_home: bool = id == String(Places.home_id(world, world.pc_entity()))
-	world.record("restless_dead", hurt + killed, {"place": id, "n": n, "hurt": hurt, "killed": killed}, at_home or not killed.is_empty())
-	_word_of_night(world, defs, id, members, n)
-
-
-static func _player_near(world, defs, graves: Array) -> bool:
-	var pc = world.pc_entity()
-	if pc == null or not pc.alive or pc.pos == null:
-		return false
-	var r := int(defs.config.tiers.bubble_radius)
-	for g in graves:
-		if maxi(absi(int(g.pos[0]) - pc.pos.x), absi(int(g.pos[1]) - pc.pos.y)) <= r:
-			return true
-	return false
-
-
-## One of the dead walks from its grave: masterless, it goes for the living (Undead.tick), and
-## goes back into the ground at dawn (`dawn`). Named for who lies there.
-static func _rise(world, defs, grave: Dictionary, place_id: String):
-	var Entity = Lazy.l("res://sim/state/entity.gd")
-	var dead = world.entities.get(int(grave.of))
-	var g = Entity.new()
-	g.id = world.new_id()
-	g.kind = "person"
-	g.name = ("%s, risen" % dead.name) if dead != null else "The restless dead"
-	g.born = int(dead.born) if dead != null else world.time
-	for n in defs.ids("needs"):
-		g.needs[n] = 100.0
-	for a in ["strength", "dexterity", "willpower"]:
-		g.attributes[a] = 10
-	g.hp_max = RISEN_HP
-	g.hp = RISEN_HP
-	g.hostile = true
-	g.persistent = true
-	g.ai = {"undead": {"master": -1, "since": world.time, "spell": ""}, "restless": {"place": place_id, "grave": int(grave.id)}}
-	var spot := Vector2i(int(grave.pos[0]), int(grave.pos[1]))
-	for off in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1)]:
-		if world.map.walkable(spot + off) and world.structure_at(spot + off) == null:
-			spot = spot + off
-			break
-	g.pos = spot
-	g.tier = 1
-	world._defs = defs
-	world.add(g)
-	return g
+	var n: int = mini(dead.size(), 1 + int(floor(ramp * float(int(c.restless_most) - 1) + 0.5)))
+	R.rise(world, defs, id, sev, dead, n, game)
 
 
 ## Hourly, live: at dawn the restless dead go back into the ground (any not in a fight; one
 ## in a fight goes when it's over).
 static func hour(world, defs) -> void:
+	Lazy.l(RESTLESS).hour(world, defs)   # 1.6: the night's own (this is for any that rose before 1.6)
 	if Clock.hour(world.time) < DAWN_HOUR or Clock.hour(world.time) >= 20:
 		return
 	var Animals = Lazy.l("res://sim/systems/animals.gd")
@@ -701,6 +634,8 @@ static func _tell(world, defs, place_id: String, s: float, sev: float) -> void:
 		return
 	var News = Lazy.l("res://sim/systems/news.gd")
 	var it := {"k": "strained", "p": place_id, "t": world.time, "s": word(sev, s), "n": int(round(sev * 100.0))}
+	if Lazy.l(RESTLESS).can_rise(world, defs, place_id):
+		it["d"] = 1   # 1.6: the dead are restless there, and something can rise
 	for o in Lazy.l("res://sim/systems/places.gd").members(world, place_id):
 		if o.kind == "person" and o.alive and reads(defs, o):
 			News.learn(world, o, it)
@@ -750,7 +685,7 @@ static func effect_words(world, defs, place_id: String, exact: bool) -> String:
 	if sev > float(c.draws_from):
 		parts.append("it draws on whoever stands near")
 	parts.append("crops grow slower" if sev < 0.5 else "crops and animals sicken")
-	if sev >= float(c.restless_from):
+	if Lazy.l(RESTLESS).can_rise(world, defs, place_id):   # 1.6 (dead_game): only where something can
 		parts.append("the dead are restless")
 	return "%s: %s." % [head, ", ".join(parts)]
 

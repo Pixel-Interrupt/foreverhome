@@ -661,7 +661,7 @@ func the_playtest_save() -> String:
 	print("  %s" % said)
 	# 3: the south road from Lindenthorpe
 	var fb: String = NewsText.words(w, defs, {"k": "far_band", "p": "far:4", "nm": "Bramton", "s": "south", "n": 3, "t": w.time}, pc)
-	if not fb.contains("by the south road, west of home"):
+	if not fb.contains("by the south road, west of ") or fb.contains("of home"):   # (1.6: home by its name)
 		return "far_band: %s" % fb
 	print("  %s" % fb)
 	# 4: Brida is home here

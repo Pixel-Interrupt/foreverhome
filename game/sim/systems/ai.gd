@@ -63,6 +63,9 @@ const LAMP_SCORE := 0.21         # 0.50.3: a home's torch low: below the hearth'
 const LAMP_OUT_SCORE := 0.26     # out (0.72.1: was 0.28, and 0.39 at dusk; low priority: below food, water and the hearth, 0.27 and up)
 const LAMP_DARK_SCORE := 0.46    # 0.72.1: after dark (the wants are by day), just above going to bed at night (0.45): a torch seen to before turning in; below a pressing need and the hearth's 0.65
 const STORE_FIRST_TILES := 12    # 0.50.3: within this of the store holding the food nearest to spoiling, they eat that before the pack's
+const HANDS := "res://sim/systems/hands.gd"
+const LONGING := "res://sim/systems/longing.gd"
+const HANDS_LEAST := 0.24   # 1.6: food for those the gap calls on, over their own wants however many are at it
 const STORE_LOW_PORTIONS := 60.0  # nutrition in the home store below which they gather more
 ## 0.43 (playtest: "Bree got stuck in a loop - arming, taking one thatch, storing one thatch,
 ## arming"; 42 times in his day-112 world). What a craft's inputs fetched from the store are
@@ -74,14 +77,14 @@ const BENCH_SECONDS := 6 * 3600   # how long a goal that churned is set aside
 ## Never set aside: needs, sleep, a raid, putting away itself, and the home fire (several
 ## housemates may fetch wood for one low fire and the late ones put theirs back: a race, not
 ## a loop, and the fire is how they live through the winter).
-const NEVER_BENCHED := ["", "satisfy", "sleep", "warm", "raid", "put_away", "idle", "tend_fire", "fight_fire", "revenge"]
+const NEVER_BENCHED := ["", "satisfy", "sleep", "warm", "raid", "waylay", "escort", "scout", "put_away", "idle", "tend_fire", "fight_fire", "revenge"]
 
 static var _drink_spots := {}     # map id -> the ground its drink spots are read from (0.55: `_hold_drink_ground`)
 
 
 const TEXTILES_GOAL := "textiles"   # (Textiles.GOAL)
 const TAILORING := "res://sim/systems/tailoring.gd"   # 0.74
-const CLOTH_GOALS := [TEXTILES_GOAL, "tailor"]   # (Textiles.GOAL, Tailoring.GOAL: their makings stay in the pack while at it)
+const CLOTH_GOALS := [TEXTILES_GOAL, "tailor", "longing"]   # (Textiles.GOAL, Tailoring.GOAL: their makings stay in the pack while at it)
 const SALLY := "res://sim/systems/sally.gd"   # 0.66: lead them out
 const ORDERS := "res://sim/systems/orders.gd"   # 0.79: band orders
 const STRIKE := "res://sim/systems/strike.gd"   # 0.67: a band expected keeps villagers near home, armed
@@ -154,7 +157,7 @@ static func tick_begin(world, defs, e) -> Think:
 				e.ai["next_think"] = 0
 		# 0.98 (storms): caught out on an errand when a storm blows, they think again at once
 		# (and go in: `storm_keeps_in`); a walk under a roof already, or to one, goes on
-		if e.action.type in ["walk", "work"] and e.tier == 1 and Drench.storming(world) and e.id != world.pc \
+		if e.action.type in ["walk", "work"] and e.tier == 1 and Drench.storming(world) and e.id != world.pc and Drench.drives_in(world, defs, e) \
 				and not String(e.ai.get("goal", "")) in OUT_AFTER_DARK + STORM_OUT + ["satisfy"] and not Drench.roofed(world, defs, e.pos):
 			var spath: Array = e.action.get("path", []) if e.action.type == "walk" else []
 			if spath.is_empty() or not Drench.roofed(world, defs, Lazy.l("res://sim/systems/roads.gd").dest(e.action)):
@@ -178,12 +181,35 @@ static func tick_act(world, defs, e, t: Think) -> void:
 	var goal: Dictionary = t.best
 	var t0 := Time.get_ticks_usec()
 	e.ai["goal"] = goal.name
+	Lazy.l("res://sim/systems/undertakings.gd").whose(e, goal)   # 1.6: the village's work, or only their own
+	Lazy.l("res://sim/systems/habits.gd").chose(world, e, goal)
 	Claims.take(world, e, goal)   # 0.43: the job chosen is theirs (or no claim)
 	e.ai["next_think"] = world.time + THINK_EVERY
 	var t1 := Time.get_ticks_usec()
+	Work.full = -1
 	act(world, defs, e, goal)
+	if Work.full == int(e.id) and e.action == null and e.id != world.pc:
+		make_room(world, defs, e, String(goal.name))
 	t.usec += t1 - t0
 	t.acted = Time.get_ticks_usec() - t1
+
+
+## 1.6.2 (nobody_stuck_at_the_pen): they came to do it, and their pack can't take what it gives, so they stood
+## there, think after think (by the cows from dawn to dusk, by the well for two hours). What belongs at home goes
+## home first; with nothing to put away it is somebody else's for a while, and they think again at once.
+static func make_room(world, defs, e, goal: String) -> void:
+	if goal in NEVER_BENCHED:
+		return
+	if _can_put_away(world, defs, e, home_area(world, defs, e)):
+		e.ai[CLEAR] = world.time + CLEAR_WITHIN   # (seen through to the store: else, a walk away, the same work calls them back)
+		_put_away(world, defs, e)
+	elif not benched(world, e, goal):
+		_bench(world, e, goal)
+
+
+const CLEAR := "clear_pack"            # until when they are emptying their pack to make room for work
+const CLEAR_WITHIN := 3 * 3600
+const CLEAR_SCORE := 0.41              # ...above every chore it makes room for (a harvest 0.40), under a pressing need
 
 
 static func tick_tail(world, e, t: Think) -> void:
@@ -326,6 +352,10 @@ static func _choose_needs(world, defs, t: Think) -> void:
 				# and the least chores, under the household's wants; COMPANY_ISOLATED among the wants.
 				if not e.in_break:
 					options.append({"name": "company", "score": COMPANY_ISOLATED if d.stages.find(Needs.stage_of(defs, e, id)) >= 1 else COMPANY_LONELY})
+					if benched(world, e, "company"):   # 1.6 (seek_company): nobody here to talk to: somebody a walk away (systems/company.gd)
+						var call_on: Dictionary = Lazy.l("res://sim/systems/company.gd").lonely_option(world, defs, e, float(options[-1].score))
+						if not call_on.is_empty():
+							options.append(call_on)
 	_pc = Prof.lap("choose needs", _pc)
 	if not e.in_break and e.id != world.pc and Clock.daylight(world.time, defs.config.calendar) > 0.0:
 		var offer := Offers.candidate(world, defs, e)   # 0.12: something to offer the player
@@ -361,6 +391,18 @@ static func _choose_needs(world, defs, t: Think) -> void:
 		var rnd: Dictionary = Lazy.l("res://sim/systems/rounds.gd").option(world, defs, e)
 		if not rnd.is_empty():
 			options.append(rnd)
+	if e.ai.has("escort") and e.id != world.pc:   # 1.6: hired to guard a load (systems/escort.gd)
+		var guard: Dictionary = Lazy.l("res://sim/systems/escort.gd").option(world, e)
+		if not guard.is_empty():
+			options.append(guard)
+	if e.ai.has("lay") and e.id != world.pc:   # 1.6: a band's, out for a load on the road (systems/waylay.gd)
+		var lay: Dictionary = Lazy.l("res://sim/systems/waylay.gd").option(e)
+		if not lay.is_empty():
+			options.append(lay)
+	if e.ai.has("scout") and e.id != world.pc:   # 1.6: a band's, sent to look a village over (systems/scouts.gd)
+		var sct: Dictionary = Lazy.l("res://sim/systems/scouts.gd").option(world, defs, e)
+		if not sct.is_empty():
+			options.append(sct)
 	if e.ai.has("homeward") and world.time < int(e.ai.homeward) and not e.in_break:
 		options.append({"name": "go_home", "score": Lazy.l(SALLY).HOME_SCORE})   # 0.66: back from a sally
 	if e.ai.has("watch") and world.time < int(e.ai.watch) and not e.in_break:
@@ -384,10 +426,14 @@ static func _choose_needs(world, defs, t: Think) -> void:
 				options.append({"name": c.kind, "score": 0.55})
 		if e.id != world.pc and Kindness.calling(world, e) and not bool(e.ai.calling.met):
 			options.append({"name": "calling", "score": 0.5})  # 0.17: a friend on their way to see the player
+		if e.ai.has("seeing") and Clock.daylight(world.time, defs.config.calendar) > 0.0:   # 1.6 (systems/company.gd): on their way to see somebody
+			var seeing: Dictionary = Lazy.l("res://sim/systems/company.gd").option(world, defs, e)
+			if not seeing.is_empty():
+				options.append(seeing)
 		if e.id != world.pc and e.tier == 1:
 			var kh: Dictionary = Kindness.to_help(world, defs, e)
 			if not kh.is_empty():   # 0.17: someone near is going short and they can spare it (1.0, help_by_need: by how badly they need it)
-				options.append({"name": "kindness", "score": Kindness.help_score(float(kh.u))})
+				options.append({"name": "kindness", "score": Kindness.help_score(float(kh.u), Lazy.l("res://sim/systems/wishes.gd").wants_love(defs, e))})
 		if e.ai.has("trader"):  # slice 7: a trader's round: on by day, sleep first by night, idling where they stay
 			# 0.60: a partner waiting at home notices them come back whatever the trader is doing:
 			# a lazy trader's idling (0.05 + LAZY_IDLE x ...) outbids the round's 0.06 while staying,
@@ -492,15 +538,16 @@ static func _choose_wants(world, defs, t: Think) -> void:
 			if not ench.is_empty():
 				options.append({"name": "enchant", "job": ench, "score": float(ench.score) - DIVIDE * int(_household_goals(world, e).get("enchant", 0))})
 			if light and pri.has("food"):   # (1.0, systems/surplus.gd: x how hard the household still works at food, 1 until it is past enough)
-				if Lazy.l(SURPLUS).works_at_food(world, defs, e):   # 1.0 (systems/surplus.gd): past enough, on fewer hours the more there is
-					options.append({"name": "gather_food", "score": 0.3 + 0.12 * float(pri.food.u) - DIVIDE * int(at.get("gather_food", 0))})
-			elif light and store != null and Places.food_at(world, defs, home_area(world, defs, e)) < STORE_LOW_PORTIONS:   # 0.38: every store at home
+				# 1.6 (systems/hands.gd): as many as the gap calls for, the best at it first, and nobody where there is none
+				if Lazy.l(HANDS).goes(world, defs, e, pri.food) and Lazy.l(SURPLUS).works_at_food(world, defs, e):   # 1.0 (systems/surplus.gd): past enough, on fewer hours the more there is
+					options.append({"name": "gather_food", "score": maxf(HANDS_LEAST, 0.3 + 0.12 * float(pri.food.u) - DIVIDE * int(at.get("gather_food", 0)))})
+			elif light and store != null and Places.food_at(world, defs, home_area(world, defs, e)) < STORE_LOW_PORTIONS and Lazy.l(HANDS).to_be_had(world, defs, e):   # 0.38: every store at home
 				options.append({"name": "gather_food", "score": 0.3})
 			if light and pri.has("fuel"):
 				options.append({"name": "stock_firewood", "score": 0.29 + 0.1 * float(pri.fuel.u) - DIVIDE * int(at.get("stock_firewood", 0))})
 			if light and pri.has("water"):
 				options.append({"name": "stock_water", "item": String(pri.water.item), "score": 0.27 + 0.05 * float(pri.water.u) - DIVIDE * int(at.get("stock_water", 0))})
-			if light and pri.has("game") and int(at.get(HUNT_CHORE_GOAL, 0)) == 0 and Lazy.l(HUNT_CHORE).refusal(world, defs, e) == "" and Lazy.l(HUNT_CHORE).within_reach(world, e, int(pri.game.target)):
+			if light and pri.has("game") and int(at.get(HUNT_CHORE_GOAL, 0)) == 0 and Lazy.l(HUNT_CHORE).refusal(world, defs, e) == "" and Lazy.l(HUNT_CHORE).still(world, defs, e, home, int(pri.game.target)):
 				options.append({"name": HUNT_CHORE_GOAL, "target": int(pri.game.target), "score": Lazy.l(HUNT_CHORE).SCORE})   # 0.86: game loose at home, one hunter (systems/hunt_chore.gd)
 			_pc = Prof.lap("choose food,fuel,water", _pc)
 			if light and pri.has("plan"):
@@ -546,6 +593,7 @@ static func _choose_wants(world, defs, t: Think) -> void:
 					options.append({"name": "plan_build", "type": String(pri.building.type), "score": 0.3})   # 0.40: a storehouse, a granary... (systems/buildings.gd): one who knows the plan lays it out
 			if pri.has("keep") and Priorities.KEEP in e.spells and Priorities.can_keep(e) and int(at.get("keep_store", 0)) == 0 and not Lazy.l("res://sim/systems/strain.gd").holds_back(world, defs, e):
 				options.append({"name": "keep_store", "store": int(pri.keep.get("store", -1)), "score": 0.4})   # a moment's casting that saves the store's food (0.43: the store with food going off)
+			options.append_array(Lazy.l("res://sim/systems/doings.gd").options(world, defs, e, light))   # 1.6: the snares to go round, a spell somebody needs
 			_pc = Prof.lap("choose plans,keep", _pc)
 			var arm_want: Dictionary = Lazy.l("res://sim/systems/arms.gd").want(defs, e, stock, Clock.season(world.time, defs.config.calendar)) if light and pri.has("arms") else {}
 			if not arm_want.is_empty() and String(arm_want.get("pid", "")) != "" and not Lazy.l(OAK).tree_to_hand(world, defs, e, String(arm_want.pid)):
@@ -599,7 +647,9 @@ static func _choose_crafts(world, defs, t: Think) -> void:
 				var hhome := home_area(world, defs, e)
 				if Heat.to_feed(world, defs, e, hhome, pri) != null and not _someone_at(world, e, hhome, Heat.GOAL):
 					options.append({"name": Heat.GOAL, "score": HC.score(pri) + Heat.SCORE_OVER})
-			if light and pri.has("garments"):   # 0.74: the better clothes made for the household, the coldest first (systems/tailoring.gd)
+			if not e.in_break and Lazy.l(TAILORING).has_pending(defs, e):   # 1.6: made for somebody and still in the pack: theirs before anything else is begun
+				options.append({"name": Lazy.l(TAILORING).GOAL, "job": Lazy.l(TAILORING).job_for(world, defs, e, {}), "score": Lazy.l(TAILORING).DELIVER})
+			elif light and pri.has("garments"):   # 0.74: the better clothes made for the household, the coldest first (systems/tailoring.gd)
 				var Tai = Lazy.l(TAILORING)
 				var tj: Dictionary = Tai.job(world, defs, e, pri)
 				if not tj.is_empty():
@@ -731,7 +781,12 @@ static func _choose_put_away(world, defs, t: Think) -> void:
 	var light: bool = t.light
 	if not t.broke:
 		if t.housed:
-			if store != null and (_food_carried(defs, e) > 12.0 or _fuel_run(world, defs, e) or _heavy(defs, e) or _spare_gear(defs, e) or _remedies_carried(defs, e) or not Tools.spares(defs, e).is_empty() or _home_made(defs, e) or Carts.due_back(world, defs, e) or Lazy.l("res://sim/systems/cattle.gd").carrying(e)) and _can_put_away(world, defs, e, home):
+			if e.ai.has(CLEAR):   # 1.6.2 (make_room)
+				if world.time < int(e.ai[CLEAR]) and _can_put_away(world, defs, e, home):
+					options.append({"name": "put_away", "score": CLEAR_SCORE})
+				else:
+					e.ai.erase(CLEAR)
+			if store != null and ((_food_carried(defs, e) > 12.0 or _fuel_run(world, defs, e) or _heavy(defs, e)) and not Lazy.l("res://sim/systems/practice.gd").fills(world, defs, e) or _spare_gear(defs, e) or _remedies_carried(defs, e) or not Tools.spares(defs, e).is_empty() or _home_made(defs, e) or Carts.due_back(world, defs, e) or Lazy.l("res://sim/systems/cattle.gd").carrying(e) or _spare_lights(defs, e)) and _can_put_away(world, defs, e, home):
 				options.append({"name": "put_away", "score": PUT_AWAY_SCORE + PUT_SPOILING * _going_off(world, defs, e)})   # 0.72.1: sooner as what won't keep goes off in the pack
 			if light:  # slice 4: the fields at home: harvest a ripe crop (0.4), sow in season (0.33), tend (0.31)
 				_pc = Prof.lap("choose put_away", _pc)
@@ -826,6 +881,8 @@ static func _choose_calls(world, defs, t: Think) -> void:
 				# 0.39: an evening feast when someone at home wants for more and food is plentiful
 				# (systems/comfort.gd): above the household's wants, below a pressing need.
 				options.append({"name": "feast", "score": Lazy.l("res://sim/systems/comfort.gd").AI_SCORE})
+				if not Lazy.l("res://sim/systems/comfort.gd").household_due(world, defs, Places.home_id(world, e)):   # 1.6: for the company of it
+					options[-1].merge({"need": "belonging", "src": "feast_for_company"})
 			if e.ai.has("asked"):   # 0.43: a chore the player asked them to see to (systems/chore_list.gd)
 				var asked: Dictionary = Lazy.l("res://sim/systems/chore_list.gd").asked_option(world, defs, e, options, home, store, board)
 				if not asked.is_empty():
@@ -854,12 +911,6 @@ static func _choose_calls(world, defs, t: Think) -> void:
 			if paid != null:   # 1.0 (systems/surplus.gd): sent by a household past enough to a teacher, the lesson paid from its stores
 				options.append({"name": "seek_teacher", "target": int(paid.id), "paid": true, "score": Lazy.l(SURPLUS).seek_score(world, defs, e)})
 		_pc = Prof.lap("choose assign,job,seek_teacher", _pc)
-		if daytime and e.id != world.pc and Work.Share.wanted(world, e) and Lazy.l(SURPLUS).works_at_food(world, defs, e):
-			# 0.50 (systems/share.gd): thought idle at home, or asked to do their share: they find
-			# work for the household (food for the store), above an aim and the lazy's idling
-			# (1.0: past enough food, less often the more there is: systems/surplus.gd)
-			options.append({"name": "gather_food", "score": SHARE_SCORE})
-		_pc = Prof.lap("choose share", _pc)
 		t.daytime = daytime
 	t.pc = _pc
 
@@ -872,8 +923,28 @@ static func _choose_aim(world, defs, t: Think) -> void:
 	var daytime: bool = t.daytime
 	if not t.broke:
 		if daytime and e.id != world.pc:
-			var aim_pid := aim_process(world, defs, e)
-			if aim_pid != "":
+			# 0.50 (systems/share.gd): thought idle at home, or asked to do their share: they find
+			# work for the household, above an aim and the lazy's idling. 1.6 (systems/hands.gd,
+			# longing.gd): food for the store when the gap calls on them, else their own craft for it,
+			# else food if there is any to be had
+			var asked: bool = Work.Share.wanted(world, e)
+			var called: bool = asked and t.pri.has("food") and Lazy.l(HANDS).goes(world, defs, e, t.pri.food)
+			if called and Lazy.l(SURPLUS).works_at_food(world, defs, e):
+				options.append({"name": "gather_food", "score": SHARE_SCORE})
+			# 1.6 (systems/longing.gd): what they want for themselves
+			var own: Dictionary = Lazy.l(LONGING).option(world, defs, e, true, func(s: float) -> bool: return _beaten(world, e, options, s), SHARE_SCORE if asked and not called else 0.0)
+			if not own.is_empty() and _set_aside(world, e, own):
+				own = {}
+			if not own.is_empty():
+				options.append(own)
+			elif asked and not called and Lazy.l(SURPLUS).works_at_food(world, defs, e) and Lazy.l(HANDS).to_be_had(world, defs, e):
+				options.append({"name": "gather_food", "score": SHARE_SCORE})
+			_pc = Prof.lap("choose longing", _pc)
+			var spare: bool = own.is_empty() or float(own.short) <= 0.0   # (wanting nothing: a spare hour, as before)
+			var aim_pid := aim_process(world, defs, e) if spare else ""
+			if not spare:
+				pass
+			elif aim_pid != "":
 				options.append({"name": "pursue_aim", "process": aim_pid, "score": 0.2})
 			else:   # 0.46 (learning): with no craft to master, a spare hour goes to what they lean to (ai.focus)
 				var focus_pid := aim_process(world, defs, e, String(e.ai.get("focus", "")))
@@ -892,6 +963,10 @@ static func _choose_aim(world, defs, t: Think) -> void:
 			var ford: Dictionary = Lazy.l("res://sim/systems/fords.gd").option(world, defs, e)
 			if not ford.is_empty():
 				options.append(ford)
+		elif e.id != world.pc and t.housed:   # 1.6: after dark, a craft at home by the fire before idling (sleep and every need come first)
+			var eve: Dictionary = Lazy.l(LONGING).option(world, defs, e, false, func(s: float) -> bool: return _beaten(world, e, options, s))
+			if not eve.is_empty():
+				options.append(eve)
 	t.pc = _pc
 
 
@@ -960,6 +1035,8 @@ static func _choose_best(world, defs, t: Think) -> void:
 	var bench: Dictionary = e.ai.get("bench", NO_BENCH)
 	# 0.45 (systems/rouse.gd): just woken, not straight back to bed (collapse still takes them)
 	var roused: bool = int(e.ai.get("roused_until", 0)) > world.time
+	if not t.broke and t.housed:
+		Lazy.l("res://sim/systems/habits.gd").weigh(world, e, options)   # 1.6 (chore_thresholds): what somebody else at home is quicker to
 	for o in options:
 		if roused and String(o.name) == "sleep":
 			continue
@@ -980,10 +1057,11 @@ const NO_BENCH := {}
 ## from the think's own scoring (the needs, the household's wants), never touching world state or
 ## world.rng: the fingerprints are the same with it on or off (check_report131).
 ## A reason is "kind:what[:detail]": n need (and its stage), w household want (and its urgency),
-## a aim or leaning, b a call or bond (an offer, a promise, a round, a raid...), c a chore the home's
+## a aim or leaning, o a want of their own and its source (1.6, systems/longing.gd), b a call or bond (an offer, a promise, a round, a raid...), c a chore the home's
 ## state asks for (the hearth low, a field ripe...), i idle, ? none known.
 static var why_on := false
 static var why := {}        # person id -> [goal, reason, since (the goal and target taken up), target]
+static var why_who := {}    # person id -> {want: hours}: the same by person (1.6, links_happen)
 static var why_far := {}    # place id -> {want: hours}: the day step's work by the want it served (Chronicle)
 
 const WHY_WANT := {"gather_food": "food", "stock_firewood": "fuel", "stock_water": "water", "hunt_game": "game",
@@ -993,10 +1071,10 @@ const WHY_WANT := {"gather_food": "food", "stock_firewood": "fuel", "stock_water
 const WHY_CHORE := {"tend_fire": "fire", "tend_lamp": "lamp", "wake_lantern": "lamp", "feed_smelter": "smelter", "farm": "farm", "tend_animals": "animals",
 		"preserve": "lay_by", "cook_meal": "meals", "put_away": "put_away", "build": "build", "remedy": "care",
 		"take_apart": "parts", "tidy_piles": "tidy", "pick_up": "pick_up", "lay_paths": "paths", "plant": "plant",
-		"tend_planting": "plantings", "ford": "ford", "smith": "smith", "rite": "strain", "enchant": "enchant",
+		"tend_planting": "plantings", "ford": "ford", "smith": "smith", "rite": "strain", "enchant": "enchant", "doing": "doing",
 		"stock_clothes": "cold"}
 const WHY_AIM := {"pursue_aim": "aim", "drill": "drill", "seek_teacher": "teacher", "clear_land": "bent"}
-const WHY_CALL := ["offer", "raid", "round", "trader", "tithe", "muster", "sally", "revenge", "fight_fire", "keep_watch",
+const WHY_CALL := ["offer", "raid", "waylay", "escort", "scout", "round", "trader", "tithe", "muster", "sally", "revenge", "fight_fire", "keep_watch",
 		"go_home", "calling", "kindness", "feast", "worship", "assign", "job", "help", "teach", "come"]
 
 
@@ -1050,6 +1128,8 @@ static func why_reason(world, defs, e, g: Dictionary, pri: Dictionary) -> String
 			return "?"
 	if g.has("project"):
 		return "w:project"
+	if g.has("src"):   # 1.6 (systems/longing.gd): what they want for themselves, and what answers it
+		return "o:%s:%s" % [String(g.need), String(g.src)]
 	if WHY_WANT.has(goal):
 		var key: String = WHY_WANT[goal]
 		if pri.has(key):
@@ -1095,6 +1175,9 @@ static func far_served(world, e, want: String, h: float) -> void:
 	var d: Dictionary = why_far.get(pid, {})
 	d[want] = float(d.get(want, 0.0)) + h
 	why_far[pid] = d
+	if not why_who.has(e.id):
+		why_who[e.id] = {}
+	why_who[e.id][want] = float(why_who[e.id].get(want, 0.0)) + h   # (1.6: the hours)
 
 
 ## 1.0 (speed): whether an option already weighed beats `score` and could be chosen (not benched, not
@@ -1158,7 +1241,7 @@ static func _awake_need(defs) -> String:
 ## a promise to come, a calling friend, a trader, an offer to the player, a lesson),
 ## going to sleep or getting warm, and eating or drinking once the need is past its first
 ## stage (thirst can't wait for dawn).
-const OUT_AFTER_DARK := ["sleep", "warm", "come", "raid", "calling", "trader", "offer", "teach", "keep_watch", "sally", "go_home", "fight_fire", "revenge"]
+const OUT_AFTER_DARK := ["sleep", "warm", "come", "raid", "waylay", "escort", "scout", "calling", "trader", "offer", "teach", "keep_watch", "sally", "go_home", "fight_fire", "revenge"]
 static var _keep_in := Rect2i()
 static var _keeping_in := false
 static var _keep_back := Vector2i(-1, -1)   # 0.79: free time: a walk out of reach goes back here instead of home
@@ -1184,7 +1267,7 @@ static func _pressing(defs, e, goal: Dictionary) -> bool:
 
 
 ## 0.98 (storms; the designer: "harsher storms (people go in, drenched warms slower)"): in a storm a
-## villager with a roof at home (their warm spot under one) keeps under a roof: out of doors they
+## villager it drives in (1.6: their nature and warmth, Drench.drives_in) with a roof at home (their warm spot under one) keeps under a roof: out of doors they
 ## go in, and no errand takes them out (`_walk` refuses a destination with no roof over it), unless
 ## it can't wait: the goals that go out after dark (OUT_AFTER_DARK), STORM_OUT (the fire), and
 ## eating or drinking past a need's first stage. Not the player (theirs to choose: the warmth sheet
@@ -1196,7 +1279,7 @@ static var _keep_roof := false
 static func storm_keeps_in(world, defs, e, goal: Dictionary) -> bool:
 	if not Drench.storming(world) or e.tier != 1 or e.id == world.pc or e.pos == null:
 		return false
-	if String(goal.name) in OUT_AFTER_DARK or String(goal.name) in STORM_OUT or _pressing(defs, e, goal):
+	if String(goal.name) in OUT_AFTER_DARK or String(goal.name) in STORM_OUT or _pressing(defs, e, goal) or not Drench.drives_in(world, defs, e):
 		return false
 	var home := home_area(world, defs, e)
 	if home.size == Vector2i.ZERO:
@@ -1226,6 +1309,15 @@ static func act(world, defs, e, goal: Dictionary) -> void:
 			_keeping_in = false
 			_keep_back = Vector2i(-1, -1)
 			return
+	var barred: Rect2i = Lazy.l("res://sim/systems/restless.gd").besieged(world, defs, e)
+	if barred.size != Vector2i.ZERO:   # 1.6 (dead_unfinished): the dead at the door: nobody walks out to them on an errand
+		_keep_in = barred
+		_keeping_in = true
+		_keep_back = e.pos
+		_act(world, defs, e, goal)
+		_keeping_in = false
+		_keep_back = Vector2i(-1, -1)
+		return
 	if storm_keeps_in(world, defs, e, goal):   # 0.98 (storms): in under a roof, and kept there
 		if not Drench.roofed(world, defs, e.pos):
 			_shelter(world, defs, e, true)
@@ -1322,6 +1414,7 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 				_walk(world, defs, e, spot)
 			else:
 				_do(world, defs, e, {"type": "stop"})
+				Lazy.l("res://sim/systems/indoors.gd").sit(world, defs, e)   # 1.6 (indoors_together)
 		"tend_fire":
 			_tend_fire(world, defs, e)
 		"tend_lamp":   # 0.50.3
@@ -1391,6 +1484,8 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 			elif Lazy.l("res://sim/systems/traits.gd").at_door(world, defs, e, pc):   # (1.3.2: or at the walls of the building the player is deep inside of: they stood there for ever)
 				Offers.set_out(world, e, offer)   # (0.86: counted, if it wasn't on the way)
 				Offers.make(world, defs, e, offer)
+			elif Offers.leashed(world, e):   # 1.6: they've followed far enough
+				e.ai["next_think"] = 0
 			else:
 				Offers.set_out(world, e, offer)   # 0.86: one villager a plan, a few a day (Offers.help_free)
 				_walk(world, defs, e, Lazy.l("res://sim/systems/traits.gd").door(world, defs, pc, e.pos))
@@ -1411,6 +1506,8 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 				_bench(world, e, "plan_build:" + String(goal.type))   # 1.5 (found by the world report): no room, no plan: on with the day (they stood about, asking again every ten minutes for hours)
 		"keep_store":
 			_keep_store(world, defs, e, int(goal.get("store", -1)))
+		"doing":   # 1.6 (systems/doings.gd): to the snare, or to whoever the spell is for
+			Lazy.l("res://sim/systems/doings.gd").act(world, defs, e, goal)
 		"rite":   # 0.50: tend the strained land, at the standing stones if the place has them
 			_rite(world, defs, e)
 		"enchant":   # 0.64: beside the holder, then the hour's working (systems/enchant.gd)
@@ -1433,6 +1530,12 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 			Lazy.l("res://sim/systems/training.gd").act(world, defs, e, goal)
 		"textiles":   # 0.54: a step toward the household's clothes (systems/textiles.gd)
 			Lazy.l("res://sim/systems/textiles.gd").act(world, defs, e, goal.job)
+		"be_kind":   # 1.6 (long_to_be_loved): over to whoever thinks least of them, with a gift, a lesson, or company (systems/wishes.gd)
+			Lazy.l("res://sim/systems/wishes.gd").act(world, defs, e, goal)
+		"own_stall":   # 1.6 (own_stall_sells): what they made to sell, over to the village's stall (systems/riches.gd)
+			Lazy.l("res://sim/systems/riches.gd").act(world, defs, e, goal)
+		"longing":   # 1.6: a craft for what they want for themselves (systems/longing.gd)
+			Lazy.l(LONGING).act(world, defs, e, goal)
 		"home_craft":   # 0.61: pelts into a hide, from the stores (systems/home_crafts.gd)
 			Lazy.l("res://sim/systems/home_crafts.gd").act(world, defs, e, goal.job)
 		"tailor":   # 0.74: a step toward the household's better clothes, or one carried to whom it was made for (systems/tailoring.gd)
@@ -1485,6 +1588,8 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 					if not bool(goal.get("paid", false)):
 						Seek.give_up(world, e)
 					_idle(world, defs, e)
+		"see_friend":   # 1.6: to somebody they like, and a talk (systems/company.gd)
+			Lazy.l("res://sim/systems/company.gd").act(world, defs, e, goal)
 		"feast":  # 0.39: to the hearth at home, then the feast (systems/comfort.gd)
 			if not Lazy.l("res://sim/systems/comfort.gd").act(world, defs, e):
 				_idle(world, defs, e)
@@ -1504,6 +1609,12 @@ static func _act(world, defs, e, goal: Dictionary) -> void:
 			Lazy.l("res://sim/systems/pacts.gd").act_tithe(world, defs, e)
 		"round":  # 0.85: a village's trader walks to market and home (systems/rounds.gd)
 			Lazy.l("res://sim/systems/rounds.gd").act(world, defs, e)
+		"escort":  # 1.6: beside the load they guard (systems/escort.gd)
+			Lazy.l("res://sim/systems/escort.gd").act(world, defs, e)
+		"waylay":  # 1.6: out for a load on the road (systems/waylay.gd)
+			Lazy.l("res://sim/systems/waylay.gd").act(world, defs, e)
+		"scout":  # 1.6: to look a village's stores over, and home (systems/scouts.gd)
+			Lazy.l("res://sim/systems/scouts.gd").act(world, defs, e)
 		"keep_watch":  # 0.50: stand awake beside the fullest store at home
 			var st = Places.fullest_store(world, defs, home_area(world, defs, e))
 			if st != null:
@@ -2143,6 +2254,7 @@ static func aim_process(world, defs, e, skill := "") -> String:
 	if sk == "":
 		return ""
 	var season := Clock.season(world.time, defs.config.calendar)
+	var can := []
 	for pid in _gathers_by(defs, sk):   # 0.49 (speed): the skill's gatherings, worked out once (a scan of every process, twice a think)
 		var pd: Dictionary = defs.get_def("processes", pid)
 		var req: Dictionary = pd.get("requires", {})
@@ -2150,8 +2262,8 @@ static func aim_process(world, defs, e, skill := "") -> String:
 			continue
 		if Tools.needs_tool(defs, pd) and not Tools.available(world, defs, e, pd):   # 0.54.2: a pickaxe carried or free at home
 			continue
-		return pid
-	return ""
+		can.append(pid)
+	return Lazy.l("res://sim/systems/practice.gd").pick(world, defs, e, sk, can)   # 1.6 (full_pack_home): what home can use first
 
 
 ## 0.49: the gathering processes of a skill that need a terrain tag, in the data's order: fixed
@@ -2189,7 +2301,7 @@ static func _go_for_better(world, defs, e, pid: String) -> bool:
 static func _gather_by(world, defs, e, pid: String) -> void:
 	if pid == "":
 		return
-	if _food_carried(defs, e) > 12.0 or _fuel_count(defs, e.inventory) >= FUEL_RUN * Carts.armful(world, defs, e) or (_heavy(defs, e) and _can_put_away(world, defs, e, home_area(world, defs, e))):   # (0.50: or an armful of anything gathered)
+	if not Lazy.l("res://sim/systems/practice.gd").fills(world, defs, e) and (_food_carried(defs, e) > 12.0 or _fuel_count(defs, e.inventory) >= FUEL_RUN * Carts.armful(world, defs, e) or (_heavy(defs, e) and _can_put_away(world, defs, e, home_area(world, defs, e)))):   # (0.50: or an armful of anything gathered)
 		_put_away(world, defs, e)
 		return
 	if Tools.fetch_step(world, defs, e, pid):
@@ -2249,6 +2361,9 @@ static func _gather(world, defs, e) -> void:
 	var spot := _nearest_food_spot(world, defs, e)
 	if spot.x >= 0:
 		_walk(world, defs, e, spot)
+	else:
+		Lazy.l("res://sim/systems/catching.gd").nothing(world, e)
+		_bench(world, e, "gather_food")   # 1.6 (no_empty_errands): none in reach after all: something else for a while
 
 
 static func _put_away(world, defs, e) -> void:
@@ -2310,10 +2425,14 @@ static func _to_put_away(world, defs, e) -> Array:
 			out.append([st.item, st.qty - (0 if heavy else 4)])
 		elif heavy and ("material" in d.get("tags", []) or gathered(defs, String(st.item))):   # (0.50: and what the land gave: hay)
 			out.append([st.item, st.qty])
-		elif Lazy.l("res://sim/systems/cattle.gd").goes_home(defs, String(st.item)):   # 0.70: a green cowhide, leather
+		elif Lazy.l("res://sim/systems/cattle.gd").goes_home(defs, String(st.item)):   # 0.70: a hide, leather
 			out.append([st.item, st.qty])
 		elif "herb" in d.get("tags", []) and not e.skills.has("medicine"):   # 0.46: rare berries and woundwort, for the household's healer
 			out.append([st.item, st.qty])
+		elif d.has("light"):   # 1.6.2: torches made for the household, but the one they may light for themselves
+			var ln := int(st.qty) - LIGHTS_KEPT - int(e.ai.get("trip_kit", {}).get(String(st.item), 0))
+			if ln > 0:
+				out.append([st.item, ln])
 		elif d.has("remedy"):   # 0.46: remedies on the household's shelf, where anyone can reach them
 			var rn: int = Lazy.l("res://sim/systems/remedies.gd").keep_back(defs, String(st.item), int(st.qty))   # 0.89: one healing draught stays in the pack
 			if rn > 0:
@@ -2331,6 +2450,10 @@ static func _to_put_away(world, defs, e) -> Array:
 			var n: int = int(st.qty) - (1 if String(st.item) in Needs.worn(defs, e).values() or Clothes.in_outfit(e, String(st.item)) else 0)   # (0.79: or their seasonal outfit's, under the armour)
 			if n > 0:
 				out.append([st.item, n])
+	if String(e.ai.get("goal", "")) != "longing":   # 1.6: what they made, onto the household's shelf (systems/longing.gd)
+		for made in Lazy.l(LONGING).to_shelve(e):
+			if not out.any(func(r): return String(r[0]) == String(made[0])):
+				out.append(made)
 	out.append_array(Lazy.l("res://sim/systems/arms.gd").spare(defs, e))   # 0.42: gear they don't use (a smith's second cap) goes to the store for a housemate
 	out.append_array(Tools.spares(defs, e))   # 0.54.2: tools beyond the one held, and one made for the household
 	out.append_array(Carts.to_return(world, defs, e))   # 0.65: the household's cart, its haul done, back in a store for a housemate
@@ -2359,6 +2482,21 @@ static func _to_put_away(world, defs, e) -> Array:
 				kept_c.append([row[0], n] + (row.slice(2) if row.size() > 2 else []))
 		out = kept_c
 	return out
+
+
+const LIGHTS_KEPT := 1   # torches someone keeps in their pack, whoever made them
+
+
+## 1.6.2: a bundle of torches in the pack, beyond their own. (Since people make things for their own sake,
+## somebody made 23 and carried them all: nothing took them home, and a full pack can take no milk.)
+static func _spare_lights(defs, e) -> bool:
+	for st in e.inventory:
+		if int(st.qty) >= SPARE_LIGHTS and defs.get_def("items", String(st.item)).has("light") and int(st.qty) > LIGHTS_KEPT + int(e.ai.get("trip_kit", {}).get(String(st.item), 0)):
+			return true
+	return false
+
+
+const SPARE_LIGHTS := 4   # ...taken home for their own sake from this many
 
 
 ## 0.46: carrying remedies (brewed for the shelf, or left over): they go to the store at home.
@@ -2712,6 +2850,8 @@ static func _company(world, defs, e) -> void:
 
 ## Idle: now and then wander a few steps around home.
 static func _idle(world, defs, e) -> void:
+	if Lazy.l("res://sim/systems/indoors.gd").sit(world, defs, e):
+		return   # 1.6 (indoors_together): under one roof with somebody else idle, they talk, or one teaches the other
 	var home := home_area(world, defs, e)
 	if home.size == Vector2i.ZERO and e.ai.has("visit"):  # a visitor wanders where they're visiting
 		var v: Array = e.ai.visit
@@ -3298,7 +3438,7 @@ static func _beside(world, defs, s: Dictionary, from: Vector2i) -> Vector2i:
 
 
 static func _free_beside(world, r: Rect2i, from: Vector2i) -> Vector2i:
-	return Places.free_beside(world, r, from)
+	return Places.by_person(world, world._defs, r.position, from)   # 1.6 (come_inside): inside with them, where the door is open
 
 
 static func nearest_drink_spot(world, defs, from: Vector2i) -> Vector2i:
@@ -3444,6 +3584,9 @@ static func _nearest_food_spot(world, defs, e) -> Vector2i:
 	top *= Bent.food_work_mult(world, defs, home_id, "hunt_small_game") if defs.has("processes", "hunt_small_game") else 1.0
 	var foods := household_foods(world, defs, e)
 	top *= best_hand(defs, e, foods)   # 0.60: and the most any of them yields in their hands
+	var Catching = Lazy.l("res://sim/systems/catching.gd")   # 1.6 (success_catches): what they have seen others bring home, and where from
+	var stirred: bool = not keeping and not Catching.off and Lazy.l(LONGING).fed(world, defs, home_id) >= 1.0
+	top *= Catching.most() if stirred else 1.0
 	for pid in foods:
 		var d: Dictionary = defs.get_def("processes", pid)
 		var req: Dictionary = d.get("requires", {})
@@ -3451,11 +3594,11 @@ static func _nearest_food_spot(world, defs, e) -> Vector2i:
 			continue
 		if req.has("season") and not Clock.season(world.time, defs.config.calendar) in req.season:
 			continue
-		if String(d.get("skill", "")) == "hunting" and Lazy.l("res://sim/systems/covenant.gd").process_refusal(world, defs, e, pid) != "":
+		if String(d.get("skill", "")) in ["hunting", "fishing"] and Lazy.l("res://sim/systems/covenant.gd").process_refusal(world, defs, e, pid) != "":
 			continue   # 0.84: their village's covenant against hunting (in spring), kept
 		if not keeping and rich.x >= 0 and _food_rate(defs, pid) * top <= rich_v:
 			break   # 0.50: nothing further down the list could beat it, even on untouched ground
-		var p := _nearest_tag_spot(world, defs, e.pos, req.terrain_tag, pid, e)
+		var p := _nearest_tag_spot(world, defs, Catching.look_from(world, e, pid) if stirred else e.pos, req.terrain_tag, pid, e)
 		if p.x >= 0 and (p - e.pos).length() < best_d:
 			best = p
 			best_d = (p - e.pos).length()
@@ -3464,7 +3607,7 @@ static func _nearest_food_spot(world, defs, e) -> Vector2i:
 		if not keeping and p.x >= 0 and ((p - e.pos).length() <= WORTH_THE_WALK or Work.Land.wild(defs, pid)):
 			# 0.24: the richest food within a fair walk (the list is richest first); 0.50: richest
 			# as the ground now gives it (systems/land.gd), as far off as better ground is
-			var v: float = _food_rate(defs, pid) * Work.Land.mult_at(world, defs, pid, p) * Bent.food_work_mult(world, defs, home_id, pid) * Work.yield_mult(defs, e, d)   # 0.60: what it gives in their hands
+			var v: float = _food_rate(defs, pid) * Work.Land.mult_at(world, defs, pid, p) * Bent.food_work_mult(world, defs, home_id, pid) * Work.yield_mult(defs, e, d) * (Catching.mult(world, e, pid) if stirred else 1.0)   # 0.60: what it gives in their hands
 			if v > rich_v:
 				rich = p
 				rich_v = v
@@ -3493,6 +3636,8 @@ static func _nearest_tag_spot(world, defs, from: Vector2i, tag: String, pid: Str
 	if who == null and holds and reach.has_point(from):
 		bound = reach
 	var bounded := bound.size != Vector2i.ZERO
+	if defs != null and Lazy.l("res://sim/systems/orchard.gd").is_wild(defs, pid):   # 1.6 (wild_fruit_bears): one tree in a hundred, not the nearest wood
+		return Lazy.l("res://sim/systems/orchard.gd").wild_spot(world, defs, from, pid, _bound_radius(bound, from) if bounded else NEAR, bound)
 	var spot := _search_tag_spot(world, from, tag, pid, NEAR, "", bound)
 	for src in _worked_from(world, tag):   # 0.86: ground worked out to this since the lists were made (quarried rock is rubble)
 		var w := _search_tag_spot(world, from, tag, pid, NEAR, String(src), bound)

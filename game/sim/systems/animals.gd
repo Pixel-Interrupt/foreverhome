@@ -358,7 +358,7 @@ static func spawn_at(world, defs, aid: String, pos: Vector2i) -> Entity:
 	var e := Entity.new()
 	e.id = world.new_id()
 	e.kind = "animal"
-	e.name = d.label
+	e.name = String(d.get("stray_name", d.label))
 	e.persistent = false
 	e.born = world.time
 	e.pos = pos
@@ -510,7 +510,7 @@ static func _take_step(world, e, t: Array) -> void:
 	t.remove_at(0)
 	if t.is_empty():
 		e.ai.erase("trail")
-	if String(e.animal) == "rabbit":
+	if String(e.animal) == "rabbit" and not e.ai.has("restless"):
 		Lazy.l("res://sim/systems/snares.gd").stepped(world, world._defs, e)   # 0.96: a set snare about the tile may have it
 
 
@@ -521,6 +521,9 @@ static func going(e) -> bool:
 
 static func _think(world, defs, e) -> void:
 	var d: Dictionary = defs.get_def("animals", e.animal)
+	if e.ai.has("restless"):
+		Lazy.l("res://sim/systems/restless.gd").minute(world, defs, e, tiles_a_minute(d, e))   # 1.6 (dead_game): dead game after who hunted it
+		return
 	var held: bool = e.ai.has(Livestock.HELD) and Livestock.held(world, defs, e)   # 1.3 (tame_stray_stay): held still for a taming
 	if int(e.owner) < 0 and e.persistent and e.ai.has("range"):   # 0.48: feral livestock (Feral.is_feral): its own minute, its food by the day
 		if not held:
@@ -732,6 +735,8 @@ static func _wander(world, e, tiles: int) -> void:
 			return
 		if e.ai.has("mates") and _mate_on(world, e, p):
 			return   # 0.92: never onto a packmate
+		if not e.hostile and Lazy.l("res://sim/systems/imprint.gd").turns_back(world, world._defs, e.pos, p):
+			return   # 1.6 (game_shuns_scars): not toward the digging or the smoke
 		go(e, p)
 
 

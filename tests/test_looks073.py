@@ -40,7 +40,8 @@ def _wearable(it):
     tags = it.get("tags", [])
     return ("caster" in it or "weapon" in it or int(it.get("block", 0)) > 0 or "clothing" in tags
             or "pouch" in it or it.get("slot") == "pouch" or "tool" in tags
-            or "belt" in it or it.get("slot") == "belt")   # 0.92: the potion belts (sim/systems/belt.gd)
+            or "belt" in it or it.get("slot") == "belt"   # 0.92: the potion belts (sim/systems/belt.gd)
+            or (float(it.get("carry_mult", 1)) > 1 and float(it.get("load_slows", 1)) < 0.5))   # 1.6: a pack on the back (TripKit.packs), not a cart
 
 
 def test_every_wearable_has_a_look():

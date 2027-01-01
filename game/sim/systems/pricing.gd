@@ -368,6 +368,10 @@ static func _shortfalls(world, defs, e, item: String) -> Array:
 				if String(inp.item) == item:
 					need_n = int(inp.qty)
 					u = float(bw.get("u", 0.0))
+	var HC = Lazy.l("res://sim/systems/home_crafts.gd")
+	if item == HC.HIDE and need_n <= held:   # 1.6 (oxcart_hides): the hides of the oxcart they'd build, had they the hides
+		need_n = HC.hides_due(world, defs, area, home_id)
+		u = PLAN_U
 	if need_n - held > 0 and u > 0.0:
 		out.append({"kind": "build", "qty": need_n - held, "u": u})
 	# Feed: a herd short of it for the stretch without grazing

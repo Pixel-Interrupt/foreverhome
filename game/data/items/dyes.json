@@ -84,84 +84,6 @@
       "notes": "1.3: Sown in a field in spring."
     },
     {
-      "id": "blue_wool_cloth",
-      "label": "Blue wool cloth",
-      "mass": true,
-      "tags": [
-        "material"
-      ],
-      "weight": 1,
-      "stack": 10,
-      "dye": "blue",
-      "icon": "FH_blue_wool_cloth",
-      "notes": "1.3 (sim/systems/dyes.gd): Wool cloth dyed blue: worth more than plain."
-    },
-    {
-      "id": "red_wool_cloth",
-      "label": "Red wool cloth",
-      "mass": true,
-      "tags": [
-        "material"
-      ],
-      "weight": 1,
-      "stack": 10,
-      "dye": "red",
-      "icon": "FH_red_wool_cloth",
-      "notes": "1.3 (sim/systems/dyes.gd): Wool cloth dyed red: worth more than plain."
-    },
-    {
-      "id": "yellow_wool_cloth",
-      "label": "Yellow wool cloth",
-      "mass": true,
-      "tags": [
-        "material"
-      ],
-      "weight": 1,
-      "stack": 10,
-      "dye": "yellow",
-      "icon": "FH_yellow_wool_cloth",
-      "notes": "1.3 (sim/systems/dyes.gd): Wool cloth dyed yellow: worth more than plain."
-    },
-    {
-      "id": "blue_linen",
-      "label": "Blue linen",
-      "mass": true,
-      "tags": [
-        "material"
-      ],
-      "weight": 0.6,
-      "stack": 10,
-      "dye": "blue",
-      "icon": "FH_blue_linen",
-      "notes": "1.3 (sim/systems/dyes.gd): Linen dyed blue: worth more than plain."
-    },
-    {
-      "id": "red_linen",
-      "label": "Red linen",
-      "mass": true,
-      "tags": [
-        "material"
-      ],
-      "weight": 0.6,
-      "stack": 10,
-      "dye": "red",
-      "icon": "FH_red_linen",
-      "notes": "1.3 (sim/systems/dyes.gd): Linen dyed red: worth more than plain."
-    },
-    {
-      "id": "yellow_linen",
-      "label": "Yellow linen",
-      "mass": true,
-      "tags": [
-        "material"
-      ],
-      "weight": 0.6,
-      "stack": 10,
-      "dye": "yellow",
-      "icon": "FH_yellow_linen",
-      "notes": "1.3 (sim/systems/dyes.gd): Linen dyed yellow: worth more than plain."
-    },
-    {
       "id": "blue_peasant_clothes",
       "look": {
         "layer": "body",
@@ -245,7 +167,8 @@
       "properties": {
         "insulation": 8
       },
-      "slot": "body", "finery": 1,
+      "slot": "body",
+      "finery": 1,
       "fine": true,
       "dye": "blue",
       "icon": "FH_blue_wool_tunic",
@@ -266,7 +189,8 @@
       "properties": {
         "insulation": 8
       },
-      "slot": "body", "finery": 1,
+      "slot": "body",
+      "finery": 1,
       "fine": true,
       "dye": "red",
       "icon": "FH_red_wool_tunic",
@@ -287,11 +211,450 @@
       "properties": {
         "insulation": 8
       },
-      "slot": "body", "finery": 1,
+      "slot": "body",
+      "finery": 1,
       "fine": true,
       "dye": "yellow",
       "icon": "FH_yellow_wool_tunic",
       "notes": "1.3 (sim/systems/dyes.gd): A wool tunic dyed yellow. Worn, it earns a little respect."
+    },
+    {
+      "id": "blue_wool_cloak",
+      "look": {
+        "layer": "back",
+        "shape": "cloak",
+        "colour": "#3d5c9e"
+      },
+      "label": "Blue wool cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "properties": {
+        "insulation": 11
+      },
+      "notes": "1.6 (sim/systems/dyes.gd): A wool cloak dyed blue. Worn, it earns a little respect.",
+      "icon": "FH_blue_wool_cloak",
+      "slot": "cloak",
+      "finery": 1,
+      "fine": true,
+      "dye": "blue"
+    },
+    {
+      "id": "red_wool_cloak",
+      "look": {
+        "layer": "back",
+        "shape": "cloak",
+        "colour": "#a8323a"
+      },
+      "label": "Red wool cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "properties": {
+        "insulation": 11
+      },
+      "notes": "1.6 (sim/systems/dyes.gd): A wool cloak dyed red. Worn, it earns a little respect.",
+      "icon": "FH_red_wool_cloak",
+      "slot": "cloak",
+      "finery": 1,
+      "fine": true,
+      "dye": "red"
+    },
+    {
+      "id": "yellow_wool_cloak",
+      "look": {
+        "layer": "back",
+        "shape": "cloak",
+        "colour": "#cfa43a"
+      },
+      "label": "Yellow wool cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "properties": {
+        "insulation": 11
+      },
+      "notes": "1.6 (sim/systems/dyes.gd): A wool cloak dyed yellow. Worn, it earns a little respect.",
+      "icon": "FH_yellow_wool_cloak",
+      "slot": "cloak",
+      "finery": 1,
+      "fine": true,
+      "dye": "yellow"
+    },
+    {
+      "id": "blue_wool_cape",
+      "look": {
+        "layer": "back",
+        "shape": "cape",
+        "colour": "#3d5c9e"
+      },
+      "label": "Blue wool cape",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 7,
+        "weatherproofing": 2
+      },
+      "icon": "FH_blue_wool_cape",
+      "slot": "cloak",
+      "finery": 1,
+      "notes": "1.6 (sim/systems/dyes.gd): A wool cape dyed blue. Worn, it earns a little respect.",
+      "fine": true,
+      "dye": "blue"
+    },
+    {
+      "id": "red_wool_cape",
+      "look": {
+        "layer": "back",
+        "shape": "cape",
+        "colour": "#a8323a"
+      },
+      "label": "Red wool cape",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 7,
+        "weatherproofing": 2
+      },
+      "icon": "FH_red_wool_cape",
+      "slot": "cloak",
+      "finery": 1,
+      "notes": "1.6 (sim/systems/dyes.gd): A wool cape dyed red. Worn, it earns a little respect.",
+      "fine": true,
+      "dye": "red"
+    },
+    {
+      "id": "yellow_wool_cape",
+      "look": {
+        "layer": "back",
+        "shape": "cape",
+        "colour": "#cfa43a"
+      },
+      "label": "Yellow wool cape",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 7,
+        "weatherproofing": 2
+      },
+      "icon": "FH_yellow_wool_cape",
+      "slot": "cloak",
+      "finery": 1,
+      "notes": "1.6 (sim/systems/dyes.gd): A wool cape dyed yellow. Worn, it earns a little respect.",
+      "fine": true,
+      "dye": "yellow"
+    },
+    {
+      "id": "blue_lined_cloak",
+      "look": {
+        "layer": "back",
+        "shape": "cloak",
+        "colour": "#3d5c9e",
+        "trim": "#b89050"
+      },
+      "label": "Blue lined cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 3,
+      "stack": 1,
+      "properties": {
+        "insulation": 12,
+        "weatherproofing": 3
+      },
+      "icon": "FH_blue_lined_cloak",
+      "slot": "cloak",
+      "finery": 2,
+      "notes": "1.6 (sim/systems/dyes.gd): A lined cloak dyed blue. Worn, it earns a little respect.",
+      "fine": true,
+      "dye": "blue"
+    },
+    {
+      "id": "red_lined_cloak",
+      "look": {
+        "layer": "back",
+        "shape": "cloak",
+        "colour": "#a8323a",
+        "trim": "#b89050"
+      },
+      "label": "Red lined cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 3,
+      "stack": 1,
+      "properties": {
+        "insulation": 12,
+        "weatherproofing": 3
+      },
+      "icon": "FH_red_lined_cloak",
+      "slot": "cloak",
+      "finery": 2,
+      "notes": "1.6 (sim/systems/dyes.gd): A lined cloak dyed red. Worn, it earns a little respect.",
+      "fine": true,
+      "dye": "red"
+    },
+    {
+      "id": "yellow_lined_cloak",
+      "look": {
+        "layer": "back",
+        "shape": "cloak",
+        "colour": "#cfa43a",
+        "trim": "#b89050"
+      },
+      "label": "Yellow lined cloak",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 3,
+      "stack": 1,
+      "properties": {
+        "insulation": 12,
+        "weatherproofing": 3
+      },
+      "icon": "FH_yellow_lined_cloak",
+      "slot": "cloak",
+      "finery": 2,
+      "notes": "1.6 (sim/systems/dyes.gd): A lined cloak dyed yellow. Worn, it earns a little respect.",
+      "fine": true,
+      "dye": "yellow"
+    },
+    {
+      "id": "blue_quilted_jerkin",
+      "look": {
+        "layer": "body",
+        "shape": "quilted",
+        "colour": "#3d5c9e"
+      },
+      "encumbrance": 0.02,
+      "label": "Blue quilted jerkin",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "properties": {
+        "insulation": 10
+      },
+      "armour": 1,
+      "icon": "FH_blue_quilted_jerkin",
+      "slot": "body",
+      "notes": "1.6 (sim/systems/dyes.gd): A quilted jerkin dyed blue. Worn, it earns a little respect.",
+      "fine": true,
+      "dye": "blue"
+    },
+    {
+      "id": "red_quilted_jerkin",
+      "look": {
+        "layer": "body",
+        "shape": "quilted",
+        "colour": "#a8323a"
+      },
+      "encumbrance": 0.02,
+      "label": "Red quilted jerkin",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "properties": {
+        "insulation": 10
+      },
+      "armour": 1,
+      "icon": "FH_red_quilted_jerkin",
+      "slot": "body",
+      "notes": "1.6 (sim/systems/dyes.gd): A quilted jerkin dyed red. Worn, it earns a little respect.",
+      "fine": true,
+      "dye": "red"
+    },
+    {
+      "id": "yellow_quilted_jerkin",
+      "look": {
+        "layer": "body",
+        "shape": "quilted",
+        "colour": "#cfa43a"
+      },
+      "encumbrance": 0.02,
+      "label": "Yellow quilted jerkin",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 2,
+      "stack": 1,
+      "properties": {
+        "insulation": 10
+      },
+      "armour": 1,
+      "icon": "FH_yellow_quilted_jerkin",
+      "slot": "body",
+      "notes": "1.6 (sim/systems/dyes.gd): A quilted jerkin dyed yellow. Worn, it earns a little respect.",
+      "fine": true,
+      "dye": "yellow"
+    },
+    {
+      "id": "blue_wool_mittens",
+      "look": {
+        "layer": "hands",
+        "shape": "mittens",
+        "colour": "#3d5c9e"
+      },
+      "label": "Blue wool mittens",
+      "one": "Pair of blue wool mittens",
+      "plural": "Pairs of blue wool mittens",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 0.2,
+      "stack": 1,
+      "properties": {
+        "insulation": 1
+      },
+      "icon": "FH_blue_wool_mittens",
+      "slot": "hands",
+      "finery": 1,
+      "notes": "1.6 (sim/systems/dyes.gd): Wool mittens dyed blue. Worn, they earn a little respect.",
+      "fine": true,
+      "dye": "blue"
+    },
+    {
+      "id": "red_wool_mittens",
+      "look": {
+        "layer": "hands",
+        "shape": "mittens",
+        "colour": "#a8323a"
+      },
+      "label": "Red wool mittens",
+      "one": "Pair of red wool mittens",
+      "plural": "Pairs of red wool mittens",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 0.2,
+      "stack": 1,
+      "properties": {
+        "insulation": 1
+      },
+      "icon": "FH_red_wool_mittens",
+      "slot": "hands",
+      "finery": 1,
+      "notes": "1.6 (sim/systems/dyes.gd): Wool mittens dyed red. Worn, they earn a little respect.",
+      "fine": true,
+      "dye": "red"
+    },
+    {
+      "id": "yellow_wool_mittens",
+      "look": {
+        "layer": "hands",
+        "shape": "mittens",
+        "colour": "#cfa43a"
+      },
+      "label": "Yellow wool mittens",
+      "one": "Pair of yellow wool mittens",
+      "plural": "Pairs of yellow wool mittens",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 0.2,
+      "stack": 1,
+      "properties": {
+        "insulation": 1
+      },
+      "icon": "FH_yellow_wool_mittens",
+      "slot": "hands",
+      "finery": 1,
+      "notes": "1.6 (sim/systems/dyes.gd): Wool mittens dyed yellow. Worn, they earn a little respect.",
+      "fine": true,
+      "dye": "yellow"
+    },
+    {
+      "id": "blue_felt_boots",
+      "look": {
+        "layer": "feet",
+        "shape": "boots",
+        "colour": "#3d5c9e"
+      },
+      "label": "Blue felt boots",
+      "one": "Pair of blue felt boots",
+      "plural": "Pairs of blue felt boots",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 2
+      },
+      "icon": "FH_blue_felt_boots",
+      "slot": "feet",
+      "finery": 1,
+      "notes": "1.6 (sim/systems/dyes.gd): Felt boots dyed blue. Worn, they earn a little respect.",
+      "fine": true,
+      "dye": "blue"
+    },
+    {
+      "id": "red_felt_boots",
+      "look": {
+        "layer": "feet",
+        "shape": "boots",
+        "colour": "#a8323a"
+      },
+      "label": "Red felt boots",
+      "one": "Pair of red felt boots",
+      "plural": "Pairs of red felt boots",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 2
+      },
+      "icon": "FH_red_felt_boots",
+      "slot": "feet",
+      "finery": 1,
+      "notes": "1.6 (sim/systems/dyes.gd): Felt boots dyed red. Worn, they earn a little respect.",
+      "fine": true,
+      "dye": "red"
+    },
+    {
+      "id": "yellow_felt_boots",
+      "look": {
+        "layer": "feet",
+        "shape": "boots",
+        "colour": "#cfa43a"
+      },
+      "label": "Yellow felt boots",
+      "one": "Pair of yellow felt boots",
+      "plural": "Pairs of yellow felt boots",
+      "tags": [
+        "clothing"
+      ],
+      "weight": 1,
+      "stack": 1,
+      "properties": {
+        "insulation": 2
+      },
+      "icon": "FH_yellow_felt_boots",
+      "slot": "feet",
+      "finery": 1,
+      "notes": "1.6 (sim/systems/dyes.gd): Felt boots dyed yellow. Worn, they earn a little respect.",
+      "fine": true,
+      "dye": "yellow"
     },
     {
       "id": "wall_hanging",

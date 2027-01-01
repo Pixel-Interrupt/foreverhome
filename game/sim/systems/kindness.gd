@@ -50,6 +50,7 @@ const GIFT_MAX := 6.0           # the most one gift can do, fresh
 const GIFT_SCALE := 10.0        # remembered worth that halves the next gift's warmth
 const GIFT_FADE_DAYS := 20      # the memory of past gifts halves in this long
 const GIFT_BACK := 1.0
+const GIFT_REFUSED_BELOW := -20.0   # thinking less of you than this, they take nothing from you
 
 const VERBS := {"nutrition": "to eat", "hydration": "to drink"}
 
@@ -226,8 +227,8 @@ static func favour(world, defs, giver, target, id: String) -> String:
 		return "You carry nothing for that."
 	var key := "%d:%s" % [giver.id, id]
 	var seen: Dictionary = target.ai.get("favours", {})
-	var again: bool = world.time - int(seen.get(key, -FAVOUR_REST)) < FAVOUR_REST
-	var warmth: float = (FAVOUR_NEED if short else FAVOUR_ERRAND) * (FAVOUR_AGAIN if again else 1.0)
+	var again := _favour_again(world, giver, target, id)
+	var warmth := _warmth_for(short, again)
 	seen[key] = world.time
 	target.ai["favours"] = seen
 	Social.shift(world, target.id, giver.id, warmth)
@@ -236,6 +237,23 @@ static func favour(world, defs, giver, target, id: String) -> String:
 	Social.practised(defs, giver, Social.KINDNESS_PRACTICE)
 	world.record("favour", [giver.id, target.id], {"what": id, "items": given, "warmth": warmth, "short": short}, short)
 	return ""
+
+
+static func _favour_again(world, giver, target, id: String) -> bool:
+	return world.time - int(target.ai.get("favours", {}).get("%d:%s" % [giver.id, id], -FAVOUR_REST)) < FAVOUR_REST
+
+
+static func _warmth_for(short: bool, again: bool) -> float:
+	return (FAVOUR_NEED if short else FAVOUR_ERRAND) * (FAVOUR_AGAIN if again else 1.0)
+
+
+## 1.6 (kindness_ideas): what favour `id` would do for `target`'s regard of `giver` now (favour's own sum).
+static func favour_warmth(world, defs, giver, target, id: String) -> float:
+	var short := false
+	if defs.has("needs", id):   # going short, past the need's first stage, counts for more
+		var d: Dictionary = defs.get_def("needs", id)
+		short = d.stages.find(Needs.stage(d, float(target.needs.get(id, 100.0)))) >= 1
+	return _warmth_for(short, _favour_again(world, giver, target, id))
 
 
 ## The process someone is gathering for, by what they're about: the settlement's axe, or
@@ -415,12 +433,9 @@ static func neighbourly(world, defs, pid: String) -> void:
 		break
 	if helper == null:
 		return
-	var into = Places.store_for(world, defs, members[0], area, item)
+	var into = Places.lay_in(world, defs, members[0], area, item)
 	if into == null:
-		var stores: Array = Places.stores(world, defs, area)
-		if stores.is_empty():
-			return
-		into = stores[0]
+		return
 	var got: int = int(Inventory.move(from_store.storage, into.storage, item, CHORE_LOAD).qty)
 	if got > 0:
 		stored_for(world, defs, helper, pid, item, got)
@@ -618,7 +633,7 @@ static func gift(world, defs, giver, target, item: String, q := -1, en = null) -
 				break
 	if not giftable(defs, item):
 		return "A gift is something made: %s is not." % String(defs.get_def("items", item).label).to_lower()
-	if Social.opinion(world, target.id, giver.id) < -20.0:
+	if Social.opinion(world, target.id, giver.id) < GIFT_REFUSED_BELOW:
 		return "%s won't take anything from you." % target.name
 	var warmth := warmth_of(world, defs, giver, target, item, q, have_en)
 	var all: Dictionary = target.ai.get("gifts", {})
@@ -705,8 +720,8 @@ static func _have(world, defs, e, need: String, prop: String) -> void:
 ## and a raid, 1.5). Among several, the worst off first, then the nearest.
 const HELP_PER_U := 0.9
 
-static func help_score(u: float) -> float:
-	return HELP_PER_U * u
+static func help_score(u: float, kindly := false) -> float:   # (1.6, long_to_be_loved: sooner by somebody who longs to be thought well of; no more than the starving get from anyone)
+	return HELP_PER_U * u if not kindly else maxf(HELP_PER_U * u, minf(HELP_PER_U * u * Lazy.l("res://sim/systems/wishes.gd").KIND_HELPS, 0.86))
 
 
 ## Someone near `e` it would hand food or water to now: {"target": id, "what": need, "fetch", "u"},
@@ -802,7 +817,7 @@ static func act_help(world, defs, e) -> bool:
 	if (o.pos - e.pos).length() <= 1.5:
 		favour(world, defs, e, o, String(h.what))
 		return true
-	var spot := Places.free_beside(world, Rect2i(o.pos, Vector2i.ONE), e.pos)
+	var spot := Places.by_person(world, defs, o.pos, e.pos, e)   # 1.6 (come_inside)
 	if spot.x < 0:
 		return false
 	return _walk(world, defs, e, spot)
@@ -921,6 +936,24 @@ static func day(world, defs) -> void:
 			return
 
 
+## 1.6 (seek_company): whether `e`, lonely, may call on the player now: a friend or a partner, by the call's own
+## rules, with nobody else on the way.
+static func may_call(world, e, pc) -> bool:
+	var partner: bool = not Social.bonds_between(world, pc.id, e.id, "partner").is_empty()
+	if (Social.bonds_between(world, pc.id, e.id, "friend").is_empty() and not partner) or Social.opinion(world, e.id, pc.id) < 30.0 \
+			or e.ai.has("commit") or e.ai.has("raid") or e.ai.has("calling") \
+			or world.time - int(e.ai.get("called_at", -CALL_REST)) < (PARTNER_CALL_REST if partner else CALL_REST) \
+			or _too_far_to_call(world, e, pc, PARTNER_CALL_TILES if partner else CALL_MAX_TILES) or not player_receives(world, e):
+		return false
+	return not world.living_people().any(func(o): return o.ai.has("calling"))
+
+
+## ...and off they go.
+static func call_on(world, e) -> void:
+	e.ai["calling"] = {"from": world.time, "until": world.time + CALL_LASTS, "met": false}
+	e.ai["called_at"] = world.time
+
+
 ## Whether someone is on a call now (set out, not yet over). 0.45: a call not yet made is
 ## given up when the player is away from home (and not already near the caller).
 static func calling(world, e) -> bool:
@@ -988,15 +1021,33 @@ static func act_calling(world, defs, e) -> bool:
 	if bool(c.met):
 		return false  # idling about where they are (the AI's idle)
 	_pack_present(world, defs, e)
-	if Combat.dist(e.pos, pc.pos) <= 1:
+	if (Combat.dist(e.pos, pc.pos) <= 1 and not Places.in_doorway(world, defs, e.pos)) or _calls_from_door(world, defs, e, pc):   # 1.6 (come_inside): in past the doorway first
 		if (pc.action != null and pc.action.type == "sleep") or not pc.combat.is_empty():
 			return true  # waits by them
 		_greet(world, defs, e, pc)
 		return true
-	var spot := Places.free_beside(world, Rect2i(pc.pos, Vector2i.ONE), e.pos)
+	var spot := Places.by_person(world, defs, pc.pos, e.pos, e)   # 1.6 (come_inside): inside, where the door is open to them
+	var front := _door_shut(world, defs, e, pc)   # ...else at its door
+	if front.x >= 0:
+		spot = front
 	if spot.x < 0:
 		return false
 	return _walk(world, defs, e, spot)
+
+
+## 1.6 (come_inside): `e` in front of the door of a dwelling shut to them, `pc` within: they call from there
+## (someone in the middle of a hut has no tile outside beside them).
+static func _calls_from_door(world, defs, e, pc) -> bool:
+	return e.pos == _door_shut(world, defs, e, pc)
+
+
+## The tile in front of the door of the dwelling `pc` is in, when it is shut to `e` ((-1, -1) otherwise).
+static func _door_shut(world, defs, e, pc) -> Vector2i:
+	var s = Places.indoors_at(world, defs, pc.pos)
+	if s == null or not Places.shut_to(world, defs, s, e.pos, e):
+		return Vector2i(-1, -1)
+	var fp: Array = defs.get_def("structures", s.type).footprint
+	return Places.door_front(world, Rect2i(int(s.pos[0]), int(s.pos[1]), int(fp[0]), int(fp[1])))
 
 
 ## Once, as they set out: a few of the food their home store has most of, if it can spare them.
@@ -1005,10 +1056,17 @@ static func _pack_present(world, defs, e) -> void:
 	if c.has("packed"):
 		return
 	c["packed"] = true
+	var got := pack(world, defs, e)
+	if got != "":
+		c["present"] = got
+
+
+## A few of the food `e`'s home store has most of, taken to give away: the item, or "" when it can spare none.
+static func pack(world, defs, e) -> String:
 	var area := Places.home_area(world, e)
 	var store = Places.store(world, defs, e, area) if area.size != Vector2i.ZERO else null
 	if store == null or Trade.food_scarcity(world, defs, Places.home_id(world, e)) > 1.5:
-		return
+		return ""
 	var best := ""
 	var most := PRESENT_QTY * 3 - 1  # only from a stack that won't miss them
 	for st in store.storage:
@@ -1016,10 +1074,10 @@ static func _pack_present(world, defs, e) -> void:
 			best = st.item
 			most = int(st.qty)
 	if best == "":
-		return
+		return ""
 	var got: Dictionary = Inventory.take(store.storage, best, PRESENT_QTY)
 	Inventory.give(e.inventory, best, got)
-	c["present"] = best
+	return best
 
 
 static func _greet(world, defs, e, pc) -> void:

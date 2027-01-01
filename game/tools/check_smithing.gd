@@ -250,13 +250,13 @@ func quarrying_and_mining_yield() -> String:
 	if Inventory.count(pc.inventory, "iron_ore") < 1:
 		return "mining should yield ore: %s" % [pc.inventory]
 	if pc.skills.has("smithing"):
-		return "mining untaught mustn't teach smithing: it's taught-gated"
-	pc.skills["smithing"] = 0.0
+		return "mining mustn't teach smithing"
+	var dug := float(pc.skills.get("mining", 0.0))   # 1.6: ore is mining's, which everyone has
 	err = _craft(w, pc, "mine_ore")
 	if err != "":
 		return err
-	if pc.skills.smithing <= 0.0:
-		return "once taught, mining grows smithing"
+	if float(pc.skills.get("mining", 0.0)) <= dug or pc.skills.has("smithing"):
+		return "mining grows mining, not smithing"
 	return _problems(w)
 
 
@@ -523,6 +523,8 @@ func the_day_step_with_a_forge() -> String:
 	var n := Inventory.count(store.storage, "firewood")
 	Inventory.take(store.storage, "firewood", n)
 	w.ledger_change("firewood", -n)
+	Inventory.add(store.storage, "dried_berries", 400)   # (1.6: fed, for a hungry home goes for food before the forge, and makes do with a stone axe)
+	w.ledger_change("dried_berries", 400)
 	var place: Dictionary = w.map.places.filter(func(p): return p.id == "brackenford")[0]
 	Chronicle._supply_base(w, defs, place)["chop_firewood"] = 4   # (1.5: the base the day's supply is worked out from)
 	Skip.begin(w, defs)

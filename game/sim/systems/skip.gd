@@ -21,6 +21,7 @@ static func begin(world, defs) -> void:
 	var old = world.pc_entity()
 	Lazy.l("res://sim/systems/tier3.gd").lift_all(world, defs)   # 0.49: far villages' time lived to now, then the day step has everyone
 	Lazy.l("res://sim/systems/rafts.gd").land_all(world, defs)   # 0.62: everyone afloat set ashore, the rafts left on the water
+	Lazy.l("res://sim/systems/restless.gd").settle_all(world)   # 1.6: a sour night under way is over
 	Animals.clear(world)  # whatever was about is long gone by the time the years have passed
 	Succession._close_lineage(world)
 	var kept: Array = Lazy.l("res://sim/systems/nature.gd").held(old)   # 0.54.2: who they came to be stays with them

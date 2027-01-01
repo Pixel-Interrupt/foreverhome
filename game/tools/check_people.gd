@@ -337,18 +337,18 @@ func one_teacher_at_a_time() -> String:
 	for t in [hale, tamsin]:
 		w.opinions[Vector2i(t.id, pc.id)] = 100.0
 		t.action = null
-	tamsin.skills["foraging"] = 8.0
+	tamsin.skills["cooking"] = 8.0
 	if Social.bonds_between(w, pc.id, tamsin.id, "friend").is_empty():
 		Social.form(w, "friend", pc.id, tamsin.id)
 	_ask(w, hale, "teach:construction")
 	_run(w, 10 * 60)
 	if hale.action == null or hale.action.type != "teach":
 		return "Hale should be teaching: %s" % [hale.action]
-	if not "teach:foraging" in Requests.options(w, defs, pc, tamsin).map(func(o): return o[0]):
-		return "Tamsin should be able to teach foraging"
+	if not "teach:cooking" in Requests.options(w, defs, pc, tamsin).map(func(o): return o[0]):
+		return "Tamsin should be able to teach cooking"
 	tamsin.pos = pc.pos + Vector2i(0, 1) if w.map.walkable(pc.pos + Vector2i(0, 1)) else pc.pos + Vector2i(0, -1)   # (she had wandered off)
 	tamsin.action = null
-	_ask(w, tamsin, "teach:foraging")
+	_ask(w, tamsin, "teach:cooking")
 	_run(w, 20 * 60)
 	var teaching := []
 	for t in [hale, tamsin]:
@@ -441,7 +441,7 @@ func teaching_by_doing() -> String:
 	_ask(w, hale, "teach:construction")  # Hale 8, Wren 2
 	if not hale.ai.has("commit"):
 		return "Hale should agree to teach construction"
-	# Walk off to the woods; Hale should follow, and chopping there should count.
+	# Walk off to the woods; Hale should follow, and building there should count.
 	var spot := Vector2i(-1, -1)
 	for r in range(1, 60):
 		for dy in range(-r, r + 1):
@@ -456,16 +456,28 @@ func teaching_by_doing() -> String:
 			break
 	pc.pos = spot
 	var before: float = pc.skills.construction
-	Commands.apply(w, defs, {"type": "work", "process": "chop_firewood", "repeat": true})
+	# (1.6: chopping is forestry's; a hut's walls are construction's)
+	pc.inventory.append({"item": "timber", "qty": 40, "spoil": 0.0})
+	pc.inventory.append({"item": "poles", "qty": 40, "spoil": 0.0})
+	pc.inventory.append({"item": "thatch", "qty": 60, "spoil": 0.0})
+	var why := "no room"
+	for off in [Vector2i(1, 1), Vector2i(-3, 1), Vector2i(1, -3), Vector2i(-3, -3), Vector2i(-1, 1), Vector2i(-1, -3)]:
+		why = Commands.apply(w, defs, {"type": "place_plan", "structure": "hut", "x": pc.pos.x + off.x, "y": pc.pos.y + off.y})
+		if why == "":
+			break
+	if why == "":
+		why = Commands.apply(w, defs, {"type": "build"})
+	if why != "":
+		return "a hut to build: %s" % why
 	for i in 60:
 		Sim.run(w, defs, 60)
 		for n in defs.ids("needs"):
 			pc.needs[n] = 100.0
 	if (hale.pos - pc.pos).length() > 1.5:
 		return "Hale should have followed to the woods (he's %s away)" % (hale.pos - pc.pos).length()
-	var by_doing: float = 1.0 * defs.config.skills.xp_per_hour  # an hour of chopping alone
+	var by_doing: float = 1.0 * defs.config.skills.xp_per_hour  # an hour of building alone
 	if pc.skills.construction - before < by_doing * 2.0:
-		return "chopping with the teacher beside should teach faster than alone: +%.3f" % (pc.skills.construction - before)
+		return "building with the teacher beside should teach faster than alone: +%.3f" % (pc.skills.construction - before)
 	# Foraging is no construction lesson.
 	var gained: float = pc.skills.construction
 	pc.action = {"type": "work", "process": "forage_mushrooms", "progress": 0, "repeat": true, "done": 0}

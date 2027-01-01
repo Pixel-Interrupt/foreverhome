@@ -119,8 +119,12 @@ func _band(w: World) -> Dictionary:
 
 
 ## The petition, once it has come (the next morning).
-func _await_petition(w: World) -> Dictionary:
-	_run(w, 40, func(): return w.pc_entity().ai.has("petition"))
+## The petition of `kind` ("" for any), somebody else's ask in the meantime (a hungry neighbour wanting to move in) set aside.
+func _await_petition(w: World, kind := "") -> Dictionary:
+	_run(w, 40, func():
+		if kind != "" and w.pc_entity().ai.has("petition") and String(Petitions.pending(w).kind) != kind:
+			w.pc_entity().ai.erase("petition")
+		return w.pc_entity().ai.has("petition"))
 	return Petitions.pending(w)
 
 
@@ -312,7 +316,7 @@ func _greedy(w: World) -> String:
 	var heard := _events(w, "heard").filter(func(ev): return String(ev.data.k) == "greedy")
 	if heard.is_empty() or not bool(heard[0].data.loud):
 		return "word of the band should reach the player aloud"
-	var p := _await_petition(w)
+	var p := _await_petition(w, "greedy")
 	if p.is_empty() or p.kind != "greedy":
 		return "the band's demand should come the next morning"
 	if int(p.t) - int(on.since) < 6 * Clock.HOUR:
@@ -379,7 +383,7 @@ func a_greedy_band_refused_raids_then_goes() -> String:
 	_run(w, 3)
 	if not _band(w).is_empty():
 		return "the band should go after its raid"
-	var o := String(Story.state(w).log[-1].o)
+	var o := String(Story.state(w, "homestead").log[-1].o)   # (the player may fall defending the place)
 	if not (o.begins_with("refused, ") and o.split(", ")[1] in ["raided", "turned_back", "beaten"]):
 		return "the log should say what came of it (%s)" % o
 	print("  (refused: %s)" % o)
@@ -446,7 +450,7 @@ func tribute_paid_and_refused() -> String:
 		fp.hungry = 0
 		if not Story.fire(w, defs, "tribute", "homestead"):
 			return "the reeve should come"
-		var p := _await_petition(w)
+		var p := _await_petition(w, "tribute")
 		if p.is_empty() or p.kind != "tribute":
 			return "the reeve's petition should come"
 		fp = Story._far(w, int(p.far))
@@ -489,7 +493,7 @@ func a_grain_plea_given_and_refused() -> String:
 		var food := int(fp.food)
 		if not Story.fire(w, defs, "plea", "homestead"):
 			return "the plea should come"
-		var p := _await_petition(w)
+		var p := _await_petition(w, "plea")
 		if p.is_empty() or p.kind != "plea":
 			return "the plea's petition should come"
 		var before := Places.food_at(w, defs, Places.area(w, "homestead"))
@@ -517,7 +521,7 @@ func a_grain_plea_given_and_refused() -> String:
 func _fugitive(w: World) -> String:
 	if not Story.fire(w, defs, "fugitive", "homestead"):
 		return "the fugitive should come"
-	var p := _await_petition(w)
+	var p := _await_petition(w, "fugitive")
 	if p.is_empty() or p.kind != "fugitive":
 		return "the fugitive's petition should come"
 	return ""
@@ -549,7 +553,7 @@ func a_fugitive_taken_in_brings_pursuers() -> String:
 		return "the pursuers should camp near home"
 	if _events(w, "heard").filter(func(ev): return String(ev.data.k) == "pursuers").is_empty():
 		return "word of the pursuers should come first"
-	var p := _await_petition(w)
+	var p := _await_petition(w, "pursuers")
 	if p.is_empty() or p.kind != "pursuers":
 		return "the pursuers' demand should come"
 	# Mid-pursuit: kept for the save check.

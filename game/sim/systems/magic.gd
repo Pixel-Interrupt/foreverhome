@@ -258,6 +258,7 @@ static func learn(world, defs, student, spell: String, teacher_id := -1, worked_
 		data["spent"] = {String(lc.attribute.id): spent}
 	if worked_out:
 		data["experiment"] = true
+	Lazy.l("res://sim/systems/gratitude.gd").learned(world, defs, student, teacher_id, "spell:" + spell, data)   # 1.6 (teaching_regard)
 	world.record("learned_spell", who, data, true)
 	if Dark.is_art(defs, spell):   # 0.88: every god holds the hollow art taboo: theirs leaves them
 		Lazy.l("res://sim/systems/gods.gd").learned_art(world, defs, student)
@@ -1305,6 +1306,7 @@ static func pay(world, defs, e, spell: String, target_id: int, payer = null) -> 
 				payer, world.entities.get(target_id) if target_id >= 0 else null, tithe)
 	Strain.after_cast(world, defs, e, spell, need, float(cc.get("drain", 0.0)), land)
 	Bent.on_cast(world, defs, e, spell, String(land.get("place", "")))   # 0.54: seen casting in a village against magic
+	Lazy.l("res://sim/systems/unease.gd").cast(world, defs, e)   # 1.6: and a stranger seen casting in any
 	Lazy.l("res://sim/systems/covenant.gd").on_cast(world, defs, e, payer != null or bool(d.get("requires_art", false)))   # 0.84: a village's covenant against casting, or the dark art
 	return not bool(land.awry)
 
@@ -1990,7 +1992,7 @@ static func reflex(world, defs, e) -> Dictionary:
 				continue
 			if knit_refusal(world, defs, e, o, KNIT_UNASKED) == "":
 				return {"type": "cast", "spell": spell, "target": o.id}
-	return NONE
+	return Lazy.l("res://sim/systems/doings.gd").reflex(world, defs, e)   # 1.6: for whoever is beside them, or the dark
 
 
 ## 0.42: once a day (Sim's life day), someone away from the player (the settlement tier, where
@@ -2001,6 +2003,8 @@ static func day(world, defs) -> void:
 	for e in world.living_people():   # 0.46: the living, in id order (World.living_people)
 		if e.kind != "person" or not e.alive or e.tier == 1 or e.id == world.pc or e.in_break or e.ai.has("undead") or e.spells.is_empty():
 			continue
+		if Lazy.l("res://sim/systems/doings.gd").caster_day(world, defs, e):
+			continue   # 1.6 (villagers_do_more): somebody hurt, a store about to turn: before the fields
 		var spell := spell_with(defs, e, "quicken")
 		if spell == "" or not affordable(defs, e, spell):
 			continue
@@ -2204,7 +2208,7 @@ static func rest_targets(world, e, radius: int) -> Array:
 		return out
 	for id in world.entity_ids():
 		var o = world.entities[id]
-		if o != e and o.kind == "person" and o.alive and o.ai.has("undead") and o.pos != null and o.tier == 1 and _dist(o.pos, e.pos) <= radius:
+		if o != e and (o.kind == "person" or o.ai.has("restless")) and o.alive and o.ai.has("undead") and o.pos != null and o.tier == 1 and _dist(o.pos, e.pos) <= radius:
 			out.append(o)
 	return out
 
@@ -2221,7 +2225,8 @@ static func _lay_to_rest(world, defs, e, spell: String) -> void:
 			continue
 		laid.append(u.name)
 		if u.ai.has("restless"):
-			Lazy.l("res://sim/systems/animals.gd").remove(world, u)   # as at dawn: back into the ground
+			Lazy.l("res://sim/systems/restless.gd").lay(world, u)   # 1.6: and for good
+			Lazy.l("res://sim/systems/animals.gd").remove(world, u)
 		else:
 			Lazy.l("res://sim/systems/combat.gd").leave_combat(world, u)
 			Needs.die(world, defs, u, "laid_to_rest")

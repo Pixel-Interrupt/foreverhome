@@ -52,8 +52,11 @@ static func to_dict(w: World, defs, game_version: String, shared_log := false) -
 		"temple094": 1,   # 0.94: written by a build with 3x3 temples (see Upgrades.grow_old_temples)
 		"cairn095": 1,   # 0.95: written by a build whose hidden caches stand as cairns (see Maps.raise_cairns)
 		"oak095": 1,   # 0.95: written by a build that gave every map someone who knows Oaksinging (see Oaksong.populate)
+		"skills160": 1,   # 1.6: written by a build where everyone has the gathering skills (see SkillSplit.lift)
 		"mark096": 1,   # 0.96: written by a build whose burial grounds carry their marker (see Graves.mark_all)
 		"sapling110": 1,   # 1.1: written by a build that put forest floor under young trees sung onto forest (see Oaksong.floor_under_saplings)
+		"dyed160": 1,   # 1.6: written by a build where clothes are dyed and cloth isn't (see Dyes.retire_cloth)
+		"hide160": 1,   # 1.6: written by a build where a cow gives three hides (see Cattle.retire_cowhide)
 		"save_seq": w.save_seq,
 		"saved_at_utc": utc_now(),
 		"data_fingerprint": defs.fingerprint,
@@ -128,7 +131,7 @@ static func opinion_rows(opinions: Dictionary) -> Array:
 ## set later, `condition` or `kept`, would otherwise land after the others).
 const STRUCTURE_KEYS := ["id", "type", "pos", "fuel", "storage", "crop", "seeded", "kept", "missing", "alms_at",
 		"keep_until", "searched", "brood", "hen", "cold", "rumoured", "axis", "span", "guests", "share_food",
-		"share_water", "of", "raised", "poisoned", "condition", "left", "was", "mice", "grew", "grew_run", "before", "soil", "planted", "by", "tended", "watered", "neglect", "pitched_by", "pitched", "laid", "fire", "burned", "god", "face", "owner", "taken_from", "stoked", "wild", "bare", "opened", "sprung", "snared", "place", "hung", "maps", "char", "ox", "strain_of", "strain", "salv", "heat"]
+		"share_water", "of", "raised", "poisoned", "condition", "left", "was", "mice", "grew", "grew_run", "before", "soil", "planted", "by", "tended", "watered", "neglect", "pitched_by", "pitched", "laid", "fire", "burned", "god", "face", "owner", "taken_from", "stoked", "wild", "bare", "opened", "sprung", "snared", "place", "hung", "maps", "char", "ox", "strain_of", "strain", "salv", "heat", "soot"]
 
 static func _in_order(s: Dictionary) -> Dictionary:
 	var out := {}
@@ -164,6 +167,10 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 		if not d.has(key):
 			out.error = "the world file is missing \"%s\"" % key
 			return out
+	if not d.has("hide160"):   # 1.6 (cowhide_gone): a cowhide in a world from before is three hides, before anything is read
+		Lazy.l("res://sim/systems/cattle.gd").retire_cowhide(d)
+	if not d.has("dyed160"):   # 1.6 (dye_the_garment): dyed cloth in a world from before is plain cloth and its dye
+		Lazy.l("res://sim/systems/dyes.gd").retire_cloth(d)
 	var retired: Dictionary = Livestock.retire079(d)   # 0.79: manure, mucking out and care taken out of an older world first
 	var unbuilt: Dictionary = Lazy.l("res://sim/systems/worship.gd").retire_chapels(d)   # 0.87: the chapel is gone: every one, and every plan for one
 	for item in unbuilt:
@@ -307,6 +314,8 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 				st["maps"] = String(s.maps)
 			if int(s.get("heat", 0)) > 0:   # 1.5 (systems/smelter_heat.gd): how long a smelter has warmed, seconds
 				st["heat"] = int(s.heat)
+			if s.get("soot") is Array and s.soot.size() == 2:   # 1.6 (systems/imprint.gd): how sooty the ground about a smelter is, and its burning since the day's turn
+				st["soot"] = [int(s.soot[0]), int(s.soot[1])]
 			if s.has("char") and s.char is Dictionary:   # 1.3 (systems/charring.gd): a smelter charring: seconds into its round, made so far, who set it going
 				st["char"] = {"t": int(s.char.get("t", 0)), "n": int(s.char.get("n", 0)), "by": int(s.char.get("by", -1))}
 				if s.char.has("on") or int(s.char.get("by", -1)) == int(d.get("pc", -2)):   # 1.3.2: the player's switch, which stays on (one they set going before then too)
@@ -468,6 +477,9 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 	Lazy.l("res://sim/systems/plans.gd").populate_map(w, defs)  # and the plans the map's people know, and the planned buildings it gives a place (0.35), once
 	Lazy.l("res://sim/systems/magic.gd").populate_map(w, defs)  # and the spells the map's people have learned since (magic2: knit, ward)
 	Lazy.l("res://sim/systems/knowledge.gd").on_load(w, defs)  # 0.68: a world from before knows what its people have been doing (defaults, history, roles), once
+	var hued: int = Lazy.l("res://sim/systems/knowledge.gd").by_colour(w, defs)   # 1.6 (dyes_by_colour): whoever knew a dye recipe knows its colour, once
+	if hued > 0:
+		print("recipes: %d who knew a dye recipe know its colour" % hued)
 	Lazy.l("res://sim/systems/remedies.gd").on_load(w, defs)  # 0.89: an older world's salve-makers know the healing draught, once
 	Lazy.l("res://sim/systems/tools.gd").populate(w, defs, false)  # 0.54.2: a smith's household from before tool tiers gets a stone pickaxe, once (after the map's skills)
 	if not d.has("oak095"):   # 0.95 (after the map's people are given the skills the map lists): every map someone who knows Oaksinging, once a map (each land's world is loaded through here)
@@ -487,6 +499,10 @@ static func from_dict(d: Dictionary, defs) -> Dictionary:
 	if not sown.is_empty():
 		print("soil: the new crops' seed given out (%d stacks)" % sown.size())
 	Lazy.l("res://sim/systems/graves.gd").populate_map(w, defs)  # 0.48: a burial ground that ran into its village is moved out of it, the dead with it, once
+	if not d.has("skills160"):   # 1.6 (after the map's people are given the skills the map lists): the gathering skills, split out, once
+		var split: int = Lazy.l("res://sim/systems/skill_split.gd").lift(w, defs)
+		if split > 0:
+			print("skills %s: %d people given the gathering skills" % [String(d.get("cell", "")), split])
 	if not d.has("mark096"):   # 0.96 (a save from before the markers: one this build wrote has `mark096`): every burial ground's marker on its middle, once
 		var marked: int = Lazy.l("res://sim/systems/graves.gd").mark_all(w, defs)
 		if marked > 0:

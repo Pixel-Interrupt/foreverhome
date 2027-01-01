@@ -36,7 +36,7 @@ func _initialize() -> void:
 	Atlas.build_days = 3
 	var only := String(args.get("only", ""))
 	var failed := 0
-	for name in ["the_dog_boards_every_boat_in_the_lap", "the_dog_takes_no_seat", "the_dog_eats_from_the_hold",
+	for name in ["the_dog_boards_every_boat_in_the_lap", "the_dog_takes_no_seat", "the_dog_eats_from_the_hold", "with_none_in_the_hold_it_eats_from_the_pack",
 			"the_dog_rides_through_a_reload", "a_dog_far_off_stays_ashore", "crew_bring_their_dog_too",
 			"the_dog_sails_off_the_map"]:
 		if only != "" and name != only:
@@ -223,6 +223,41 @@ func the_dog_eats_from_the_hold() -> String:
 	if not Rafts.in_lap(w, dog) or dog.pos != pc.pos:
 		return "and stay in the lap"
 	return _problems(w)
+
+
+## 1.6 (lap_eats_pack; the designer: "while on boats and carts, if a companion animal is travelling with me, they
+## should eat out of my pack", "or the boat/cart storage"): the hold first, else the pack; a coracle has no hold.
+func with_none_in_the_hold_it_eats_from_the_pack() -> String:
+	for kind in ["coracle", "longship"]:
+		for held in ([0, 1] if kind == "longship" else [0]):
+			var w := _world()
+			var r := _ready_to_board(w, kind)
+			if r.is_empty():
+				return "(a berth)"
+			var pc := w.pc_entity()
+			var dog = r[1]
+			var food := String(Companion.tames(defs, dog).eats[0])
+			var own := Inventory.count(pc.inventory, food)
+			Inventory.add(pc.inventory, food, 2)
+			w.ledger_change(food, 2 + held)
+			if held > 0:
+				Inventory.add(r[0].storage, food, held)
+			if Commands.apply(w, defs, {"type": "board"}) != "":
+				return "board"
+			var was: Vector2i = pc.pos
+			pc.pos = r[2] + Vector2i(1, 0)
+			Rafts.moved(w, defs, pc, was)
+			_feed(pc)
+			dog.needs["food"] = 20.0
+			Sim.run(w, defs, 3 * Clock.MINUTE)
+			if float(dog.needs.food) < 90.0:
+				return "%s: a hungry dog aboard should eat from the pack (food %.0f)" % [kind, float(dog.needs.food)]
+			if Inventory.count(pc.inventory, food) != own + 1 + held:
+				return "%s, %d in the hold: %d %s in the pack, of %d" % [kind, held, Inventory.count(pc.inventory, food), food, own + 2]
+			var why := _problems(w)
+			if why != "":
+				return why
+	return ""
 
 
 func the_dog_rides_through_a_reload() -> String:

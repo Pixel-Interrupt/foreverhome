@@ -111,13 +111,17 @@ const YEARS := 10
 ## Re-recorded: 1.5: carts know their roads in skipped years, and are made of poles and reeds (3, 11, RELOADED)
 ## Re-recorded: 1.5.1: a pen gives 16, lanterns out by day, offerings that spare the smiths', and the shot-at charge (3, 11, RELOADED)
 ## Re-recorded: 1.5.5: the oxcart's note reworded in the data; 1.5.5's code with the old note gives the digests it replaces (3, 11, RELOADED)
+## Re-recorded: 1.6: villages that work for more than food, projects, guards, and pits counted as far as homes may grow (3, 11, RELOADED)
+## Re-recorded: 1.6: finished clothes are dyed, not cloth; an oxcart is reached from all along it (3, 11, RELOADED)
+## Re-recorded: 1.6: a starving cat or dog goes off, a stray again (3, 11, RELOADED)
+## Re-recorded: 1.6: paths wear in the night, a pack is no cart, and an out forge is lit in one trip (3, 11, RELOADED)
 const DIGESTS := {
-	3: "3345d692ce5d04705aa02a58eceed55d02c6068b4ece3a34b62fd4899abb57b1",
-	11: "630d7fcfefb0ca1ff6cda7274ad65c4dd47b3d4c702cf37d0f71058fee0cba22",
+	3: "43c04300ac28dfa4cab43532d808fa06fcb0b1a67adef6f60d0779988bb78fe4",
+	11: "3c23aa85a1ab1bdf99e1e9e2836f591568b6e4762f78344ec8507014e002ed67",
 }   # (re-recorded for 0.46 as merged: upgrades, crafting, learning and the years' economy change what a skip does, on purpose; 0.47 decay: buildings wear, households mend, the empty fall to ruin; 0.48 wild048: feral herds placed at founding and living through the day step, the herd fed from every store at home)
 
 ## The same, for a skip of seed 7 saved and loaded after 3 years and run on to 6 (see below).
-const RELOADED := ["ac470e3be91171a32550b4ac530862166a43ee223934aa95d40f199f8e4db9d0", "44f4f90a690991d421b92d3b09c62dda71d288bfb8323d30203ef572294d60f0"]   # (0.47 decay, recorded on word after the speed work and fixes merged; re-recorded for 0.48 wild048: feral herds, feeding from every store; and again with graves048 merged)
+const RELOADED := ["5ae073ad0a893243575a1d17ce12925f4dffea17acf943101a36af7f15ba70a2", "a61fe4ae57b30c51086c9a683199c306fb3ccf082e2e124ba5858244d30931fb"]   # (0.47 decay, recorded on word after the speed work and fixes merged; re-recorded for 0.48 wild048: feral herds, feeding from every store; and again with graves048 merged)
 
 var defs: Defs
 

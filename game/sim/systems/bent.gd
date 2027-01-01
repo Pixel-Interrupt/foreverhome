@@ -829,13 +829,26 @@ static func against(world, defs, place_id: String, type: String) -> bool:
 	if st.is_empty():
 		return false
 	for th in ids(defs):
-		if not type in _tdefs[th].get("buildings", []):
-			continue
-		var opp: Dictionary = _opp.get(th, NONE)
-		for o in opp:
-			if float(st.get(o, 0.0)) * float(opp[o]) - float(st.get(th, 0.0)) >= float(c.against):
-				return true
+		if type in _tdefs[th].get("buildings", []) and _set_against(st, th, float(c.against)):
+			return true
 	return false
+
+
+static func _set_against(st: Dictionary, th: String, from: float) -> bool:
+	var opp: Dictionary = _opp.get(th, NONE)
+	for o in opp:
+		if float(st.get(o, 0.0)) * float(opp[o]) - float(st.get(th, 0.0)) >= from:
+			return true
+	return false
+
+
+## 1.6 (teaching_regard): whether a village's people are set against a theme, by the measure `against` has for a building.
+static func theme_against(world, defs, place_id: String, th: String) -> bool:
+	var c := cfg(defs)
+	if c.is_empty() or place_id == "":
+		return false
+	var st := strengths(world, defs, place_id)
+	return not st.is_empty() and _set_against(st, th, float(c.against))
 
 
 ## A building the village's strongest themes call for that it hasn't, that someone knows how to
@@ -965,7 +978,7 @@ static func food_work_mult(world, defs, place_id: String, pid: String) -> float:
 	if place_id == "":
 		return 1.0
 	var sk := String(defs.get_def("processes", pid).get("skill", ""))
-	if sk == "hunting":
+	if sk in ["hunting", "fishing"]:
 		return 1.0 + maxf(0.0, effect(world, defs, place_id, "hunt"))
 	return 1.0
 
@@ -1072,6 +1085,21 @@ static func rest_of(world, defs, a: int, b: int, home: Dictionary, fits: Diction
 		return 0.0
 	var f := (_fit_memo(world, defs, a, int(hb), fits) + _fit_memo(world, defs, b, int(ha), fits)) * 0.5
 	return float(c.regard.rest) * f - _strip_memo(world, defs, a, int(hb), fits)
+
+
+## 1.6 (regard_why): what `rest_of` is made of, for `a`'s regard of `b`: {theirs: what a thinks of b's
+## village's ways, yours: how b's ways sit with a's village, woods: what a holds against b's village
+## for its cleared woods}. The three add up to rest_of (tools/check_small160.gd holds it): worked out
+## by the same functions, so a reason shown is always one that counts.
+static func rest_parts(world, defs, a: int, b: int, home: Dictionary, fits: Dictionary) -> Dictionary:
+	var c := cfg(defs)
+	var ha = home.get(a)
+	var hb = home.get(b)
+	if c.is_empty() or ha == null or hb == null:
+		return {"theirs": 0.0, "yours": 0.0, "woods": 0.0}
+	var half := float(c.regard.rest) * 0.5
+	return {"theirs": half * _fit_memo(world, defs, a, int(hb), fits), "yours": half * _fit_memo(world, defs, b, int(ha), fits),
+			"woods": -_strip_memo(world, defs, a, int(hb), fits)}
 
 
 ## What someone of the woods holds against a village that has stripped its woods (rest_of):
@@ -1478,7 +1506,7 @@ static func _set_on(world, defs, e, place_id: String) -> void:
 	if area.size == Vector2i.ZERO or not area.grow(2).has_point(e.pos):
 		return
 	var u: Dictionary = e.ai.get(UNWELCOME, {})
-	if world.time - int(u.get("set", -Clock.DAY)) < Clock.HOUR:
+	if world.time - int(u.get("set", -Clock.DAY)) < Clock.HOUR or not Lazy.l("res://sim/systems/unease.gd").sets_on(world, defs, place_id, u):   # 1.6: a stranger sent off for prying, by some villages only
 		return
 	var Trouble = Lazy.l("res://sim/systems/trouble.gd")
 	for q in Trouble.fighters(world, defs, place_id):

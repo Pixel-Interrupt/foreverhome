@@ -10,6 +10,7 @@ const Companion := preload("res://sim/systems/companion.gd")
 const Animals := preload("res://sim/systems/animals.gd")
 const Social := preload("res://sim/systems/social.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
+const Places := preload("res://sim/systems/places.gd")
 const Commands := preload("res://sim/core/commands.gd")
 const Codec := preload("res://sim/save/codec.gd")
 const Combat := preload("res://sim/systems/combat.gd")
@@ -26,7 +27,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var failed := 0
-	for name in ["a_stray_is_won_over_by_food", "a_drifted_stray_shown_at_60_follows", "a_companion_keeps_at_heel_and_stays", "a_companion_stands_with_you", "unfed_it_leaves", "a_companion_survives_a_save"]:
+	for name in ["a_stray_is_won_over_by_food", "a_drifted_stray_shown_at_60_follows", "a_companion_keeps_at_heel_and_stays", "a_companion_stands_with_you", "unfed_it_leaves", "starving_it_is_a_stray_again_and_a_meal_wins_it_back", "a_starving_cat_leaves_too", "a_companion_survives_a_save"]:
 		var msg: String = call(name)
 		print(("PASS " if msg == "" else "FAIL ") + name + ("" if msg == "" else ": " + msg))
 		if msg != "":
@@ -151,9 +152,79 @@ func unfed_it_leaves() -> String:
 		Companion.day(w, defs)
 		if Companion.keeper(w, dog) == null:
 			break
-	if Companion.keeper(w, dog) != null or dog.persistent:
+	if Companion.keeper(w, dog) != null:
 		return "unfed for days, it goes its own way (regard %s)" % Social.opinion(w, dog.id, pc.id)
 	return "" if w.events.any(func(e): return e.kind == "companion_left") else "its leaving is recorded"
+
+
+## 1.6 (starving_pets_leave; the designer: "they should both just leave if they're starving and find their own food and
+## become strays again"): two days to empty and three starving, however well it thought of its keeper; alive, a stray
+## that keeps about where it left them, that a meal wins back; and unfed on, it forgets them in the end.
+func starving_it_is_a_stray_again_and_a_meal_wins_it_back() -> String:
+	var r := _setup()
+	var w: World = r[0]
+	var pc = r[1]
+	var dog = r[2]
+	_feeds(w, pc, dog, 4)
+	Social.shift(w, dog.id, pc.id, 100.0)
+	var days := 0
+	while Companion.keeper(w, dog) != null and days < 20:
+		w.time += Clock.DAY
+		days += 1
+		Companion.day(w, defs)
+	print("   gone after %d days; %s; \"%s\"" % [days, dog.name, load("res://view/event_text.gd").told(w.events.filter(func(e): return e.kind == "companion_left")[-1], w, defs)])
+	if days != 5 or not dog.alive or dog.name != "Stray dog" or not dog.persistent or not dog.ai.has("patch"):
+		return "five days unfed, it is a stray and about: %d days, %s, %s" % [days, dog.name, dog.ai]
+	_feeds(w, pc, dog, 1)
+	if Companion.keeper(w, dog) != pc or dog.name != "Dog":
+		return "a meal wins it back (regard %s)" % Social.opinion(w, dog.id, pc.id)
+	return ""
+
+
+func a_starving_cat_leaves_too() -> String:
+	var Livestock = load("res://sim/systems/livestock.gd")
+	var Feral = load("res://sim/systems/feral.gd")
+	var r := _setup()
+	var w: World = r[0]
+	var pc = r[1]
+	var home: String = Places.home_id(w, pc)
+	var goat = null
+	var cat = null
+	for kind in ["cat", "goat"]:
+		var a = Animals.spawn_at(w, defs, kind, pc.pos)
+		a.owner = int(w.place_ids[home])
+		a.persistent = true
+		a.needs["food"] = 0.0
+		a.ai["starving_since"] = w.time
+		a.ai["sought"] = 1 << 40
+		if kind == "cat":
+			cat = a
+			a.name = "Mog"
+			a.ai["named"] = 1
+		else:
+			goat = a
+	pc.inventory.clear()
+	for s in w.structures:
+		if s.has("storage"):
+			s.storage.clear()
+	print("   \"%s\"" % Livestock.state_words(w, defs, cat))
+	for h in 71:
+		w.time += Clock.HOUR
+		Livestock._live(w, defs, cat, Clock.HOUR, false)
+	if int(cat.owner) < 0:
+		return "it gives them three days"
+	for h in 2:
+		w.time += Clock.HOUR
+		Livestock.hour(w, defs, cat)
+	var said: Array = w.events.filter(func(e): return e.kind == "strayed" and int(e.who[0]) == cat.id)
+	if not cat.alive or int(cat.owner) >= 0 or not Feral.is_feral(cat) or said.size() != 1 or w.events.any(func(e): return e.kind == "livestock_starved"):
+		return "three days starving, a cat is a stray, alive: %s, %s, %s" % [cat.alive, cat.owner, cat.ai]
+	print("   \"%s\"; %s" % [load("res://view/event_text.gd").told(said[0], w, defs), load("res://sim/systems/pets.gd").starving(defs, cat)])
+	if load("res://sim/systems/pets.gd").starving(defs, cat):
+		return "a stray finds its own food"
+	if Livestock.leaves_starving(defs, goat) or Livestock.starves_after(defs, goat) != 4.0:
+		return "a goat is no pet"
+	return ""
 
 
 func a_companion_survives_a_save() -> String:

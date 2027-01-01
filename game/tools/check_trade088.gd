@@ -412,7 +412,7 @@ func the_players_village_asks_first() -> String:
 ## Days on, from the day the world stands at, until the player's home asks (at most 40). "" or why not.
 func _ask(w: World, home: String) -> String:
 	for d in 40:
-		_at(w, "spring", 2 + d % 12, Rounds.SET_HOUR)
+		_at(w, "winter", 2 + d % 12, Rounds.SET_HOUR)   # (1.6, ordinary_day_trade: in spring the land gives them more for a day's gathering than the neighbour does for their hides)
 		w.time += (d / 12) * defs.config.calendar.season_days * 4 * Clock.DAY   # (another year, the same season)
 		var pe = w.entities.get(int(w.place_ids[home]))
 		pe.ai.erase("round_at")

@@ -214,7 +214,7 @@ func three_isles_slept_between() -> String:
 
 func the_shore_teaches_needs() -> String:
 	var d := Dreaming.build(defs, real(), UTC, "shore")
-	var want := ["wake", "walk", "gather", "eat", "drink", "need", "campfire", "sleep"]   # 0.99.1: where to wake, first
+	var want := ["wake", "walk", "gather", "eat", "draw", "drink", "need", "campfire", "thatch", "sling", "rabbit", "cook", "meal", "hood", "village", "talk", "sleep"]   # 1.6: check_dream160   # 0.99.1: where to wake, first
 	var got := Dreaming.steps(d).map(func(s): return String(s.id))
 	if got != want:
 		return "the first night's steps are %s" % [got]
@@ -222,7 +222,10 @@ func the_shore_teaches_needs() -> String:
 	var pc = d.pc_entity()
 	d.time = Clock.day(d.time) * Clock.DAY + 9 * Clock.HOUR
 	var why := _cmd(d, {"type": "satisfy", "need": "food"})
+	var woke: Vector2i = pc.pos
+	pc.pos = Vector2i(22, 37)   # 1.6: beside the stream
 	why += _cmd(d, {"type": "satisfy", "need": "water"})
+	pc.pos = woke
 	if why != "" or not d.dreaming.seen.has("eat") or not d.dreaming.seen.has("drink"):
 		return "eat and drink: %s %s" % [why, d.dreaming.seen]
 	why = _cmd(d, {"type": "walk_to", "x": pc.pos.x + 5, "y": pc.pos.y})
@@ -236,6 +239,7 @@ func the_shore_teaches_needs() -> String:
 		return "gathering wasn't seen: %s" % why
 	if d.dreaming.seen.has("need"):
 		return "a need's card was seen before it was opened"
+	Dreaming.mark(d, "draw")   # (1.6: check_dream160's)
 	Dreaming.mark(d, "need")   # (the screen marks it: main._open_need; ui_dream099_check opens the card)
 	if Dreaming.current(d).id != "campfire":
 		return "after the need the banner says %s" % Dreaming.current(d).id
@@ -245,7 +249,7 @@ func the_shore_teaches_needs() -> String:
 func the_hearth_teaches_people() -> String:
 	var d := Dreaming.build(defs, real(), UTC, "hearth")
 	var got := Dreaming.steps(d).map(func(s): return String(s.id))
-	for id in ["talk", "kindness", "answer", "lesson", "aim"]:
+	for id in ["kindness", "answer", "lesson", "aim"]:
 		if not id in got:
 			return "no %s step on the second night: %s" % [id, got]
 	var pc = d.pc_entity()
@@ -321,13 +325,14 @@ func _try(d: World, sk: String) -> String:
 			_put(d, pc, st.call("campfire"))
 			return _cmd(d, {"type": "work", "process": "cook_fish"})
 		"construction":
-			_put(d, pc, Vector2i(9, 10))
-			return _cmd(d, {"type": "work", "process": "cut_poles"})
+			_put(d, pc, Vector2i(20, 16))
+			var why := _cmd(d, {"type": "place_plan", "structure": "standing_torch", "x": 21, "y": 16})
+			return why if why != "" else _cmd(d, {"type": "build"})
 		"crafting":
 			return _cmd(d, {"type": "work", "process": String(d.dreaming.craft)})
 		"hunting":
-			_put(d, pc, Vector2i(26, 18))
-			return _cmd(d, {"type": "work", "process": "catch_fish"})
+			_put(d, pc, Vector2i(9, 10))
+			return _cmd(d, {"type": "work", "process": "set_snare"})
 		"melee":
 			_put(d, pc, st.call("training_yard"))
 			return _cmd(d, {"type": "work", "process": "drill_melee"})

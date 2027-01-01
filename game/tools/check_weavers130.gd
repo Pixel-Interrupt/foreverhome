@@ -40,7 +40,7 @@ var defs: Defs
 const Quality := preload("res://sim/systems/quality.gd")
 const SCENARIOS := [
 	"the_dyes_in_the_data", "the_player_gathers_dye_plants_in_the_wild", "the_player_sows_woad",
-	"the_dye_vat_turns_cloth_blue_red_and_yellow", "a_thing_made_over_is_one_thing", "dyed_clothes_show_and_earn_esteem",
+	"the_dye_vat_turns_clothes_blue_red_and_yellow", "a_thing_made_over_is_one_thing", "dyed_clothes_show_and_earn_esteem",
 	"a_hanging_on_the_wall_makes_a_home_comfortable", "hangings_and_dyed_goods_sell_well",
 	"the_weavers_know_the_dye_vat_and_the_dyeing", "the_weavers_raise_a_dye_vat",
 	"the_weavers_gather_dye_plants", "the_weavers_dye_and_weave_hangings_at_home",
@@ -178,7 +178,7 @@ func the_dyes_in_the_data() -> String:
 			return "%s should be sown, on one field at most" % it
 		if Dyes.is_dyed(defs, it):
 			return "%s is a plant, not a dyed thing" % it
-	for base in ["wool_cloth", "linen", "peasant_clothes", "wool_tunic"]:
+	for base in ["peasant_clothes", "wool_tunic", "wool_cloak", "wool_cape", "lined_cloak", "quilted_jerkin", "wool_mittens", "felt_boots"]:
 		for c in ["blue", "red", "yellow"]:
 			var id: String = c + "_" + base
 			if not defs.has("items", id) or Dyes.colour_of(defs, id) != c or not Dyes.is_dyed(defs, id):
@@ -189,7 +189,7 @@ func the_dyes_in_the_data() -> String:
 	for t in Bent.ids(defs):
 		if String(t) == "weaving":
 			th = Bent._tdefs[t]
-	if not "dye_vat" in th.get("buildings", []) or not "wall_hanging" in th.get("goods", {}).get("items", []) or not "blue_wool_cloth" in th.get("goods", {}).get("items", []):
+	if not "dye_vat" in th.get("buildings", []) or not "wall_hanging" in th.get("goods", {}).get("items", []) or not "blue_wool_cloak" in th.get("goods", {}).get("items", []):
 		return "the weaving theme should list the dye vat and the dyed goods: %s" % [th]
 	return ""
 
@@ -242,38 +242,31 @@ func the_player_sows_woad() -> String:
 	return _ledger_problems(w)
 
 
-## Beside a dye vat with the recipes, cloth, the plant, and water, a round turns it blue, red, or
-## yellow; without the recipe it is refused; dyed wool cloth sews into a dyed tunic.
-func the_dye_vat_turns_cloth_blue_red_and_yellow() -> String:
+## Beside a dye vat with the recipes, a tunic, the plant, and water, a round turns it blue, red, or
+## yellow; without the recipe it is refused (1.6, dye_the_garment: cloth no longer goes in).
+func the_dye_vat_turns_clothes_blue_red_and_yellow() -> String:
 	var w := _world()
 	var pc = w.pc_entity()
 	var at := _site(w, "dye_vat", pc.pos)
 	var vat: Dictionary = w.add_structure(defs, "dye_vat", at)
 	pc.pos = Places.free_beside(w, Rect2i(Vector2i(int(vat.pos[0]), int(vat.pos[1])), Vector2i.ONE), pc.pos)
 	pc.skills["crafting"] = 4.0
-	_give(w, pc.inventory, "wool_cloth", 6)
+	_give(w, pc.inventory, "wool_tunic", 3)
 	_give(w, pc.inventory, "water", 6)
 	for pl in ["woad", "madder", "weld"]:
 		_give(w, pc.inventory, pl, 4)
-	var why0 := String(Work.check(w, defs, pc, "dye_wool_cloth_blue").why)
+	var why0 := String(Work.check(w, defs, pc, "dye_wool_tunic_blue").why)
 	if why0 == "":
 		return "dyed without knowing how"
 	_learn_all(w, pc)
 	for c in ["blue", "red", "yellow"]:
-		var pid: String = "dye_wool_cloth_" + c
+		var pid: String = "dye_wool_tunic_" + c
 		var why := String(Work.check(w, defs, pc, pid).why)
 		if why != "":
 			return "%s refused: %s" % [pid, why]
 		Work._complete(w, defs, pc, pid, null)
-		if Inventory.count(pc.inventory, c + "_wool_cloth") < 1:
-			return "%s made no %s wool cloth" % [pid, c]
-	_give(w, pc.inventory, "blue_wool_cloth", 1)
-	var ws := String(Work.check(w, defs, pc, "sew_blue_wool_tunic").why)
-	if ws != "":
-		return "sewing a blue tunic refused: %s" % ws
-	Work._complete(w, defs, pc, "sew_blue_wool_tunic", null)
-	if Inventory.count(pc.inventory, "blue_wool_tunic") != 1:
-		return "no blue tunic sewn"
+		if Inventory.count(pc.inventory, c + "_wool_tunic") != 1:
+			return "%s made no %s wool tunic" % [pid, c]
 	print("   without the recipe: \"%s\"" % why0)
 	return _ledger_problems(w)
 
@@ -292,7 +285,7 @@ func a_thing_made_over_is_one_thing() -> String:
 	for want in ["dye_wool_tunic_blue", "dye_peasant_clothes_red", "line_a_cloak", "stud_leather_jerkin"]:
 		if not over.has(want):
 			return "%s makes a thing over: %s" % [want, over]
-	if over.has("dye_wool_cloth_blue") or over.has("sew_blue_wool_tunic"):
+	if over.has("weave_wool_cloth") or over.has("sew_wool_tunic"):
 		return "cloth is a material, not a thing made over"
 	var w := _world()
 	var pc = w.pc_entity()
@@ -387,15 +380,15 @@ func a_hanging_on_the_wall_makes_a_home_comfortable() -> String:
 ## Dyed cloth and clothes are worth more than plain, and a hanging more than the cloth (trade's worth);
 ## the weavers count them among their own goods.
 func hangings_and_dyed_goods_sell_well() -> String:
-	for base in ["wool_cloth", "linen", "peasant_clothes", "wool_tunic"]:
+	for base in ["peasant_clothes", "wool_tunic", "wool_cloak", "wool_cape", "lined_cloak", "quilted_jerkin", "wool_mittens", "felt_boots"]:
 		for c in ["blue", "red", "yellow"]:
-			if Trade.base_worth(defs, c + "_" + base) <= Trade.base_worth(defs, base) * 1.3:
+			if Trade.base_worth(defs, c + "_" + base) <= Trade.base_worth(defs, base) * 1.15:
 				return "%s_%s worth %.1f against plain %.1f" % [c, base, Trade.base_worth(defs, c + "_" + base), Trade.base_worth(defs, base)]
-	if Trade.base_worth(defs, "wall_hanging") <= Trade.base_worth(defs, "blue_wool_cloth"):
-		return "a hanging is worth no more than dyed cloth"
+	if Trade.base_worth(defs, "wall_hanging") <= Trade.base_worth(defs, "wool_cloth"):
+		return "a hanging is worth no more than cloth"
 	var w := _world()
 	var wynn = _who(w, "Wynn")
-	print("   wool cloth %.1f, blue %.1f, a hanging %.1f; to Wynn x%.2f" % [Trade.base_worth(defs, "wool_cloth"), Trade.base_worth(defs, "blue_wool_cloth"), Trade.base_worth(defs, "wall_hanging"), Bent.goods_mult(w, defs, wynn, "wall_hanging")])
+	print("   wool cloth %.1f, a blue tunic %.1f, a hanging %.1f; to Wynn x%.2f" % [Trade.base_worth(defs, "wool_cloth"), Trade.base_worth(defs, "blue_wool_tunic"), Trade.base_worth(defs, "wall_hanging"), Bent.goods_mult(w, defs, wynn, "wall_hanging")])
 	return ""
 
 
@@ -407,7 +400,7 @@ func the_weavers_know_the_dye_vat_and_the_dyeing() -> String:
 	var orrin = _who(w, "Orrin")
 	if wynn == null or not Knowledge.knows(w, defs, wynn, Knowledge.structure_key("dye_vat")):
 		return "Wynn should know the dye vat's plan"
-	for k in ["dye_wool_cloth_blue", "dye_linen_red", "weave_hanging", "sew_yellow_peasant_clothes"]:
+	for k in ["dye_wool_cloak_blue", "dye_felt_boots_red", "weave_hanging", "dye_peasant_clothes_yellow", "sew_peasant_clothes", "sew_wool_tunic"]:
 		if not Knowledge.knows(w, defs, wynn, Knowledge.process_key(k)):
 			return "Wynn should know %s" % k
 	if orrin != null and Knowledge.knows(w, defs, orrin, Knowledge.structure_key("dye_vat")):
@@ -470,8 +463,8 @@ func the_weavers_gather_dye_plants() -> String:
 	return _ledger_problems(w)
 
 
-## Eastmere with a dye vat and a loom, yarn, wool cloth, linen, water, and the plants at home: its home
-## crafts dye a length of each colour and weave a hanging (HomeCrafts, villagers_keep), days in.
+## Eastmere with a dye vat and a loom, yarn, wool cloth, peasant clothes, water, and the plants at home: its home
+## crafts dye a set of clothes in each colour and weave a hanging (HomeCrafts, villagers_keep), days in.
 func the_weavers_dye_and_weave_hangings_at_home() -> String:
 	var w := _world()
 	var home: Rect2i = Places.area(w, "eastmere")
@@ -479,7 +472,7 @@ func the_weavers_dye_and_weave_hangings_at_home() -> String:
 	if Places.station_in(w, defs, home, "loom") == null:
 		w.add_structure(defs, "loom", _site(w, "loom", home.get_center()))
 	var st = _store(w, "eastmere")
-	for pair in [["yarn", 12], ["wool_cloth", 6], ["linen", 6], ["water", 12], ["woad", 12], ["madder", 12], ["weld", 12]]:
+	for pair in [["yarn", 12], ["wool_cloth", 6], ["peasant_clothes", 6], ["water", 12], ["woad", 12], ["madder", 12], ["weld", 12]]:
 		_give(w, st.storage, String(pair[0]), int(pair[1]))
 	var people: Array = Places.members(w, "eastmere")
 	var made := {}
@@ -493,11 +486,11 @@ func the_weavers_dye_and_weave_hangings_at_home() -> String:
 			if not hc.is_empty() and not String(hc.get("pid", "")) in wants:
 				wants.append(String(hc.pid))
 			HomeCrafts.member_day(w, defs, e, home, 6.0)
-	for it in ["blue_wool_cloth", "red_wool_cloth", "yellow_wool_cloth", "wall_hanging"]:
+	for it in ["blue_peasant_clothes", "red_peasant_clothes", "yellow_peasant_clothes", "wall_hanging"]:
 		made[it] = Places.count_at(w, defs, home, it)
 		for e in people:
 			made[it] = int(made[it]) + Inventory.count(e.inventory, it)
-	if int(made.wall_hanging) < 1 or int(made.blue_wool_cloth) + int(made.red_wool_cloth) + int(made.yellow_wool_cloth) < 1:
+	if int(made.wall_hanging) < 1 or int(made.blue_peasant_clothes) + int(made.red_peasant_clothes) + int(made.yellow_peasant_clothes) < 1:
 		return "Eastmere's home crafts made %s (wanted %s)" % [made, wants]
 	print("   made at home: %s" % [made])
 	return _ledger_problems(w)

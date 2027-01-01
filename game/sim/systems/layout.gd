@@ -94,7 +94,7 @@ static func _group_of(d: Dictionary, id: String, by_station: Dictionary) -> Stri
 	if TABLE.has(id):
 		return String(TABLE[id])
 	var eff: Dictionary = d.get("effects", {})
-	if not d.has("build") or eff.has("defence") or d.has("grave") or d.has("bridge") or d.has("raft") \
+	if not d.has("build") or eff.has("defence") or eff.has("trench") or d.has("grave") or d.has("bridge") or d.has("raft") \
 			or d.has("lamp") or d.has("god_shrine") or d.has("turned") or d.has("caps"):   # (1.5: a wall's post)
 		return ""
 	if int(d.get("capacity", 0)) > 0:

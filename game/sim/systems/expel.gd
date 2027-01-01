@@ -32,6 +32,8 @@ const Places := preload("res://sim/systems/places.gd")
 
 const KIND := "expel"
 const HELD := "expel_ask"       # pc.ai: {e, p, cov | spell, lives, n} while another petition waits
+const UNEASE := "res://sim/systems/unease.gd"
+const PRY_WORDS := {"study": "studying the buildings", "magic": "trying magic", "store": "hanging about the stores", "scout": "looking the stores over"}
 const HOURS := 24               # the card waits a day
 const LET_GO_THANKS := 8.0      # let go: the one let off thinks this much better of the head
 const LET_GO_GRUMBLE := 2.0     # ...and each other grown one of the village this much less
@@ -82,6 +84,8 @@ static func ask(world, defs, e, pid: String, why: Dictionary) -> void:
 			"far_name": Places.label(world, pid), "lives": bool(why.get("lives", false)), "n": int(why.get("n", 1)), "hours": HOURS}
 	if why.has("cov"):
 		p["cov"] = String(why.cov)
+	elif why.has("pry"):   # 1.6: a stranger prying (systems/unease.gd)
+		p["pry"] = String(why.pry)
 	else:
 		p["spell"] = String(why.get("spell", ""))
 	var Petitions = Lazy.l("res://sim/systems/petitions.gd")
@@ -142,6 +146,9 @@ static func words(world, _defs, p: Dictionary) -> String:
 		var c: Dictionary = Covenant.LIST.get(String(p.cov), {})
 		return "%s has broken %s's covenant %s%s. As its head, it is yours to say whether they go." % [nm, at, _times(int(p.get("n", 3))),
 				(" (%s)" % String(c.words)) if c.has("words") else ""]
+	if p.has("pry"):
+		return "%s, a stranger, has been %s in %s, and people are uneasy about it. They've been asked their business already. As its head, it is yours to say whether they go." % [
+				nm, PRY_WORDS.get(String(p.pry), "prying"), at]
 	return "%s was seen casting in %s, which will have no magic. As its head, it is yours to say whether they go." % [nm, at]
 
 
@@ -157,7 +164,7 @@ static func options(world, defs, p: Dictionary) -> Array:
 	if bool(p.get("lives", false)):
 		go = "%s moves out within %d days. They think less of you for it." % [nm, int(hc.get("leave_days", 3))]
 	else:
-		go = "%s is barred from %s for %d days. They think less of you for it." % [nm, String(p.get("far_name", "it")), int(hc.get("banished_days", 60))]
+		go = "%s is barred from %s for %d days. They think less of you for it." % [nm, String(p.get("far_name", "it")), Lazy.l(UNEASE).BARRED_DAYS if p.has("pry") else int(hc.get("banished_days", 60))]
 	var stay: String = ("Their count starts again. %s thinks better of you; the rest of the village a little less." % nm) if p.has("cov") \
 			else ("%s stays. They think better of you; the rest of the village a little less." % nm)
 	return [{"id": "tell", "label": "Tell them to leave", "can": ok, "sub": go},
@@ -174,6 +181,8 @@ static func answered(world, defs, p: Dictionary, choice: String) -> void:
 	if choice == "tell":
 		if p.has("cov"):
 			Lazy.l("res://sim/systems/covenant.gd").tell(world, defs, e, pid, String(p.cov), pc, lives, true)
+		elif p.has("pry"):
+			Lazy.l(UNEASE).tell(world, defs, e, pid, String(p.pry), pc)
 		else:
 			_bent().tell(world, defs, e, pid, String(p.get("spell", "")), pc, lives, true)
 		return

@@ -21,6 +21,7 @@ const Mercantile := preload("res://sim/systems/mercantile.gd")
 const Rounds := preload("res://sim/systems/rounds.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
 const Knowledge := preload("res://sim/systems/knowledge.gd")
+const AI := preload("res://sim/systems/ai.gd")
 const TAG_REACH := 40   # tiles round a village's area its people go for a terrain's work
 
 const LOT_DAYS := 30   # a traded lot is forgotten after this long (eaten, used, or mixed in)
@@ -145,6 +146,121 @@ class Chains:
 				"dist_mean": roundi(dist_sum / dist_n) if dist_n > 0 else 0, "dist_max": roundi(dist_max), "routes": top}
 
 
+## 1.6 (links_happen; the designer: "Missing links between needs and behaviour - yes do all of those things,
+## absolutely, and make sure we're testing this stuff in world report"): over the days lived hour by hour, who went
+## short (a need of theirs low enough to bother them some hour of the day, and a source of it lacking), who of them did something that goes after it that day, what they did, and how many
+## had it by the day's end, those who went after it beside those who didn't. What counts as going after it is
+## scripts/expectations.json's (`seeking` -> `acts`: a goal's name; "r:" and the start of the AI's reason; "e:" and an
+## event they were in). A person's day counts once a source. Building counts for a bed or a roof whatever they built,
+## so "went after it" is the most it can be; none at all is certain. Reads only.
+class Seeking:
+	const BODY := ["food", "water", "rest", "warmth"]
+	var acts := {}
+	var days := 0
+	var folk := 0         # person-days watched
+	var by := {}          # source -> {short, went, had (of those who went), had_idle, how {act: person-days}}
+	var _day := -1
+	var _short := {}      # person -> {source: true}
+	var _low := {}        # person -> {need: true}: in a stage at some hour of the day
+	var _did := {}        # person -> {goal, "r:reason", or "e:event": true}
+	var _ev := 0
+
+	func _init() -> void:
+		var path := ProjectSettings.globalize_path("res://").path_join("../scripts/expectations.json")
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		if d is Dictionary:
+			acts = d.get("seeking", {}).get("acts", {})
+		AI.why_on = true
+
+	func _folk(world) -> Array:
+		return world.living_people().filter(func(e): return e.id != world.pc and Places.home_id(world, e) != "" and not Places.is_group_home(Places.home_id(world, e)))
+
+	func _lacks(world, defs, e) -> Dictionary:
+		var out: Dictionary = load("res://tools/report_gather.gd").lacks(world, defs, e)   # (an inner class can't see it)
+		for n in BODY:
+			if e.needs.has(n):
+				out["%s.%s" % [n, "loss_per_degree_hour" if n == "warmth" else "empty_after_hours"]] = _stage(defs, e, n)
+		return out
+
+	func _stage(defs, e, n: String) -> bool:
+		return not (Lazy.l("res://sim/systems/needs.gd").stage_of(defs, e, n) as Dictionary).is_empty()
+
+	## Once a game hour while days are lived.
+	func hour(world, defs) -> void:
+		if Clock.day(world.time) != _day:
+			if _day >= 0:
+				_close(world, defs)
+			_day = Clock.day(world.time)
+			_did = {}
+			_short = {}
+			_low = {}
+			_ev = world.time
+			for e in _folk(world):
+				var l := _lacks(world, defs, e)
+				_short[e.id] = {}
+				for k in l:
+					if l[k]:
+						_short[e.id][k] = true
+		for e in _folk(world):
+			if not _short.has(e.id):
+				continue
+			for n in e.needs:
+				if not _stage(defs, e, n):
+					continue
+				var low: Dictionary = _low.get(e.id, {})
+				low[n] = true
+				_low[e.id] = low
+				if n in BODY:   # (the body's needs come and go within the day)
+					_short[e.id]["%s.%s" % [n, "loss_per_degree_hour" if n == "warmth" else "empty_after_hours"]] = true
+			var y = AI.why.get(e.id)
+			var g := String(e.ai.get("goal", "")) if y == null else String(y[0])
+			if g != "":
+				var did: Dictionary = _did.get(e.id, {})
+				did[g] = true
+				if y != null:
+					did["r:" + String(y[1])] = true
+				_did[e.id] = did
+		var i: int = world.events.size() - 1
+		while i >= 0 and int(world.events[i].t) > _ev:
+			for id in world.events[i].who:
+				if _did.has(int(id)):
+					_did[int(id)]["e:" + String(world.events[i].kind)] = true
+			i -= 1
+		_ev = world.time
+
+	func _close(world, defs) -> void:
+		days += 1
+		folk += _did.size()
+		for id in _short:
+			var e = world.entities.get(id)
+			if e == null or not e.alive or not _did.has(id):
+				continue   # (nobody saw their day: too far off for goals)
+			var now := _lacks(world, defs, e)
+			for k in _short[id]:
+				if not acts.has(k) or not _low.get(id, {}).has(String(k).get_slice(".", 0)):
+					continue
+				var r: Dictionary = by.get(k, {"short": 0, "went": 0, "had": 0, "had_idle": 0, "how": {}})
+				by[k] = r
+				r.short += 1
+				var how := []
+				for a in acts[k]:
+					for d in _did[id]:
+						if String(d) == String(a) or (String(a).begins_with("r:") and String(d).begins_with(String(a))):
+							how.append(String(a))
+							break
+				var has: bool = not bool(now.get(k, true))
+				if how.is_empty():
+					r.had_idle += int(has)
+				else:
+					r.went += 1
+					r.had += int(has)
+					for a in how:
+						r.how[a] = int(r.how.get(a, 0)) + 1
+
+	func result() -> Dictionary:
+		return {"days": days, "folk": folk, "by": by}
+
+
 ## The daily lines in a pulled folder (days.prev.jsonl then days.jsonl, also under logs/), only
 ## those of the world `seed` (a trial or a new world writes its own).
 static func pulled_lines(dir: String, seed: int) -> Array:
@@ -195,7 +311,7 @@ static func now_lines(world, defs) -> Array:
 ## A fresh world: founded on `seed` (`map` "made": a new world's own map, as the phone makes;
 ## "" the data's map), `days` lived hour by hour, then `years` skipped (the day step). The day log
 ## runs over it all; `on_line` (optional) gets each day's lines.
-static func fresh(defs, seed: int, days: int, years: int, map := "made", chains: Chains = null, mutate := Callable()) -> Dictionary:
+static func fresh(defs, seed: int, days: int, years: int, map := "made", chains: Chains = null, mutate := Callable(), seeking: Seeking = null, then := 0) -> Dictionary:
 	var w := World.new()
 	w.found(defs, seed, "2026-12-27T00:00:00Z", true, {"map": map} if map != "" else {})
 	w._defs = defs
@@ -221,6 +337,8 @@ static func fresh(defs, seed: int, days: int, years: int, map := "made", chains:
 			if not got.is_empty():
 				lines.append_array(got)
 				day_usec.append(dl.last_usec)
+			if seeking != null:
+				seeking.hour(w, defs)
 			seen = _feed(w, chains, seen)
 	if years > 0:
 		w.pc_entity().action = null
@@ -231,12 +349,16 @@ static func fresh(defs, seed: int, days: int, years: int, map := "made", chains:
 			var got2: Array = dl.tick(w, defs)
 			lines.append_array(got2)
 			seen = _feed(w, chains, seen)
+		if then > 0:
+			Skip.finish(w, defs, years)
+	if then > 0:   # 1.6 (links_happen): and lived hour by hour again, after the years
+		lines.append_array(live(w, defs, then, seeking))
 	return {"world": w, "lines": lines, "secs": (Time.get_ticks_msec() - t0) / 1000.0, "day_usec": day_usec}
 
 
 ## 1.3 (report_reasons): a loaded world lived `days` days hour by hour with the day log (the player
 ## kept fed, as `fresh` does); the lines made.
-static func live(w, defs, days: int) -> Array:
+static func live(w, defs, days: int, seeking: Seeking = null) -> Array:
 	var dl := DayLog.new()
 	var lines := []
 	dl.tick(w, defs)
@@ -251,6 +373,8 @@ static func live(w, defs, days: int) -> Array:
 					pc.needs[n] = maxf(float(pc.needs[n]), 60.0)
 				pc.health = 100.0
 			lines.append_array(dl.tick(w, defs))
+			if seeking != null:
+				seeking.hour(w, defs)
 	return lines
 
 
@@ -503,7 +627,7 @@ static func _push(d: Dictionary, k: String, v) -> void:
 
 
 ## The report's facts for a world and its lines.
-static func report(world, defs, lines: Array, chains: Chains, source: Dictionary) -> Dictionary:
+static func report(world, defs, lines: Array, chains: Chains, source: Dictionary, seeking: Seeking = null) -> Dictionary:
 	if chains == null:   # (a save or a pull: what the event log still holds)
 		chains = Chains.new()
 		for ev in world.events:
@@ -526,6 +650,8 @@ static func report(world, defs, lines: Array, chains: Chains, source: Dictionary
 			"villages": villages, "lines": all, "chains": chains.result(), "markets": markets(world, defs),
 			"invariants": {"count": probs.size(), "first": first, "ms": snappedf(inv_ms, 0.1)},
 			"parity": parity(world, defs, lines), "links": links(world, defs)})
+	if seeking != null and seeking.days > 0:
+		out["seeking"] = seeking.result()
 	return out
 
 
@@ -536,10 +662,6 @@ static func report(world, defs, lines: Array, chains: Chains, source: Dictionary
 ## has thought about. {sources: {"need.key": villagers without it, or -1: not counted}, goals: {kind:
 ## villagers whose aim it is}, people}. Reads only.
 static func links(world, defs) -> Dictionary:
-	var Needs = Lazy.l("res://sim/systems/needs.gd")
-	var Standing = Lazy.l("res://sim/systems/standing.gd")
-	var Comfort = Lazy.l("res://sim/systems/comfort.gd")
-	var Pets = Lazy.l("res://sim/systems/pets.gd")
 	var sources := {}
 	for id in defs.ids("needs"):
 		for k in defs.get_def("needs", id).change:
@@ -556,34 +678,45 @@ static func links(world, defs) -> Dictionary:
 		var g: Dictionary = e.ai.get("aim", {})
 		if defs.has("goals", String(g.get("id", ""))):
 			goals[String(defs.get_def("goals", String(g.id)).kind)] += 1
-		var c: Dictionary = defs.get_def("needs", "belonging").change
-		var without := {}
-		without["belonging.per_pet"] = not Pets.has_fed_pet(world, defs, e)
-		without["belonging.per_shared_view"] = float(e.ai.get("fit", 0)) <= 0.0
-		without["belonging.per_shared_land"] = float(e.ai.get("land_fit", 0)) <= 0.0
-		without["belonging.per_bond"] = not world.bond_index().get(e.id, []).any(func(b) -> bool:
-			var o = world.entities.get(b.b if b.a == e.id else b.a)
-			return o != null and o.alive and o.kind == "person" and world.opinions.get(Vector2i(e.id, o.id), 0.0) >= c.opinion_at_least)
-		var had: Array = Needs.together_parts(world, defs, e, c).map(func(part) -> String: return String(part[0]))
-		for pair in [["home", "per_housemate"], ["work", "per_work"], ["talk", "per_chat"], ["feast", "per_feast"]]:
-			without["belonging." + pair[1]] = not had.has(pair[0])
-		var safe: Dictionary = Standing.safety(world, defs, e, defs.get_def("needs", "safety").change)
-		for pair in [["shelter", "shelter"], ["fire", "fire"], ["walls", "security_per_point"], ["health", "health"]]:
-			without["safety." + pair[1]] = not safe.has(pair[0])
-		without["safety.light"] = int(Standing._place_facts(world, defs, home)[3]) == 0
-		var est: Dictionary = Standing.esteem(world, e, defs.get_def("needs", "esteem").change)
-		without["esteem.per_regard"] = float(est.avg) <= 0.0
-		without["esteem.per_admirer"] = int(est.admirers) == 0
-		without["esteem.per_dyed"] = float(est.dress) <= 0.0
-		var com: Dictionary = Comfort.parts(world, defs, e, defs.get_def("needs", "comfort").change)
-		for k in ["bed", "roof", "clothes", "variety", "feast"]:   # (expected at their home's standing, and lacking)
-			without["comfort." + k] = float(com.get(k, 0.0)) < 0.0
-		for k in ["paths", "hanging"]:   # (had, never expected)
-			without["comfort." + k] = not com.have.has(k)
+		var without := lacks(world, defs, e)
 		for k in without:
 			if sources.has(k):
 				sources[k] = maxi(0, int(sources[k])) + (1 if without[k] else 0)
 	return {"sources": sources, "goals": goals, "people": people}
+
+
+## What of a need's sources `e`, of a village, goes without now: {"need.key": true or false}.
+static func lacks(world, defs, e) -> Dictionary:
+	var Needs = Lazy.l("res://sim/systems/needs.gd")
+	var Standing = Lazy.l("res://sim/systems/standing.gd")
+	var Comfort = Lazy.l("res://sim/systems/comfort.gd")
+	var Pets = Lazy.l("res://sim/systems/pets.gd")
+	var home := Places.home_id(world, e)
+	var c: Dictionary = defs.get_def("needs", "belonging").change
+	var without := {}
+	without["belonging.per_pet"] = not Pets.has_fed_pet(world, defs, e)
+	without["belonging.per_shared_view"] = float(e.ai.get("fit", 0)) <= 0.0
+	without["belonging.per_shared_land"] = float(e.ai.get("land_fit", 0)) <= 0.0
+	without["belonging.per_bond"] = not world.bond_index().get(e.id, []).any(func(b) -> bool:
+		var o = world.entities.get(b.b if b.a == e.id else b.a)
+		return o != null and o.alive and o.kind == "person" and world.opinions.get(Vector2i(e.id, o.id), 0.0) >= c.opinion_at_least)
+	var had: Array = Needs.together_parts(world, defs, e, c).map(func(part) -> String: return String(part[0]))
+	for pair in [["home", "per_housemate"], ["work", "per_work"], ["talk", "per_chat"], ["feast", "per_feast"]]:
+		without["belonging." + pair[1]] = not had.has(pair[0])
+	var safe: Dictionary = Standing.safety(world, defs, e, defs.get_def("needs", "safety").change)
+	for pair in [["shelter", "shelter"], ["fire", "fire"], ["walls", "security_per_point"], ["health", "health"]]:
+		without["safety." + pair[1]] = not safe.has(pair[0])
+	without["safety.light"] = int(Standing._place_facts(world, defs, home)[3]) == 0
+	var est: Dictionary = Standing.esteem(world, e, defs.get_def("needs", "esteem").change)
+	without["esteem.per_regard"] = float(est.avg) <= 0.0
+	without["esteem.per_admirer"] = int(est.admirers) == 0
+	without["esteem.per_dyed"] = float(est.dress) <= 0.0
+	var com: Dictionary = Comfort.parts(world, defs, e, defs.get_def("needs", "comfort").change)
+	for k in ["bed", "roof", "clothes", "variety", "feast"]:   # (expected at their home's standing, and lacking)
+		without["comfort." + k] = float(com.get(k, 0.0)) < 0.0
+	for k in ["paths", "hanging"]:   # (had, never expected)
+		without["comfort." + k] = not com.have.has(k)
+	return without
 
 
 ## 1.3.2 (day_log_phone; the designer: "its market day in ardbakk and I can't see anyone visiting"): each

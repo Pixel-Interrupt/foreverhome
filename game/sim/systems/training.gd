@@ -121,6 +121,7 @@ static func refusal(world, defs, e, d: Dictionary) -> String:
 
 ## A round done (Work._complete): what it costs. The skill grows as any work's does.
 static func drilled(world, defs, e, d: Dictionary) -> void:
+	Lazy.l("res://sim/systems/undertakings.gd").drilled(world, e, float(d.labour_minutes))   # 1.6 (trade_projects): a season of drill, counted
 	for c in d.get("drill", NONE).get("costs", []):
 		var need := String(c.need)
 		var nd: Dictionary = defs.get_def("needs", need)

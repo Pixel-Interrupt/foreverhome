@@ -885,6 +885,29 @@ static func store_for(world, defs, e, home: Rect2i, item: String):
 	return null
 
 
+## 1.6: where `item` goes when it has to go somewhere (paid, given, sent back from a plan): the store it
+## belongs in with room; else `first` if it takes the thing, then any at home that does, past its slots; else
+## a pile on the ground beside a store, for the household to put away. Never a store that doesn't take it (a
+## village whose huts had burnt was paid its coin into the armoury, and a plan's thatch went into the forge).
+## Null with no store at home, or no ground for a pile.
+static func lay_in(world, defs, e, home: Rect2i, item: String, first = null):
+	var s = store_for(world, defs, e, home, item)
+	if s != null:
+		return s
+	if first != null and accepts(defs, first, item):
+		return first
+	var list: Array = stores(world, defs, home)
+	for st in list:
+		if accepts(defs, st, item):
+			return st
+	if list.is_empty():
+		return null
+	var by: Dictionary = first if first != null else list[0]
+	var fp: Array = defs.get_def("structures", by.type).footprint
+	var rect := Rect2i(int(by.pos[0]), int(by.pos[1]), int(fp[0]), int(fp[1]))
+	return Lazy.l("res://sim/systems/building.gd")._pile_beside(world, defs, rect, rect.get_center())
+
+
 ## 0.63 (finding 25: the household kept its water in two huts and let the one by the granary
 ## run down to 3, so whoever stood by the food store had nothing to drink): water drawn for the
 ## store goes to the dwelling's store at home that holds the least of it (the order store_for
@@ -1579,6 +1602,100 @@ static func free_beside(world, r: Rect2i, from: Vector2i, on_bridges := false) -
 				best = p
 				best_d = d
 	return best
+
+
+## 1.6 (come_inside; the designer: "If someone comes to me, or any other NPC, when I am in a public
+## building (or their home, or homes open to them), they should come inside and stand next to me"): where
+## `e`, coming from `from`, stands to talk with someone at `at`, or (-1, -1).
+##  - In a building one goes into (`indoors_at`) that is shared, or a dwelling whose door is open to them
+##    (Doors): the nearest tile inside it beside the person, but for a chest's, the doorway's (`doorway`,
+##    kept clear for whoever comes after), and one somebody stands on.
+##  - In a dwelling shut to them: from its door, as ever: in front of it where that is beside the person,
+##    else outside the wall nearest them, else in front of the door (Kindness calls from there).
+##  - Anywhere else, or no room inside: the free tile beside them (`free_beside`).
+## `e` null: whoever stands at `from` (the AI's callers pass only where they are).
+## Driven by: whatever brought them (company, a promise, a kindness, a call); where they stand only.
+## Ties and cost: Doors' own answer and nine tiles, when someone sets out for a person indoors; a person
+## in the open costs one lookup more than before.
+static func by_person(world, defs, at: Vector2i, from: Vector2i, e = null) -> Vector2i:
+	var here := Rect2i(at, Vector2i.ONE)
+	var s = indoors_at(world, defs, at)
+	if s == null:
+		return free_beside(world, here, from)
+	var fp: Array = defs.get_def("structures", s.type).footprint
+	var r := Rect2i(int(s.pos[0]), int(s.pos[1]), int(fp[0]), int(fp[1]))
+	if shut_to(world, defs, s, from, e):
+		var front := door_front(world, r)
+		if front.x >= 0 and (front - at).length() <= 1.5:
+			return front
+		var wall := free_beside(world, here, from)
+		return wall if wall.x >= 0 else front
+	var taken := {}
+	for o in world.bubble():
+		if o.kind == "person" and o.alive and o.pos != null and o != e and r.has_point(o.pos):
+			taken[o.pos] = true
+	var ways := doorway(r)
+	var best := Vector2i(-1, -1)
+	var best_d := 1e9
+	for y in range(maxi(at.y - 1, r.position.y), mini(at.y + 2, r.end.y)):
+		for x in range(maxi(at.x - 1, r.position.x), mini(at.x + 2, r.end.x)):
+			var p := Vector2i(x, y)
+			if p == at or taken.has(p) or world._chest_at.has(p) or p in ways or not world.map.walkable(p):
+				continue
+			var d: float = (p - from).length()
+			if d < best_d:
+				best = p
+				best_d = d
+	return best if best.x >= 0 else free_beside(world, here, from)
+
+
+## The building with a roof and walls that `pos` is inside of, or null: a dwelling but a tent, a store,
+## a workshop, a hall (not a field, a pen, a wall, or a forge under the sky).
+static func indoors_at(world, defs, pos: Vector2i):
+	var s = world.structure_at(pos)
+	if s == null:
+		return null
+	var d: Dictionary = defs.get_def("structures", s.type)
+	return s if int(d.footprint[0]) >= 2 and int(d.footprint[1]) >= 2 and float(d.get("properties", {}).get("weatherproofing", 0.0)) > 0.0 else null
+
+
+## Whether building `s` is a dwelling whose door is shut to `e` (null: to anyone standing at `from`).
+static func shut_to(world, defs, s: Dictionary, from: Vector2i, e = null) -> bool:
+	var Doors = Lazy.l("res://sim/systems/doors.gd")
+	if not Doors.is_dwelling(defs, s):
+		return false
+	if e != null:
+		return e.kind == "person" and Doors.is_shut(world, defs, s, e)
+	for o in world.bubble():
+		if o.kind == "person" and o.alive and o.pos == from and Doors.is_shut(world, defs, s, o):
+			return true
+	return false
+
+
+## The tiles of a building's doorway: the middle of its front, as they are all drawn (two tiles when it
+## is an even number wide).
+static func doorway(r: Rect2i) -> Array:
+	var y: int = r.end.y - 1
+	var mid: int = r.position.x + r.size.x / 2
+	return [Vector2i(mid, y)] if r.size.x % 2 == 1 else [Vector2i(mid - 1, y), Vector2i(mid, y)]
+
+
+## Whether `pos` is in the doorway of a building one goes into: no place to stop and talk.
+static func in_doorway(world, defs, pos: Vector2i) -> bool:
+	var s = indoors_at(world, defs, pos)
+	if s == null:
+		return false
+	var fp: Array = defs.get_def("structures", s.type).footprint
+	return pos in doorway(Rect2i(int(s.pos[0]), int(s.pos[1]), int(fp[0]), int(fp[1])))
+
+
+## The tile outside, in front of the door, or (-1, -1) if nobody can stand there.
+static func door_front(world, r: Rect2i) -> Vector2i:
+	for w in doorway(r):
+		var p: Vector2i = w + Vector2i(0, 1)
+		if world.map.in_bounds(p) and world.map.walkable(p) and world.structure_at(p) == null:
+			return p
+	return Vector2i(-1, -1)
 
 
 static func beside(world, defs, s: Dictionary, from: Vector2i) -> Vector2i:

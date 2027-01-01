@@ -18,6 +18,8 @@ func _initialize() -> void:
 		return
 	var failed := 0
 	for sk in defs.listed("skills"):
+		if not load("res://sim/systems/skill_split.gd").taught_by_people(sk):
+			continue   # (1.6: nobody gives a lesson in what everyone knows, so there's none to practise)
 		if not Minigames.has_game(sk):
 			print("FAIL %s: no game to practise it with" % sk)
 			failed += 1

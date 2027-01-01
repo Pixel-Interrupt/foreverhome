@@ -224,8 +224,8 @@ static func droppable(world, pl: Dictionary, place_id: String) -> bool:
 	return true
 
 
-## The plan dropped: what was brought for it into the stores at home (the first with room, else
-## the first), the plan gone, any work on it ended. Event `plan_dropped` {type, place, days}.
+## The plan dropped: what was brought for it into the stores at home (the first with room, else as
+## Places.lay_in), the plan gone, any work on it ended. Event `plan_dropped` {type, place, days}.
 static func drop(world, defs, pl: Dictionary, place_id: String) -> void:
 	var stores: Array = Places.stores(world, defs, Places.area(world, place_id))
 	for item in pl.delivered:
@@ -237,8 +237,8 @@ static func drop(world, defs, pl: Dictionary, place_id: String) -> void:
 			if Places.room_for(defs, st, String(item)):
 				into = st
 				break
-		if into == null and not stores.is_empty():
-			into = stores[0]
+		if into == null:
+			into = Places.lay_in(world, defs, null, Places.area(world, place_id), String(item))
 		if into != null:
 			Inventory.add(into.storage, String(item), n)
 		else:

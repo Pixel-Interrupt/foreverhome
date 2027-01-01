@@ -35,6 +35,7 @@ const SCENARIOS := [
 	"holding_back_is_continuous_in_what_the_land_bears",
 	"a_village_that_reads_its_land_souring_digs_less_and_tends_more",
 	"a_village_sees_its_own_pits_coming",
+	"pits_on_a_neighbours_side_count",
 	"a_village_at_rest_digs_as_before",
 	"the_day_step_holds_back_the_same",
 	"tending_carries_a_few_pits_and_only_rest_the_rest",
@@ -275,6 +276,46 @@ func a_village_sees_its_own_pits_coming() -> String:
 	return ""
 
 
+## 1.6: a pit lies in the land of whoever's side it is on the day it's dug, and in another's once they
+## grow over it. So a village counts every pit in reach of its homes, and holds back as much from
+## one it would dig on a neighbour's side: from what its own land would come to, and from what theirs would.
+func pits_on_a_neighbours_side_count() -> String:
+	var w := _world()
+	_readers(w, false)
+	var folk := _folk(w)
+	var n := _pits(w, 9)
+	_set_strain(w, 0.0)
+	var other: Dictionary = {}
+	for pl in w.map.places:
+		if String(pl.id) != PID:
+			other = pl
+			break
+	var was: Rect2i = other.area
+	w.map.places.erase(other)
+	w.map.places.push_front(other)   # (a tile in two areas is the first's)
+	other.area = Places.area(w, PID).grow(Spoil.WRECK_REACH)
+	var there := 0
+	for t in Spoil.tiles(w):
+		there += 1 if Strain.place_at(w, defs, t[0]) == String(other.id) else 0
+	var ch: float = Spoil.chance(w, defs, PID, folk)
+	print("   %d pits, %d of them on %s's side: chance %.3f" % [n, there, other.id, ch])
+	other.area = was
+	if there < n:
+		return "the pits should lie on the neighbour's side here"
+	if ch > 0.0:
+		return "nine pits about its homes, a neighbour's by today's line, and still digging (%.3f)" % ch
+	var base: Rect2i = Places.area(w, PID)
+	for pl in w.map.places:
+		if String(pl.id) == PID:
+			base = pl.get("base", base)
+	var y := base.get_center().y
+	if not Spoil._in_reach(w, defs, PID, Vector2i(base.end.x + Places.GROW_LOOK - 1, y)):
+		return "ground its homes may yet grow over should count"
+	if Spoil._in_reach(w, defs, PID, Vector2i(base.end.x + Places.GROW_LOOK + 60, y)):
+		return "ground far past any it may come to should not"
+	return ""
+
+
 ## A land at rest with no spoil to speak of: the village digs on exactly the days it did before
 ## (its hash under WRECK_CHANCE, resting WRECK_REST days between).
 func a_village_at_rest_digs_as_before() -> String:
@@ -307,7 +348,7 @@ func a_village_at_rest_digs_as_before() -> String:
 ## digs less there too, and none once it is felt.
 func the_day_step_holds_back_the_same() -> String:
 	var counts := []
-	for s in [0.0, 4.0, float(c.felt_from)]:
+	for s in [0.0, 6.0, float(c.felt_from)]:   # (at 4 it's 17 tiles for 22, less than two runs of one world differ by; at 6 it's half)
 		var w := _world()
 		_readers(w, true)
 		Skip.begin(w, defs)
@@ -327,7 +368,7 @@ func the_day_step_holds_back_the_same() -> String:
 		_set_strain(w, s)
 		Chronicle.run_days(w, defs, 150, count)
 		counts.append(int(dug[0]))
-	print("   the day step, 150 days, land at strain 0, 4, %d (a reader): tiles dug %s" % [int(c.felt_from), counts])
+	print("   the day step, 150 days, land at strain 0, 6, %d (a reader): tiles dug %s" % [int(c.felt_from), counts])
 	if int(counts[0]) < 6 or int(counts[1]) >= int(counts[0]) or int(counts[2]) != 0:
 		return "the day step dug %s" % [counts]
 	return ""

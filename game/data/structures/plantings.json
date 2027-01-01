@@ -3,7 +3,7 @@
   "structures": [
     { "id": "young_tree", "label": "Young tree", "footprint": [1, 1],
       "notes": "0.54 (playtest: \"the inverse [of grubbing stumps]... a tiny tree... that you can plant on grass and then grows into a big tree\"): A sapling set in the ground, on grass or meadow in spring. In two years it is woods for good: firewood, poles, mushrooms, and game. A hard frost in its first winter may kill it. Through its first year it wants tending every few days, or it grows slowly and may wither.",
-      "build": { "inputs": [ { "item": "sapling", "qty": 1 } ], "labour_hours": 1, "skill": "farming",
+      "build": { "inputs": [ { "item": "sapling", "qty": 1 } ], "labour_hours": 1, "skill": "forestry",
         "on": ["grass", "meadow", "forest_floor"], "seasons": ["spring"] },
       "station_tags": ["planting"],
       "grows": { "into": "forest", "days": 120,

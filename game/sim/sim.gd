@@ -635,6 +635,8 @@ static func _phase(world, defs, st: Step) -> void:
 			if profiling: st.pt = _lap("hour asks", st.pt)
 		18:
 			Lazy.l("res://sim/systems/bent.gd").hour(world, defs)  # 0.54: someone a village has banned, found in it by day, is set upon
+			Lazy.l("res://sim/systems/unease.gd").hour(world, defs)  # 1.6: strangers prying, and what the village does about it
+			Lazy.l("res://sim/systems/scouts.gd").hour(world, defs)  # 1.6: a band looks before it robs, and may be looked at
 			if profiling: st.pt = _lap("hour bent", st.pt)
 		19:
 			Lazy.l("res://sim/systems/nature.gd").hour(world, defs)  # 0.54.2: what the player did this hour, toward their nature
@@ -856,6 +858,8 @@ static func _chat_tick(world, defs, e) -> void:
 	if world.time < int(e.action.until):
 		return
 	if e.action.get("lead", false) and world.entities.has(int(e.action.with)):
+		if e.action.has("teach"):   # 1.6 (indoors_together)
+			Lazy.l("res://sim/systems/indoors.gd").over(world, defs, e)
 		Social.chatted(world, defs, e.id, int(e.action.with))
 	e.action = null
 
@@ -975,7 +979,9 @@ static func lesson(world, defs, e, student, c: Dictionary, hours: float, level_s
 		if student.learning[sk] >= d.teaching_hours_to_unlock:
 			student.skills[sk] = 1.0
 			student.learning.erase(sk)
-			world.record("learned", [student.id, e.id], {"skill": sk}, true)
+			var won := {"skill": sk}
+			Lazy.l("res://sim/systems/gratitude.gd").learned(world, defs, student, e.id, "skill:" + sk, won)   # 1.6 (teaching_regard)
+			world.record("learned", [student.id, e.id], won, true)
 	else:   # 0.52: a lesson in melee by a training yard (ranged by the butts) counts for more (systems/training.gd)
 		Work.grow_skill(defs, student, sk, hours * LESSON_XP * level_share * Lazy.l("res://sim/systems/training.gd").lesson_mult(world, defs, student, sk), true)   # 1.1: at a lesson's pace (Work.taught_mult)
 

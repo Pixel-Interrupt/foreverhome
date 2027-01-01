@@ -29,6 +29,11 @@ extends RefCounted
 ## presence is the mark); traits from map.json are kept, as points at `hold`. Someone who steps back
 ## from being the player (a newcomer, a skip) keeps what they held (`step_back`), and Traits.of fills
 ## the rest from their id as for anyone. NPCs are untouched.
+## 1.6 (pick_your_traits; the designer: "so if I want to do a hermit run I don't have to hope for that
+## personality roll... if the villagers have two, let players pick up to two, but one or none. Traits the
+## player picks are there for life, same as villagers"): the traits picked as a character is made
+## (`choose`, `ai.trait_chosen`, at most `max_held`, never two opposites) are held first and for good,
+## whatever the tally says; a place left empty is earned as above, and never by a picked one's opposite.
 ## No draws on world.rng. No format change: `ai.trait_marks` and `ai.nature` are free-form whole
 ## numbers.
 
@@ -39,6 +44,7 @@ const MARKS := "trait_marks"   # {trait: hundredths}
 const KEY := "nature"          # {c: events before this time are counted, d: the day decay was laid, w/wh: work today / at the last hour (hundredths of hours),
                                #  i: idle run (hours), ip: [x, y] at the last hour, id/in: the day and idle points that day, s: steady run (days),
                                #  x: cells seen not yet a point, sk: {skill: milestones}, n: {deed: times}, ran: when they last ran from a fight}
+const CHOSEN := "trait_chosen" # 1.6: [trait]: picked as the character was made, held for life
 const NONE := {}
 const FIGHT_ACTS := ["joined", "struck", "wounded", "killed", "covered"]
 
@@ -60,6 +66,41 @@ static func begin(world, e) -> void:
 	e.ai[KEY] = {"c": world.time, "d": Clock.day(world.time)}
 
 
+## Whether two traits can't be held together (either names the other its opposite).
+static func clash(defs, a: String, b: String) -> bool:
+	var Traits = Lazy.l("res://sim/systems/traits.gd")
+	return a != b and (String(Traits.def_of(defs, a).get("opposite", "")) == b or String(Traits.def_of(defs, b).get("opposite", "")) == a)
+
+
+## What of `picks` a character can be made with, in order: traits there are, each once, none with its
+## opposite, `max_held` at most.
+static func allowed(defs, picks) -> Array:
+	var out := []
+	if not picks is Array:
+		return out
+	var Traits = Lazy.l("res://sim/systems/traits.gd")
+	for t in picks:
+		if not t is String or t in out or Traits.def_of(defs, t).is_empty() or out.size() >= int(cfg(defs).get("max_held", 2)):
+			continue
+		if out.any(func(o): return clash(defs, o, t)):
+			continue
+		out.append(t)
+	return out
+
+
+## The traits the player picked for a character being made (World._apply_pc_opts, Newcomer.make).
+static func choose(defs, e, picks) -> void:
+	var got := allowed(defs, picks)
+	if got.is_empty():
+		return
+	e.ai[CHOSEN] = got
+	e.ai["traits"] = got.duplicate()
+
+
+static func chosen(e) -> Array:
+	return e.ai.get(CHOSEN, [])
+
+
 ## The player as they should be: a player from before 0.54.2 (or one set by a tool) has the traits
 ## hashed for them cleared, once; map.json's are kept as earned points.
 static func ensure(world, defs) -> void:
@@ -70,7 +111,7 @@ static func ensure(world, defs) -> void:
 	if pc.ai.get("traits_from_map", false):
 		for t in pc.ai.get("traits", []):
 			marks[String(t)] = roundi(float(cfg(defs).get("hold", 15)) * 100.0)
-	else:
+	elif chosen(pc).is_empty():
 		pc.ai.erase("traits")
 	pc.ai[MARKS] = marks
 	pc.ai[KEY] = {"c": world.time, "d": Clock.day(world.time)}
@@ -462,11 +503,11 @@ static func holding(defs, e) -> Array:
 		if ok:
 			cands.append([p + (float(c.stick) if had else 0.0), idx, t])
 	cands.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
-	var out := []
+	var out: Array = chosen(e).duplicate()
 	for cd in cands:
 		if out.size() >= int(c.max_held):
 			break
-		if opposite(defs, cd[2]) in out:
+		if cd[2] in out or out.any(func(o): return clash(defs, o, cd[2])):
 			continue
 		out.append(cd[2])
 	return out
@@ -489,7 +530,8 @@ static func update(world, defs, e) -> void:
 
 # --- for the screen -----------------------------------------------------------------------------
 
-## Each trait with points, strongest first: {id, label, pts, held, forming, of, deeds: [[n, words]]}.
+## Each trait with points, strongest first: {id, label, pts, held, chosen, forming, of, deeds: [[n, words]]}. 1.6: one
+## that can never be held is left out (a picked one's opposite; any other, once both places are picked).
 static func standing(defs, e) -> Array:
 	var c := cfg(defs)
 	var out := []
@@ -497,6 +539,7 @@ static func standing(defs, e) -> Array:
 		return out
 	var marks: Dictionary = e.ai[MARKS]
 	var held_now: Array = e.ai.get("traits", [])
+	var mine := chosen(e)
 	var n: Dictionary = e.ai.get(KEY, NONE).get("n", NONE)
 	var Traits = Lazy.l("res://sim/systems/traits.gd")
 	for td in Traits.list(defs):
@@ -504,13 +547,15 @@ static func standing(defs, e) -> Array:
 		var p := float(marks.get(t, 0)) / 100.0
 		if p < 0.5 and not t in held_now:
 			continue
+		if not t in held_now and (mine.size() >= int(c.max_held) or mine.any(func(o): return clash(defs, o, t))):
+			continue
 		var deeds := []
 		for dk in c.deeds:
 			if c.deeds[dk].traits.has(t) and int(n.get(dk, 0)) > 0:
 				var cnt := int(n[dk])
 				deeds.append([cnt, "%d %s" % [cnt, String(c.deeds[dk].one if cnt == 1 else c.deeds[dk].many)]])
 		deeds.sort_custom(func(a, b): return a[0] > b[0])
-		out.append({"id": t, "label": String(td.get("label", t)), "pts": p, "held": t in held_now,
+		out.append({"id": t, "label": String(td.get("label", t)), "pts": p, "held": t in held_now, "chosen": t in mine,
 				"forming": p >= float(c.forming), "of": float(c.hold), "deeds": deeds.map(func(x): return x[1])})
 	out.sort_custom(func(a, b): return (a.held and not b.held) or (a.held == b.held and a.pts > b.pts))
 	return out

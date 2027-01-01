@@ -5,7 +5,7 @@
       "id": "companion",
       "label": "Companion",
       "symmetric": false,
-      "notes": "0.31 (design 4.6: bonds with animals; systems/companion.gd): a stray won over by food. It follows and stands with its person in a fight; its person feeds it. It goes its own way when its regard falls (the animal's `tames.leaves_below`).",
+      "notes": "0.31 (design 4.6: bonds with animals; systems/companion.gd): a stray won over by food. It follows and stands with its person in a fight; its person feeds it. It goes off, a stray again, when it starves (`pet.leaves_after_days`) or its regard falls (`tames.leaves_below`).",
       "between": [
         "animal",
         "person"

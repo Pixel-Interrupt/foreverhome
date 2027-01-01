@@ -197,10 +197,10 @@ func _knife(w, defs, pc) -> void:
 	m._open_equip_choice("knife", 0)
 	await _frames(4)
 	var t := _sheet_text()
-	check("Equip asks: the tool slot or in hand", _button("Tool") != null and _button("In hand") != null, t.substr(0, 400))
+	check("Equip asks: the tool slot or in hand", _button("As a tool") != null and _button("As a weapon") != null, t.substr(0, 400))
 	check("...saying the club stays in hand", t.contains("club stays in hand"), t.substr(0, 400))
 	await _shot("03_knife_equip")
-	var tool_b := _button("Tool")
+	var tool_b := _button("As a tool")
 	if tool_b != null:
 		tool_b.pressed.emit()
 		await _frames(4)

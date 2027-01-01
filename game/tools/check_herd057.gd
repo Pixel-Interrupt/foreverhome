@@ -523,7 +523,7 @@ func a_fed_cat_does_not_stray() -> String:
 			cat.pos += Vector2i(0, 1)
 		cat.needs["food"] = 100.0
 		Livestock.day_change(w, defs)
-		if not w.entities.has(cat.id):
+		if not w.entities.has(cat.id) or cat.owner < 0:
 			lost += 1
 			cat = _cat_at_home(w)
 	return "" if lost == 0 else "a fed cat strayed %d times in 20" % lost

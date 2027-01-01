@@ -227,9 +227,13 @@ static func kept_for_plans(world, defs, home: Rect2i) -> Dictionary:
 		for item in miss:
 			if "metal" in defs.get_def("items", String(item)).get("tags", []):
 				out[String(item)] = int(out.get(String(item), 0)) + int(miss[item])
+	var pl: Dictionary = world.map.place_at(home.get_center())
+	var HC = Lazy.l("res://sim/systems/home_crafts.gd")
+	var hides: int = HC.hides_due(world, defs, home, String(pl.get("id", "")))   # 1.6 (oxcart_hides): and a cart's hides are no gloves to sell
+	if hides > 0:
+		out[HC.HIDE] = hides
 	if out.is_empty():
 		return NONE
-	var pl: Dictionary = world.map.place_at(home.get_center())
 	return NONE if food_short(world, defs, String(pl.get("id", "")), {}) else out
 
 
@@ -310,7 +314,8 @@ static func light(world, defs, e, forge: Dictionary, store, last: Array = []) ->
 ## then, carrying an axe, fells timber into the store while its fuel is short, capped by
 ## the land's daily supply like any gathering. Returns the hours used.
 static func member_day(world, defs, e, home: Rect2i, store, hours: float, supply: Dictionary, taken: Dictionary, ctx: Dictionary) -> float:
-	if store == null or hours <= 0.0:
+	var for_food := float(ctx.get("for_food", 0.0))   # 1.6: hours hunger keeps back (Chronicle), open to the tool that feeds them
+	if store == null or hours + for_food <= 0.0:
 		return 0.0
 	var used := 0.0
 	var household = ctx.get("members")
@@ -331,10 +336,16 @@ static func member_day(world, defs, e, home: Rect2i, store, hours: float, supply
 		if HCraft.smiths(defs, Lazy.l("res://sim/systems/priorities.gd").of(world, defs, e)):
 			ctx["hcraft_idle"] = true   # (the smelting too: the home crafts' turn later in the day passes)
 		var npid := Tools.job(world, defs, e, home, store, "needed", mem, known)
+		# 1.6 (hungry_fishers): and one that brings the food in quicker, a net or a rod, on the once-a-week
+		# gear day: a hungry household by the water never made one, so it went on fishing by hand
+		if npid == "" and gear_day(world, e):
+			npid = Tools.job(world, defs, e, home, store, "food", mem, known)
 		if npid != "":
-			used += _forge_day(world, defs, e, home, store, npid, hours, supply, taken)
+			used += _forge_day(world, defs, e, home, store, npid, hours + for_food, supply, taken)
 			Tools.put_by(world, defs, e, String(defs.get_def("processes", npid).outputs[0].item))
 		return used + _fell_day(world, defs, e, home, store, hours - used, supply, taken, ctx)
+	if hours <= 0.0:
+		return used
 	# (the speed-ups, a hoe or a sickle, wait for a gear day below: a once-a-week errand, as the
 	# bubble weighs them below the day's food, not ahead of every member's day)
 	# 0.96: the household's ore smelted first (and the charcoal burned for it), the smith's own
@@ -456,6 +467,7 @@ static func _forge_day(world, defs, e, home: Rect2i, store, pid: String, hours: 
 		world.ledger_change(o.item, n)
 		made[o.item] = n
 	Work.grow_skill(defs, e, d.get("skill", ""), labour)
+	Lazy.l("res://sim/systems/longing.gd").made(world, defs, e, pid, labour)   # 1.6
 	world.record("made", [e.id], Work.made_data(pid, made, grades, saved, mix))
 	if forge != null:
 		Fire.burn_working(world, defs, forge, labour)   # 0.91.1: the round at full burn (the day's burn was banked)

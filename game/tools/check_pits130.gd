@@ -25,6 +25,7 @@ const Tents := preload("res://sim/systems/tents.gd")
 const Pathing := preload("res://sim/systems/pathing.gd")
 const Movement := preload("res://sim/systems/movement.gd")
 const Spoil := preload("res://sim/systems/spoil.gd")
+const Paths := preload("res://sim/systems/paths.gd")
 const TileArt := preload("res://view/tile_art.gd")
 const UTC := "2026-01-01T00:00:00Z"
 
@@ -38,7 +39,7 @@ const SCENARIOS := [
 	"everyone_walks_the_pit_alike", "the_route_grid_knows_the_edge", "the_edge_comes_back_on_load",
 	"a_tent_and_a_torch_go_in_a_pit_a_hut_doesnt", "every_camp_thing_may_and_no_building_may",
 	"a_quarry_stands_at_a_pit", "digging_by_a_pit_head_is_quicker",
-	"a_dig_underfoot_is_one_tile", "rubble_digs_out",
+	"a_dig_underfoot_is_one_tile", "rubble_digs_out", "no_path_on_a_pit",
 ]
 
 
@@ -612,4 +613,45 @@ func rubble_digs_out() -> String:
 	var c := Work.check(w, defs, pc, "dig_out_ground")
 	if String(c.why) in ["Needs grass close by."] or c.source != pc.pos:
 		return "standing in rubble: %s" % c
+	return ""
+
+
+## 1.6 (no_path_on_pits; the designer: "Apparently we can build paths over dug out ground, that should be
+## disallowed"): no kind of path goes on dug-out ground, by hand or in a village's own network; beside it, it does.
+func no_path_on_a_pit() -> String:
+	var w := _world()
+	var pc = w.pc_entity()
+	var at := _open_square(w)
+	_dig(w, at + Vector2i(2, 2), ["www", "www", "www"])
+	var pit := at + Vector2i(3, 3)
+	var tried := 0
+	for kind in defs.ids("paths"):
+		if not Paths.at(w, pit) == "" or not defs.get_def("paths", kind).has("lay"):
+			continue
+		tried += 1
+		var why := Paths.lay_refusal(w, defs, pc, kind, pit, false)
+		if not "dug-out" in why:
+			return "%s on a pit: '%s'" % [kind, why]
+		if "dug-out" in Paths.lay_refusal(w, defs, pc, kind, at, false):
+			return "%s beside it is refused" % kind
+	if tried < 2:
+		return "too few kinds tried: %d" % tried
+	var home := Places.home_id(w, pc)
+	var net: Array = Paths.network(w, defs, home)
+	if net.is_empty():
+		return "setup: a village with ways to lay"
+	var q := Vector2i(-1, -1)   # a tile of its own network, dug out
+	for r in net:
+		var p: Vector2i = r if r is Vector2i else (r[0] if r is Array else r.pos)
+		if Spoil.refusal(w, defs, p) == "" and w.map.terrain_at(p) in ["grass", "meadow", "village_ground"]:
+			q = p
+			break
+	if q.x < 0:
+		return "setup: a tile of it to dig"
+	_dig(w, q, ["w"])
+	for r in Paths.network(w, defs, home):
+		var p: Vector2i = r if r is Vector2i else (r[0] if r is Array else r.pos)
+		if w.map.has_tag(p, "spoil"):
+			return "the village would lay a path on the pit at %s" % p
+	print("   %d kinds of path refused; a network of %d tiles keeps off the pit" % [tried, net.size()])
 	return ""

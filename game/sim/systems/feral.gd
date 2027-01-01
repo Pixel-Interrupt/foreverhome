@@ -234,6 +234,79 @@ static func _beside(world, p: Vector2i, tag: String) -> bool:
 	return false
 
 
+# --- 1.6: one that strays (stray_walks_off) ---------------------------------------------------
+## The designer, beside three cows: "if one of them is going to stray it would be nice if the game gave me an
+## opportunity to do something about it - like have the cow physically wander off and have me tame it again...
+## resources just vanishing". A loose animal out past its home's outskirts, with none of its household by it, may
+## stray in the night (Livestock.day_change). It is nobody's then, and gone wild: it walks away from home to
+## ground of its own (`ai.range`, by its own minute; a kind's herd with ground near there takes it in), keeps its
+## name and age, and is tamed again as any stray is, no warier for a feral one's years (`ai.strayed`, the place it
+## was kept at). Any household with a pen may claim it, its own too (Livestock.claim_strays).
+##
+## Driven by: company and grazing: nobody of its own by it, it goes where the grass and its kind are.
+## Over-optimised: beasts left loose to save on pens go to whoever is near with one.
+## Ties and cost: the ferals' minute and day, taming, claims, and word of herds; a few tiles looked at, once,
+## for the one that strays, and the household looked over for one that is out loose at midnight.
+const KEEPER_NEAR := 8        # tiles: with one of its household this near, it stays
+
+static func kept_company(world, place_id: String, a) -> bool:
+	for m in Lazy.l("res://sim/systems/places.gd").members(world, place_id):
+		if m.kind == "person" and m.alive and m.pos != null and Combat.dist(m.pos, a.pos) <= KEEPER_NEAR:
+			return true
+	return false
+
+
+## `a`, of `place_id`, goes wild from where it is; where to (its new ground).
+static func wander_off(world, defs, a, place_id: String) -> Vector2i:
+	Combat.leave_combat(world, a)
+	var to := _stray_ground(world, defs, a, place_id)
+	var keep := {}
+	for k in ["yielded_day", "grown_at", "named"]:   # (as Livestock._lead_away)
+		if a.ai.has(k):
+			keep[k] = a.ai[k]
+	var herd: int = a.id
+	var all: Dictionary = herds(world).get(a.animal, NONE)
+	var ids: Array = all.keys()
+	ids.sort()
+	for hid in ids:
+		var c := centre(all[hid][0])
+		if Combat.dist(c, a.pos) <= int(block(defs, a.animal).get("range", 6)) * 3 and all[hid].size() < int(block(defs, a.animal).get("max_herd", 1)):
+			herd = int(hid)
+			to = c
+			break
+	a.owner = -1
+	a.persistent = true
+	a.action = null
+	a.t2 = {}
+	a.ai = keep
+	a.ai["range"] = [to.x, to.y]
+	a.ai["herd"] = herd
+	a.ai["strayed"] = place_id
+	var wild: bool = not block(defs, a.animal).is_empty()
+	if not wild:   # a cat: a stray one, as those that come for the mice (systems/vermin.gd)
+		a.needs["food"] = 100.0   # (it feeds itself out there: a stray's food isn't counted)
+		a.ai["stray_at"] = place_id
+		a.ai["stray_until"] = world.time + int(defs.config.get("vermin", NONE).get("cat_leaves_days", 10)) * Clock.DAY
+	if not a.ai.has("named"):
+		a.name = feral_name(defs, a.animal) if wild else "Stray " + Livestock.label(defs, a.animal)
+	return to
+
+
+## Away from home, two ranges and a half off (within three, or its minute would settle it where it stands),
+## on open ground outside any village; nearer in, or to one side, where there's none; else where it is.
+static func _stray_ground(world, defs, a, place_id: String) -> Vector2i:
+	var rng := int(block(defs, a.animal).get("range", 6))
+	var area: Rect2i = Lazy.l("res://sim/systems/places.gd").area(world, place_id)
+	var way := Vector2(a.pos - (area.position + area.size / 2))
+	way = way.normalized() if way.length() > 0.5 else Vector2.UP
+	for d in [2.5, 2.0, 1.5]:
+		for turn in [0, 1, -1, 2, -2, 3, -3]:
+			var t: Vector2i = a.pos + Vector2i((way.rotated(turn * PI / 6.0) * rng * float(d)).round())
+			if world.map.in_bounds(t) and world.map.walkable(t) and world.structure_at(t) == null and not near_a_place(world, t, 1):
+				return t
+	return a.pos
+
+
 # --- the minute (in the bubble) -------------------------------------------------------------
 
 ## Once a game minute in the bubble (Animals.ai_tick hands it over before any hunger: a feral
@@ -411,7 +484,7 @@ static func day(world, defs) -> void:
 				var grown := herd.filter(func(a): return not Livestock.young(world, a))
 				if grown.size() >= 2 and world.rng.randf() < float(fb.young_per_day):
 					_young(world, defs, kind, herd, int(hid))
-			if not herd.is_empty():
+			if herd.size() > 1 or (not herd.is_empty() and not herd[0].ai.has("strayed")):   # (1.6: a strayed one alone is no herd: the kind may still come)
 				standing += 1
 		if standing < herds_for(world, fb) and world.rng.randf() < float(fb.appears_per_day):
 			var made := place_herd(world, defs, kind)
@@ -529,6 +602,8 @@ static func words(world, defs, e, pc) -> String:
 	var bait := foods if foods != "" else "its food"
 	var near: bool = pc != null and lured_by(world, defs, e, int(defs.get_def("animals", e.animal).sight)) == pc
 	var first := "Gone wild: nobody's. It keeps to its own ground out here with its herd."
+	if e.ai.has("strayed"):   # 1.6 (stray_walks_off)
+		first = "Strayed from %s, and nobody's now." % Lazy.l("res://sim/systems/places.gd").label(world, String(e.ai.strayed))
 	if e.ai.has(HAD_ENOUGH):
 		return first + " It has followed the food as far as it will for now."
 	if near:

@@ -296,6 +296,7 @@ func _seen(far: bool) -> String:
 	for i in 60:
 		for n in w.pc_entity().needs:
 			w.pc_entity().needs[n] = 100.0
+		w.weather = {"day": Clock.day(w.time), "offset": 0.0, "sky": "fair", "dry": 0}   # (no storm to sit out: they would stay on, and rightly)
 		Sim.run(w, defs, Clock.HOUR / 2)
 		if who == null:
 			for ev in _events(w, "round_set", since):

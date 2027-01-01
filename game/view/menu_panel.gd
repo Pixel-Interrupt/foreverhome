@@ -114,6 +114,7 @@ func build(insets: Vector2, debug: bool) -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UI.steady_scroll(scroll)
 	scroll.scroll_deadzone = 12
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(scroll)
@@ -395,7 +396,7 @@ const PIC_GAP := 5
 ## 1.2 (menu_icons_right; the designer: "the main menu's icons sit slightly further right"): the picture
 ## this far in past the button's own left margin (the words keep clear of it as before). Mockups at 0,
 ## 4, 8, and 12 px; the middle one built. A var so the mockup check can draw the others.
-static var icon_inset := 8
+static var icon_inset := int(UI.ICON_IN) - 8   # (1.6: every button's, UI.ICON_IN; 8 the theme's own margin)
 
 static func pic(b: Button, id: String) -> Button:
 	var tex := Pictures.stat(id)

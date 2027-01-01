@@ -37,6 +37,7 @@ const PARTNER_CHANCE := 0.05
 const TEACH_CHANCE := 0.25
 const LESSON_HOURS := 2.0        # an evening's lesson
 const TEACH_TRUST := 15.0        # what the teacher must think of the student (a housemate, at the floor of regard, is enough)
+const WISHES := "res://sim/systems/wishes.gd"   # 1.6: the lessons a life's goal asks for
 const SPELL_TRUST := 50.0        # what a student must think of a teacher to take on a spell's price
 const MAX_SPELLS := 2            # a villager won't carry more than this many learn costs
 
@@ -135,6 +136,9 @@ const NATURE_SPELLS := {
 static func _by_nature(defs, e, spells: Array) -> Array:
 	var Traits = Lazy.l("res://sim/systems/traits.gd")
 	var out := []
+	for sp in Lazy.l(WISHES).spells_wanted(defs, e):   # 1.6 (second_craft): their life's goal's before any
+		if sp in spells:
+			out.append(sp)
 	for t in Traits.of(defs, e):
 		var wants: Array = NATURE_SPELLS.get(String(t), [])
 		for sp in spells:
@@ -621,6 +625,8 @@ static func _skills(defs) -> Array:
 	if _skills_defs != defs:
 		_skills_cache = []
 		for sk in defs.listed("skills"):
+			if not Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(String(sk)):
+				continue   # 1.6: a gathering skill grows by doing alone
 			_skills_cache.append([String(sk), bool(defs.get_def("skills", sk).get("taught_gated", false))])
 		_skills_defs = defs
 	return _skills_cache
@@ -644,12 +650,17 @@ static func _lessons(world, defs, people: Array, cen := {}, mine = null) -> void
 	for t in people:
 		if mine != null and not mine.has(t.id):
 			continue   # 0.55: (the night's parts: a teacher's lessons in their own part)
-		if world.rng.randf() >= minf(0.95, TEACH_CHANCE * _scale * _lore_mult(world, defs, t, people, groups)):
+		var kindly: bool = Lazy.l(WISHES).wants_love(defs, t)   # 1.6 (long_to_be_loved): oftener, and first whoever thinks least of them
+		if world.rng.randf() >= minf(0.95, TEACH_CHANCE * _scale * _lore_mult(world, defs, t, people, groups) * (Lazy.l(WISHES).KIND_TEACHES if kindly else 1.0)):
 			continue
 		var circle := _circle(world, t, people, groups)
 		if circle.is_empty():
 			continue
 		var s = circle[world.rng.randi_range(0, circle.size() - 1)]
+		if kindly:
+			for o in circle:
+				if Social.opinion(world, o.id, t.id) < Social.opinion(world, s.id, t.id):
+					s = o
 		if mine != null:   # 0.55: (a student of another home: that home's census row, as the day's census has it)
 			var sh := Places.home_id(world, s)
 			if sh != "" and not cen.has(sh):
@@ -732,6 +743,7 @@ static func give(world, defs, teacher, student, what: Dictionary, hours: float) 
 		if float(student.learning[key]) >= Magic.LESSON_HOURS:
 			Magic.learn(world, defs, student, sp, teacher.id)
 		world.record("taught", [teacher.id, student.id], {"spell": sp, "hours": hours})
+		Social.shift(world, student.id, teacher.id, 1.0)
 		return
 	var sk := String(what.skill)
 	var d: Dictionary = defs.get_def("skills", sk)
@@ -741,7 +753,9 @@ static func give(world, defs, teacher, student, what: Dictionary, hours: float) 
 		if float(student.learning[sk]) >= float(d.teaching_hours_to_unlock):
 			student.skills[sk] = 1.0
 			student.learning.erase(sk)
-			world.record("learned", [student.id, teacher.id], {"skill": sk}, true)
+			var won := {"skill": sk}
+			Lazy.l("res://sim/systems/gratitude.gd").learned(world, defs, student, teacher.id, "skill:" + sk, won)   # 1.6 (teaching_regard)
+			world.record("learned", [student.id, teacher.id], won, true)
 	else:
 		Work.grow_skill(defs, student, sk, hours * 1.5 * Lazy.l("res://sim/systems/training.gd").lesson_mult(world, defs, student, sk, true))   # a lesson by doing (Sim.LESSON_BY_DOING); 0.52: x a training yard's at home
 	world.record("taught", [teacher.id, student.id], {"skill": sk, "hours": hours})
@@ -822,11 +836,13 @@ static func need_mult(world, defs, e, sk: String) -> float:
 ## The skill `e` would ask to be taught: [skill, why] (why "sick", "none" for their village's need,
 ## "lean" for their nature; `lean_ok` false leaves nature out), or [].
 static func wanted(world, defs, e, lean_ok := true) -> Array:
+	var next: String = Lazy.l(WISHES).to_be_taught(defs, e)   # 1.6 (second_craft): the next craft of a life's goal of several
+	if next != "":
+		return [next, "lean"]
 	var Leanings = Lazy.l("res://sim/systems/leanings.gd")
-	var needs := village_needs(world, defs, Places.home_id(world, e))
-	for sk in NEED_SKILLS:
-		if needs.has(sk) and float(e.skills.get(sk, 0.0)) < Leanings.USEFUL:
-			return [sk, String(needs[sk])]
+	var needed := _needed(world, defs, e)
+	if not needed.is_empty():
+		return needed
 	if not lean_ok:
 		return []
 	for sk in Leanings.shown(defs, e):
@@ -838,6 +854,8 @@ static func wanted(world, defs, e, lean_ok := true) -> Array:
 ## Whether `t` could give `s` a lesson in `sk` (a gated skill: t knows it, s hasn't it; else t has 3
 ## or more and is 2 or more ahead).
 static func could_teach(defs, t, s, sk: String) -> bool:
+	if not Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(sk):
+		return false   # 1.6: a gathering skill grows by doing alone
 	if bool(defs.get_def("skills", sk).get("taught_gated", false)) and not s.skills.has(sk):
 		return float(t.skills.get(sk, -1.0)) >= 1.0
 	var mine := float(t.skills.get(sk, 0.0))
@@ -880,17 +898,30 @@ static func asks_pc(world, defs, e, pc) -> Dictionary:
 		return {}
 	if Social.bonds_between(world, e.id, pc.id, "friend").is_empty():
 		return {}
-	var want := wanted(world, defs, e, (Clock.day(world.time) + int(e.id)) % LEAN_DAYS == 0)
-	if want.is_empty():
-		return {}
-	var sk := String(want[0])
 	var Tutor = Lazy.l("res://sim/systems/tutor.gd")
-	if Tutor.level_why(defs, pc, sk) != "" or float(pc.skills.get(sk, 0.0)) <= float(e.skills.get(sk, 0.0)):
-		return {}
-	if sk == Magic.SKILL and not Lazy.l("res://sim/systems/bent.gd").teaches_spells(world, defs, e):
-		return {}
-	var key: String = ("skill:" + sk) if Tutor._lacks_skill(defs, e, sk) else (Tutor.IMPROVE + sk)
-	return {"what": "learn", "skill": sk, "key": key, "why": String(want[1])}
+	# 1.6: what their own aim wants next, or else what their village has nobody for: the player may know only the second
+	for want in [wanted(world, defs, e, (Clock.day(world.time) + int(e.id)) % LEAN_DAYS == 0), _needed(world, defs, e)]:
+		if want.is_empty():
+			continue
+		var sk := String(want[0])
+		if not Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(sk):
+			continue
+		if Tutor.level_why(defs, pc, sk) != "" or float(pc.skills.get(sk, 0.0)) <= float(e.skills.get(sk, 0.0)):
+			continue
+		if sk == Magic.SKILL and not Lazy.l("res://sim/systems/bent.gd").teaches_spells(world, defs, e):
+			continue
+		var key: String = ("skill:" + sk) if Tutor._lacks_skill(defs, e, sk) else (Tutor.IMPROVE + sk)
+		return {"what": "learn", "skill": sk, "key": key, "why": String(want[1])}
+	return {}
+
+
+## What their village has nobody for and they don't know: [skill, why], or [].
+static func _needed(world, defs, e) -> Array:
+	var needs := village_needs(world, defs, Places.home_id(world, e))
+	for sk in NEED_SKILLS:
+		if needs.has(sk) and float(e.skills.get(sk, 0.0)) < Lazy.l("res://sim/systems/leanings.gd").USEFUL:
+			return [sk, String(needs[sk])]
+	return []
 
 
 ## Children come of partners (design 4.11). Live, once a day; the day step calls it per

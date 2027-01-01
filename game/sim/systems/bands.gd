@@ -639,7 +639,8 @@ static func spend(world, defs, g, people: Array) -> Dictionary:
 		if int(t.qty) < int(vw.price):
 			Inventory.add(e.inventory, coin, int(t.qty))
 			continue
-		Inventory.add(vw.store.storage, coin, int(vw.price))
+		var till = Places.lay_in(world, defs, null, vw.area, coin)   # 1.6: into a store that takes coin (it went into the armoury the club came out of)
+		Inventory.add((till if till != null else vw.store).storage, coin, int(vw.price))
 		Inventory.move(vw.store.storage, e.inventory, String(vw.item), 1, Inventory.BEST)
 		budget -= int(vw.price)
 		bought[String(vw.item)] = int(bought.get(String(vw.item), 0)) + 1
@@ -688,7 +689,7 @@ static func _village_weapon(world, defs, g) -> Dictionary:
 					continue
 				var price: int = maxi(1, ceili(float(Trade.value(world, defs, folk[0], String(x.item))) / cw))
 				if pick.is_empty() or price < int(pick.price):
-					pick = {"item": String(x.item), "price": price, "store": st}
+					pick = {"item": String(x.item), "price": price, "store": st, "area": area}
 		if not pick.is_empty():
 			best = pick
 			bd = d

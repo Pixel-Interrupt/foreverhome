@@ -19,7 +19,17 @@
     "restless_from": 0.55,
     "restless_at_full": 0.6,
     "restless_most": 3,
-    "restless_kill": 0.4,
+    "dead": {
+      "notes": "1.6 (systems/restless.gd): who walks on a sour night. HP: x(hp_from + severity) what they had in life. reach: tiles from the grave (or the village's middle, for game) within which they go for someone. hated_from, loved_from: regard at death that counts. hold_hours: hours a shut door or gate holds a point of the building's security, against one of Strength 10 on land just turned (a hut 4, a stone house 6 and a half, a tent under one, a wooden gate 2 and a half). one_in: the night is over once one in this many of the village has died. scare, scare_mood: rest, safety, and mood lost to a night with the dead at the door. breeds_from: the share of a kind's full numbers, where it is taken, below which taking more is past what breeds back. from_tiles: how far off dead game rises. game, by kind: from: the severity it starts to rise at; share: of the tally, at the worst; most: in a night; sours: strain on the land for each taken past what breeds back (a tile dug out is 4; a village that strips the woods about it of rabbits sours its land past restless_from for a week or two by that alone); half_days: the tally halves in this; bonus: to its bite.",
+      "hp_from": 0.5, "reach": 60, "hated_from": -5, "loved_from": 65,
+      "hold_hours": 0.4, "one_in": 3, "scare": 20, "scare_mood": -8,
+      "breeds_from": 0.5, "from_tiles": 14,
+      "game": {
+        "rabbit": { "from": 0.55, "share": 0.7, "most": 6, "sours": 7.0, "half_days": 10, "bonus": -2 },
+        "deer": { "from": 0.65, "share": 0.6, "most": 3, "sours": 8.0, "half_days": 25 },
+        "boar": { "from": 0.75, "share": 0.6, "most": 2, "sours": 8.0, "half_days": 25 }
+      }
+    },
     "read_level": 2,
     "cut_back_from": 0.2,
     "rite_from": 0.15,

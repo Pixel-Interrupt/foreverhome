@@ -372,6 +372,8 @@ func _with_graves(w, place: String, n: int) -> void:
 				dead.name = "Old %d" % made
 				dead.alive = false
 				dead.born = 0
+				dead.hp_max = 6
+				dead.attributes = {"strength": 11, "dexterity": 10, "willpower": 10}   # (1.6: they come back as they were)
 				w.add(dead)
 				var g: Dictionary = w.add_structure(defs, "grave_mound" if defs.has("structures", "grave_mound") else _grave_kind(), p)
 				g["of"] = dead.id
@@ -406,7 +408,7 @@ func the_restless_dead_hurt_and_kill_away_from_the_player() -> String:
 				return "the dead rose as bodies at Brackenford with the player at home"
 		w.time += Clock.DAY
 	if nights == 0 or hurt + killed == 0:
-		return "no restless nights at Brackenford in 40 days at full strain"
+		return "Brackenford in 40 days at full strain: %d restless nights, %d hurt, %d killed: %s" % [nights, hurt, killed, _events(w, "restless_dead")]
 	if killed == 0:
 		return "the restless dead hurt %d and killed nobody at full strain" % hurt
 	for ev in w.events:
@@ -618,6 +620,9 @@ func the_player_sees_it_where_it_matters() -> String:
 	if Strain.reading_words(w, defs, pc) != "":
 		return "someone who knows no magic reads faint strain: %s" % Strain.reading_words(w, defs, pc)
 	_strain_to(w, "homestead", _at(0.6))
+	if "restless" in Strain.reading_words(w, defs, pc):
+		return "the dead are said to be restless where nobody is buried"   # (1.6, dead_game)
+	_with_graves(w, "homestead", 1)
 	var said := Strain.reading_words(w, defs, pc)
 	if not Places.label(w, "homestead") in said or not "restless" in said:   # (0.51: by its name)
 		return "strain past the restless mark, plainly: %s" % said

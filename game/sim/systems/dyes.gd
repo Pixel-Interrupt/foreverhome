@@ -7,9 +7,15 @@ extends RefCounted
 ##    meadows, `dig_madder` at the woods; now and then a seed comes with a round: the process's
 ##    `finds`) and can be sown (`sow_woad`, ...: a crop with `max_fields` 1, sown only while the
 ##    household is short of it: Textiles.sow_ok, as flax is). Not food.
-##  - **The dye vat** (structure `dye_vat`, station `dye_vat`, a plan weavers know): `dye_<base>_<colour>`
-##    turns wool cloth, linen, peasant clothes, or a wool tunic blue, red, or yellow with two of the
-##    plant and a water. Dyed cloth sews into dyed clothes (`sew_<colour>_<garment>`). An item's `dye`
+##  - **The dye vat** (structure `dye_vat`, station `dye_vat`, a plan weavers know): `dye_<garment>_<colour>`
+##    turns a finished garment of wool or linen (peasant clothes, a wool tunic, a wool cloak or cape, a
+##    lined cloak, a quilted jerkin, wool mittens, felt boots) blue, red, or yellow with two of the plant and
+##    a water, as good as it went in (Quality.made_over). **The garment, never the cloth** (1.6,
+##    dye_the_garment; the designer: "What happens if I have three linen of different colours? Can I not make
+##    anything"): lengths of cloth are all alike; an older world's dyed cloth is plain cloth and its dye
+##    again (`retire_cloth`). **What is known is the colour** (1.6, dyes_by_colour; Knowledge: `known_as` in
+##    the data): three things to learn, teach, and write down, blue, red, and yellow, each good for all
+##    the vat takes (`by_colour`). An item's `dye`
 ##    says its colour. Dyed things are worth more in trade (world.json `material_value`: data only, no
 ##    change to Trade). Dyed clothes are `fine` (households don't set out to make them, Textiles and
 ##    Tailoring pass them by: `is_dyed`).
@@ -21,11 +27,11 @@ extends RefCounted
 ##    the codec), it makes the home more comfortable for whoever sleeps there (Comfort.parts:
 ##    comfort.json `hanging`, something had, never expected, as paths are). It sells well (its worth).
 ##  - **Villagers** (the same code paths as the player): a household with a dye vat at home and someone
-##    who knows a dyeing recipe keeps PLANT_KEEP of each dye plant by (Priorities' `dyes`: AI goal
+##    who knows a colour keeps PLANT_KEEP of each dye plant by (Priorities' `dyes`: AI goal
 ##    `gather_dye`, the wild gathering in season: the bubble through AI._gather_by, the hourly tier an
-##    hour's work, the day step and tier 3 Chronicle._work). Dyeing a length of each colour and weaving
+##    hour's work, the day step and tier 3 Chronicle._work). Dyeing a set of clothes in each colour and weaving
 ##    a hanging are home crafts (`villagers_keep` 1: systems/home_crafts.gd), and making to sell
-##    (systems/selling.gd) weighs selling dyed cloth and hangings like any craft. Once a day (`day`) a
+##    (systems/selling.gd) weighs selling dyed clothes and hangings like any craft. Once a day (`day`) a
 ##    household with a hanging in its stores hangs it on a dwelling of home whose wall is bare.
 ##  - **The weavers' kind** (weavers_mercantile): what ties it to the weaving village is what it knows
 ##    and has, as 1.2 tied the smiths to theirs (the smelter's plan, the forge): the weaving theme's
@@ -70,7 +76,7 @@ static func colour_of(defs, item: String) -> String:
 	return String(defs.get_def("items", item).get("dye", "")) if defs.has("items", item) else ""
 
 
-## Whether an item was dyed (a dyed cloth or garment; not a dye plant).
+## Whether an item was dyed (a dyed garment; not a dye plant).
 static func is_dyed(defs, item: String) -> bool:
 	return colour_of(defs, item) != "" and not "dye" in defs.get_def("items", item).get("tags", NO_LIST)
 
@@ -107,6 +113,99 @@ static func esteem_part(defs, e, c: Dictionary) -> float:
 	if defs == null or float(c.get("per_dyed", 0.0)) <= 0.0 or e.kind != "person":
 		return 0.0
 	return minf(float(c.get("dyed_max", 0.0)), float(c.per_dyed) * float(worn_colours(defs, e).size()))
+
+
+# --- 1.6 (dye_the_garment): the dyed cloth there was ---------------------------------------------
+
+const PLANT_OF := {"blue": "woad", "red": "madder", "yellow": "weld"}
+const CLOTH := {"blue_wool_cloth": ["wool_cloth", "blue"], "red_wool_cloth": ["wool_cloth", "red"], "yellow_wool_cloth": ["wool_cloth", "yellow"],
+	"blue_linen": ["linen", "blue"], "red_linen": ["linen", "red"], "yellow_linen": ["linen", "yellow"]}
+const PLANTS_BACK := 2   # what a length took
+## The crafts gone with it: [what doing it is now, what a writing or a lesson of it teaches now] (Knowledge._ix).
+const RETIRED := {
+	"dye_wool_cloth_blue": ["dye_peasant_clothes_blue", "dye_peasant_clothes_blue"], "dye_linen_blue": ["dye_peasant_clothes_blue", "dye_peasant_clothes_blue"],
+	"dye_wool_cloth_red": ["dye_peasant_clothes_red", "dye_peasant_clothes_red"], "dye_linen_red": ["dye_peasant_clothes_red", "dye_peasant_clothes_red"],
+	"dye_wool_cloth_yellow": ["dye_peasant_clothes_yellow", "dye_peasant_clothes_yellow"], "dye_linen_yellow": ["dye_peasant_clothes_yellow", "dye_peasant_clothes_yellow"],
+	"sew_blue_peasant_clothes": ["sew_peasant_clothes", "dye_peasant_clothes_blue"], "sew_blue_wool_tunic": ["sew_wool_tunic", "dye_peasant_clothes_blue"],
+	"sew_red_peasant_clothes": ["sew_peasant_clothes", "dye_peasant_clothes_red"], "sew_red_wool_tunic": ["sew_wool_tunic", "dye_peasant_clothes_red"],
+	"sew_yellow_peasant_clothes": ["sew_peasant_clothes", "dye_peasant_clothes_yellow"], "sew_yellow_wool_tunic": ["sew_wool_tunic", "dye_peasant_clothes_yellow"]}
+const KNOWING := ["recipes", "learning", "apart_tries"]   # (what people know: Knowledge.by_colour reads the old names there)
+const TOLD := ["events", "obituaries", "homestead_history", "news"]   # (what was said and done: named anew, nothing given back)
+
+
+## On load, once, a document from before (Codec.from_dict, behind the save's `dyed160`; Store.atlas_from): every
+## length of dyed cloth is plain cloth, wherever it lies, with the plants that dyed it beside it. Work under way at
+## a craft that is gone is laid down (nothing is spent until a round is done). Driven by: nothing; no cost but one
+## walk of an older save. What was given back: {plant: qty}, put on the document's ledger.
+static func retire_cloth(d: Dictionary) -> Dictionary:
+	var back := {}
+	_retire(d, "", false, back)
+	if d.get("ledger") is Dictionary:
+		for it in back:
+			d.ledger[it] = d.ledger.get(it, 0) + back[it]
+	return back
+
+
+static func _retire(v, under: String, told: bool, back: Dictionary) -> void:
+	if v is Dictionary:
+		if v.get("action") is Dictionary and RETIRED.has(String(v.action.get("process", ""))):
+			v["action"] = null
+		for k in v.keys():
+			var x = v[k]
+			if String(k) in KNOWING:
+				continue
+			if x is Dictionary or x is Array:
+				_retire(x, String(k), told or String(k) in TOLD, back)
+			elif x is String:
+				v[k] = _renamed(x)
+			var to := _renamed(String(k))
+			if to != String(k):
+				x = v[k]
+				v.erase(k)
+				if (x is int or x is float) and (v.get(to) is int or v.get(to) is float):
+					x += v[to]
+				v[to] = x
+	elif v is Array:
+		var given := {}
+		for i in v.size():
+			var x = v[i]
+			if x is Dictionary and x.get("item") is String and CLOTH.has(String(x.item)) and not told and x.has("qty") and x.has("spoil"):
+				var plant := String(PLANT_OF[CLOTH[x.item][1]])
+				given[plant] = int(given.get(plant, 0)) + int(x.qty) * PLANTS_BACK
+			if x is Dictionary or x is Array:
+				_retire(x, under, told, back)
+			elif x is String:
+				v[i] = _renamed(x)
+		if given.is_empty():
+			return
+		_one_stack(v, "linen")
+		_one_stack(v, "wool_cloth")
+		for plant in given:
+			Inventory.add(v, String(plant), int(given[plant]))
+			back[plant] = int(back.get(plant, 0)) + int(given[plant])
+
+
+## An item's or a craft's name now ("" and any other as they are).
+static func _renamed(s: String) -> String:
+	if CLOTH.has(s):
+		return String(CLOTH[s][0])
+	if RETIRED.has(s):
+		return String(RETIRED[s][0])
+	var at := s.rfind(":")   # ("16:blue_linen": whose it is, in a store's `kept`)
+	return s.left(at + 1) + String(CLOTH[s.substr(at + 1)][0]) if at >= 0 and CLOTH.has(s.substr(at + 1)) else s
+
+
+## A list's plain stacks of `item` in one, as Inventory.add would have put them.
+static func _one_stack(list: Array, item: String) -> void:
+	var first = null
+	for s in list.duplicate():
+		if not s is Dictionary or String(s.get("item", "")) != item or not s.has("qty") or s.has("q") or s.has("en") or s.has("plan"):
+			continue
+		if first == null:
+			first = s
+		else:
+			first["qty"] = first.qty + s.qty
+			list.erase(s)
 
 
 # --- hangings -----------------------------------------------------------------------------------
@@ -195,11 +294,44 @@ static func plants(defs) -> Array:
 	return _plants
 
 
-## Whether `e` knows a dyeing recipe (Knowledge).
+static var _vat_seen = null
+static var _by_colour := {}   # colour -> [what the vat dyes in it: process ids, listed order]
+
+## What the vat dyes in each colour (1.6, dyes_by_colour), from the data: {colour: [process ids]}.
+static func by_colour(defs) -> Dictionary:
+	if not is_same(_vat_seen, defs):
+		_vat_seen = defs
+		_by_colour = {}
+		for c in COLOURS:
+			_by_colour[c] = []
+		for pid in defs.listed("processes"):
+			var d: Dictionary = defs.get_def("processes", pid)
+			if String(d.get("requires", NONE).get("station", "")) == VAT and not d.get("outputs", NO_LIST).is_empty():
+				var c := colour_of(defs, String(d.outputs[0].item))
+				if _by_colour.has(c):
+					_by_colour[c].append(String(pid))
+	return _by_colour
+
+
+## The colour a process at the vat dyes ("" for any other): the row it is under on the Craft sheet.
+static func vat_colour(defs, pid: String) -> String:
+	var all := by_colour(defs)
+	for c in all:
+		if pid in all[c]:
+			return String(c)
+	return ""
+
+
+## Whether `e` knows a colour (Knowledge: one thing learned a colour).
+static func knows_colour(defs, e, colour: String) -> bool:
+	var all: Array = by_colour(defs).get(colour, NO_LIST)
+	return not all.is_empty() and Lazy.l("res://sim/systems/knowledge.gd").can_make(defs, e, String(all[0]))
+
+
+## Whether `e` knows any colour.
 static func dyer(defs, e) -> bool:
-	var K = Lazy.l("res://sim/systems/knowledge.gd")
-	for pid in defs.ids("processes"):
-		if String(pid).begins_with("dye_") and K.can_make(defs, e, String(pid)):
+	for c in COLOURS:
+		if knows_colour(defs, e, c):
 			return true
 	return false
 
@@ -213,7 +345,7 @@ static func _count(stacks: Array, folk: Array, item: String) -> int:
 
 ## Priorities' `dyes` for a home: {u, pid, item} for the first dye plant (by item) the household has
 ## fewer than PLANT_KEEP of whose wild gathering is in season, when a dye vat stands at home and one
-## of them (not the player) knows a dyeing recipe; else {}.
+## of them (not the player) knows a colour; else {}.
 static func want(world, defs, home: Rect2i, people: Array, stacks: Array) -> Dictionary:
 	if home.size == Vector2i.ZERO or not defs.has("structures", VAT):
 		return NONE
@@ -310,8 +442,8 @@ static func day(world, defs) -> int:
 
 ## The weavers' dyeing, once a world (at founding and on an older world's first load, stamp STAMP on
 ## the homestead entity): each village other than the player's whose people know the loom's plan has
-## its best crafter learn the dye vat's plan and every dyeing and hanging recipe, the rest of its
-## crafters at crafting 2 or more the dyeing ones (Knowledge, "history"), and SEED_KIT of each dye
+## its best crafter learn the dye vat's plan, the three colours, the hanging, and the sewing of what is dyed most, the rest of
+## its crafters at crafting 2 or more the colours (Knowledge, "history"), and SEED_KIT of each dye
 ## plant's seed in its store (the ledger). The villages given it: [place id, ...].
 static func populate(world, defs, _founding := false) -> Array:
 	var hs = world.entities.get(world.homestead)
@@ -322,12 +454,21 @@ static func populate(world, defs, _founding := false) -> Array:
 	var K = Lazy.l("res://sim/systems/knowledge.gd")
 	var pc_home := Places.home_id(world, world.pc_entity()) if world.pc_entity() != null else ""
 	var recipes := []
+	var colours := []
 	for pid in defs.ids("processes"):
 		var ps := String(pid)
 		var outs: Array = defs.get_def("processes", ps).get("outputs", NO_LIST)
 		var makes := String(outs[0].item) if not outs.is_empty() else ""
-		if (ps.begins_with("dye_") or makes == HANGING or (ps.begins_with("sew_") and is_dyed(defs, makes))) and not K.is_default(defs, K.process_key(ps)):
-			recipes.append(ps)
+		var key: String = K.process_key(ps)   # (1.6: the colours and the hanging, each once)
+		if (makes != HANGING and not is_dyed(defs, makes)) or K.is_default(defs, key) or key in recipes:
+			continue
+		recipes.append(key)
+		if vat_colour(defs, ps) != "":
+			colours.append(key)
+	for ps in ["sew_peasant_clothes", "sew_wool_tunic"]:   # (they dye clothes they can sew)
+		var key: String = K.process_key(ps)
+		if defs.has("processes", ps) and not K.is_default(defs, key) and not key in recipes:
+			recipes.append(key)
 	for p in world.map.places:
 		var hid := String(p.id)
 		if hid == pc_home or Places.is_group_home(hid):
@@ -342,9 +483,9 @@ static func populate(world, defs, _founding := false) -> Array:
 		K.learn(world, defs, best, K.structure_key(VAT), "history")
 		for o in folk:
 			if o == best or float(o.skills.get("crafting", 0.0)) >= 2.0:
-				for ps in recipes:
-					if o == best or String(ps).begins_with("dye_"):
-						K.learn(world, defs, o, K.process_key(String(ps)), "history")
+				for key in recipes:
+					if o == best or key in colours:
+						K.learn(world, defs, o, String(key), "history")
 		var st = Places.store(world, defs, best, Places.area(world, hid))
 		if st != null:
 			for pl in plants(defs):

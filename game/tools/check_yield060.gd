@@ -92,7 +92,7 @@ func the_curves_numbers() -> String:
 		"dig_roots": [1.55, 2.13, 3.29, 8.42, 10.2],
 		"catch_fish": [1.55, 2.13, 3.29, 8.42, 10.2],
 		"hunt_small_game": [1.03, 1.42, 2.19, 5.61, 6.8],
-		"cut_poles": [1.53, 1.9, 2.64, 4.71, 5.0],
+		"cut_poles": [1.67, 2.03, 2.74, 4.73, 5.0],   # (1.6, skills_split: Forestry's own curve, a little more at the foot)
 	}
 	var lv := [1.0, 10.0, 20.0, 50.0, 100.0]
 	for pid in want:
@@ -248,7 +248,7 @@ func the_hourly_tier() -> String:
 		var w := _world(7)
 		w.time = Clock.DAY * int(defs.config.calendar.season_days) + 9 * Clock.HOUR
 		var e = _who(w, "Hale")
-		e.skills["hunting"] = lv
+		e.skills["fishing"] = lv   # (1.6: fishing has a skill of its own)
 		e.inventory = []
 		var spot := AI._nearest_tag_spot(w, defs, e.pos, "water", "catch_fish")
 		if spot.x < 0:
@@ -353,9 +353,10 @@ func _pelt(lv: float) -> float:
 func the_pelt_comes_with_skill() -> String:
 	if _pelt(1.0) < 0.0:
 		return "hunt_small_game has no rabbit_pelt find"
-	if _pelt(1.0) > 0.001 or _pelt(20.0) > 0.005 or _pelt(40.0) > 0.04:
+	# 1.6 (hides_about; the designer: an ordinary hunter brings home a pelt now and then, and villages never had a hide)
+	if _pelt(1.0) > 0.01 or _pelt(20.0) > 0.15 or _pelt(20.0) < 0.05 or _pelt(40.0) > 0.35:
 		return "too likely low down: %.4f at 1, %.4f at 20, %.4f at 40" % [_pelt(1.0), _pelt(20.0), _pelt(40.0)]
-	if _pelt(60.0) < 0.12 or _pelt(60.0) > 0.22 or _pelt(100.0) < 0.4 or _pelt(100.0) > 0.5:
+	if _pelt(60.0) < 0.35 or _pelt(60.0) > 0.44 or _pelt(100.0) < 0.4 or _pelt(100.0) > 0.5:
 		return "%.3f at 60, %.3f at 100" % [_pelt(60.0), _pelt(100.0)]
 	var last := 0.0
 	for i in 101:
@@ -366,7 +367,7 @@ func the_pelt_comes_with_skill() -> String:
 
 
 ## The day step's snaring (finds_abstract) and the bubble's give pelts by the same chance: a
-## master's 400 rounds bring about 180, a beginner's none.
+## master's 400 rounds bring about 180, a beginner's a handful (1.6; none before).
 func villagers_get_pelts() -> String:
 	var w := _world(7)
 	w.time = Clock.DAY * int(defs.config.calendar.season_days) + 8 * Clock.HOUR
@@ -379,7 +380,7 @@ func villagers_get_pelts() -> String:
 	e.skills["hunting"] = 5.0
 	Work.finds_abstract(w, defs, e, _p("hunt_small_game"), 400, into)
 	var lo := Inventory.count(into, "rabbit_pelt")
-	if hi < 160 or hi > 200 or lo > 1:
+	if hi < 160 or hi > 200 or lo > 15:   # (1.6: six or so at 5)
 		return "pelts in 400 rounds: %d at 100 (want ~180), %d at 5" % [hi, lo]
 	var pc = w.pc_entity()
 	pc.skills["hunting"] = 100.0

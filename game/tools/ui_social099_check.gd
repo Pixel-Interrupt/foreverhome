@@ -9,6 +9,7 @@ extends SceneTree
 ##  4. (asked_to_teach) a friend's ask to be taught is a card: the words, why, and what yes does.
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/ui_social099_check.gd -- --world-dir /abs/dir --no-new-world
 
+const Fellowship := preload("res://sim/systems/fellowship.gd")
 const Places := preload("res://sim/systems/places.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
 const Social := preload("res://sim/systems/social.gd")
@@ -207,11 +208,12 @@ func _run() -> void:
 		w.opinions[Vector2i(orrin.id, pc.id)] = 40.0
 		if Social.bonds_between(w, pc.id, orrin.id, "friend").is_empty():
 			Social.form(w, "friend", orrin.id, pc.id)
+		Fellowship._need_day = -1   # (what a village needs is read once a day, and today's may have been read before the hurt)
 		var learn: Dictionary = {}
 		for o in Offers.candidates(w, defs, orrin):
 			if String(o.get("what", "")) == "learn":
 				learn = o
-		check("4: a friend, their village sick with no healer, would ask", not learn.is_empty(), str(Offers.candidates(w, defs, orrin)))
+		check("4: a friend, their village sick with no healer, would ask", not learn.is_empty(), "%s; their village needs %s" % [Offers.candidates(w, defs, orrin), Fellowship.village_needs(w, defs, their_home)])
 		if not learn.is_empty():
 			Offers.make(w, defs, orrin, learn)
 			m.sheet.close()

@@ -338,7 +338,10 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			clear_empty_piles(world, defs)
 			return why
 		"store", "take":
-			return _store_take(world, defs, pc, cmd)
+			var st_why := _store_take(world, defs, pc, cmd)
+			if st_why == "" and cmd.type == "store":
+				Lazy.l("res://sim/systems/catching.gd").put_away(world, pc)   # 1.6 (success_catches): seen by those about
+			return st_why
 		"force_chest", "carry_chest", "set_chest":   # 0.99 (systems/chest.gd): break a chest open, take one up whole, set one down
 			if _asleep(pc):
 				return "%s is asleep." % pc.name
@@ -354,6 +357,7 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 		"band_take", "band_give":   # 0.83.2: from or into a band-mate's pack beside you (Orders.band_mates)
 			return _band_pass(world, defs, pc, cmd)
 		"put_away":   # 0.58: the pack put away, each thing where it belongs (Buildings.put_away_all)
+			Lazy.l("res://sim/systems/catching.gd").put_away(world, pc)
 			return _put_away_all(world, defs, pc)
 		"feed_fire":
 			var q = cmd.get("qty", 1)
@@ -650,6 +654,8 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			return Lazy.l("res://sim/systems/trip.gd").set_trip(world, defs, pc, String(cmd.get("k", "")), String(cmd.get("to", "")))
 		"set_project":   # 1.0: the head of a village sets its project (systems/projects.gd)
 			return Lazy.l("res://sim/systems/projects.gd").set_by(world, defs, pc, String(cmd.get("k", "")))
+		"back_project":   # 1.6: what you would have your village do, in one you don't head (systems/backing.gd)
+			return Lazy.l("res://sim/systems/backing.gd").back(world, defs, pc, String(cmd.get("k", "")))
 		"trip_where":   # 0.91: the band still gathering sent somewhere else of its kind
 			return Lazy.l("res://sim/systems/trip.gd").set_where(world, defs, pc, String(cmd.get("to", "")))
 		"band_permanent", "camp_move", "band_found", "band_join", "band_demand", "band_challenge", "band_ask":   # 0.92: the permanent band (systems/camp_band.gd)
@@ -686,6 +692,8 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			if jp == null or not jp.alive:
 				return "Nobody there."
 			return Lazy.l("res://sim/systems/parties.gd").join(world, defs, pc, jp)
+		"hire_guard":   # 1.6: a mercenary for the trading band the player gathers (systems/escort.gd)
+			return Lazy.l("res://sim/systems/escort.gd").take_on(world, defs, int(cmd.get("of", -1)) if _is_num(cmd.get("of", -1)) else -1)
 		"trip_drop":   # 0.67: let someone of your band go, before setting out
 			var dt = world.entities.get(int(cmd.get("of", -1))) if _is_num(cmd.get("of", -1)) else null
 			return Lazy.l("res://sim/systems/trip.gd").drop(world, defs, pc, dt)
@@ -1182,6 +1190,9 @@ static func _satisfy(world, defs, pc, need: String) -> String:
 		if int(ea[1]) != int(eb[1]):
 			return int(ea[1]) > int(eb[1])
 		return da.properties[prop] < db.properties[prop] or (da.properties[prop] == db.properties[prop] and a.item < b.item))
+	var dreamt: String = "" if world.dreaming.is_empty() else Lazy.l("res://sim/systems/dreaming.gd").eats_first(world)   # 1.6: the first hunt's meat
+	if dreamt != "" and stacks.any(func(es): return String(es[0].item) == dreamt):
+		stacks = stacks.filter(func(es): return String(es[0].item) == dreamt)
 	var used := {}
 	var from_store := {}  # 0.23: how much of it came out of the store beside them, not the pack
 	var data_store := ""  # 0.40: the first store it came from (there may be two beside them)
@@ -1306,6 +1317,11 @@ static func _asleep(e) -> bool:
 	return e.action != null and e.action.type == "sleep"
 
 
+## Whether `pos` is on a store or beside it (1.6, cart_beside: an oxcart by the whole of its length).
+static func _by_store(defs, s: Dictionary, pos: Vector2i) -> bool:
+	return Lazy.l("res://sim/systems/oxcarts.gd").beside(s, pos) if String(s.type) == "oxcart" else Fire.touches(defs, s, pos)
+
+
 ## The store (a structure with storage) on or next to a tile, or null.
 ## 0.88 (playtest: "If I'm standing on the storehouse but adjacent to the hut, and I hit pack, I get
 ## the hut store. I should get the storehouse store"): one you stand on comes before one beside you;
@@ -1317,7 +1333,7 @@ static func store_near(world, defs, pos: Vector2i):
 	var beside = null
 	var cart = null
 	for s in world.structures:
-		if s.has("storage") and Fire.touches(defs, s, pos) and not bool(defs.get_def("structures", s.type).get("nest", false)) and not bool(defs.get_def("structures", s.type).get("soak", false)) and not bool(defs.get_def("structures", s.type).get("chest", false)):
+		if s.has("storage") and _by_store(defs, s, pos) and not bool(defs.get_def("structures", s.type).get("nest", false)) and not bool(defs.get_def("structures", s.type).get("soak", false)) and not bool(defs.get_def("structures", s.type).get("chest", false)):
 			# (0.38 playtest: a nest is reached by its id, `at`: never the store you mean; 0.68: nor hemp in the water, lifted by `lift_hemp`; 0.99: nor a chest)
 			if String(s.type) == "oxcart":   # 1.5 (cart_tab): a cart parked by a store: the store is what you mean, the cart has `at`
 				cart = s if cart == null else cart
@@ -1410,7 +1426,7 @@ static func _store_take(world, defs, pc, cmd: Dictionary) -> String:
 			return "%s: at is a structure id" % cmd.type
 		s = null
 		for st in world.structures:
-			if int(st.id) == int(cmd.at) and st.has("storage") and Fire.touches(defs, st, pc.pos):
+			if int(st.id) == int(cmd.at) and st.has("storage") and _by_store(defs, st, pc.pos):
 				s = st
 		if s == null:
 			return "That isn't beside you."

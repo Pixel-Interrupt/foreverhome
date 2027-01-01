@@ -509,7 +509,7 @@ func _tabs() -> Array:
 func _cut_tabs() -> Array:
 	var out := []
 	for b in _tabs():
-		var room: float = b.size.x - m.sheet.TAB_SIDE * 2.0 - (float(b.get_theme_constant("icon_max_width")) + b.get_theme_constant("h_separation") if b.icon != null else 0.0)
+		var room: float = b.size.x - b.get_theme_stylebox("normal").get_minimum_size().x - (float(b.get_theme_constant("icon_max_width")) + b.get_theme_constant("h_separation") if b.icon != null else 0.0)
 		if b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x > room:
 			out.append(b.text)
 	return out
@@ -593,13 +593,13 @@ func equip_buttons_low() -> void:
 	m._open_equip_choice("knife", 0)
 	await _frames(12)
 	var vh: float = root.get_visible_rect().size.y
-	var tool_b = _button("Tool")
-	var hand_b = _button("In hand")
+	var tool_b = _button("As a tool")
+	var hand_b = _button("As a weapon")
 	var back: Button = m.sheet.close_button
-	check("Tool, In hand, and Back are at the foot, in that order", tool_b != null and hand_b != null and back.text == "Back" and tool_b.get_global_rect().end.y <= hand_b.get_global_rect().position.y and hand_b.get_global_rect().end.y <= back.get_global_rect().position.y and tool_b.get_global_rect().position.y > vh * 0.6, "")
+	check("As a tool, As a weapon, and Back are at the foot, in that order", tool_b != null and hand_b != null and back.text == "Back" and tool_b.get_global_rect().end.y <= hand_b.get_global_rect().position.y and hand_b.get_global_rect().end.y <= back.get_global_rect().position.y and tool_b.get_global_rect().position.y > vh * 0.6, "")
 	var t := _text()
 	check("at the top, what it does", "Club" in t or "club" in t, t.left(500))
-	check("and what you have now, in each place", "What you have now" in t and "In hand: club." in t.to_lower().replace("in hand", "In hand"), t.left(700))
+	check("and what you have now, in each place", "What you have now" in t and "as a weapon: club." in t.to_lower(), t.left(700))
 	var pics: Array = m.sheet._rows.find_children("*", "TextureRect", true, false).filter(func(p): return _live(p) and p.size.x >= 48.0)
 	check("its picture, large, at the top of the sheet", pics.size() == 1 and pics[0].get_global_rect().position.y < m.sheet.top_edge() + 70.0, str(pics.size()))   # (1.5, sheet_two_sizes: half the screen)
 	await _shot("equip_choice")
@@ -1097,7 +1097,7 @@ func recipes_known_shown() -> void:
 	row.gui_input.emit(ev)
 	await create_timer((UI.LONG_MS + 200) / 1000.0).timeout
 	await _frames(6)
-	check("every one of them in the card", knows.size() > 5 and knows.all(func(k): return String(m.defs.get_def("processes", Knowledge.id_of(k)).label) in String(m.sheet._detail_body.text)) and m.sheet._detail.visible, "%d; %s" % [knows.size(), String(m.sheet._detail_body.text).left(600)])
+	check("every one of them in the card", knows.size() > 5 and knows.all(func(k): return (Knowledge.label(m.defs, k) if Knowledge.named(k) else String(m.defs.get_def("processes", Knowledge.id_of(k)).label)).to_lower() in String(m.sheet._detail_body.text).to_lower()) and m.sheet._detail.visible, "%d; %s" % [knows.size(), String(m.sheet._detail_body.text).left(600)])
 	await _shot("talk_knows_card")
 	if not real:
 		Social.form(w, "friend", who.id, pc.id, {}, true)

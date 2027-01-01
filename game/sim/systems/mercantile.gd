@@ -196,9 +196,11 @@ static func market_news(world, defs, pid: String) -> Dictionary:
 ## What `m`'s carrier `c` could gain at the market of `o`, in worth: `goods` ({item: n}, Rounds.would_pack)
 ## sold there, and what that village can spare brought home for them, each lot priced unit by unit as
 ## the dealing prices it (Pricing.lot for both sides, the day's margin, half-way prices: Rounds.barter).
-## Each side buys no more than it can pay for: half its coin, and its goods. (Of the worthiest
+## Each side buys no more than it can pay for: half its coin, and its goods (`paid`). (Of the worthiest
 ## things there, the GOODS_LOOKED they'd gain most by are priced; the rest is small change.)
-static func market_worth(world, defs, m: Dictionary, c, goods: Dictionary, o: Dictionary) -> float:
+## 1.6 (ordinary_day_trade): with `only` ({item: the most of it}), what of those they could pay for and bring home is
+## worth to them, all of it (SettingOut._met).
+static func market_worth(world, defs, m: Dictionary, c, goods: Dictionary, o: Dictionary, only := NONE) -> float:
 	var folk: Array = Places.members(world, String(o.id))
 	if folk.is_empty():
 		return 0.0
@@ -219,11 +221,16 @@ static func market_worth(world, defs, m: Dictionary, c, goods: Dictionary, o: Di
 	for item in goods:
 		if item == coin or item == Far.PLAN or item == Far.SCROLL:
 			continue
-		_lot(Pricing, Far, Rounds, world, defs, rep, c, String(item), mini(int(goods[item]), Rounds.LOT_MOST), mine, least, sold)
+		_lot(Pricing, Far, Rounds, world, defs, rep, c, String(item), mini(int(goods[item]), Rounds.LOT_MOST), mine, least if only.is_empty() else float(Rounds.TAKE_FLOOR), sold)   # (out for a lack they part with a thing for near its worth: Rounds.barter)
 	var pays: float = int(goods.get(coin, 0)) * cw + sold[0]
 	if pays <= 0.0:   # (nothing they'd take, and no coin: nothing to buy with)
 		Trade.memo = null
 		return 0.0
+	if not only.is_empty():
+		for item in only:
+			_lot(Pricing, Far, Rounds, world, defs, c, rep, String(item), mini(Rounds.LOT_MOST, int(only[item])), theirs, least, bought)
+		Trade.memo = null
+		return (bought[0] + bought[1]) * minf(1.0, pays / bought[0]) if bought[0] > 0.0 else 0.0
 	var spare: float = Places.food_at(world, defs, there) - folk.size() * float(Lazy.l(RAIDS).per_day_food(defs)) * float(o.get("keep", 0.0))
 	var counts := {}
 	for st in theirs:
@@ -246,10 +253,23 @@ static func market_worth(world, defs, m: Dictionary, c, goods: Dictionary, o: Di
 	for l in looked.slice(0, Rounds.GOODS_LOOKED):
 		if float(l[0]) > 0.0:
 			_lot(Pricing, Far, Rounds, world, defs, c, rep, String(l[1]), int(l[2]), theirs, least, bought)
+	# 1.6 (ordinary_day_trade): what they can't pay for with those they pay with whatever else is worth near as much to us, as
+	# the bartering lets them (Rounds.barter, TAKE_FLOOR): where nobody has a coin, goods still pass from hand to hand
+	var has: float = int(o.get("coin", 0)) / 2 * cw + bought[0]
+	var paid := [0.0, 0.0]
+	var tried := 0
+	for l in looked:
+		if has + paid[0] >= sold[0] or tried >= Rounds.GOODS_LOOKED:
+			break
+		if float(l[0]) <= 0.0:
+			tried += 1
+			_lot(Pricing, Far, Rounds, world, defs, c, rep, String(l[1]), int(l[2]), theirs, float(Rounds.TAKE_FLOOR), paid)
 	Trade.memo = null
 	var out := 0.0
 	if sold[0] > 0.0:
-		out += sold[1] * minf(1.0, (int(o.get("coin", 0)) / 2 * cw + bought[0]) / sold[0])
+		out += sold[1] * minf(1.0, (has + paid[0]) / sold[0])
+	if paid[0] > 0.0:
+		out += paid[1] * minf(1.0, maxf(0.0, sold[0] - has) / paid[0])   # (next to nothing, or a little lost by it)
 	if bought[0] > 0.0:
 		out += bought[1] * minf(1.0, pays / bought[0])
 	return out
@@ -273,6 +293,8 @@ static func _lot(Pricing, Far, Rounds, world, defs, taker, giver, item: String, 
 ## the land about home gives today, Selling.land_rate, at what food is worth there,
 ## Selling.food_price), by how far home is short of what it should have by now (the share of its
 ## season's target it lacks): a home with its food in can spare a pair of hands, one without can't.
+## 1.6 (ordinary_day_trade): only what the others at home couldn't gather for them meanwhile is lost: in a land of plenty a
+## home of four is as well fed by three, and a home of one goes without.
 static func market_cost(world, defs, m: Dictionary, c, o: Dictionary) -> float:
 	var pid := String(m.id)
 	var least := carry_least(world, defs, pid)
@@ -287,7 +309,15 @@ static func market_cost(world, defs, m: Dictionary, c, o: Dictionary) -> float:
 	var hours: float = minf(away, day) + maxf(0.0, away - 24.0) * day / 24.0
 	var Chron = Lazy.l("res://sim/systems/chronicle.gd")
 	var foods: Array = Lazy.l("res://sim/systems/ai.gd").food_processes(world, defs, c).filter(func(p): return Chron._in_season(world, defs, p))
-	return least + short * hours * Selling.land_rate(world, defs, c, pid, foods) * Selling.food_price(world, defs, pid, c)
+	var gathers: float = hours * float(Selling.land_rate(world, defs, c, pid, foods))
+	if gathers <= 0.0:
+		return least
+	var Rounds = Lazy.l("res://sim/systems/rounds.gd")
+	var others := 0
+	for p in Places.members(world, pid):
+		others += int(p.id != c.id and (p.id == world.pc or Rounds.able(world, defs, p)))
+	var wanted: float = (full - float(m.days)) * float(m.n) * float(Lazy.l(RAIDS).per_day_food(defs))
+	return least + short * clampf(wanted - others * gathers, 0.0, gathers) * Selling.food_price(world, defs, pid, c)
 
 
 # --- trading partners ---------------------------------------------------------------------------

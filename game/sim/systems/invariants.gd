@@ -183,8 +183,8 @@ static func _check_animal(world, defs, e, out: PackedStringArray) -> void:
 			out.append("%s (a kept animal) isn't persistent" % e.name)
 		if defs.has("animals", e.animal) and not defs.get_def("animals", e.animal).has("livestock"):
 			out.append("%s is kept but %s isn't livestock in the data" % [e.name, e.animal])
-	elif e.persistent and not feral and not e.ai.has("fed_by") and Lazy.l("res://sim/systems/companion.gd").keeper(world, e) == null:
-		out.append("%s (an animal) is persistent" % e.name)   # (0.31: a companion is, while its bond lasts; 0.96: so is a stray fed by someone, `fed_by`, while it remembers them: found by check_small110)
+	elif e.persistent and not feral and not e.ai.has("fed_by") and not e.ai.has("restless") and Lazy.l("res://sim/systems/companion.gd").keeper(world, e) == null:
+		out.append("%s (an animal) is persistent" % e.name)   # (0.31: a companion is, while its bond lasts; 0.96: so is a stray fed by someone, `fed_by`, while it remembers them: found by check_small110; 1.6: and dead game, for its night)
 	if not e.inventory.is_empty():
 		out.append("%s (an animal) is carrying things" % e.name)
 	if e.alive:

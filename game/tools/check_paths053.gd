@@ -18,6 +18,7 @@ const Building := preload("res://sim/systems/building.gd")
 const Dismantle := preload("res://sim/systems/dismantle.gd")
 const Movement := preload("res://sim/systems/movement.gd")
 const Pathing := preload("res://sim/systems/pathing.gd")
+const Imprint := preload("res://sim/systems/imprint.gd")
 const Paths := preload("res://sim/systems/paths.gd")
 const Places := preload("res://sim/systems/places.gd")
 const Chronicle := preload("res://sim/systems/chronicle.gd")
@@ -43,7 +44,7 @@ func _initialize() -> void:
 			"an_old_road_is_taken_up", "a_path_laid_as_you_walk", "a_desire_line_forms_and_fades", "laid_paths_never_fade",
 			"villagers_lay_paths_as_a_chore", "villagers_away_lay_them_too",
 			"villagers_pave_the_way_to_stone_buildings", "outlying_buildings_are_joined", "saved_and_loaded", "the_autosave_has_them",
-			"old_worlds_load_clean", "footfall_is_cheap", "settled_villages_lay_a_bit_more"]:
+			"old_worlds_load_clean", "footfall_is_cheap", "the_ground_wears_overnight", "settled_villages_lay_a_bit_more"]:
 		if only != "" and not name in only.split(","):
 			continue
 		var t0 := Time.get_ticks_msec()
@@ -426,6 +427,13 @@ func a_desire_line_forms_and_fades() -> String:
 		if not _step_to(w, run[5] if passes % 2 == 0 else run[0]):
 			return "the walk stuck at %s" % [pc.pos]
 		passes += 1
+		var was := Paths.at(w, run[2])
+		Paths.settle(w, defs)
+		if was == "" and w.trodden.size() > 0 and int(w.trodden.get(Paths.index(w, run[2]), 0)) == 0:
+			return "the ground about somebody up and walking waits for the next night"
+		_asleep(w, true)
+		Paths.settle(w, defs)
+		_asleep(w, false)
 	if Paths.at(w, run[2]) != "worn_path":
 		return "no trodden path after %d passes (footfall %d)" % [passes, int(w.footfall.get(Paths.index(w, run[2]), 0))]
 	if passes < need - 3:
@@ -469,6 +477,49 @@ func a_desire_line_forms_and_fades() -> String:
 	return _problems(w)
 
 
+func _asleep(w: World, yes: bool) -> void:
+	w.pc_entity().action = {"type": "sleep"} if yes else null
+
+
+## 1.6.2 (wear_overnight; the designer: "it creates this weird bow-wave-looking thing where the player is creating
+## dirt as they walk"): a loaded cart goes to and fro past bare grass all day and not a tile of it changes, the map
+## isn't drawn again for it, a reload keeps the count, and the night's turn shows it all.
+func the_ground_wears_overnight() -> String:
+	var w := _world()
+	var run := _grass_run(w, 6)
+	var pc := w.pc_entity()
+	pc.pos = run[0]
+	var rev: int = w.paths_rev
+	var was: Dictionary = w.footfall.duplicate()
+	for k in 12:
+		Imprint.tread(w, defs, run[0], run.slice(1), 5, 40)
+		Imprint.tread(w, defs, run[5], [run[4], run[3], run[2], run[1], run[0]], 5, 40)
+	if w.paths_rev != rev or w.footfall != was or Paths.at(w, run[2]) != "":
+		return "the ground changed under them by day"
+	w = Codec.from_dict(JSON.parse_string(_form(w)), defs).world
+	w._defs = defs
+	var sides := []
+	for carried in ["sumpter_pack", "handcart"]:   # (and it is wheels that wear the verges, not a pack on the back)
+		var w2: World = _world()
+		var who = w2.pc_entity()
+		for it in [[carried, 1], ["stone", 20]]:
+			Inventory.add(who.inventory, it[0], it[1])
+			w2.ledger_change(it[0], it[1])
+		Imprint.hauled(w2, defs, who, run[1], run[2])
+		sides.append(w2.trodden.size())
+	if sides != [0, 3]:
+		return "a loaded pack wears no more than its wearer's feet, a handcart the way and both verges: %s" % [sides]
+	_asleep(w, true)
+	Paths.day(w, defs)
+	_asleep(w, false)
+	var bare := 0
+	for k in range(1, 5):
+		bare += int(Paths.at(w, run[k]) == "worn_path")
+	if bare < 4 or not w.trodden.is_empty():
+		return "the night should show the day's wear: %d of 4, %d tiles still waiting" % [bare, w.trodden.size()]
+	return ""
+
+
 func laid_paths_never_fade() -> String:
 	var w := _world()
 	var run := _grass_run(w, 3)
@@ -481,11 +532,11 @@ func laid_paths_never_fade() -> String:
 	# walking on a laid path doesn't count footfall
 	var pc := w.pc_entity()
 	pc.pos = run[0]
-	w.footfall.clear()
+	w.trodden.clear()
 	_step_to(w, run[2])
-	if w.footfall.has(Paths.index(w, run[0])):
+	if w.trodden.has(Paths.index(w, run[0])):
 		return "footfall on a laid path"
-	if not w.footfall.has(Paths.index(w, run[1])):
+	if not w.trodden.has(Paths.index(w, run[1])):
 		return "no footfall on the grass"
 	return _problems(w)
 
@@ -544,6 +595,12 @@ func villagers_lay_paths_as_a_chore() -> String:
 	_give(w, store.storage, "thatch", 30)
 	var chose := 0
 	var home_area: Rect2i = Places.area(w, home).grow(30)
+	# 1.6: and a village whose first day's work turned it to stone clears its woods all day once it has an
+	# axe, a chore above this one (Bent.clear_option), as the draws fell on 1.6 (1.5's hands made a sickle
+	# first, and a hammer, and the village took to neither): not here
+	var bent: Dictionary = load("res://sim/systems/bent.gd").cfg(defs)
+	var clearing = bent.get("clearing")
+	bent.erase("clearing")
 	for k in 72 * 6:
 		Sim.run(w, defs, 600)
 		# 1.1: wild game loose at home is its own want (systems/hunt_chore.gd), and as the draws fall a
@@ -567,6 +624,8 @@ func villagers_lay_paths_as_a_chore() -> String:
 		for o in Places.members(w, home):
 			if String(o.ai.get("goal", "")) == "lay_paths":
 				chose += 1
+	if clearing != null:
+		bent["clearing"] = clearing
 	var laid := 0
 	var kinds := {}
 	for p in net:
@@ -786,7 +845,7 @@ func footfall_is_cheap() -> String:
 	for k in 20000:
 		Paths.footstep(w, defs, run[k % 6])
 	var us := float(Time.get_ticks_usec() - t0) / 20000.0
-	print("  a footstep: %.1f us; footfall %d tiles" % [us, w.footfall.size()])
+	print("  a footstep: %.1f us; %d tiles trodden" % [us, w.trodden.size()])
 	if us > 60.0:
 		return "a footstep took %.1f us" % us
 	# a day's fading visits only the tiles with footfall

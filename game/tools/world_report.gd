@@ -4,7 +4,7 @@ extends SceneTree
 ##   --pull DIR    a pulled phone folder (build/logs/phone/pull-*/): world.json and days*.jsonl
 ##   --save FILE   a save or an exported world
 ##   --fresh       a new world: --seed S (5), --days N lived hour by hour (0), --years Y skipped (0),
-##                 --map made|data (made: a new world's own map, as on the phone)
+##                 --then N lived hour by hour after them (0), --map made|data (made: a new world's own map, as on the phone)
 ## --out FILE writes the JSON there (else it is printed between REPORT-JSON markers).
 ## --bench times the day log's day's turn on the world (a pull or a save): --bench-days N (3).
 ## --live N (a pull or a save): then lives N days on it hour by hour with the day log (the player kept
@@ -31,15 +31,17 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var doc := {}
+	var seeking := Gather.Seeking.new()   # 1.6 (links_happen)
 	if args.has("fresh"):
 		var chains := Gather.Chains.new()
 		var seed := int(args.get("seed", "5"))
 		var days := int(args.get("days", "0"))
 		var years := int(args.get("years", "0"))
 		var map := String(args.get("map", "made"))
-		var r: Dictionary = Gather.fresh(defs, seed, days, years, "" if map == "data" else map, chains)
-		doc = Gather.report(r.world, defs, r.lines, chains, {"source": "fresh", "path": "seed %d, %d days lived, %d years skipped" % [seed, days, years],
-				"secs": snappedf(float(r.secs), 0.1), "day_ms": _ms(r.day_usec)})
+		var then := int(args.get("then", "0"))
+		var r: Dictionary = Gather.fresh(defs, seed, days, years, "" if map == "data" else map, chains, Callable(), seeking, then)
+		doc = Gather.report(r.world, defs, r.lines, chains, {"source": "fresh", "path": "seed %d, %d days lived, %d years skipped" % [seed, days, years] + (", then %d days lived" % then if then > 0 else ""),
+				"secs": snappedf(float(r.secs), 0.1), "day_ms": _ms(r.day_usec)}, seeking)
 	else:
 		var path := ""
 		var lines := []
@@ -72,10 +74,10 @@ func _initialize() -> void:
 		var phone := lines.size() - from_log.size()
 		var lived := []
 		if args.has("live"):
-			lived = Gather.live(w, defs, int(args.get("live", "1")))
+			lived = Gather.live(w, defs, int(args.get("live", "1")), seeking)
 			lines.append_array(lived)
 		doc = Gather.report(w, defs, lines, null, {"source": src, "path": path + ("" if lived.is_empty() else ", then %s days lived" % args.live),
-				"phone_lines": phone, "log_lines": from_log.size(), "lived_lines": lived.size()})
+				"phone_lines": phone, "log_lines": from_log.size(), "lived_lines": lived.size()}, seeking)
 		if args.has("bench"):   # (after the report: it runs the world on)
 			doc["bench"] = _bench(w, defs, int(args.get("bench-days", "3")))
 	var text := JSON.stringify(doc)

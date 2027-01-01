@@ -7,7 +7,7 @@ extends RefCounted
 ##    "melee": what the stance's grip takes up, or what they chose to wield); bare hands draw none.
 ##  - On the arm: the shield that way of fighting leaves a hand for (Arms.shield_held), not at work.
 ##  - Worn: each slot's piece (Needs.worn: the warmest carried, or the one chosen; none left bare),
-##    and the pouch (Pouch.worn). Clothes that are their own shirt draw nothing (`plain`).
+##    the pack on the back (Inventory.carrier: a sumpter pack or a pikau), and the pouch (Pouch.worn). Clothes that are their own shirt draw nothing (`plain`).
 ##  - Asleep, nothing in hand or on the arm.
 ##  - Enchanted (a working not yet run out on that very stack): the spell's `glow`.
 ## `of` is worked out only when `sig` changes or a working shown runs out (MapView), never a frame.
@@ -18,6 +18,7 @@ const Combat := preload("res://sim/systems/combat.gd")
 const Casting := preload("res://sim/systems/casting.gd")
 const Tools := preload("res://sim/systems/tools.gd")
 const Pouch := preload("res://sim/systems/pouch.gd")
+const Inventory := preload("res://sim/systems/inventory.gd")
 const Belt := preload("res://sim/systems/belt.gd")   # 0.92: the potion belt
 const GearArt := preload("res://view/gear_art.gd")
 const Hollow := preload("res://sim/systems/hollow.gd")   # 0.86: the hollow mark shows on the figure
@@ -98,6 +99,9 @@ static func of(world, defs, e) -> Dictionary:
 				if ctx.stacks == null:
 					ctx.stacks = Needs.worn_stacks(defs, e)
 				_add(world, defs, e, parts, ctx, String(on[slot]), slot)
+		var pack := Inventory.carrier(defs, e.inventory)   # 1.6 (pikau_pack): the pack on their back, over a cloak (a handcart is pushed: no look, not drawn)
+		if pack != "":
+			_add(world, defs, e, parts, ctx, pack)
 		var purse := Pouch.worn(defs, e)
 		if purse != "":
 			_add(world, defs, e, parts, ctx, purse)

@@ -54,7 +54,7 @@ static func options(world, defs, pc, target) -> Array:
 	for sk in defs.listed("skills"):
 		var d: Dictionary = defs.get_def("skills", sk)
 		var mine := float(pc.skills.get(sk, 0.0))
-		if mine < 1.0:
+		if mine < 1.0 or not Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(sk):
 			continue
 		var label := String(d.label).to_lower()
 		var floor_why := level_why(defs, pc, sk)   # 0.86: level TEACH_LEVEL to teach a skill at all
@@ -355,3 +355,4 @@ static func end(world, e, key: String, a := {}) -> void:
 		data["skill"] = rest
 	if float(data.hours) > 0.0:
 		world.record("taught", [e.id, student.id], data, e.id == world.pc)
+		Social.shift(world, student.id, e.id, Lazy.l("res://sim/systems/gratitude.gd").LESSON)   # 1.6: a lesson given is a kindness, the player's too

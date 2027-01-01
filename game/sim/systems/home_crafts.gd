@@ -36,6 +36,8 @@ const Lazy := preload("res://sim/core/lazy.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
 const Places := preload("res://sim/systems/places.gd")
 
+const CART := "oxcart"
+const HIDE := "hide"   # 1.6 (oxcart_hides): left for a building that waits for it (`hides_due`)
 const GOAL := "home_craft"
 const SCORE := 0.26        # a chore, as taking a spare thing apart (0.26): with no hide put by, above raising a building (0.29)...
 const SCORE_PER_U := 0.06  # ...and below putting away (0.32); u is how far short of the keep
@@ -91,6 +93,8 @@ static func _craft(defs, pid: String) -> Array:
 ## with iron fetched for a tool at the forge was sent to put it away every hour, and the hourly
 ## tier's putting away (Tiers._deposit) leaves materials in the pack: it never ended.
 static func is_kept(defs, item: String) -> bool:
+	if "clothing" in defs.get_def("items", item).get("tags", NO_LIST):
+		return false   # 1.6 (dye_the_garment): a dyed smock is worn, not a material to put by
 	for c in crafts(defs):
 		if String(c[1]) == item:
 			if bool(defs.get_def("processes", String(c[0])).get("material", false)):
@@ -121,6 +125,11 @@ static func want(world, defs, home: Rect2i, people: Array, stacks: Array, out :=
 			continue
 		var keep := keep_of(c, people.size())
 		var have: int = _count(stacks, folk, item) + _charring().coming(world, defs, home, item)   # 1.3: what a loaded smelter will yet make counts as had
+		var stands := String(defs.get_def("processes", pid).get("stands_in_for", ""))
+		if stands != "":   # 1.6 (pikau_pack): the lesser pack, by those who have only pelts for one
+			have += _count(stacks, folk, String(defs.get_def("processes", stands).outputs[0].item))
+			if have < keep and _would_run(world, defs, home, people.size(), folk, stacks, stands, ""):
+				continue
 		if have >= keep:
 			continue
 		if (pressed or not _hearths_spare(defs, pid, out.get("fuel", NONE))) and _burns_inputs(defs, pid):
@@ -139,6 +148,9 @@ static func want(world, defs, home: Rect2i, people: Array, stacks: Array, out :=
 		if ok and bool(defs.get_def("processes", pid).get("material", false)):   # 1.5 (smelter_iron): no steel of the iron a building waits for
 			var kept: Dictionary = Lazy.l("res://sim/systems/smithing.gd").kept_for_plans(world, defs, home)
 			ok = defs.get_def("processes", pid).inputs.all(func(i): return _count(stacks, folk, String(i.item)) >= int(i.qty) + int(kept.get(String(i.item), 0)))
+		if ok and defs.get_def("processes", pid).inputs.any(func(i): return String(i.item) == HIDE):   # 1.6 (oxcart_hides): no belt of the hides a cart waits for
+			var due := hides_due(world, defs, home, Places.home_id(world, folk[0]))
+			ok = due == 0 or defs.get_def("processes", pid).inputs.all(func(i): return String(i.item) != HIDE or _count(stacks, folk, HIDE) >= int(i.qty) + due)
 		var tl := String(defs.get_def("processes", pid).get("requires", NONE).get("tool", ""))
 		if ok and tl != "" and _count(stacks, folk, tl) < 1:
 			ok = false   # 0.68: its tool at home or carried (a paper frame)
@@ -153,6 +165,24 @@ static func want(world, defs, home: Rect2i, people: Array, stacks: Array, out :=
 			out_w["score"] = float(c[6])   # 0.96: a smith's smelting is a trade (keep_score)
 		return out_w
 	return NONE
+
+
+## 1.6 (oxcart_hides): the hides the plans at home still wait for, left by the household's crafts (as
+## Smithing.kept_for_plans leaves the iron), and those of a cart where `pid` has a cow, no cart, and somewhere to
+## take one (Haulage.could_use_cart): made into belts as each came in, there were never two.
+static func hides_due(world, defs, home: Rect2i, pid := "") -> int:
+	var B = Lazy.l("res://sim/systems/building.gd")
+	var n := 0
+	var cart := false
+	for p in world.plans:
+		if B.of_home(world, p, home):
+			n += int(B.missing(defs, p).get(HIDE, 0))
+			cart = cart or String(p.type) == CART
+	if pid != "" and not cart and Lazy.l("res://sim/systems/haulage.gd").could_use_cart(world, defs, pid):
+		for i in defs.get_def("structures", CART).build.inputs:
+			if String(i.item) == HIDE:
+				n += int(i.qty)
+	return n
 
 
 ## 0.96: whether home craft `fed` would run for the household but for `but` (charcoal for a smelt):
@@ -260,7 +290,7 @@ static func job(world, defs, e, pri: Dictionary) -> Dictionary:
 
 ## The bubble: one step a think. What the round wants from the stores into the pack; then its
 ## station (a workshop when there's one at home, for a craft without one); then the work.
-static func act(world, defs, e, j: Dictionary) -> void:
+static func act(world, defs, e, j: Dictionary, goal := GOAL) -> void:   # (1.6: `goal`, whose work it is: systems/longing.gd's too)
 	var AI = Lazy.l("res://sim/systems/ai.gd")
 	var Work = Lazy.l("res://sim/systems/work.gd")
 	var home: Rect2i = Places.home_area(world, e)
@@ -268,31 +298,34 @@ static func act(world, defs, e, j: Dictionary) -> void:
 	if pid == "" or home.size == Vector2i.ZERO:
 		return
 	if j.has("oven"):   # 1.3 (charcoal_unattended): the smelter loaded and set going
-		_charring().act(world, defs, e, home, int(j.oven), int(j.get("load", 0)), GOAL)
+		_charring().act(world, defs, e, home, int(j.oven), int(j.get("load", 0)), goal)
 		return
 	var d: Dictionary = defs.get_def("processes", pid)
 	for inp in d.inputs:
 		var short: int = int(inp.qty) - Inventory.count(e.inventory, String(inp.item))
 		if short > 0:
 			if not AI._fetch_home(world, defs, e, home, null, String(inp.item), short):
-				AI._bench(world, e, GOAL)   # (it was there when the job was chosen: someone took it)
+				AI._bench(world, e, goal)   # (it was there when the job was chosen: someone took it)
 			return
 	var tl := String(d.get("requires", NONE).get("tool", ""))
 	if tl != "" and Inventory.count(e.inventory, tl) < 1:   # 0.68: its tool from the stores (a paper frame)
 		if not AI._fetch_home(world, defs, e, home, null, tl, 1):
-			AI._bench(world, e, GOAL)
+			AI._bench(world, e, goal)
 		return
 	var station := String(d.get("requires", NONE).get("station", ""))
 	if station != "":
 		var at = Places.station_in(world, defs, home, station)
 		if at == null:
-			AI._bench(world, e, GOAL)
+			AI._bench(world, e, goal)
+			return
+		var out := _unlit(defs, at)
+		if out and _bring_fuel(world, defs, e, home, at, d, goal):
 			return
 		if not Places.touches(defs, at, e.pos):
 			AI._walk(world, defs, e, AI._beside(world, defs, at, e.pos))
 			return
-		if _unlit(defs, at):   # 0.96: the forge lit first (a log on it)
-			_light(world, defs, e, home, at, d)
+		if out:   # 0.96: the forge lit first (a log on it)
+			_light(world, defs, e, home, at, d, goal)
 			return
 	var why := String(Work.check(world, defs, e, pid).why)
 	if why == "":
@@ -302,7 +335,7 @@ static func act(world, defs, e, j: Dictionary) -> void:
 	elif why == Lazy.l(OAK).TREE_WHY:   # 1.5 (village_lights): to the living tree nearest home
 		AI._to_tree(world, defs, e)
 	else:
-		AI._bench(world, e, GOAL)
+		AI._bench(world, e, goal)
 
 
 ## 0.96: a station that burns fuel (a forge, a hearth) and is out.
@@ -324,10 +357,32 @@ static func _fuels(defs, d: Dictionary) -> Array:
 	return spare + also
 
 
+## 1.6.2 (forge_lit_before_work; the designer: "look like they're looking between the forge and either a hut or the
+## market stall"): with nothing in the pack or in the station's own store to light it, the fuel is fetched before they
+## go to it. (They went to the station first, from there to a store across the yard for a log, and, no longer
+## beside the station, back to it with nothing: to and fro for hours.) True when the turn went on it, or there is none.
+static func _bring_fuel(world, defs, e, home: Rect2i, at: Dictionary, d: Dictionary, goal: String) -> bool:
+	var AI = Lazy.l("res://sim/systems/ai.gd")
+	var Fire = Lazy.l("res://sim/systems/fire.gd")
+	var takes := {}
+	for inp in d.inputs:
+		takes[String(inp.item)] = int(inp.qty)
+	var fuels := _fuels(defs, d)
+	var only: String = Fire._only(defs, at)
+	for id in fuels:
+		if Inventory.count(e.inventory, id) > int(takes.get(id, 0)) or (at.has("storage") and Fire._holds_fuel(defs, at, id, only)):   # (a campfire or a lean-to has no store)
+			return false
+	for id in fuels:
+		if AI._fetch_home(world, defs, e, home, null, id, int(takes.get(id, 0)) + 1 - Inventory.count(e.inventory, id)):
+			return true
+	AI._bench(world, e, goal)
+	return true
+
+
 ## 0.96 (the bubble): an out station beside `e` lit, a step a think: a fuel from the pack beyond
 ## what the craft takes, else from a store of home in reach (the forge's own), else one fetched
 ## from the stores; benched when home has nothing to burn.
-static func _light(world, defs, e, home: Rect2i, at: Dictionary, d: Dictionary) -> void:
+static func _light(world, defs, e, home: Rect2i, at: Dictionary, d: Dictionary, goal := GOAL) -> void:
 	var AI = Lazy.l("res://sim/systems/ai.gd")
 	var Fire = Lazy.l("res://sim/systems/fire.gd")
 	var takes := {}
@@ -346,7 +401,7 @@ static func _light(world, defs, e, home: Rect2i, at: Dictionary, d: Dictionary) 
 	for id in fuels:
 		if AI._fetch_home(world, defs, e, home, null, id, int(takes.get(id, 0)) + 1 - Inventory.count(e.inventory, id)):
 			return
-	AI._bench(world, e, GOAL)
+	AI._bench(world, e, goal)
 
 
 ## 0.96 (the hourly tier and the day step): the station `d` works at, lit for a round when it burns
@@ -367,8 +422,8 @@ static func _fire_up(world, defs, e, d: Dictionary, home: Rect2i):
 
 
 ## The output made, out of `e`'s pack into the store at home it belongs in (away from the player).
-static func _put_by(world, defs, e, home: Rect2i, item: String) -> void:
-	var n := Inventory.count(e.inventory, item)
+static func _put_by(world, defs, e, home: Rect2i, item: String, keep := 0) -> void:   # (1.6: `keep`, their own of it)
+	var n := Inventory.count(e.inventory, item) - keep
 	if n > 0:
 		Places.put_away_from(world, defs, e, home, e.inventory, item, n)
 
@@ -393,11 +448,12 @@ static func act_away(world, defs, e, j: Dictionary) -> void:
 	if h >= need:
 		var d: Dictionary = defs.get_def("processes", pid)
 		var at = _fire_up(world, defs, e, d, home)   # 0.96: the forge lit for the smelt
+		var own: int = Inventory.count(e.inventory, String(j.get("item", ""))) if j.has("keep_own") else 0
 		if at != null and Tex.do_round(world, defs, e, pid, home):
 			h -= need
 			if not at.is_empty():
 				Lazy.l("res://sim/systems/fire.gd").stoke(world, defs, at, int(need * 3600.0))   # (the round at full burn, as the smith's forging)
-			_put_by(world, defs, e, home, String(j.get("item", "")))
+			_put_by(world, defs, e, home, String(j.get("item", "")), own)
 		else:
 			h = 0.0
 	if h > 0.0:

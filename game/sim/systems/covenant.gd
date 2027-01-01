@@ -111,8 +111,8 @@ const ORDER := ["no_felling", "no_grubbing", "spring_hunt", "winter_roof", "no_b
 const TESTS := {"hearth": "wisdom", "pious": "wisdom", "mercantile": "wisdom", "anti_magic": "wisdom",
 		"hunting": "skill", "farming": "skill", "mining": "skill", "magic": "skill", "warlike": "fight",
 		"fishing": "skill", "herding": "skill", "weaving": "skill"}
-const TEST_SKILL := {"hunting": "hunting", "farming": "farming", "mining": "smithing", "magic": "magic",
-		"fishing": "hunting", "herding": "animal_handling", "weaving": "crafting"}
+const TEST_SKILL := {"hunting": "hunting", "farming": "farming", "mining": "mining", "magic": "magic",
+		"fishing": "fishing", "herding": "animal_handling", "weaving": "crafting"}
 
 const NONE := {}
 static var _proc_act := {}
@@ -291,9 +291,9 @@ static func act_of_process(defs, pid: String) -> String:
 		a = "grub"
 	elif d.get("animal_work") is Dictionary and String(d.animal_work.get("work", "")) == "slaughter":
 		a = "slaughter"
-	elif String(d.get("skill", "")) == "hunting" and String(d.get("kind", "")) == "gather":
+	elif String(d.get("skill", "")) in ["hunting", "fishing"] and String(d.get("kind", "")) == "gather":
 		a = "hunt"
-	elif String(d.get("skill", "")) == "smithing":
+	elif String(d.get("skill", "")) == "smithing" or pid in ORES:   # (1.6: ore trains mining; a village that keeps no iron still digs none)
 		a = "smith"
 	_proc_act[pid] = a
 	return a
@@ -439,6 +439,7 @@ static func process_refusal(world, defs, e, pid: String) -> String:
 ## outside our influence entirely." A villager of a village whose covenant is against felling (or
 ## grubbing out) fetches wood outside its bounds, outside its influence where woods lie in reach.
 
+const ORES := ["mine_ore", "mine_silver"]
 const FELLING := ["fell_timber", "chop_firewood", "cut_poles"]
 const OUTSIDE_ACTS := ["fell", "grub"]
 const OUTSIDE_REACH := 70   # tiles searched for wood outside (AI.FAR_NEAR: the long walk for firewood)

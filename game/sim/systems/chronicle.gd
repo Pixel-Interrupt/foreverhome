@@ -6,8 +6,8 @@ extends RefCounted
 ## A member's day: the day's needs (sixteen hours awake, eight asleep in their bed, under
 ## their roof and by their hearth if it's lit); a drink at the stream; a day's food from
 ## the store, perishable first; work_hours_per_day of work: firewood for the fires when
-## the store runs low, else food in season into the store (dried and lasting foods first
-## in the season before winter), capped by what the land around home yields in a day.
+## the store runs low (sharing the day with food when that is as low: `_hungry`), else food
+## in season into the store (dried and lasting foods first in the season before winter), capped by what the land around home yields in a day.
 ## Then the century's own business: dying of old age; offspring (raised away, arriving
 ## grown); migrants joining a well-stocked place; the hungry leaving a starving one.
 
@@ -279,14 +279,14 @@ static func _settlement_day(world, defs, place: Dictionary) -> void:
 ## them today (the bubble's AI._nearest_food_spot asks the same of the spot it finds). Before
 ## winter the longest-keeping first, as ever.
 ## 0.60: with `e`, also as it yields in their hands (Work.yield_mult: the forager forages).
-static func rank_by_land(world, defs, home_id: String, foods: Array, e = null) -> Array:
+static func rank_by_land(world, defs, home_id: String, foods: Array, e = null, stirred := false) -> Array:   # (1.6: `stirred`, by what they have seen come home)
 	if foods.size() < 2 or AI.preparing(world, defs):
 		return foods
 	var keyed := []
 	for i in foods.size():
 		var pid: String = foods[i]
 		var hand: float = Work.yield_mult(defs, e, defs.get_def("processes", pid)) if e != null else 1.0
-		keyed.append([AI._food_rate(defs, pid) * Land.abstract_yield(world, defs, home_id, pid) * Lazy.l("res://sim/systems/bent.gd").food_work_mult(world, defs, home_id, pid) * hand, i, pid])   # 0.54: hunters hunt
+		keyed.append([AI._food_rate(defs, pid) * Land.abstract_yield(world, defs, home_id, pid) * Lazy.l("res://sim/systems/bent.gd").food_work_mult(world, defs, home_id, pid) * hand * (Lazy.l(CATCHING).mult(world, e, pid) if stirred else 1.0), i, pid])   # 0.54: hunters hunt
 	keyed.sort_custom(func(a, b): return float(a[0]) > float(b[0]) or (float(a[0]) == float(b[0]) and int(a[1]) < int(b[1])))
 	return keyed.map(func(k): return k[2])
 
@@ -333,10 +333,31 @@ class Day extends RefCounted:
 	var cook_h := 0.0      # 0.84 (folk): the hours the day's meals took, before the eating
 	var asked := false     # (the home crafts' part: whether the wants were looked at)
 	var work = null        # Priorities.Work
+	var for_food := 0.0    # 1.6: hours the day's other work leaves for the food round (`_hungry`)
 
 
+const LONGING := "res://sim/systems/longing.gd"
 const LAST_DAY_PART := 14
+const CATCHING := "res://sim/systems/catching.gd"   # 1.6: what somebody was seen to bring home
+const HABITS := "res://sim/systems/habits.gd"   # 1.6: whose chore it is
 const CRAFT_PART := 8   # the home crafts' (HomeCrafts.member_day asks Priorities.of first)
+
+
+const FUEL_SHORT := 3.0   # days of fires in store under which everyone chops
+
+
+## 1.6: how far hunger claims `e`'s working day, 0 to 1: how far their home's food is under a standing few days
+## (Priorities.STANDING_DAYS), when they are one of those the gap calls on to gather, and there is any to be had.
+## The day goes by a fixed order, wood, fields, forge, building, and then food, and a home with nothing in the
+## larder and little on the ground could go through it for weeks and never get to the food: someone alone chopped
+## worked-out woods eight hours a day for two months, and lived on alms. So wood and food share the hours by how short
+## each is, and what comes between them (but for the fields, which are food too) waits as far as the home is hungry.
+static func _hungry(world, defs, e, home: Rect2i, ctx: Dictionary) -> float:
+	if not ctx.has("hungry"):   # (once a household a day)
+		var hid := Places.home_id(world, e)
+		ctx["hungry"] = 0.0 if hid == "" or Places.is_group_home(hid) \
+				else 1.0 - clampf(float(Places.food_days(world, defs, hid, Raids.per_day_food(defs)).days) / Priorities.STANDING_DAYS, 0.0, 1.0)
+	return float(ctx.hungry) if float(ctx.hungry) > 0.0 and Lazy.l("res://sim/systems/hands.gd").goes_today(world, defs, e, home, ctx) else 0.0
 
 
 static func day_of(e, home: Rect2i, store, fires: Array, supply: Dictionary, taken: Dictionary, plan, ctx: Dictionary) -> Day:
@@ -499,6 +520,7 @@ static func _day_part(world, defs, d: Day) -> bool:
 			hours *= Share.work_mult(world, defs, e)
 			Share.credit(world, defs, e, hours)
 			hours -= d.cook_h   # 0.84 (folk): the morning's cooking was part of the day's work
+			Lazy.l("res://sim/systems/undertakings.gd").whose(e, {})   # 1.6: (Projects.member_day says when it is the village's)
 			d.muted = true
 			Share.muted = true
 		2:
@@ -507,8 +529,10 @@ static func _day_part(world, defs, d: Day) -> bool:
 			slots = ctx.slots
 			AI.Carts.day_return(world, defs, e, home)   # 0.65: a cart left in a pack goes back to the store (systems/carts.gd)
 			Lazy.l("res://sim/systems/trip_kit.gd").put_back_away(world, defs, e, home)   # 1.2: and a sumpter pack after its trip
-			if ctx.fuel_days < 3.0 and supply.has("chop_firewood"):
-				hours -= _served(world, e, "fuel", _work(world, defs, e, "chop_firewood", hours, store.storage, slots, supply, taken, home))
+			if ctx.fuel_days < FUEL_SHORT and supply.has("chop_firewood") and Lazy.l(HABITS).takes(world, e, "fuel", 2.0 * (1.0 - clampf(float(ctx.fuel_days) / FUEL_SHORT, 0.0, 1.0))):
+				var cold: float = 1.0 - clampf(float(ctx.fuel_days) / FUEL_SHORT, 0.0, 0.99)
+				var chop: float = hours * cold / (cold + _hungry(world, defs, e, home, ctx))   # 1.6: with the larder as low, only its share of the day (`_hungry`)
+				hours -= _served(world, e, "fuel", _work(world, defs, e, "chop_firewood", chop, store.storage, slots, supply, taken, home))
 			_lap("m.firewood", t0)
 			t0 = Time.get_ticks_usec()
 			# 0.72.1 (the playtest's save: the morning's milk rotted while the day went on building and
@@ -523,6 +547,16 @@ static func _day_part(world, defs, d: Day) -> bool:
 			_lap("m.press", t0)
 			t0 = Time.get_ticks_usec()
 		3:
+			# 1.6 (own_needs_first, systems/longing.gd): the unhappy keep back a share of the day for
+			# themselves first; it isn't work for the household, so it comes off the day's credit
+			var first: float = Lazy.l(LONGING).first_share(world, defs, e) if hours > 0.0 else 0.0
+			if first > 0.0:
+				d.slots = slots
+				var own_h: float = Lazy.l(LONGING).member_day(world, defs, d, hours * first)
+				hours -= own_h
+				Share.uncredit(e, own_h)
+			_lap("m.longing", t0)
+			t0 = Time.get_ticks_usec()
 			if hours > 0.0 and AI.wants_clothes(world, defs, e):
 				hours -= _served(world, e, "clothes", _clothes(world, defs, e, hours, supply, taken))
 			_lap("m.clothes", t0)
@@ -555,8 +589,16 @@ static func _day_part(world, defs, d: Day) -> bool:
 				hours -= _served(world, e, "enchant", Lazy.l("res://sim/systems/enchant.gd").member_day(world, defs, e, hours))
 			t0 = Time.get_ticks_usec()
 		5:
-			if hours > 0.0:  # slice 6: the forge at home: the settlement's axe from the store's iron; timber felled with it while fuel is short
+			if hours > 0.0:   # 1.6: the forge, the building, and the rest of the day's work have the hours that hunger leaves them (`_hungry`)
+				d.for_food = hours * _hungry(world, defs, e, home, ctx)
+				hours -= d.for_food
+			if hours + d.for_food > 0.0:  # slice 6: the forge at home: the settlement's axe from the store's iron; timber felled with it while fuel is short
+				ctx["for_food"] = d.for_food   # (what a short household makes at the forge is for its food: those hours are open to it, and to nothing else there)
 				hours -= _served(world, e, "smith", Smithing.member_day(world, defs, e, home, store, hours, supply, taken, ctx))
+				ctx.erase("for_food")
+				if hours < 0.0:
+					d.for_food = maxf(0.0, d.for_food + hours)
+					hours = 0.0
 			_lap("m.smith", t0)
 			t0 = Time.get_ticks_usec()
 		6:
@@ -585,20 +627,20 @@ static func _day_part(world, defs, d: Day) -> bool:
 			_lap("m.preserve", t0)
 			t0 = Time.get_ticks_usec()
 		8:
-			if hours > 0.0 and not ctx.get("hcraft_idle", false):   # 0.61: pelts in the stores stitched into a hide by one of the household, before the food round takes the day (it would take every hour: a round is an hour and a half, and only while pelts lie in store with fewer than four hides) (systems/home_crafts.gd)
+			if hours > 0.0 and not ctx.get("hcraft_idle", false) and Lazy.l(HABITS).takes(world, e, "hides"):   # 0.61: pelts in the stores stitched into a hide by one of the household, before the food round takes the day (it would take every hour: a round is an hour and a half, and only while pelts lie in store with fewer than four hides) (systems/home_crafts.gd)
 				var used_h: float = Lazy.l("res://sim/systems/home_crafts.gd").member_day(world, defs, e, home, hours)
 				if used_h > 0.0:
 					ctx["hcraft_idle"] = true   # (one of them a day, as the spinning; one who can't leaves it to the next)
 				hours -= _served(world, e, "hides", used_h)
 		9:
-			if hours > 0.0 and not ctx.get("hemp_idle", false):   # 0.68: hemp to the water, or lifted out, by one of the household a day (systems/hemp.gd)
+			if hours > 0.0 and not ctx.get("hemp_idle", false) and Lazy.l(HABITS).takes(world, e, "hemp"):   # 0.68: hemp to the water, or lifted out, by one of the household a day (systems/hemp.gd)
 				var used_r: float = Lazy.l("res://sim/systems/hemp.gd").member_day(world, defs, e, home, hours)
 				if used_r > 0.0:
 					ctx["hemp_idle"] = true
 				hours -= _served(world, e, "hemp", used_r)
 			if hours > 0.0:   # 0.68: a scribe writes a plan from the household's paper and ink (systems/calligraphy.gd)
 				hours -= _served(world, e, "writing", Lazy.l("res://sim/systems/calligraphy.gd").member_day(world, defs, e, home, hours))
-			if hours > 0.0 and not ctx.get("dyes_idle", false):   # 1.3: dye plants for the vat, by one of the household a day (systems/dyes.gd)
+			if hours > 0.0 and not ctx.get("dyes_idle", false) and Lazy.l(HABITS).takes(world, e, "dyes"):   # 1.3: dye plants for the vat, by one of the household a day (systems/dyes.gd)
 				var used_d: float = Lazy.l("res://sim/systems/dyes.gd").member_day(world, defs, e, home, hours, store.storage, slots, supply, taken)
 				if used_d > 0.0:
 					ctx["dyes_idle"] = true
@@ -612,6 +654,8 @@ static func _day_part(world, defs, d: Day) -> bool:
 				hours -= _served(world, e, "cart", used_k)
 		10:
 			# Food for the store, until it holds enough for everyone for a while (STORE_DAYS).
+			hours += d.for_food   # (what hunger kept back for it)
+			d.for_food = 0.0
 			# 1.0 (systems/surplus.gd): past enough, the hours given to it x how hard the household still works at food
 			var food_t: float = Lazy.l(SURPLUS).taper_of(world, defs, e) if hours > 0.0 and Places.food_at(world, defs, home) < ctx.target else 0.0
 			var food_rest: float = hours * (1.0 - food_t)
@@ -620,26 +664,27 @@ static func _day_part(world, defs, d: Day) -> bool:
 			if hours > 0.0 and food_t > 0.0:   # 0.38: every store at home
 				d.slots = slots
 				hours -= _served(world, e, "sell", Lazy.l("res://sim/systems/selling.gd").member_day(world, defs, d, hours))   # 1.2 (sell_to_eat): making to sell, when it beats the land
-				hours -= _served(world, e, "food", food_round(world, defs, d, hours))
+				if Lazy.l("res://sim/systems/hands.gd").goes_today(world, defs, e, home, ctx):   # 1.6 (hands_by_gap): as many as the gap calls for
+					hours -= _served(world, e, "food", food_round(world, defs, d, hours))
 			if food_t > 0.0:
 				hours += food_rest   # (the hours not given to food go on to the rest of the day)
 			_lap("m.food", t0)
 			t0 = Time.get_ticks_usec()
 		11:
-			if hours > 0.0 and not ctx.get("tend_idle", false):   # 0.54.1: the young plantings of home that want a hand (systems/saplings.gd)
+			if hours > 0.0 and not ctx.get("tend_idle", false) and Lazy.l(HABITS).takes(world, e, "plantings"):   # 0.54.1: the young plantings of home that want a hand (systems/saplings.gd)
 				var used_t: float = Lazy.l("res://sim/systems/saplings.gd").tend_day(world, defs, e, hours)
 				if used_t < 0.0:
 					ctx["tend_idle"] = true   # (nothing wants it for one: nothing for the household today)
 				else:
 					hours -= _served(world, e, "plantings", used_t)
 		12:   # 0.74 (speed: with the tending, up to 150 ms on a loaded dev PC): the plantings and sward their own part
-			if hours > 0.0 and not ctx.get("plant_done", false):   # 0.54: berry bushes and woods replanted about home, one a household a day (systems/saplings.gd)
+			if hours > 0.0 and not ctx.get("plant_done", false) and Lazy.l(HABITS).takes(world, e, "plant"):   # 0.54: berry bushes and woods replanted about home, one a household a day (systems/saplings.gd)
 				hours -= _served(world, e, "plant", Lazy.l("res://sim/systems/saplings.gd").member_day(world, defs, e, hours, ctx))
 			if hours > 0.0 and not ctx.get("sward_done", false):   # 0.68: fescue sown in the pens, one of the household a day (systems/sward.gd)
 				hours -= _served(world, e, "sward", Lazy.l("res://sim/systems/sward.gd").member_day(world, defs, e, hours, ctx))
 			_lap("m.plant", t0)
 		13:   # 0.74: and the paths theirs
-			if hours > 0.0 and not ctx.get("paths_idle", false):   # 0.53: spare hours to the earth paths between the buildings of home (systems/paths.gd)
+			if hours > 0.0 and not ctx.get("paths_idle", false) and Lazy.l(HABITS).takes(world, e, "paths"):   # 0.53: spare hours to the earth paths between the buildings of home (systems/paths.gd)
 				var used_paths: float = Lazy.l("res://sim/systems/paths.gd").member_day(world, defs, e, hours)
 				if used_paths < 0.0:
 					ctx["paths_idle"] = true   # (nothing left to lay for one, nothing for the household today)
@@ -647,14 +692,14 @@ static func _day_part(world, defs, d: Day) -> bool:
 					hours -= _served(world, e, "paths", used_paths)
 			_lap("m.paths", t0)
 		LAST_DAY_PART:
-			if hours > 0.0 and not ctx.get("cloth_idle", false):   # 0.54: the larder seen to, one of the household at the spinning, weaving, sewing (systems/textiles.gd)
+			if hours > 0.0 and not ctx.get("cloth_idle", false) and Lazy.l(HABITS).takes(world, e, "cloth"):   # 0.54: the larder seen to, one of the household at the spinning, weaving, sewing (systems/textiles.gd)
 				t0 = Time.get_ticks_usec()
 				var used_c: float = Lazy.l("res://sim/systems/textiles.gd").member_day(world, defs, e, home, hours, supply, taken)
 				if used_c > 0.0:
 					ctx["cloth_idle"] = true   # (one of them a day; one who can't leaves it to the next)
 				hours -= _served(world, e, "cloth", used_c)
 				_lap("m.textiles", t0)
-			if hours > 0.0 and not ctx.get("tailor_idle", false):   # 0.74: then the better clothes, one of the household a day (systems/tailoring.gd)
+			if hours > 0.0 and not ctx.get("tailor_idle", false) and Lazy.l(HABITS).takes(world, e, "garments"):   # 0.74: then the better clothes, one of the household a day (systems/tailoring.gd)
 				t0 = Time.get_ticks_usec()
 				var used_g: float = Lazy.l("res://sim/systems/tailoring.gd").member_day(world, defs, e, home, hours, supply, taken)
 				if used_g > 0.0:
@@ -670,12 +715,22 @@ static func _day_part(world, defs, d: Day) -> bool:
 				d.slots = slots
 				hours -= _served(world, e, "project", Lazy.l("res://sim/systems/projects.gd").member_day(world, defs, e, hours, d))
 				_lap("m.project", t0)
+			if share >= 0.5:   # 1.6 (seek_company, systems/company.gd): the lonely see people, in the evening if there is no time left
+				hours = maxf(0.0, hours - Lazy.l("res://sim/systems/company.gd").first(world, defs, d, maxf(0.0, hours)))
+			if hours > 0.0:   # 1.6 (enough_then_craft, systems/longing.gd): the household's wants met, what they want for themselves
+				t0 = Time.get_ticks_usec()
+				d.slots = slots
+				hours -= Lazy.l(LONGING).member_day(world, defs, d, hours)
+				_lap("m.longing", t0)
 			if hours > 0.0:   # 0.46 (learning): spare hours to what they'd master or lean to
 				t0 = Time.get_ticks_usec()
 				_practise(world, defs, e, minf(hours, Leanings.PRACTICE_HOURS), store.storage, slots, supply, taken, home)
+				var over := hours - minf(hours, Leanings.PRACTICE_HOURS)
+				if over > 0.0:   # 1.6.2 (food_project_gives_way): to the village's food, where that gave way to their own wants
+					over -= _served(world, e, "project", Lazy.l("res://sim/systems/projects.gd").last_hours(world, defs, e, over, d))
 				if AI.why_on:   # 1.3 (report_reasons): the spare hours, to an aim (a practice's worth) and the rest idle
 					_served(world, e, "aim", minf(hours, Leanings.PRACTICE_HOURS))
-					_served(world, e, "idle", hours - minf(hours, Leanings.PRACTICE_HOURS))
+					_served(world, e, "idle", over)
 				_lap("m.practise", t0)
 			if share >= 0.5:   # (0.49: a short stretch of tier 3 isn't a day, fed or hungry)
 				e.t2["hungry_days"] = 0 if e.t2.get("fed", true) else int(e.t2.get("hungry_days", 0)) + 1
@@ -691,6 +746,8 @@ static func _day_part(world, defs, d: Day) -> bool:
 ## 1.3 (report_reasons): `h` hours of `e`'s day served `want` (the debug day log's summary of a far
 ## village's day: AI.why_far, only while AI.why_on, which a release build never sets). Returns `h`.
 static func _served(world, e, want: String, h: float) -> float:
+	if h > 0.0:
+		Lazy.l(HABITS).did(world, e, want, h)   # 1.6 (chore_thresholds)
 	if AI.why_on and h > 0.0:
 		AI.far_served(world, e, want, h)
 	return h
@@ -710,18 +767,22 @@ static func food_round(world, defs, d: Day, hours: float) -> float:
 	var left := hours
 	if store == null:
 		return 0.0
-	for pid in rank_by_land(world, defs, Places.home_id(world, e), ctx.foods, e):   # 0.60: richest in their own hands
+	var fed: bool = _hungry(world, defs, e, home, ctx) <= 0.0   # 1.6 (success_catches): the hungry go for the best there is
+	for pid in rank_by_land(world, defs, Places.home_id(world, e), ctx.foods, e, fed):   # 0.60: richest in their own hands
 		if left <= 0.0:
 			break
 		var room: int = _fresh_cap(defs, pid, ctx.fresh)
 		if room <= 0:
 			continue   # 0.46: as much of it in store as the household can eat or lay by (more would only rot)
+		var before: int = int(taken.get(pid, 0))
+		var land: float = Land.abstract_yield(world, defs, Places.home_id(world, e), pid)
 		if room >= 1 << 29:
 			left -= _work(world, defs, e, pid, left, store.storage, slots, supply, taken, home)
+			Lazy.l(CATCHING).home_day(world, e, pid, int(taken.get(pid, 0)) - before, land)
 			continue
-		var before: int = int(taken.get(pid, 0))
 		left -= _work(world, defs, e, pid, left, store.storage, slots, supply, taken, home, room)   # (0.60: the room as the call's cap, the supply untouched)
 		_fresh_used(defs, pid, int(taken.get(pid, 0)) - before, ctx.fresh)
+		Lazy.l(CATCHING).home_day(world, e, pid, int(taken.get(pid, 0)) - before, land)
 	return hours - left
 
 
@@ -1023,6 +1084,7 @@ static func _work(world, defs, e, pid: String, hours: float, into: Array, slots:
 	# All the day's rounds at once: the yield of `rounds` rounds, one random draw for the fraction.
 	if wild:
 		Land.draw_abstract(world, defs, hid, pid, float(rounds))
+		Lazy.l("res://sim/systems/restless.gd").hunted(world, defs, hid, pid, int(e.id), float(rounds))   # 1.6 (dead_game): who hunted
 	for o in d.outputs:
 		var n: int = Work.yield_of(world, defs, e, d, float(int(o.qty) * rounds) * land, 1 if land >= 1.0 else 0) if wild else Work._yield(world, defs, e, d, int(o.qty) * rounds)
 		if wild:
@@ -1073,8 +1135,16 @@ static func land_supply(world, defs, e, pid: String, supply: Dictionary) -> int:
 	var hid := Places.home_id(world, e)
 	for p in world.map.places:
 		if String(p.id) == hid:
-			return int(_supply_for(world, defs, p).get(pid, 1 << 30))
+			return int(_supply_of(world, defs, p, pid).get(pid, 1 << 30))
 	return int(supply.get(pid, 1 << 30))
+
+
+## 1.6: the same, all of it at once, for the village `hid` (Longing asks after every gathering together).
+static func land_today(world, defs, hid: String) -> Dictionary:
+	for p in world.map.places:
+		if String(p.id) == hid:
+			return _supply_for(world, defs, p)
+	return {}
 
 
 ## The land's share of `rounds` taken (rounds_allowed).
@@ -1284,6 +1354,11 @@ static func _hut_plan(world, defs, place: Dictionary, members: Array):
 			var raiser2 = world.entities.get(int(sw2.get("by", -1)))
 			if raiser2 != null and Lazy.l("res://sim/systems/priorities.gd").plan(world, defs, raiser2, String(sw2.type)) == "":
 				return world.plans[-1]
+			if sw2.is_empty():   # 1.6 (systems/doings.gd): a stone gate, a temple
+				var dw: Dictionary = Lazy.l("res://sim/systems/doings.gd").raise_want(world, defs, String(place.id), home, members)
+				var raiser3 = world.entities.get(int(dw.get("by", -1)))
+				if raiser3 != null and Lazy.l("res://sim/systems/priorities.gd").plan(world, defs, raiser3, String(dw.type), int(dw.on)) == "":
+					return world.plans[-1]
 		return null
 	var type := ""
 	for id in defs.listed("structures"):
@@ -1454,6 +1529,20 @@ static func _supply_for(world, defs, place: Dictionary) -> Dictionary:
 	base = Lazy.l("res://sim/systems/stone.gd").supply(world, defs, place, _less_felled(world, defs, place, base))   # 1.5 (rubble_runs_out): the stone really left about it
 	base = Lazy.l("res://sim/systems/orchard.gd").supply(world, defs, place, base)   # 1.5 (fruit_trees): the crop on the trees that stand
 	return Lazy.l("res://sim/systems/prospect.gd").known_supply(world, defs, place, base)   # 0.96: and the ore of deposits it knows (systems/prospect.gd)
+
+
+## 1.6 (speed): `_supply_for` where only `pid` is asked after, as every round of work does: the stone, the
+## trees, and the ore are counted only for the gatherings that take them.
+static func _supply_of(world, defs, place: Dictionary, pid: String) -> Dictionary:
+	var base := _less_felled(world, defs, place, _supply_base(world, defs, place))
+	var Stone = Lazy.l("res://sim/systems/stone.gd")
+	if pid == Stone.QUARRY or pid == Stone.PICK:
+		return Stone.supply(world, defs, place, base)
+	var Orchard = Lazy.l("res://sim/systems/orchard.gd")
+	if Orchard.cfg(defs).picks.has(pid):
+		return Orchard.supply(world, defs, place, base)
+	var Prospect = Lazy.l("res://sim/systems/prospect.gd")
+	return Prospect.known_supply(world, defs, place, base) if pid == Prospect.MINE else base
 
 
 ## 0.96 (designer: "if you cut down the trees, the game leaves. The game returns when the tree grows

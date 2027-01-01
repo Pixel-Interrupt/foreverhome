@@ -44,7 +44,7 @@ const KINDS := {
 		"?one": "string", "?plural": "string", "?mass": "bool",   # 0.59 (Defs.item_words): one of it when the label is a plural; more than one; the same word for any number
 		"?tags": ["id"],
 		"weight": "number:0..",
-		"?stack": "int:1..",
+		"?stack": "int:1..",   # (1.6, Quality.piece: under 10, a thing made one at a time; at 10 or more, a stuff made by the batch)
 		"?properties": "props",
 		"?spoilage": {"fresh_for_hours": "number:>0", "?rots_into": "ref:items"},
 		"?weapon": {"kind": "enum:WEAPON_KINDS", "damage": "dice", "range": "int:1..",   # Cairn: the roll is for damage; a melee range over 1 is reach (0.42)
@@ -85,7 +85,7 @@ const KINDS := {
 		"?breaks_in_use": "number:0..1",                                                # 0.91 (Tools.wear_out): a tool a process can't be done without breaks with this chance each round (a snare); 0.95: a shield, each shot it blocks (Combat._shield_wear)
 		"?builds": "number:0.1..1",                                                     # 0.85 (systems/tools.gd): a hammer: held, labour on a building plan (raising, mending) takes x this
 		"?carry_mult": "number:>0",                                                     # 0.35: carried, it multiplies what its carrier can carry (a handcart: the best one counts)                                            # 0.35: a written plan: reading it teaches that building's plan
-		"?load_slows": "number:0..1",                                                   # 1.2 (Inventory.pace_mult): how much a full load slows its carrier, of a carry_mult item: 1 half pace (the handcart, and any without it), 0.25 a sumpter pack
+		"?load_slows": "number:0..1",                                                   # 1.2 (Inventory.pace_mult): how much a full load slows its carrier, of a carry_mult item: 1 half pace (the handcart, and any without it), 0.25 a sumpter pack, 0.1 a pikau
 		"?pouch": "int:1..",                                                            # 0.68 (systems/pouch.gd): a coin pouch (slot "pouch"): how much coin it holds, kept from putting away
 		"?belt": "int:1..",                                                             # 0.92 (systems/belt.gd): a potion belt (slot "belt"): how many potions it holds, drunk in a fight without losing the round
 		"?look": {"layer": "enum:LOOK_LAYERS", "?shape": "id", "?colour": "colour", "?trim": "colour"},   # 0.73 (view/gear_art.gd, view only): how it shows on whoever wears or holds it: where, an art shape (unknown: the layer's own), its colour and a trim (a staff's stone, a cloak's collar)
@@ -132,6 +132,7 @@ const KINDS := {
 	},
 	"animals": {
 		"id": "id", "label": "string", "?notes": "text",
+		"?stray_name": "string",             # 1.6 (dog_not_stray): its name while it is nobody's ("Stray dog"); its label once somebody's
 		"?plural": "string",                 # 0.54: more than one ("sheep"); else the label and an s
 		"hp": "int:1..", "strength": "int:1..", "dexterity": "int:1..", "willpower": "int:1..",
 		"damage": "dice", "armour": "int:0..", "walk_seconds": "number:>0", "sight": "int:1..", "hostile": "bool",
@@ -158,6 +159,7 @@ const KINDS := {
 		"?pet": {                            # 0.72 (systems/pets.gd): kept or followed, it comes to its keeper when hungry and calls on them starving
 			"?hungry_below": "number:0..100",    # food at or below: it goes to its keeper and round them (default 50)
 			"?starving_below": "number:0..100",  # food at or below: beside them, it calls on them (default 10)
+			"?leaves_after_days": "number:>0",   # 1.6 (starving_pets_leave): days at no food before it goes off to find its own, a stray again
 			"?seeks_within": "int:1..",          # tiles: a keeper this near is near enough (default 16)
 			"?round": "int:1..",                 # tiles: it goes round them this close (default 2)
 			"?call_again_hours": "number:>0",    # a starving spell's call comes again after this (default 6)
@@ -184,7 +186,7 @@ const KINDS := {
 			},
 			"?young_days": "number:>0",      # 0.38 playtest: one born or hatched is young this long: no product, doesn't breed, sit or sell
 			"?young_label": "string",        # what one is called while young (Kid, Chick)
-			"starves_after_days": "number:>0",   # days at no food before it dies
+			"?starves_after_days": "number:>0",   # days at no food before it dies (a pet has `leaves_after_days` instead)
 			"?stock_worth": "number:0..",   # 0.60 (Trade.animal_worth): what one grown is worth as stock besides its product and its meat (years of fleece, lambs)
 			"?mouser": "number:0..1",        # 0.50 (systems/vermin.gd): each grown one kept at home takes this share off the mice's growth
 			"?unpenned": "bool",             # 0.50: it keeps about the home, never a pen (a cat)
@@ -192,7 +194,6 @@ const KINDS := {
 			"?self_feeds": "bool",           # 0.57: hungry, it eats a round of its feed from the stores at home itself (a cat: fish or meat)
 			"?forages": {"tag": "tag:terrain", "within": "int:1.."},   # 0.70 (systems/cattle.gd): it grazes in its seasons only within `within` tiles of this ground (a pig: the woods)
 			"?eats_scraps": "bool",          # 0.70: food rotting in a store at home goes to the hungry of it instead of nowhere (a pig)
-			"?cull": {"keep": "int:0..", "seasons": ["enum:SEASONS"]},   # 0.70: villagers slaughter grown ones past `keep` in these seasons (and one whenever the herd is full); never the player's
 			"?feral": {                      # 0.48 (systems/feral.gd): herds gone wild, far from any village, nobody's
 				"terrain_tag": "tag:terrain",   # where a herd is set down
 				"?beside_tag": "tag:terrain",   # within 3 tiles of this, where the land allows
@@ -211,6 +212,9 @@ const KINDS := {
 		"id": "id", "label": "string", "?notes": "text",
 		"kind": "enum:PROCESS_KINDS",
 		"?recipe": "enum:RECIPE_STATES",     # 0.68 (systems/knowledge.gd): a craft everyone knows ("default"), or one to be learned ("learned"; a craft without it is learned)
+		"?known_as": "ref:processes",        # 1.6 (dyes_by_colour; Knowledge): not learned by itself: whoever knows that one can do this too (dyeing linen blue, by dyeing wool blue)
+		"?known_label": "string",            # 1.6: what knowing it is called, where it isn't the thing it makes ("blue dye")
+		"?plan_teaches": "ref:processes",    # 1.6: what an older world's writing or lesson of this one teaches now (else what `known_as` names)
 		"?skill": "ref:skills",
 		"labour_minutes": "number:>0",
 		"?full_batch": "bool",               # 0.95 (playtest: salt wasted on one piece of meat): a batch process whose round is always the whole `batch` (Work.batch_units), never fewer; short of it, Work.check refuses (FULL_BATCH_WHY) and villagers don't start one (Preserve.job)
@@ -231,6 +235,7 @@ const KINDS := {
 			"?felled": "ref:processes",      # 0.53: only on terrain_tag ground that process has left bare (grubbing stumps where a tree was felled)
 			"?standing": ["ref:processes"],  # 0.54: only on terrain_tag ground none of these has left bare (a sapling from standing woods, cuttings from a bush not picked bare)
 			"?wild_share": "number:0..1",    # 1.5 (systems/orchard.gd): only on this share of that ground, picked by a hash of the place: the wild fruit trees among the woods
+			"?wild_as": "ref:processes",     # 1.6: the same trees as that work's (its hash)
 		},
 		"inputs": ["@stack"],
 		"outputs": ["@stack"],
@@ -273,6 +278,7 @@ const KINDS := {
 		"?villagers_keep": "int:1..",        # 0.61 (systems/home_crafts.gd): a household makes it from its stores while they hold its inputs and fewer than this many of its first output (four pelts into a hide)
 		"?kept_for": "ref:skills",           # 0.68 (systems/home_crafts.gd): villagers_keep only in a household where one of them practises this skill (ink and paper: a scribe's)
 		"?keep_a_head": "number:0..",        # 0.96 (systems/home_crafts.gd): the keep grows with the household: this many of the output a head, when more than villagers_keep (iron bars)
+		"?stands_in_for": "ref:processes",   # 1.6 (pikau_pack; systems/home_crafts.gd): villagers_keep only while that craft can't be done for want of its makings, and what it makes counts as had
 		"?kept_after_trips": "int:1..",      # 1.2 (systems/home_crafts.gd): villagers_keep only in a household that sent a band out within this many days (the sumpter pack; TripKit marks the place entity's `ai.trip_at`)
 		"?keep_score": "number:0..1",        # 0.96 (systems/home_crafts.gd): the AI's score for it in place of HomeCrafts.SCORE (a smith's smelting: a trade, as a scribe's)
 		"?not_pc_home": "bool",              # 0.96 (systems/home_crafts.gd): never in the player's household (its ore and charcoal are the player's to spend, as Smithing.arms_job's iron)
@@ -344,6 +350,7 @@ const KINDS := {
 				"?banked_per_hour": "number:0.."},   # 0.91.1 (systems/fire.gd): what it burns while nobody works at it (a forge banked down)
 		"?chars": "ref:processes",           # 1.3 (charcoal_unattended, systems/charring.gd): loaded with this process's input and set going, it works the process's round by itself, its store giving and taking, until the input runs out (a smelter charring firewood); nothing else is worked at it meanwhile
 		"?climb_rounds": "int:1..",          # 0.77 (systems/cover.gd): rounds of a fight to climb it from outside (a palisade short, a stone wall long): the climber can't fight and is easy to hit
+		"?slows": "number:>1",               # 1.6 (systems/trench.gd): a step onto its tiles takes this many times open ground's pace
 		"?light_scale": "number:>0",         # 0.77: how far its light reaches on the map at night (view only; a standing torch 2.6)
 		"?makeshift": "bool",   # 1.1 (Places.makeshift): a camp thing (tent, campfire, lean-to, torch, nest...): grows no village's ground or influence, makes no name for raising it
 		"?loose": "bool",   # a pile on the ground: made by dropping, gone when empty, never a home's store
@@ -446,6 +453,7 @@ const KINDS := {
 		"?lay": {"inputs": ["@stack"], "labour_minutes": "number:>0", "?skill": "ref:skills"},   # laid by hand, a tile at a time; without it, only worn by feet
 		"?sung": {"rest": "number:>0", "?need": "ref:needs"},      # 0.99: and a tenth of it from `need`. 0.97: an oaksinger singing the trees aside for a tile of it pays this rest, and strains the land as a song of that price (systems/paths.gd, Oaksong.paid)
 		"?looks": ["id"],                    # 0.95: the village looks (mapgen kinds' `site.look`: "woods") whose villages lay this kind instead of the plain one, at their making and as they build
+		"?smooths": {"at": ["number:>0"], "most": "number:>0", "keep_per_day": "number:0..1"},   # 1.6 (stone_path_worn): laid, it is worn smooth by feet: footfall (footsteps) each look of wear shows at, the most kept, and the share left at a day's turn
 		"?not_to": ["ref:structures"],       # 0.87: stone that isn't a building: villagers don't pave the way to these (a root cellar, standing stones)
 		"?wear": {"on": ["ref:terrain"],     # worn by feet (desire lines): only on this ground, never over a laid path
 				"at": "number:>0",           # footfall (footsteps, fading) at which the tile is worn into this kind
@@ -502,7 +510,8 @@ const SUB := {
 			"driver": "enum:NEED_DRIVERS",
 			"opinion_at_least": "number:-100..100", # bonds count only if the character likes the other side this much
 			"per_bond": "number:0..100",
-			"per_place_bond": "number:0..100",
+			"per_place_bond": "number:0..100",      # a band or a group that gives belonging (the solitary: a trait's `home`)
+			"?per_home": "number:0..100",           # 1.6 (home_is_people; systems/company.gd): a home of their own, with nobody in it
 			"?per_shared_view": "number:0..100",    # 0.54 (systems/bent.gd): x their fit to home, -1..1 (sharing its view, or at odds with it)
 			"?per_worship": "number:0..100",        # 0.60 (systems/worship.gd): x their keeping of the day of prayer, 0..1 (needs no friends)
 			"?per_shared_land": "number:0..100",    # 0.54: x how well the land about home suits them, -1..1
@@ -523,6 +532,8 @@ const SUB := {
 			"security_per_point": "number:0..", "security_max": "number:0..100", "health": "number:0..100",
 			"threat": "number:0..100", "threat_within": "int:1..",
 			"?word": "number:0..100",               # 0.38 (systems/news.gd): heard of a band, wolves or a raid near home
+			"?ring": "number:0..100",               # 1.6 (systems/wary.gd): walls across every road out of home; less for some of them
+			"?fear": "number:0..100", "?fear_days": "number:>0",   # 1.6: trouble that came to home or its own, fading over so many days
 			"?light": "number:0..100",              # 0.87 (systems/light.gd): at night, lit lamps and campfires about home...
 			"?light_full": "int:1..",               # ...in full with this many of them
 			"rise_per_hour": "number:>0", "fall_per_hour": "number:>0",
@@ -530,6 +541,7 @@ const SUB := {
 		"from_goal": {                              # 0.31+ (systems/purpose.gd): tier 5, a life goal
 			"driver": "enum:NEED_DRIVERS",
 			"base": "number:0..100", "per_progress": "number:0..100", "achieved": "number:0..100", "achieved_days": "number:0..",
+			"?per_work": "number:0..100", "?work_full": "number:>0",   # 1.6 (systems/longing.gd): hours lately at what they live for
 			"approach_per_hour": "number:>0",
 		},
 		"from_regard": {                            # 0.31+ (systems/standing.gd): tier 4, what others think of them
@@ -537,6 +549,7 @@ const SUB := {
 			"base": "number:0..100", "per_regard": "number:0..", "respect_at": "number:-100..100",
 			"per_admirer": "number:0..", "admirers_max": "number:0..100", "per_level": "number:0..", "mastery_max": "number:0..100",
 			"?per_dyed": "number:0..", "?dyed_max": "number:0..100", "?per_finery": "number:0..", "?finery_max": "number:0..100",   # (1.5: systems/finery.gd)
+			"?per_work": "number:0..100", "?work_full": "number:>0",   # 1.6 (systems/longing.gd): hours lately at making things
 			   # 1.3 (sim/systems/dyes.gd): dyed clothes worn, a little respect each, to a most
 			"approach_per_hour": "number:>0",
 		},
@@ -618,6 +631,7 @@ const SUB := {
 		"?drought_days": "int:1..",          # dry days in a row that make a drought (climate.weather's otherwise)
 		"?drought_seasons": ["enum:SEASONS"],   # the seasons a drought can come in (summer otherwise)
 	},
+	"dead_game": {"from": "number:0..1", "share": "number:0..1", "most": "int:0..", "sours": "number:0..", "half_days": "number:>0", "?bonus": "int:-10..10"},   # 1.6 (systems/restless.gd)
 	"wild_kind": {"tags": ["tag:terrain"], "per_tile": "number:0..", "grow_per_day": "number:0..1", "?drift_per_day": "number:0..1",   # 0.57 (systems/wildlife.gd)
 		"hunted_by": ["ref:processes"], "per_round": "number:0..", "eats": "number:0.."},
 	"temp_mult": ["number"],
@@ -866,9 +880,9 @@ const CONFIG := {
 		"take_days": "number:>0",            # days of food a raider takes
 		"desperate_below": "number:0..100",  # live play: the food need below which an empty-handed person raids at night
 	},
-	"traits": [{"id": "id", "label": "string", "notes": "text", "?opposite": "id", "?goals": "map:number:>0", "?skills": "map:number:>0",
+	"traits": [{"id": "id", "label": "string", "notes": "text", "?you": "text", "?opposite": "id", "?goals": "map:number:>0", "?skills": "map:number:>0",
 			"?work": "number:0..2", "?draw_every": "int:2..",   # 1.3: drawn for one in this many, in the second's place (systems/traits.gd)
-			"?belonging": {"?notes": "text", "harden": "number:>0", "start_days": "int:0..", "crowd_housemates": "int:0..", "crowd_chats": "number:0..", "crowd_mood": "number:0..", "crowd_most": "int:0.."}}],   # 0.41: personality (systems/traits.gd); 0.50: `work`, the share of a day's work they offer (systems/share.gd); 1.3: `belonging` (solitary_trait; systems/hardening.gd)
+			"?belonging": {"?notes": "text", "harden": "number:>0", "start_days": "int:0..", "crowd_housemates": "int:0..", "crowd_chats": "number:0..", "crowd_mood": "number:0..", "crowd_most": "int:0..", "?home": "number:0..100"}}],   # 0.41: personality (systems/traits.gd); 0.50: `work`, the share of a day's work they offer (systems/share.gd); 1.3: `belonging` (solitary_trait; systems/hardening.gd)
 	"nature": {                              # 0.54.2: the player's nature, earned (systems/nature.gd); data/config/nature.json says what each number does
 		"?notes": "text",
 		"hold": "number:>0",                 # points a trait is held from...
@@ -989,7 +1003,20 @@ const CONFIG := {
 		"restless_from": "number:0..1",      # severity from which the dead are restless...
 		"restless_at_full": "number:0..1",   # ...a night's chance they walk at severity 1 (rising from 0 at restless_from)...
 		"restless_most": "int:1..",          # ...this many at most (one, more as it worsens), and only where the dead are buried
-		"restless_kill": "number:0..1",      # away from the player, each that walks kills one of the household with this chance at severity 1 (else hurts them)
+		"dead": {                            # 1.6: who walks, as what, and after whom (systems/restless.gd)
+			"?notes": "text",
+			"hp_from": "number:0..",         # their HP is x(this + severity) what they had in life
+			"reach": "int:1..",              # tiles they go after someone
+			"hated_from": "number:-100..0",  # regard at death at or below this: an enemy
+			"loved_from": "number:0..100",   # ...at or above this: loved
+			"hold_hours": "number:0..",      # a shut door holds this long a point of the building's security
+			"one_in": "int:1..",             # the night ends once one in this many of the village is dead
+			"scare": "number:0..100",        # rest and safety lost to a night with the dead at the door...
+			"scare_mood": "number:-100..0",  # ...and mood
+			"breeds_from": "number:0..1",   # share of a kind's full numbers below which taking more is past what breeds back
+			"from_tiles": "int:4..",         # how far off dead game rises
+			"game": "map:@dead_game",        # by kind (config wildlife's kinds)
+		},
 		"read_level": "number:0..",          # magic level at which someone reads the land's strain before it shows
 		"cut_back_from": "number:0..1",      # a household that knows its land this strained casts only for need (a hurt, a fight)
 		"rite_from": "number:0..1",          # ...and from this severity it tends the land (the tend_land spell, 0.58)

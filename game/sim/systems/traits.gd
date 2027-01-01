@@ -122,7 +122,10 @@ static func teacher_to_seek(world, defs, e):
 	# at 13 ms a call away): the scripts through Lazy (load() is ~40 µs a call), and whether a
 	# caster could teach them read from the caster's own spells (Magic.teachable sorted a copy).
 
-	if e.id == world.pc or not e.alive or e.pos == null or String(e.ai.get("aim", NONE).get("id", "")) != "magic" or not e.spells.is_empty():
+	if e.id == world.pc or not e.alive or e.pos == null or not e.ai.has("aim"):
+		return null
+	var after: Array = Lazy.l("res://sim/systems/wishes.gd").spells_wanted(defs, e)   # 1.6 (second_craft): the spells of a goal of several
+	if after.is_empty() and (String(e.ai.aim.get("id", "")) != "magic" or not e.spells.is_empty()):
 		return null   # (Purpose.goal_of is ai.aim; Magic.known is the spells, sorted)
 	if e.ai.has(ERRAND):   # 1.3.2: on the way already
 		var on = errand(world, defs, e)
@@ -140,7 +143,7 @@ static func teacher_to_seek(world, defs, e):
 			continue
 		var can := false
 		for sp in c.spells:   # (any the student lacks that isn't the dark art: Magic.teachable's, unsorted)
-			if not e.spells.has(sp) and String(defs.get_def("spells", sp).get("kind", "")) != "art":
+			if not e.spells.has(sp) and (after.is_empty() or sp in after) and String(defs.get_def("spells", sp).get("kind", "")) != "art":
 				can = true
 				break
 		if not can:
@@ -201,7 +204,7 @@ static func give_up(world, e) -> void:
 ## Where to stand to talk with `t`: beside them, else at the walls of the building they are deep inside of.
 static func door(world, defs, t, from: Vector2i) -> Vector2i:
 	var Places = Lazy.l("res://sim/systems/places.gd")
-	var spot: Vector2i = Places.free_beside(world, Rect2i(t.pos, Vector2i.ONE), from)
+	var spot: Vector2i = Places.by_person(world, defs, t.pos, from)   # 1.6 (come_inside)
 	var s = world.structure_at(t.pos) if spot.x < 0 else null
 	return Places.beside(world, defs, s, from) if s != null else spot
 

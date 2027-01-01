@@ -77,7 +77,7 @@ static func game_items(defs) -> Dictionary:
 	var out := {}
 	for pid in defs.ids("processes"):
 		var p: Dictionary = defs.get_def("processes", pid)
-		if String(p.get("skill", "")) == "hunting":
+		if String(p.get("skill", "")) in ["hunting", "fishing"]:
 			for o in p.get("outputs", []):
 				if float(defs.get_def("items", String(o.item)).get("properties", NONE).get("nutrition", 0.0)) > 0.0:
 					out[String(o.item)] = true

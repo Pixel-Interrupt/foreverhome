@@ -331,6 +331,22 @@ func villagers_work_it_live() -> String:
 	var pl: Dictionary = got[1]
 	var spot: Vector2i = got[2]
 	var pc = w.pc_entity()
+	# 1.6: nobody sets a snare on ground marked out for the dead (a villager's stopped the finished move)
+	var Snares = load("res://sim/systems/snares.gd")
+	var stood: Vector2i = pc.pos
+	load("res://sim/systems/inventory.gd").add(pc.inventory, "snare", 1)
+	w.ledger_change("snare", 1)
+	var block: Rect2i = Graves.plan_block(pl)
+	var said := ""
+	for y in range(block.position.y, block.end.y):
+		for x in range(block.position.x, block.end.x):
+			pc.pos = Vector2i(x, y)
+			if Snares.ground_ok(w, pc.pos) and w.structure_at(pc.pos) == null:
+				said = Snares.refusal(w, defs, pc, "set")
+				if not said.contains("dead"):
+					return "a snare on the marked-out ground: '%s'" % said
+	pc.pos = stood
+	print("  (a snare there: '%s')" % said)
 	var start := w.time
 	var stop := w.time + 6 * Clock.DAY   # (Hale and Tamsin: the work goes in among their day's chores)
 	while w.time < stop and Graves.move_plan_of(w, home) != null:

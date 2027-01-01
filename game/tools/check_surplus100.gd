@@ -418,8 +418,8 @@ func a_station_or_a_better_house_is_planned() -> String:
 	print("  (%s, [the day the forge's plan was learned, the day the forge was laid out], -1 for not in twelve days: %s)" % [Places.label(w0, pid), row])
 	if int(row["90"][0]) < 0 or int(row["90"][1]) < 0:
 		return "past enough, the plan should be learned and the forge laid out within twelve days: %s" % [row]
-	for k in ["20", "90 off"]:   # (without, a forge comes, if at all, by other roads: later)
-		if int(row[k][0]) >= 0 or (int(row[k][1]) >= 0 and int(row[k][1]) <= int(row["90"][1])):
+	for k in ["20", "90 off"]:   # (without, a forge comes, if at all, by other roads, a trader with the plan to sell or the like: later)
+		if (int(row[k][0]) >= 0 and int(row[k][0]) <= int(row["90"][0])) or (int(row[k][1]) >= 0 and int(row[k][1]) <= int(row["90"][1])):
 			return "with no surplus, or the feature off, the household doesn't send for the plan, and no forge is laid as soon: %s" % [row]
 	# a hut raised to a stone house by a household past enough that knows the plan
 	var raised := []

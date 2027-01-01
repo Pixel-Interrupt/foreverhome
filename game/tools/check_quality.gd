@@ -148,8 +148,8 @@ func what_carries_a_grade_and_the_chances() -> String:
 		if absf(Quality.chance_good(level) - want[level][0]) > 1e-9 or absf(Quality.chance_fine(level) - want[level][1]) > 1e-9:
 			return "at level %s good-or-better should be %s and fine %s, not %s and %s" % [level, want[level][0], want[level][1],
 					Quality.chance_good(level), Quality.chance_fine(level)]
-	if absf(Quality.chance_saved(0.0)) > 1e-9 or absf(Quality.chance_saved(5.0) - 0.1) > 1e-9 or absf(Quality.chance_saved(20.0) - 0.4) > 1e-9:
-		return "materials are saved 2% a level"
+	if absf(Quality.chance_saved(0.0)) > 1e-9 or absf(Quality.chance_saved(5.0) - 0.05) > 1e-9 or absf(Quality.chance_saved(20.0) - 0.2) > 1e-9:
+		return "materials are saved 1% a level"   # (1.6, fewer_free_extras: it was 2%)
 	return ""
 
 
@@ -158,21 +158,18 @@ func skill_makes_better_gear() -> String:
 	for level in [0.0, 5.0, 20.0, 75.0]:
 		var w := _world(11)
 		var pc := w.pc_entity()
-		var rng_before: int = w.rng.state
 		var c := _craft(w, pc, "make_club", level, 300)
 		seen[level] = c
-		if _total(c) < 300:
-			return "300 rounds make at least 300 clubs: %s" % [c]
+		if _total(c) != 300:   # (1.6, fewer_free_extras: a master's too, never a second one)
+			return "300 rounds make 300 clubs: %s" % [c]
 		var p := _problems(w)
 		if p != "":
 			return "level %s: %s" % [level, p]
 		var graded := _events(w, "made").filter(func(ev): return ev.data.has("q"))
 		if level <= 5.0 and (c[1] + c[2] != 0 or not graded.is_empty()):
 			return "at level %s everything is plain: %s" % [level, c]
-		if level > 5.0 and (graded.is_empty() or graded.size() > c[1] + c[2]):  # (a round at high skill can make two)
+		if level > 5.0 and (graded.is_empty() or graded.size() != c[1] + c[2]):
 			return "each better-than-plain club's `made` event carries its grade: %d events for %s" % [graded.size(), c]
-		if level == 0.0 and w.rng.state == rng_before:
-			return "(the yield still draws: the test's own check that crafting ran)"
 	var mid: Array = seen[20.0]
 	if mid[2] != 0 or mid[1] < 45 or mid[1] > 95:
 		return "at level 20 about 22%% of 300 are good and none fine: %s" % [mid]
@@ -583,14 +580,14 @@ func skill_saves_materials() -> String:
 	var p := _problems(w)
 	if p != "":
 		return p
-	# A master saves a unit in about two rounds of five.
+	# At 20 the chance is one round in five, less for a second save running (1.6: it was two in five).
 	var x := _world(31)
 	var xpc := x.pc_entity()
 	_clear(x, xpc, item)
 	_craft(x, xpc, "make_club", 20.0, 200)
 	var saved := _events(x, "made").filter(func(ev): return String(ev.data.get("saved", "")) == item).size()
-	if saved < 60 or saved > 100:
-		return "at skill 20 about 80 of 200 rounds save a unit, got %d" % saved
+	if saved < 20 or saved > 50:
+		return "at skill 20 about 35 of 200 rounds save a unit, got %d" % saved
 	if Inventory.count(xpc.inventory, item) != saved:
 		return "what was saved is still in the pack: %d %s for %d saved" % [Inventory.count(xpc.inventory, item), item, saved]
 	if int(x.ledger.get(item, 0)) != Invariants.count_items(x).get(item, 0):
@@ -611,13 +608,13 @@ func skill_saves_materials() -> String:
 			by[ev.data.saved] = int(by.get(ev.data.saved, 0)) + 1
 	var left := 0
 	for inp in td.inputs:
-		if int(by.get(inp.item, 0)) < 20:
+		if int(by.get(inp.item, 0)) < 10:
 			return "each of a craft's materials is sometimes the one saved: %s" % [by]
 		if Inventory.count(ypc.inventory, inp.item) != int(by[inp.item]):
 			return "one unit a time: %d %s left for %d saved" % [Inventory.count(ypc.inventory, inp.item), inp.item, by[inp.item]]
 		left += int(by[inp.item])
-	if left < 90 or left > 150:
-		return "about 120 of 300 rounds save something, got %d" % left
+	if left < 38 or left > 78:
+		return "about 57 of 300 rounds save something, got %d" % left
 	# Through the command and the clock, as the player does it.
 	var z := _world(31)
 	var zpc := z.pc_entity()
@@ -727,7 +724,7 @@ func the_day_step_grades_and_saves_too() -> String:
 		made += 1
 		fgraded += 1 if evs[0].data.has("q") else 0
 		fsaved += 1 if evs[0].data.has("saved") else 0
-	if made < 30 or fgraded < made * 0.5 or fsaved < made * 0.45 or fsaved > made * 0.85:
+	if made < 30 or fgraded < made * 0.5 or fsaved < made * 0.2 or fsaved > made * 0.65:
 		return "a master smith's days at the forge: %d axes, %d good or fine, %d with a unit saved" % [made, fgraded, fsaved]
 	if Inventory.count_grade(orrin.inventory, "axe", 2) == 0:
 		return "some of those axes should be fine"
@@ -768,9 +765,9 @@ func the_words_for_the_screen() -> String:
 		return "what a grade gives: %s" % Quality.gives(defs, "hide_cloak", 2)
 	var low := Quality.skill_lines(defs, "crafting", 2.0)
 	var high := Quality.skill_lines(defs, "crafting", 25.0)
-	if low.size() != 2 or not low[0].contains("plain") or not low[1].contains("4%"):
+	if low.size() != 2 or not low[0].contains("plain") or not low[1].contains("2% chance"):
 		return "the skills card at level 2: %s" % [low]
-	if not high[0].contains("26% good") or not high[0].contains("4% fine") or not high[1].contains("48%"):
+	if not high[0].contains("26% good") or not high[0].contains("4% fine") or not high[1].contains("24% chance"):
 		return "the skills card at level 25: %s" % [high]
 	if not Quality.skill_lines(defs, "foraging", 10.0).is_empty():
 		return "foraging makes no gear and uses no materials"

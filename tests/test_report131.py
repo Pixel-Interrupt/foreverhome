@@ -36,7 +36,7 @@ def _line(p, d, **kw):
 
 def test_the_new_lines_have_verdicts():
     _, v = world_report.verdicts(_doc([]), EXPECT)
-    for k in ["reasons", "progress", "shared", "parity", "links"]:
+    for k in ["reasons", "progress", "shared", "parity", "links", "seeking"]:
         assert v[k]["verdict"] in ("GREEN", "AMBER", "RED") and v[k]["why"], v[k]
     assert v["reasons"]["verdict"] == "AMBER"   # too little to judge is never GREEN
 
@@ -144,13 +144,14 @@ def test_every_source_of_a_need_says_who_seeks_it():
     """report_links: a new source or life goal is not added without saying who seeks it."""
     unnamed, _ = world_report._links_split(_doc([], links=_fed_by()), EXPECT["links"])
     assert unnamed == []
-    asks = (ROOT / "docs" / "ASKS.md").read_text()
+    ledger = ROOT / "docs" / "ASKS.md"   # (private: the public repo's tests run without it)
+    asks = ledger.read_text() if ledger.exists() else None
     data = _fed_by()
     for part in ["sources", "goals"]:
         for k, x in EXPECT["links"][part].items():
             assert k in data[part], "%s is no longer in the data" % k
             assert x["how"] in ("sought", "given", "partly", "missing") and len(x["by"]) > 5, k
-            assert "ask" not in x or "| %s |" % x["ask"] in asks, (k, x["ask"])
+            assert asks is None or "ask" not in x or "| %s |" % x["ask"] in asks, (k, x["ask"])
 
 
 def test_links_unnamed_is_red_unsought_amber_and_all_sought_green(tmp_path):
@@ -165,3 +166,33 @@ def test_links_unnamed_is_red_unsought_amber_and_all_sought_green(tmp_path):
     new = dict(facts, sources=dict(facts["sources"], **{"comfort.music": 9}))
     v, why = world_report.links(world_report.Facts(_doc([], links=new)), e)
     assert v == "RED" and "comfort.music" in why, why
+
+
+def _sought(**went):
+    by = {k.replace("__", "."): {"short": n, "went": w, "had": w // 2, "had_idle": 1, "how": {"company": w} if w else {}} for k, (n, w) in went.items()}
+    return _doc([], seeking={"days": 3, "by": by})
+
+
+def test_seeking_red_when_the_short_never_go_after_it():
+    """links_happen: said to be sought, and nobody who went short did anything about it."""
+    v = lambda d: world_report.verdicts(d, EXPECT)[1]["seeking"]
+    assert v(_doc([]))["verdict"] == "AMBER"   # (no days lived: nothing to say)
+    assert v(_sought(belonging__per_chat=(5, 0)))["verdict"] == "AMBER"   # (too few short)
+    bad = v(_sought(belonging__per_chat=(40, 0), safety__fire=(40, 30)))
+    assert bad["verdict"] == "RED" and "belonging.per_chat" in bad["why"] and "safety.fire" not in bad["why"], bad
+    good = _sought(belonging__per_chat=(40, 10), safety__fire=(40, 30))
+    assert v(good)["verdict"] == "GREEN" and "25%" in v(good)["why"], v(good)
+    assert any("| belonging.per_chat | 40 | 25% |" in l for l in world_report.seeking_list(good))
+
+
+def test_every_sought_source_says_what_going_after_it_looks_like():
+    sk = EXPECT["seeking"]
+    goals = (ROOT / "game" / "sim").rglob("*.gd")
+    code = "\n".join(p.read_text() for p in goals)
+    for k, x in EXPECT["links"]["sources"].items():
+        if x["how"] == "sought":
+            assert k in sk["acts"] or k in sk["uncounted"], "%s: say in `seeking` what someone short of it does" % k
+    for k, acts in sk["acts"].items():
+        assert k in EXPECT["links"]["sources"] and acts, k
+        for a in acts:
+            assert a.startswith("r:") or '"%s"' % a.removeprefix("e:") in code, (k, a)

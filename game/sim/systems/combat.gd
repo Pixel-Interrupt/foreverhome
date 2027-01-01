@@ -54,6 +54,7 @@ const Light := preload("res://sim/systems/light.gd")    # 0.87: lit ground at ni
 const Cover := preload("res://sim/systems/cover.gd")    # 0.66: a palisade is cover in a live fight (shots miss more, no blow across, no climbing it from outside)
 const SLEEP := "res://sim/systems/sleep.gd"   # 0.80: out cold (looked up: it reaches Needs)
 const SLUMBER := "res://sim/systems/slumber.gd"   # 0.70: wild and feral beasts sleep (looked up: it reaches back here)
+const RESTLESS := "res://sim/systems/restless.gd"   # 1.6: the restless dead
 const COVENANT := "res://sim/systems/covenant.gd"   # 0.84: covenants, and a head challenged to a fight to the death
 const HERDS := "res://sim/systems/herds.gd"       # 0.70: herds flee or stand; wolves choose (preloads this file: looked up)
 const TEAM := "res://sim/systems/team.gd"               # 0.44: fighting together (team.gd preloads this file: looked up, not preloaded)
@@ -202,7 +203,7 @@ static func _goes_for_theirs(world, a, b) -> bool:
 
 
 ## Living hostile entities within `radius` of e (hostile to its side), plus anyone targeting e.
-static func hostiles_near(world, _defs, e, radius := NEAR) -> Array:
+static func hostiles_near(world, defs, e, radius := NEAR) -> Array:
 	var out := []
 	if e.pos == null:
 		return out
@@ -211,7 +212,7 @@ static func hostiles_near(world, _defs, e, radius := NEAR) -> Array:
 			continue
 		if dist(o.pos, e.pos) > radius:
 			continue
-		if against(world, e, o):   # 0.62: never one of their own party
+		if against(world, e, o) and not (o.ai.has("restless") and Lazy.l(RESTLESS).kept_out(world, defs, e, o)):   # 0.62: never one of their own party
 			out.append(o)
 	return out
 
@@ -1122,7 +1123,7 @@ static func tune(world, defs, key: String) -> float:
 ## Neither is flagged hostile (raiders at the store, the restless dead: their own reckoning),
 ## the target isn't out on a raid, and isn't already going for the attacker or one of theirs.
 static func unprovoked(world, attacker, target) -> bool:
-	if attacker == null or target == null or attacker.kind != "person" or target.kind != "person" or attacker.hostile or target.hostile:
+	if attacker == null or target == null or attacker.kind != "person" or target.kind != "person" or attacker.hostile or target.hostile or target.ai.has("restless"):
 		return false
 	if target.ai.has("raid") or Lazy.l("res://sim/systems/bent.gd").driving_out(world, attacker, target):   # (0.54: or one the attacker's village has driven out)
 		return false
@@ -1228,7 +1229,7 @@ static func _obliged(defs, bond: Dictionary, who: int, action: String) -> bool:
 ## their stance closes (aggressive, protect, subdue) or a hostile is almost on them; other
 ## people run if unarmed, close if their stance does, and otherwise stop and hold ground.
 static func watch(world, defs, e, threats: Array) -> void:
-	if not e.combat.is_empty() or e.pos == null:
+	if not e.combat.is_empty() or e.pos == null or e.ai.has("restless"):   # (1.6: the restless go for whom they came for: Restless.minute)
 		return
 	if e.action != null and e.action.type == "sleep":
 		return
@@ -1240,7 +1241,7 @@ static func watch(world, defs, e, threats: Array) -> void:
 		threats = threats.filter(func(o): return not Lazy.l(COVENANT).in_duel(world, o))
 	var near := []
 	for o in threats:
-		if o != e and o.alive and o.pos != null and dist(o.pos, e.pos) <= NEAR and against(world, e, o):
+		if o != e and o.alive and o.pos != null and dist(o.pos, e.pos) <= NEAR and against(world, e, o) and not (o.ai.has("restless") and Lazy.l(RESTLESS).kept_out(world, defs, e, o)):
 			near.append(o)   # (0.39's exemption for a fellow raider is one_party's now, everywhere: against)
 	if e.id != world.pc and int(e.ai.get("no_fight_until", 0)) <= world.time:
 		# 0.45: someone going for one of theirs (a housemate, a friend) is theirs to face too,
@@ -1339,6 +1340,8 @@ static func friendly(world, e, f) -> bool:
 	if f == null or f == e or f.kind != "person" or not f.alive:
 		return false
 	if is_mine(world, e, f):
+		return true
+	if Lazy.l("res://sim/systems/escort.gd").together(world, e, f):   # 1.6: a load and its guards
 		return true
 	if (e.ai.has("follow") or e.ai.has("sally")) and (f.ai.has("follow") or f.ai.has("sally")):
 		var Orders = Lazy.l("res://sim/systems/orders.gd")
@@ -1619,7 +1622,7 @@ static func _prune(world, defs, e) -> void:
 				# player's quarry got away. Words only: the fight ends as it always did.
 				world.record("got_away", [e.id, t.id], {"animal": t.animal})
 			_drop_target(world, e)
-		elif e.kind == "animal" and world.arena.is_empty() and (safe_from_animals(world, defs, t, int(e.ai.get("pack", 0))) or safe_livestock(world, defs, t)):   # (0.67.1: an Arena's beasts come into the yard: the match is the fight)
+		elif e.kind == "animal" and world.arena.is_empty() and not e.ai.has("restless") and (safe_from_animals(world, defs, t, int(e.ai.get("pack", 0))) or safe_livestock(world, defs, t)):   # (0.67.1: an Arena's beasts come into the yard: the match is the fight)
 			_drop_target(world, e)
 			e.ai["gave_up_until"] = world.time + Clock.HOUR  # not worth the walls and the fire
 			# And it runs: a wolf that stood in the yard was struck by whoever it had chased, bit
@@ -1670,6 +1673,12 @@ static func _person_round(world, defs, e) -> void:
 		for o in hostiles_near(world, defs, friend):
 			if o != e and not candidates.has(o) and not one_party(world, e, o) and not is_mine(world, e, o):
 				candidates.append(o)
+	if e.ai.has("restless"):   # 1.6: nobody through a shut door, unless they are at blows already
+		candidates = candidates.filter(func(x): return int(x.combat.get("target", -1)) == e.id or not Lazy.l(RESTLESS).shut_off(world, defs, e, x))
+		var mark = Lazy.l(RESTLESS).mark(world, defs, e, candidates)
+		if mark != null:
+			_set_target(world, e, mark)
+			candidates = [mark]
 	if c.has("target"):
 		var t = world.entities[int(c.target)]
 		if not candidates.has(t):
@@ -1996,6 +2005,17 @@ static func walled(world, defs, e, t, method := "") -> bool:
 ## Within `range` of `t` and nothing between that stops the blow (0.66: a palisade for a blow in hand).
 static func _in_reach(world, defs, e, t, method: String, range: int) -> bool:
 	return t != null and t.pos != null and dist(t.pos, e.pos) <= range and not walled(world, defs, e, t, method)
+
+
+## 1.6 (hunt_with_the_sling; found building the dream's first hunt: with a sling in the pack and the stance
+## at melee, Hunt chased the rabbit bare-handed, and nobody outruns one): how `e` goes after prey that
+## runs: with what they carry to shoot, if their stance is a blow in hand; else their own way.
+static func hunt_method(defs, e) -> String:
+	var own := String(e.stance.get("method", "melee"))
+	if String(defs.get_def("methods", own).get("needs_weapon_kind", "melee")) == "melee" and defs.has("methods", "ranged") \
+			and String(Arms.hand(defs, e, "ranged").get("item", "")) != "":
+		return "ranged"
+	return own
 
 
 ## 0.43: the method of this round's blow against the last one's: a change is said once
@@ -2523,7 +2543,7 @@ static func _over_wall(world, defs, e, goal: Vector2i, round_path: Array, closed
 	var rounds := Cover.climb_rounds(world, defs, wall)
 	if rounds <= 0:
 		return []
-	if not round_path.is_empty() and not climb_is_shorter(defs, e, round_path.size(), straight.size(), rounds, run):
+	if not round_path.is_empty() and not climb_is_shorter(defs, e, round_path.size(), straight.size() + roundi(Lazy.l("res://sim/systems/trench.gd").drag(world, straight)), rounds, run):   # (1.6: a trench on the way counts)
 		return []
 	return straight
 
@@ -2958,11 +2978,16 @@ static func _kill(world, defs, attacker, target) -> void:
 				place = map_id
 		world.record("livestock_killed", [attacker.id, target.id], {"animal": target.animal, "place": place},
 				place != "" and place == Places.home_id(world, world.pc_entity()))
+	if target.ai.has("restless"):   # 1.6: one of the restless brought down: no second death, and nothing off it
+		Lazy.l(RESTLESS).felled(world, target, attacker)
+		leave_combat(world, target)
+		return
 	if target.kind == "person":
 		Lazy.l("res://sim/systems/raids.gd").stopped(world, defs, target, attacker, "killed")   # 0.83.2: a raid seen off, and the village's thanks
-		Needs.die(world, defs, target, "wounds")
+		Needs.die(world, defs, target, "restless_dead" if attacker.ai.has("restless") else "wounds")
 		_note_slayer(world, attacker, target)
-		Lazy.l("res://sim/systems/grudges.gd").on_killed(world, defs, attacker, target)   # 0.50: the kin of the slain remember
+		if not attacker.ai.has("restless"):
+			Lazy.l("res://sim/systems/grudges.gd").on_killed(world, defs, attacker, target)   # 0.50: the kin of the slain remember
 	else:
 		target.alive = false
 		target.action = null
@@ -2975,6 +3000,8 @@ static func _kill(world, defs, attacker, target) -> void:
 		attacker.needs["food"] = 100.0  # it feeds, and is satisfied for food_need_hours
 		attacker.ai["fed_at"] = world.time
 		leave_combat(world, attacker)
+	if attacker.ai.has("restless"):
+		Lazy.l(RESTLESS).killed(world, attacker, target)   # 1.6: its business may be done, and the night's
 
 
 ## 0.46 (playtest: "In the obituary 'died of wounds' isn't very exciting, let's do 'was slain by
@@ -3069,7 +3096,7 @@ static func drops(world, defs, victim, killer) -> void:
 			for st in left:
 				world.ledger_change(String(st.item), -int(st.qty))
 	Work.grow_skill(defs, killer, "hunting", 1.0)
-	Lazy.l("res://sim/systems/wildlife.gd").killed(world, defs, victim)   # 0.57: one fewer on the land
+	Lazy.l("res://sim/systems/wildlife.gd").killed(world, defs, victim, Places.home_id(world, killer), int(killer.id))   # 0.57: one fewer on the land
 	var hd := {"animal": victim.animal, "drops": got}
 	if not ground.is_empty():
 		hd["ground"] = ground
@@ -3092,6 +3119,8 @@ static func nerve_roll(world) -> int:
 static func morale_check(world, defs, e) -> bool:
 	if e.kind == "person" and Lazy.l(COVENANT).in_duel(world, e):
 		return true   # 0.84: a fight to the death: neither may run
+	if e.ai.has("restless"):
+		return true   # 1.6: the dead have no nerve to lose
 	var wil := attr(defs, e, "willpower") + Magic.aura_nerve(world, defs, e)   # 0.64: Steadfast near (+), a foe's Dread (-)
 	if e.ai.has("blessed"):
 		wil += Lazy.l("res://sim/systems/gods.gd").nerve(e)   # 0.81: the Shield answered a prayer

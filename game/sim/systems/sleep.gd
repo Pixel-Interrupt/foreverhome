@@ -5,6 +5,7 @@ extends RefCounted
 const Clock := preload("res://sim/core/clock.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
 const Needs := preload("res://sim/systems/needs.gd")
+const Weather := preload("res://sim/systems/weather.gd")
 
 ## After collapsing, sleep lasts at least until rest is back to this.
 const COLLAPSE_RECOVERY := 30.0
@@ -106,3 +107,84 @@ static func maybe_wake(world, defs, e) -> void:
 		Lazy.l("res://sim/systems/tiers.gd").player_woke(world, defs, e)
 
 
+## 1.6 (sleep_when_wake; the designer: "Sleep until morning and sleep until rested always seem to give
+## the same rest number"): when `e`, lying down here now, would wake, and why: {t, why ("rested",
+## "slept_long", or the need that would wake them), rest (what their rest would be by then)}. The
+## night's own rules run ahead a minute at a time and nothing moved: rest at what this bed gives
+## (Needs.tick), the body's needs as they run down, and warmth by the night's air (Weather), their
+## clothes and roof, and a fire for as long as its fuel lasts. `morning`: a sleep until first light.
+## What can't be known (a change in the weather, a raid, a shout) isn't guessed at: hence "about".
+## Ties and cost: maybe_wake's own tests; some hundreds of small sums, only when the Rest sheet opens.
+static func would_wake(world, defs, e, morning := false) -> Dictionary:
+	var person: Dictionary = defs.config.person
+	var t: int = world.time
+	var until: int = next_morning(defs, t) if morning else 0
+	var least: int = int(float(person.get("min_sleep_hours", 0.0)) * Clock.HOUR)
+	var most: int = int(float(person.max_sleep_hours) * Clock.HOUR)
+	var step: float = float(Needs.EVERY) / Clock.HOUR
+	var mults: Dictionary = Needs._rate_mults(e)
+	var runs := []   # [id, kind, level, a minute's change, the level that would wake them, its change block]
+	var rest_at := -1
+	for rec in Needs._records(defs):
+		var id: String = rec[0]
+		var c: Dictionary = rec[2]
+		var deadly := -1.0
+		for s in rec[1].stages:
+			if s.get("effects", {}).has("kills_after_hours"):
+				deadly = maxf(deadly, float(s.at_or_below))
+		var level := float(e.needs.get(id, 100.0))
+		var mult := float(mults.get(id, 1.0))
+		match String(rec[3]):
+			"awake":
+				rest_at = runs.size()
+				runs.append([id, "awake", level, float(c.sleep_restores_per_hour) * (1.0 + float(c.get("boost_per_point", 0.0)) * Needs._property_here(world, defs, e, String(c.get("boosted_by", "")))) * step, -1.0, c])
+			"constant":
+				runs.append([id, "constant", level, -100.0 / float(c.empty_after_hours) * mult * step, deadly, c])
+			"exposure":
+				runs.append([id, "exposure", level, mult, deadly, c])
+	var air: float = Weather.air_temp(world, defs, t)
+	var fire: float = world.warmth_at(e.pos) if e.pos != null else 0.0
+	var felt: float = Needs.felt_temperature(world, defs, e) - air - fire   # (what clothes, a roof, and the weather make of the air)
+	var fire_until: int = _fire_until(world, defs, e) if fire > 0.0 else 0
+	while true:
+		t += Needs.EVERY
+		var rested := false
+		var woken := ""
+		for r in runs:
+			match String(r[1]):
+				"awake":
+					r[2] = minf(100.0, r[2] + r[3])
+					rested = r[2] >= 100.0
+				"constant":
+					r[2] = maxf(0.0, r[2] + r[3])
+				"exposure":
+					var short: float = float(r[5].comfortable_c) - (felt + Weather.air_temp(world, defs, t) + (fire if t <= fire_until else 0.0))
+					r[2] = clampf(r[2] - short * float(r[5].loss_per_degree_hour) * r[3] * step if short > 0.0 else r[2] + float(r[5].recover_per_hour) * step, 0.0, 100.0)
+			if woken == "" and float(r[4]) >= 0.0 and r[2] <= float(r[4]):
+				woken = String(r[0])
+		var slept: int = t - int(world.time)
+		var why := woken
+		if why == "" and rested and slept >= least and t >= until:
+			why = "rested"
+		if why == "" and slept >= most:
+			why = "slept_long"
+		if why != "":
+			return {"t": t, "why": why, "rest": float(runs[rest_at][2]) if rest_at >= 0 else 100.0}
+	return {}
+
+
+## Until when the fires warming `e` where they lie would burn as they are: a fire of a home with others
+## in it is theirs to keep in (they feed it), so it is taken to last.
+static func _fire_until(world, defs, e) -> int:
+	var Places = Lazy.l("res://sim/systems/places.gd")
+	var at: String = String(world.map.place_at(e.pos).get("id", ""))
+	if at != "":
+		for o in Places.members(world, at):
+			if o.id != e.id and o.alive:
+				return 1 << 60
+	var Fire = Lazy.l("res://sim/systems/fire.gd")
+	var last := 0.0
+	for s in world.structures:
+		if float(s.get("fuel", 0.0)) > 0.0 and maxi(absi(int(s.pos[0]) - e.pos.x), absi(int(s.pos[1]) - e.pos.y)) <= int(defs.config.person.warm_radius) + 2:
+			last = maxf(last, Fire.hours_left(defs, s, world))
+	return int(world.time) + int(last * Clock.HOUR)

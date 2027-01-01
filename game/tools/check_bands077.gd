@@ -49,7 +49,7 @@ func _initialize() -> void:
 	var args := Args.parse()
 	var names := ["raiders_take_food_then_arms", "by_day_they_take_only_food", "bands_wear_their_loot", "tribute_paid_by_a_head",
 			"tribute_refused_by_a_head", "tribute_asked_of_the_player", "the_player_refuses", "recruit_and_shrink", "renown",
-			"spending", "name_and_history", "cap_and_split", "three_bands_at_most", "far_band_lives_a_day_at_a_time",
+			"spending", "a_smith_is_paid_where_coin_is_kept", "name_and_history", "cap_and_split", "three_bands_at_most", "far_band_lives_a_day_at_a_time",
 			"prepared_against_unprepared", "the_storyteller_sends_a_band", "a_skip_runs_the_bands", "save_and_load", "help_says_so"]
 	var only := String(args.get("only", ""))
 	if only != "":
@@ -523,6 +523,51 @@ func spending() -> String:
 	if _events(w, "band_bought").is_empty():
 		return "it is recorded"
 	print("  (bought %s; %d coin left)" % [bought, purse])
+	return _problems(w)
+
+
+## 1.6: an unarmed band buys a club out of a village's armoury, and its coin goes into a store that takes coin.
+func a_smith_is_paid_where_coin_is_kept() -> String:
+	var w := _world()
+	var g = _band(w, "eastmere", 3)
+	if g == null:
+		return "no band could camp"
+	var people := Groups.members(w, g)
+	var coin: String = Far._coin(defs)
+	for e in people:
+		for s in e.inventory.duplicate():
+			if defs.get_def("items", String(s.item)).has("weapon"):
+				var q := int(s.qty)
+				Inventory.take(e.inventory, String(s.item), q)
+				w.ledger_change(String(s.item), -q)
+		Inventory.add(e.inventory, "dried_meat", 80)
+		w.ledger_change("dried_meat", 80)
+		Inventory.add(e.inventory, coin, 10)
+		w.ledger_change(coin, 10)
+	var P = load("res://sim/systems/places.gd")
+	var armouries := []
+	for pid in w.place_ids:   # (each village keeps its clubs in an armoury)
+		var home: Rect2i = P.area(w, String(pid))
+		if home.size == Vector2i.ZERO or P.stores(w, defs, home).is_empty():
+			continue
+		for y in range(home.position.y, home.end.y - 3):
+			var at := Vector2i(home.position.x + 1, y)
+			if w.map.walkable(at) and w.structure_at(at) == null and w.structure_at(at + Vector2i(2, 2)) == null:
+				var a: Dictionary = w.add_structure(defs, "armoury", at)
+				Inventory.add(a.storage, "club", 12)
+				w.ledger_change("club", 12)
+				armouries.append(a)
+				break
+	w.index_structures(defs)
+	var vw := Bands._village_weapon(w, defs, g)
+	if vw.is_empty() or String(vw.store.type) != "armoury":
+		return "a village in reach should have a club to sell out of its armoury: %s" % [vw.get("item", "nothing")]
+	var bought := Bands.spend(w, defs, g, people)
+	if int(bought.get(String(vw.item), 0)) < 1:
+		return "an unarmed band with coin buys one: %s" % [bought]
+	for a in armouries:
+		if Inventory.count(a.storage, coin) > 0:
+			return "the coin went into the armoury"
 	return _problems(w)
 
 

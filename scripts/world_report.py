@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECT = ROOT / "scripts" / "expectations.json"
-ORDER = ["subsist", "beyond", "trade", "markets", "raids", "need", "reasons", "progress", "shared", "loops", "parity", "links", "strain", "invariants"]
+ORDER = ["subsist", "beyond", "trade", "markets", "raids", "need", "reasons", "progress", "shared", "loops", "parity", "links", "seeking", "happens", "strain", "invariants"]
 
 
 def _pct(x):
@@ -387,6 +387,94 @@ def links_list(doc, expect):
     return out
 
 
+def seeking(f, e):
+    """links_happen (1.6): each source marked as sought, whether those short of it really went after it."""
+    sources = f.expect["links"]["sources"]
+    doc = f.doc.get("seeking")
+    if not doc:
+        return "AMBER", "no days lived hour by hour in this report (--days, --then, or --live)"
+    got = doc["by"]
+    sought = [k for k, x in sources.items() if x["how"] == "sought" and k in e["acts"]]
+    least = int(e["seen_least"])
+    judged = [k for k in sought if got.get(k, {}).get("short", 0) >= least]
+    never = [k for k in judged if got[k]["went"] == 0]
+    if never:
+        return "RED", "said to be sought, and nobody who went short ever went after it: %s" % ", ".join(never)
+    if not judged:
+        return "AMBER", "too few went short of anything in %d days to say" % doc["days"]
+    low = min(judged, key=lambda k: got[k]["went"] / got[k]["short"])
+    few = [k for k in sought if k not in judged]
+    return "GREEN", "over %d days, those who went short went after each of the %d sources there was enough to judge (least: %s, %d%% of the days)%s" % (
+        doc["days"], len(judged), low, 100 * got[low]["went"] // got[low]["short"], "; too few short of %s" % ", ".join(few) if few else "")
+
+
+def seeking_list(doc):
+    s = doc.get("seeking")
+    if not s or not s.get("by"):
+        return []
+    out = ["", "### Going after what they lack", "", "Of %d person-days over %d days: short of it (and low on the need it feeds), went after it, and had it by the day's end (of those who went after it, and of those who didn't)." % (s.get("folk", 0), s["days"]),
+           "", "| Source | Short | Went after it | Had it after | Had it anyway | By |", "|---|---|---|---|---|---|"]
+
+    def share(a, b):
+        return "%d%%" % round(100 * a / b) if b else "-"
+    for k, r in sorted(s["by"].items(), key=lambda t: -t[1]["short"]):
+        how = ", ".join("%s %d" % (a, n) for a, n in sorted(r["how"].items(), key=lambda t: -t[1])[:4])
+        out.append("| %s | %d | %s | %s | %s | %s |" % (k, r["short"], share(r["went"], r["short"]), share(r["had"], r["went"]), share(r["had_idle"], r["short"] - r["went"]), how or "-"))
+    return out
+
+
+def seeks(doc):
+    """links_happen: the day log's "seek" lines summed: ({need: [short, went, eased]}, {"need.source":
+    people-days}, {"live": {need: short}, "skip": {need: short}})."""
+    need, src, at = {}, defaultdict(int), {"live": defaultdict(int), "skip": defaultdict(int)}
+    for l in doc.get("lines", []):
+        if l.get("p") != "seek":
+            continue
+        for n, row in l.get("sk", {}).items():
+            got = need.setdefault(n, [0, 0, 0])
+            for i in range(3):
+                got[i] += int(row[i])
+            at["live" if l.get("live") else "skip"][n] += int(row[0])
+        for k, v in l.get("sw", {}).items():
+            src[k] += int(v)
+    return need, dict(src), at
+
+
+def happens(f, e):
+    """links_happen: of the people short of a need, how many went after it; red when something said to
+    be sought never was, though enough people were short of it where it could have been (`least`
+    people-days; a source that is seldom what they lack has its own `least`, and its `note` says why)."""
+    need, src, at = seeks(f.doc)
+    if not need:
+        return "AMBER", "no word of who went after what in this report"
+    never, judged = [], 0
+    for k, x in e["sources"].items():
+        n = k.split(".", 1)[0]
+        if sum(at[w][n] for w in x["in"]) < x.get("least", e["least"]):
+            continue
+        judged += 1
+        if not src.get(k):
+            never.append("%s (%s)" % (k, x["by"]))
+    if never:
+        return "RED", "people went short and nobody ever tried %s" % ", ".join(never[:int(e["name_most"])])
+    if not judged:
+        return "AMBER", "too few people went short of anything to judge"
+    return "GREEN", "every one of %d ways to meet a need was used by somebody short of it" % judged
+
+
+def happens_list(doc):
+    need, src, _ = seeks(doc)
+    if not need:
+        return []
+    out = ["", "### Who went after what they lacked (people, a day at a time)", "",
+           "| Need | Short of it | Went after it | Better off for it | What they did |", "|---|---|---|---|---|"]
+    for n, (short, went, eased) in sorted(need.items(), key=lambda t: -t[1][0]):
+        ways = sorted(((v, k.split(".", 1)[1]) for k, v in src.items() if k.split(".", 1)[0] == n), key=lambda t: (-t[0], t[1]))
+        out.append("| %s | %d | %d (%s) | %d (%s) | %s |" % (
+            n, short, went, _pct(went / max(1, short)), eased, _pct(eased / max(1, went)), ", ".join("%s %d" % (k, v) for v, k in ways[:6]) or "nothing"))
+    return out
+
+
 def strain(f, e):
     yd = f.doc.get("year_days", 60)
     longest = (None, 0)
@@ -429,11 +517,12 @@ def invariants(f, e):
 
 
 CHECKS = {"subsist": subsist, "beyond": beyond, "trade": trade, "markets": markets, "raids": raids, "need": need, "reasons": reasons,
-          "progress": progress, "shared": shared, "loops": loops, "parity": parity, "links": links, "strain": strain, "invariants": invariants}
+          "progress": progress, "shared": shared, "loops": loops, "parity": parity, "links": links, "seeking": seeking, "happens": happens, "strain": strain, "invariants": invariants}
 
 
 def verdicts(doc, expect):
     f = Facts(doc)
+    f.expect = expect
     out = {}
     for k in ORDER:
         if k not in expect:
@@ -542,6 +631,8 @@ def render(doc, out, f, expect=None):
     lines += far_days(f)
     lines += parity_list(doc, expect or {})
     lines += links_list(doc, expect or {})
+    lines += seeking_list(doc)
+    lines += happens_list(doc)
     b = doc.get("bench")
     if b:
         lines += ["", "Day log cost on this world: a day's turn %.1f ms (most %.1f), an hour's sample %.1f ms, %d lines, %d bytes a day." % (

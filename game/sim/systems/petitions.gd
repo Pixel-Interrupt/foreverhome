@@ -61,8 +61,20 @@ static func _trip_end():   # 1.2: the player's band, its errand done, asks what 
 	return Lazy.l("res://sim/systems/trip_end.gd")
 
 
+static func _escort():   # 1.6: a village asks the player to guard its load (systems/escort.gd): kind "guard"
+	return Lazy.l("res://sim/systems/escort.gd")
+
+
+static func _waylay():   # 1.6: robbers on the road ask for the load (systems/waylay.gd): kind "waylay"
+	return Lazy.l("res://sim/systems/waylay.gd")
+
+
 static func _answered(world, defs, p: Dictionary, choice: String) -> void:
-	if _trip_end().owns(String(p.get("kind", ""))):
+	if _waylay().owns(String(p.get("kind", ""))):
+		_waylay().answered(world, defs, p, choice)
+	elif _escort().owns(String(p.get("kind", ""))):
+		_escort().answered(world, defs, p, choice)
+	elif _trip_end().owns(String(p.get("kind", ""))):
 		_trip_end().answered(world, defs, p, choice)
 	elif _welcome().owns(String(p.get("kind", ""))):
 		_welcome().answered(world, defs, p, choice)
@@ -94,6 +106,10 @@ static func pending(world) -> Dictionary:
 ## 0.72: why a petition has gone stale ("" while it stands): an ask for help whose need has
 ## passed (Asks.stale). Such a petition lapses by itself with nothing owed either way.
 static func stale(world, defs, p: Dictionary) -> String:
+	if _waylay().owns(String(p.get("kind", ""))):
+		return _waylay().stale(world, defs, p)
+	if _escort().owns(String(p.get("kind", ""))):
+		return _escort().stale(world, defs, p)
 	if _trip_end().owns(String(p.get("kind", ""))):
 		return _trip_end().stale(world, defs, p)
 	if _asks().owns(String(p.get("kind", ""))):
@@ -136,6 +152,10 @@ static func options(world, defs, p: Dictionary) -> Array:
 	var place: String = _story()._place_of(world, p)   # 0.50: the place it was brought to
 	var area := Places.area(world, place) if place != "" else Rect2i()
 	var out := []
+	if _waylay().owns(String(p.get("kind", ""))):
+		return _waylay().options(world, defs, p)
+	if _escort().owns(String(p.get("kind", ""))):
+		return _escort().options(world, defs, p)
 	if _trip_end().owns(String(p.get("kind", ""))):
 		return _trip_end().options(world, defs, p)
 	if _asks().owns(String(p.get("kind", ""))):
@@ -245,6 +265,10 @@ static func hour(world, defs) -> void:
 
 ## The petition in words.
 static func words(world, defs, p: Dictionary) -> String:
+	if _waylay().owns(String(p.get("kind", ""))):
+		return _waylay().words(world, defs, p)
+	if _escort().owns(String(p.get("kind", ""))):
+		return _escort().words(world, defs, p)
 	if _trip_end().owns(String(p.get("kind", ""))):
 		return _trip_end().words(world, defs, p)
 	if _asks().owns(String(p.get("kind", ""))):
@@ -290,6 +314,10 @@ static func words(world, defs, p: Dictionary) -> String:
 
 ## 0.78: what leaving it unanswered means ("" for the usual: a refusal).
 static func lapse_words(p: Dictionary) -> String:
+	if _waylay().owns(String(p.get("kind", ""))):
+		return _waylay().lapse_words(p)
+	if _escort().owns(String(p.get("kind", ""))):
+		return _escort().lapse_words(p)
 	if _trip_end().owns(String(p.get("kind", ""))):
 		return _trip_end().lapse_words(p)
 	if _trouble().owns_headship(String(p.get("kind", ""))):
@@ -310,4 +338,4 @@ static func lapse_words(p: Dictionary) -> String:
 ## How long it still waits, in words: "a day and 4 hours".
 static func left_words(world, p: Dictionary) -> String:
 	var h: int = maxi(0, (int(p.get("until", world.time)) - world.time) / Clock.HOUR)
-	return "less than an hour" if h < 1 else ("%d hours" % h if h < 24 else "a day and %d hours" % (h - 24))
+	return "less than an hour" if h < 1 else (("1 hour" if h == 1 else "%d hours" % h) if h < 24 else "a day and %d hours" % (h - 24))

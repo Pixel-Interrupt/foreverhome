@@ -110,7 +110,7 @@ static func lines(world, defs, since: int, place := "") -> PackedStringArray:
 
 
 ## What became of the herd's beasts, by event.
-const HERD := {"born_animal": "were born", "strayed": "strayed and were lost", "livestock_killed": "were killed", "livestock_starved": "starved for want of feed"}
+const HERD := {"born_animal": "were born", "strayed": "strayed", "livestock_killed": "were killed", "livestock_starved": "starved for want of feed"}
 
 
 ## A beast's word: the young's own for one just born ("lamb").

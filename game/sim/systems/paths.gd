@@ -25,7 +25,13 @@ extends RefCounted
 ## (`day`, once a day, live and in the day step: only the tiles with footfall are visited);
 ## counts below `floor` are forgotten. Laid paths never wear or fade.
 ##
-## Saved: `paths` in the world's save form {laid: {kind: [x, y, ...]}, foot: [x, y, tenths, ...]},
+## 1.6.2 (wear_overnight; the designer: "track the wear on tiles during the day, and when the player is asleep change
+## the tile look to more worn": a loaded cart's verges turned to dirt as it passed, a bow wave): the day's steps are
+## only counted (`World.trodden`), and settle into the footfall at the night's turn (`settle`, from `day`), when grass
+## is worn bare and stone smooth, all in one redraw. Where the player is up and about, the tiles round them (IN_SIGHT)
+## wait for the next night.
+##
+## Saved: `paths` in the world's save form {laid: {kind: [x, y, ...]}, foot: [x, y, tenths, ...], today: the same},
 ## whole numbers only, left out when there is nothing to save (older worlds load with none).
 
 const Lazy := preload("res://sim/core/lazy.gd")
@@ -97,6 +103,14 @@ static func cfg(defs) -> Dictionary:
 		for inp in defs.get_def("paths", id).lay.inputs:
 			if String(inp.item) == "stone" and c.stone == "":
 				c.stone = id
+	c["smooth"] = ""   # 1.6 (stone_path_worn): the laid kind feet wear smooth, and the footfall (tenths) it shows at
+	for id in laid:
+		var sm: Dictionary = defs.get_def("paths", id).get("smooths", NO)
+		if not sm.is_empty() and c.smooth == "":
+			c.smooth = id
+			c["smooth_at"] = sm.at.map(func(v): return int(round(float(v) * STEP)))
+			c["smooth_keep"] = int(round(float(sm.keep_per_day) * 1000.0))
+			c["smooth_most"] = int(round(float(sm.most) * STEP))
 	c["not_to"] = {}   # 0.87: stone that isn't a building, from the stone kind's `not_to`
 	if c.stone != "":
 		for t in defs.get_def("paths", c.stone).get("not_to", []):
@@ -134,7 +148,13 @@ static func ground_cost(world, p: Vector2i) -> float:
 ## require felling the tree and removing the stump first"): not woods, stumps or a berry thicket
 ## either (`wooded`): cleared to grass first. Villagers' networks keep to it too.
 static func ground_ok(world, p: Vector2i) -> bool:
-	return world.map.in_bounds(p) and world.map.ground_walkable(p) and not world.map.has_tag(p, "water") and not wooded(world, p) and not world.map.has_tag(p, "fruit")
+	return world.map.in_bounds(p) and world.map.ground_walkable(p) and not world.map.has_tag(p, "water") and not wooded(world, p) and not world.map.has_tag(p, "fruit") and not dug_out(world, p)
+
+
+## 1.6 (no_path_on_pits; the designer: "Apparently we can build paths over dug out ground, that should be
+## disallowed"): ground dug out for its stone (systems/spoil.gd). A path laid on it before stays till it's taken up.
+static func dug_out(world, p: Vector2i) -> bool:
+	return world.map.in_bounds(p) and world.map.has_tag(p, "spoil")
 
 
 ## 0.57: trees, stumps or bushes on the tile (forest-tagged ground).
@@ -206,6 +226,8 @@ static func set_kind(world, defs, p: Vector2i, kind: String) -> void:
 	var i: int = p.y * m.width + p.x
 	var old_key: String = Pathing.key_of(m)
 	var was := String(world.paths.get(i, ""))
+	if was != kind and world.footfall.get(i, 0) > _f_at and was == _f_smooth and was != "":
+		world.footfall[i] = _f_at   # 1.6: stone taken up: bare earth under it, grass again as any trodden ground is
 	if kind == "":
 		if not world.paths.has(i):
 			return
@@ -236,6 +258,8 @@ static func lay_refusal(world, defs, e, kind: String, p: Vector2i, materials := 
 	if d.is_empty() or not d.has("lay"):
 		return "That isn't a path that can be laid."
 	if not ground_ok(world, p):
+		if dug_out(world, p):
+			return "No path will lie on dug-out ground. Lay it round."
 		if sings_way(world, defs, e, kind, p):   # (0.96: an oaksinger's forest path sings the trees aside; 0.97: if they have the rest for it)
 			var worn := song_refusal(world, defs, e, kind)
 			if worn != "":
@@ -853,34 +877,142 @@ static var _f_defs := -1          # (the worn kind's numbers for footstep, out o
 static var _f_wears := PackedByteArray()
 static var _f_worn := ""
 static var _f_at := 0
+static var _f_smooth := ""        # 1.6: the stone path, its footfall's most, and the marks it shows at
+static var _f_most := 0
+static var _f_marks := []
 
 static func footstep(world, defs, p: Vector2i) -> void:
+	trod(world, defs, p, STEP)
+
+
+## `step` tenths of a footstep on `p` (a footstep is STEP; 1.6: a loaded journey's is more).
+static func trod(world, defs, p: Vector2i, step: int) -> void:
 	if _f_defs != defs.get_instance_id():
-		var c: Dictionary = cfg(defs)
-		_f_wears = c.wears
-		_f_worn = c.worn
-		_f_at = int(c.at)
-		_f_defs = defs.get_instance_id()
-	if _f_worn == "":
+		_read_wear(defs)
+	if _f_worn == "" or not world.map.in_bounds(p):
 		return
 	var m = world.map
 	var i: int = p.y * m.width + p.x
-	if _f_wears[m.cells[i]] == 0:
-		return
 	var k = world.paths.get(i)
-	if k != null and k != _f_worn:
-		return   # laid: it never wears
+	if k != null and k != _f_worn:   # laid: it never wears away; 1.6 (stone_path_worn): stone wears smooth
+		if k != _f_smooth:
+			return
+	elif _f_wears[m.cells[i]] == 0:
+		return
 	if world.structure_at(p) != null:
 		return   # a floor, a field, a pen: not worn into a path
-	var v: int = world.footfall.get(i, 0) + STEP
-	world.footfall[i] = v
-	if k == null and v >= _f_at:
-		set_kind(world, defs, p, _f_worn)
+	world.trodden[i] = int(world.trodden.get(i, 0)) + step
+
+
+const IN_SIGHT := 20   # tiles round the player, up and about in the night, that wait for the next
+
+## The steps since the last night, into the footfall: grass past `at` is worn bare, stone smooth.
+static func settle(world, defs) -> void:
+	if world.trodden.is_empty():
+		return
+	if _f_defs != defs.get_instance_id():
+		_read_wear(defs)
+	var w: int = world.map.width
+	var pc = world.entities.get(world.pc)
+	var up: bool = not world.skipping and pc != null and pc.alive and pc.pos != null and not (pc.action != null and pc.action.type == "sleep")
+	var seen := Rect2i(pc.pos, Vector2i.ONE).grow(IN_SIGHT) if up else Rect2i()
+	var later := {}
+	var tiles: Array = world.trodden.keys()
+	tiles.sort()   # (the same after a reload)
+	var smoother := false
+	for i: int in tiles:
+		var p := Vector2i(i % w, i / w)
+		if up and seen.has_point(p):
+			later[i] = world.trodden[i]
+			continue
+		var k = world.paths.get(i)
+		var had: int = world.footfall.get(i, 0)
+		var v: int = had + int(world.trodden[i])
+		if k != null and k != _f_worn:
+			if k == _f_smooth:
+				v = mini(_f_most, v)
+				world.footfall[i] = v
+				smoother = smoother or smoothness(had) != smoothness(v)
+			continue   # (earth laid there since: it never wears)
+		if _f_wears[world.map.cells[i]] == 0 or world.structure_at(p) != null:
+			continue
+		world.footfall[i] = v
+		if k == null and v >= _f_at:
+			set_kind(world, defs, p, _f_worn)
+	world.trodden = later
+	if smoother:
+		world.paths_rev += 1   # (the map draws it again)
+
+
+static func _read_wear(defs) -> void:
+	var c: Dictionary = cfg(defs)
+	_f_wears = c.wears
+	_f_worn = c.worn
+	_f_at = int(c.at)
+	_f_smooth = c.smooth
+	_f_marks = c.get("smooth_at", [])
+	_f_most = int(c.get("smooth_most", 0))
+	_f_defs = defs.get_instance_id()
+
+
+static func smoothness(v: int) -> int:
+	var n := 0
+	for at in _f_marks:
+		if v >= at:
+			n += 1
+	return n
+
+
+## 1.6 (stone_path_worn): how worn a stone path's tile is: 0 as laid, up to the data's last mark (`smooths.at`).
+static func worn_smooth(world, defs, i: int) -> int:
+	if _f_defs != defs.get_instance_id():
+		_read_wear(defs)
+	return smoothness(int(world.footfall.get(i, 0))) if world.paths.get(i) == _f_smooth else 0
+
+
+## 1.6: the going to and fro of a village out of the player's sight, on its stone paths (within it, every step
+## counts by itself): each of its people a round of the ways a day, the ways by the middle walked most. A
+## village's week is walked at once, on its own day of it (its ways may have to be found again: a seventh of the cost).
+const ROUND_A_DAY := 4
+const AWAY_EVERY := 7
+
+static func _away_steps(world, defs) -> void:
+	var today: int = Clock.day(world.time)
+	var w: int = world.map.width
+	var stone := []
+	for n in world.map.places.size():
+		if (n + today) % AWAY_EVERY != 0:
+			continue
+		var pid := String(world.map.places[n].id)
+		var folk: Array = Places.roster(world).by_home.get(pid, [])
+		if folk.is_empty() or (not world.skipping and folk.any(func(o): return int(o.tier) == 1)):
+			continue
+		if stone.is_empty():
+			for i: int in world.paths:
+				if world.paths[i] == _f_smooth:
+					stone.append(Vector2i(i % w, i / w))
+			if stone.is_empty():
+				return
+		var land: Rect2i = Places.area(world, pid).grow(16)
+		if not stone.any(func(p): return land.has_point(p)):
+			continue
+		var net := network(world, defs, pid)   # (from the middle outward)
+		var each: float = float(STEP * ROUND_A_DAY * AWAY_EVERY * folk.size())
+		for k in net.size():
+			var p: Vector2i = net[k]
+			if world.paths.get(p.y * w + p.x) == _f_smooth:
+				trod(world, defs, p, roundi(each * (1.0 - 0.95 * float(k) / float(net.size()))))
 
 
 ## The day's turn: footfall fades by the season's share (whole tenths, so a reloaded world goes
 ## on the same); worn tiles fallen below `fade_below` are grass again; counts under `floor` go.
+## 1.6: slower by dug ground and working smelters (Imprint.scars), and stone keeps its wear longest.
 static func day(world, defs) -> void:
+	if _f_defs != defs.get_instance_id():
+		_read_wear(defs)
+	if not world.paths.is_empty() and _f_smooth != "":
+		_away_steps(world, defs)
+	settle(world, defs)
 	if world.footfall.is_empty():
 		return
 	var c: Dictionary = cfg(defs)
@@ -888,28 +1020,47 @@ static func day(world, defs) -> void:
 	var fade: int = int(c.fade)
 	var flo: int = int(c.floor)
 	var worn: String = c.worn
+	var smooth_keep: int = int(c.get("smooth_keep", keep))
+	var Imprint = Lazy.l("res://sim/systems/imprint.gd")
+	var scars: Dictionary = Imprint.scars(world, defs)
+	var cs: int = Imprint.Land.cell_size(defs)
 	var w: int = world.map.width
 	var gone := []
 	var grassed := []
+	var rougher := false
 	for i: int in world.footfall:
-		var v: int = (int(world.footfall[i]) * keep + 500) / 1000
+		var had: int = world.footfall[i]
+		var k = world.paths.get(i)
+		var kp := keep
+		if k == _f_smooth and k != null:
+			kp = smooth_keep
+		elif not scars.is_empty():
+			var sc = scars.get((i / w / cs) * Imprint.Land.STRIDE + (i % w) / cs)
+			if sc != null:
+				kp += roundi((1000 - keep) * Imprint.BROWN * float(sc))
+		var v: int = (had * kp + 500) / 1000
 		if v < flo:
 			gone.append(i)
 		else:
 			world.footfall[i] = v
-		if v < fade and world.paths.get(i) == worn:
-			grassed.append(i)
+		if k == worn:
+			if v < fade:
+				grassed.append(i)
+		elif kp == smooth_keep and k == _f_smooth and smoothness(v) != smoothness(had):
+			rougher = true
 	for i: int in gone:
 		world.footfall.erase(i)
 	for i: int in grassed:
 		set_kind(world, defs, Vector2i(i % w, i / w), "")
+	if rougher:
+		world.paths_rev += 1
 
 
 # --- the save form -------------------------------------------------------------------------
 
 ## {laid: {kind: [x, y, ...]}, foot: [x, y, tenths, ...]} in tile order, or {} with nothing.
 static func save_form(world) -> Dictionary:
-	if world.paths.is_empty() and world.footfall.is_empty() and world.path_plans.is_empty() and world.path_held.is_empty():
+	if world.paths.is_empty() and world.footfall.is_empty() and world.trodden.is_empty() and world.path_plans.is_empty() and world.path_held.is_empty():
 		return {}
 	var w: int = world.map.width
 	var laid := {}
@@ -934,6 +1085,13 @@ static func save_form(world) -> Dictionary:
 	for k in kinds:
 		sorted_laid[k] = laid[k]
 	var out := {"laid": sorted_laid, "foot": foot}
+	if not world.trodden.is_empty():   # 1.6.2: the day's steps so far, left out with none
+		var today := []
+		keys = world.trodden.keys()
+		keys.sort()
+		for i: int in keys:
+			today.append_array([i % w, i / w, int(world.trodden[i])])
+		out["today"] = today
 	if not world.path_plans.is_empty():   # 0.93: {kind: [x, y, ...]}, left out with none (older worlds have none)
 		var plan := {}
 		keys = world.path_plans.keys()
@@ -964,6 +1122,7 @@ static func save_form(world) -> Dictionary:
 static func load_form(world, defs, d, problems: Array) -> void:
 	world.paths = {}
 	world.footfall = {}
+	world.trodden = {}
 	world.path_plans = {}
 	world.path_held = {}
 	if not d is Dictionary or d.is_empty():
@@ -981,11 +1140,13 @@ static func load_form(world, defs, d, problems: Array) -> void:
 			var p := Vector2i(int(xs[j]), int(xs[j + 1]))
 			if world.map.in_bounds(p):
 				set_kind(world, defs, p, kind)
-	var foot: Array = d.get("foot", [])
-	for j in range(0, foot.size() - 2, 3):
-		var p := Vector2i(int(foot[j]), int(foot[j + 1]))
-		if world.map.in_bounds(p):
-			world.footfall[p.y * world.map.width + p.x] = int(foot[j + 2])
+	for part in [["foot", world.footfall], ["today", world.trodden]]:
+		var foot = d.get(part[0], [])
+		if foot is Array:
+			for j in range(0, foot.size() - 2, 3):
+				var p := Vector2i(int(foot[j]), int(foot[j + 1]))
+				if world.map.in_bounds(p):
+					part[1][p.y * world.map.width + p.x] = int(foot[j + 2])
 	var plan = d.get("plan", {})   # 0.93
 	if plan is Dictionary:
 		var pk: Array = plan.keys()
@@ -1579,8 +1740,12 @@ static func roads(world, defs) -> Dictionary:
 	var laid_sum := 0
 	var laid_n := 0
 	var stone_rank := 2
+	var worn := String(cfg(defs).worn)
 	for i: int in world.paths:
-		var r := rank(defs, String(world.paths[i]))
+		var kind: String = world.paths[i]
+		if kind == worn:
+			continue
+		var r := rank(defs, kind)
 		if r < 1:
 			continue
 		laid_n += 1

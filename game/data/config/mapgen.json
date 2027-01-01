@@ -59,7 +59,7 @@
        "traits": ["bold", "curious"], "plans": ["archery_butts", "smokehouse"],
        "kit": [{"item": "bow", "qty": 1}, {"item": "knife", "qty": 1}],
        "stores": [{"item": "dried_meat", "qty": 14}, {"item": "hide", "qty": 2}, {"item": "rabbit_pelt", "qty": 3}, {"item": "poles", "qty": 6}]},
-      {"id": "guards", "weight": 1, "site": {"look": "fort", "wants": {"rock": 0.8, "grass": 0.5}, "words": "a village of guards", "why": "high ground, open views"},
+      {"id": "guards", "weight": 1, "site": {"look": "fort", "wants": {"rock": 0.8, "grass": 0.5}, "words": "a village of mercenaries", "why": "high ground, open views"},
        "land": {"rock": 0.8, "grass": 0.5},
        "peoples": {"orc": 2, "human": 1}, "folk": [3, 4], "huts": 3,
        "build": ["training_yard", "field", "field", "pen", "drying_rack"],

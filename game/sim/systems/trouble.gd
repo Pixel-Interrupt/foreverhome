@@ -80,7 +80,12 @@ static func fighters(world, defs, place: String) -> Array:
 
 ## What the walls at home add to its fighters (sum of `defence` effects, to `wall_most`).
 static func walls(world, defs, place: String) -> float:
-	return minf(float(cfg(defs).clash.wall_most), _effects(world, defs, place, "defence"))
+	return minf(float(cfg(defs).clash.wall_most), _effects(world, defs, place, "defence") + _ditch(world, defs, place))
+
+
+## 1.6: ...and a ditch before them, never more than half of what they add (nothing with no walls behind it).
+static func _ditch(world, defs, place: String) -> float:
+	return minf(0.5 * _effects(world, defs, place, "defence"), _effects(world, defs, place, "trench"))
 
 
 ## What keeps trouble off before it starts (towers, walls).

@@ -734,13 +734,13 @@ func lessons_offered_need_regard() -> String:
 	e.ai["offered_at"] = -Clock.DAY * 10
 	if Social.bonds_between(w, pc.id, e.id, "friend").is_empty():
 		Social.form(w, "friend", pc.id, e.id)
-	e.skills["foraging"] = 20.0
-	pc.skills["foraging"] = 0.0
+	e.skills["cooking"] = 20.0
+	pc.skills["cooking"] = 0.0
 	w.opinions[Vector2i(e.id, pc.id)] = 40.0
 	if Offers.candidates(w, defs, e).any(func(o): return String(o.get("what", "")) == "teach"):
 		return "a friend at 40 offers no lesson unasked"
 	var opts: Array = Requests.options(w, defs, pc, e).map(func(o): return String(o[0]))
-	if not "teach:foraging" in opts:
+	if not "teach:cooking" in opts:
 		return "asking still a friend's (%s)" % [opts]
 	w.opinions[Vector2i(e.id, pc.id)] = 70.0
 	if not Offers.candidates(w, defs, e).any(func(o): return String(o.get("what", "")) == "teach"):

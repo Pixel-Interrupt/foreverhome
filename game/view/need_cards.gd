@@ -8,11 +8,12 @@ const Needs := preload("res://sim/systems/needs.gd")
 const Words := preload("res://sim/core/words.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
 const Clock := preload("res://sim/core/clock.gd")
+const Company := preload("res://sim/systems/company.gd")
 
 const START := "where everyone starts"
-const SAFETY := {"shelter": "a bed under a roof", "fire": "a lit fire at home", "walls": "the walls around you",
+const SAFETY := {"shelter": "a bed under a roof", "fire": "a lit fire at home", "walls": "the walls around you", "ring": "walls across the roads to home",
 		"watch": "a watchtower at home", "light": "lamps lit around home at night", "health": "being whole and well",
-		"threat": "danger near", "word": "word of trouble near home"}
+		"threat": "danger near", "word": "word of trouble near home", "fear": "trouble that came to your own, not forgotten yet", "stranger": "a stranger about, up to who knows what"}
 
 
 ## [[value, words], ...] as lines, rounded so that they add up to the rounded whole; a nothing isn't said.
@@ -58,7 +59,8 @@ static func esteem(world, defs, e, c: Dictionary) -> Array:
 	return [[float(c.base), START], [float(p.regard), "what people think of you"],
 			[minf(float(c.admirers_max), n * float(c.per_admirer)), "being admired by %s" % ("one person" if n == 1 else "%d people" % n)],
 			[float(p.mastery), "being good at %s" % String(defs.get_def("skills", best).label).to_lower() if best != "" else "being good at something"],
-			[float(p.get("dress", 0.0)), "the clothes you wear"]]
+			[float(p.get("dress", 0.0)), "the clothes you wear"],
+			[float(p.get("work", 0.0)), "things you made lately"]]
 
 
 static func purpose(world, defs, e, c: Dictionary, goal: String) -> Array:
@@ -66,7 +68,8 @@ static func purpose(world, defs, e, c: Dictionary, goal: String) -> Array:
 	var t: float = Purpose.target(world, defs, e, c)
 	var done: Array = e.ai.get("achieved", [])
 	var reached: bool = not done.is_empty() and world.time - int(done[-1].get("t", -9999999999)) < int(float(c.achieved_days) * Clock.DAY)   # (Purpose.target's own test)
-	return [[float(c.base), START], [t - float(c.base), "a purpose reached not long ago" if reached else "how far along you are to %s" % goal]]
+	var work: float = 0.0 if reached else float(Lazy.l("res://sim/systems/longing.gd").eased(e, c, "p"))   # 1.6
+	return [[float(c.base), START], [work, "time at the work you live for"], [t - float(c.base) - work, "a purpose reached not long ago" if reached else "how far along you are to %s" % goal]]
 
 
 const LACKS := {"bed": "a bed of your own", "roof": "a roof that keeps the weather out", "clothes": "decent clothes", "variety": "food that varies", "feast": "a feast now and then"}
@@ -102,20 +105,25 @@ static func comfort_has(p: Dictionary) -> String:
 ## Belonging: every part of Needs.belonging_target, by what gives it.
 static func belonging(world, defs, e, c: Dictionary) -> Array:
 	var close := 0
-	var places := 0
+	var homes := 0
+	var groups := 0
 	for b in world.bond_index().get(e.id, []):
 		var other: int = b.b if b.a == e.id else (b.a if b.b == e.id else -1)
 		if other < 0 or not world.entities.has(other):
 			continue
 		var o = world.entities[other]
-		if o.kind == "place" or (o.kind == "group" and o.alive and Needs._group_provides(defs, b, "belonging")):
-			places += 1
+		if o.kind == "place":
+			homes += 1
+		elif o.kind == "group" and o.alive and Needs._group_provides(defs, b, "belonging"):
+			groups += 1
 		elif o.kind != "group" and float(world.opinions.get(Vector2i(e.id, other), 0.0)) >= float(c.opinion_at_least):
 			close += 1
-	var out := [[float(c.per_bond) * close, "friends and family you care for (%d)" % close], [float(c.per_place_bond) * places, "having a home among others" if places == 1 else "the places and people you're part of (%d)" % places]]
+	var out := [[float(c.per_bond) * close, "friends and family you care for (%d)" % close],
+			[Company.home_gives(defs, e, c) * homes, "a quiet home of your own" if Company.keeps_alone(defs, e) else "a home to go to"],   # 1.6 (home_is_people, true_hermits)
+			[float(c.per_place_bond) * groups, "the people you travel with"]]
 	if e.kind == "person" and float(c.get("per_housemate", 0.0)) > 0.0:
 		for part in Needs.together_parts(world, defs, e, c):
-			out.append([float(part[1]), {"home": "living with others", "work": "pulling your weight at home", "talk": "talking with people lately", "feast": "a feast lately"}.get(String(part[0]), "life together")])
+			out.append([float(part[1]), {"home": "the people you live with", "work": "pulling your weight at home", "talk": "talking with people lately", "feast": "a feast lately"}.get(String(part[0]), "life together")])
 	if e.ai.get("fit") != null:
 		var f := float(e.ai.fit) / 100.0
 		out.append([float(c.get("per_shared_view", 0.0)) * f, "sharing your village's ways" if f >= 0.0 else "being at odds with your village's ways"])
@@ -135,6 +143,26 @@ static func belonging(world, defs, e, c: Dictionary) -> Array:
 	out.append([company - plain, "lasting changes in you"])
 	out.append([Needs.belonging_goal(world, defs, e, "belonging", c) - company, "being used to your own company"])
 	return out
+
+
+## 1.6 (home_is_people): what would help, under the Belonging card's lines, in the order it helps most.
+static func company_wanted(world, defs, e, c: Dictionary) -> String:
+	if e.kind != "person" or Needs.belonging_goal(world, defs, e, "belonging", c) >= float(defs.get_def("needs", "belonging").well.at_or_above):
+		return ""
+	if Company.keeps_alone(defs, e):
+		return "Quiet suits you. Friends, a pet, and a feast now and then would still do you good."
+	var had: Array = Needs.together_parts(world, defs, e, c).map(func(p): return String(p[0]))
+	var bits := PackedStringArray()
+	var n: int = Needs.housemates(world, e)
+	if n < int(c.get("housemates_most", 3)):
+		bits.append("somebody to live with" if n == 0 else "more people at home")
+	bits.append("friends")
+	if not had.has("talk"):
+		bits.append("talk")
+	if not had.has("feast"):
+		bits.append("a feast")
+	var said: String = Words.and_list(bits)
+	return ("An empty house gives little. " if n == 0 else "") + said.left(1).to_upper() + said.substr(1) + " would help."
 
 
 static func _num(v: float) -> String:

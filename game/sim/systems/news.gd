@@ -54,7 +54,7 @@ const SIGHT_WITHIN := 20        # tiles: who saw wolves or a camp
 const NEAR_HOME := 60           # tiles from home: a threat this close matters
 const EVENING_HOUR := 20        # a household shares what it heard
 const TOASTS_A_DAY := 3         # unasked news the screen says aloud; the rest waits in the sheet
-const THREAT_SAFETY_KINDS := ["band", "wolves", "raided", "far_band", "greedy", "pursuers",
+const THREAT_SAFETY_KINDS := ["band", "wolves", "raided", "waylaid", "far_band", "greedy", "pursuers",
 		"sighted"]   # (0.39: the storyteller's bands; 0.40: a band sighted from the watchtower, story.gd)
 const STORY_KINDS := ["greedy", "pursuers", "tribute", "plea", "outbreak",
 		"sighted"]   # 0.39: the storyteller's word: always said aloud
@@ -67,11 +67,14 @@ const DREAD_DAYS := 6           # and of hard times
 ## How long a kind of news is worth telling, in days.
 const KEEP_DAYS := {
 	"died": 12, "born": 12, "orphans": 12, "joined": 12, "fell_ill": 6, "raided": 8, "band": 6, "far_band": 6,
+	"waylaid": 20,   # 1.6: somebody robbed on the road (systems/waylay.gd)
 	"wolves": 4, "livestock_killed": 6, "crop_failed": 8, "store_empty": 5, "prices": 8,
 	"trader": 3, "far_hard": 20, "far_empty": 12, "far_abandoned": 30,
 	"greedy": 4, "pursuers": 4, "tribute": 3, "plea": 4, "outbreak": 10,   # 0.39: the storyteller (story.gd)
 	"ore": 30,   # 0.96: word of ore to be had (tales.gd), not always true
 	"seam": 40,   # 1.2: a new seam of silver struck in the hills (systems/seams.gd)
+	"herd": 20,   # 1.6: feral beasts seen, and where (systems/herd_tales.gd)
+	"way": 30,   # 1.6: where a village is, about (systems/whereabouts.gd): only the player keeps it as news
 	"site": 30,   # 0.40: a site in the wilds (explore.gd), told of while it stands unsearched
 	"sighted": 2,   # 0.40: from the watchtower (story.gd, systems/buildings.gd)
 	"strained": 10, "restless": 8,   # 0.50: the land worn by casting, and the dead walking (systems/strain.gd)
@@ -99,7 +102,7 @@ static var off := false   # benchmarks only: a world with no news at all
 
 ## Standing conditions: one piece per place, kept current (a fresher reading replaces the
 ## old one quietly, and is news only the first time).
-const STANDING := ["master", "prices", "store_empty", "far_hard", "far_empty", "far_abandoned", "site", "strained", "year", "ways", "repute", "old_ways", "ore", "seam", "market"]   # (1.3: market; 1.2: seam; 0.96: ore; 0.86: old_ways; 0.40: site; 0.50: strained, year; 0.54: ways; 0.59: repute)
+const STANDING := ["master", "prices", "store_empty", "far_hard", "far_empty", "far_abandoned", "site", "strained", "year", "ways", "repute", "old_ways", "ore", "seam", "market", "herd", "way"]   # (1.6: herd, a piece each; 1.3: market; 1.2: seam; 0.96: ore; 0.86: old_ways; 0.40: site; 0.50: strained, year; 0.54: ways; 0.59: repute)
 
 
 static func key(it: Dictionary) -> String:
@@ -142,11 +145,17 @@ static func knows(e, k: String) -> bool:
 static func learn(world, e, it: Dictionary, by := -1) -> bool:
 	if e == null or not e.alive or e.kind != "person" or e.ai.has("undead") or not fresh(world, it):
 		return false
+	if String(it.k) == "way":   # 1.6: anyone else just knows the way from then on
+		if e.id != world.pc:
+			return Lazy.l("res://sim/systems/whereabouts.gd").learned(world, e, String(it.p))
+		Lazy.l("res://sim/systems/whereabouts.gd").heard(world, it)
 	if int(it.get("f", 0)) == 1 and (String(it.k) == "site" or String(it.k) == "ore") and not knows(e, key(it)) \
 			and Lazy.l("res://sim/systems/tales.gd").sees_through(world, world._defs, e, it, by):
 		return false   # 1.3 (social_information): a false tale seen through is not taken in (tales.gd)
 	if e.id == world.pc:   # 0.72: the household remembers the gist of what it hears of other villages (Menu → Realm)
 		Lazy.l("res://sim/systems/known.gd").heard(world, it)
+		if String(it.k) == "herd":   # 1.6: marked on the land map (herd_tales.gd)
+			Lazy.l("res://sim/systems/herd_tales.gd").heard(world, it)
 	var k := key(it)
 	var list: Array = e.ai.get("news", [])
 	for i in list.size():
@@ -184,6 +193,8 @@ static func learn(world, e, it: Dictionary, by := -1) -> bool:
 	if kept.is_empty():
 		return false   # staler than everything they carry
 	_stamp(world, e, it)
+	if String(it.k) == "waylaid":
+		Lazy.l("res://sim/systems/waylay.gd").heard(world, e, it)   # 1.6: their village knows the road is dangerous
 	if String(it.k) == "repute":   # 0.59: hearing of someone sets a stranger's regard (repute.gd)
 		Repute.heard(world, e, kept[0], true)
 	if e.id == world.pc and by >= 0:
@@ -263,6 +274,9 @@ static func untold(world, from, to) -> Array:
 	for it in carried(world, from):
 		if not knows(to, key(it)) and would_keep(world, to, it):
 			out.append(it)
+	if to.id == world.pc:   # 1.6: and where villages are
+		for pid in Lazy.l("res://sim/systems/whereabouts.gd").untold(world, world._defs, from):
+			out.append(Lazy.l("res://sim/systems/whereabouts.gd").piece(world, pid))
 	return out
 
 
@@ -288,7 +302,7 @@ static func tell(world, defs, from, to, most: int) -> int:
 	for it in carried(world, from):   # only what's new to them, so the sorting is short
 		if not knows(to, key(it)):
 			mine.append(it)
-	if mine.is_empty():
+	if mine.is_empty() and to.id != world.pc:
 		return 0
 	if to.id == world.pc and mine.size() > most:
 		var first := []
@@ -301,6 +315,8 @@ static func tell(world, defs, from, to, most: int) -> int:
 			break
 		if learn(world, to, it, from.id):
 			told += 1
+	if to.id == world.pc and told < most:   # 1.6: and where the villages they know are
+		told += Lazy.l("res://sim/systems/whereabouts.gd").tell(world, defs, from, most - told)
 	return told
 
 
@@ -328,6 +344,7 @@ static func chatted(world, defs, a, b, w := 1.0) -> void:
 		nb = MAX_CARRIED
 	tell(world, defs, a, b, nb)
 	tell(world, defs, b, a, na)
+	Lazy.l("res://sim/systems/whereabouts.gd").chatted(world, a, b)   # 1.6: and one place each way the other didn't know the way to
 	Repute.chatted(world, defs, a, b, w)   # 0.59: and what people are known for
 	if w >= 1.0:
 		_prices_of_home(world, defs, a, b)
@@ -364,7 +381,10 @@ static func opens_up(world, defs, teller, asker) -> bool:
 ## thinks well of you all of it (sooner with it). The number told.
 static func ask(world, defs, asker, target) -> int:
 	var most := MAX_CARRIED if opens_up(world, defs, target, asker) else stranger_tells(defs, asker)
+	var way: Array = Lazy.l("res://sim/systems/whereabouts.gd").untold(world, defs, target) if asker.id == world.pc else []
 	var n := tell(world, defs, target, asker, most)
+	if not way.is_empty() and Lazy.l("res://sim/systems/whereabouts.gd").untold(world, defs, target).size() == way.size():   # 1.6: where one village is, whatever else they say
+		n += Lazy.l("res://sim/systems/whereabouts.gd").tell(world, defs, target, 1)
 	if _prices_of_home(world, defs, target, asker):
 		n += 1
 	world.record("asked_news", [asker.id, target.id], {"told": n})
@@ -452,6 +472,11 @@ static func matters(world, defs, pc, it: Dictionary) -> bool:
 		return true
 	if k == "site" or k == "ore" or k == "seam":   # 0.40: a site the household hasn't seen yet is worth saying aloud (0.96: and ore)
 		return not Lazy.l("res://sim/systems/explore.gd").seen(world, defs, where(world, it))
+	if k == "herd":   # 1.6: worth saying aloud while it's marked, near enough to go and look
+		var hs := where(world, it)
+		var hh := _home_spot(world, pc)
+		return hh.x >= 0 and maxi(absi(hs.x - hh.x), absi(hs.y - hh.y)) <= NEAR_HOME * 2 \
+				and Lazy.l("res://sim/systems/herd_tales.gd").unseen(world).any(func(r): return String(r[0]) == key(it))
 	if k == "market":   # 1.3: a market day is told quietly (the News sheet has it)
 		return false
 	var home := Places.home_id(world, pc)
@@ -650,6 +675,16 @@ static func _from_event(world, defs, ev: Dictionary) -> void:
 			var e = world.entities.get(int(who[0])) if not who.is_empty() else null
 			_witnessed(world, {"k": "raided", "p": from, "t": t, "a": int(who[0]) if not who.is_empty() else -1,
 					"nm": e.name if e != null else String(d.get("nm", "")), "n": int(d.get("band", 1))}, null, 0)
+		"waylaid":   # 1.6: known to the robbed, and to whoever was near enough to see
+			var v = world.entities.get(int(who[1])) if who.size() > 1 else null
+			var at := Vector2i(int(d.get("x", -1)), int(d.get("y", -1)))
+			var it := {"k": "waylaid", "p": String(d.get("near", "")), "t": t, "a": v.id if v != null else -1, "nm": v.name if v != null else "", "s": String(d.get("how", "")),
+					"o": String(d.get("nm", "")), "n": 1 if not d.get("taken", NONE).is_empty() else 0, "x": at.x, "y": at.y, "c": int(d.get("n", 2))}
+			for i in range(1, who.size()):
+				learn(world, world.entities.get(int(who[i])), it)
+			for e in world.living_people():
+				if e.tier == 1 and e.pos != null and absi(e.pos.x - at.x) <= SEE_WITHIN and absi(e.pos.y - at.y) <= SEE_WITHIN:
+					learn(world, e, it)
 		"band_formed":
 			if bool(d.get("story", false)):
 				return   # 0.39: the storyteller's band: its word is its own (story.gd `_word`)
@@ -1001,6 +1036,7 @@ static func _evening(world, defs) -> void:
 		var people: Array = by_home[home]
 		if people.size() < 2 or people.size() > 12:
 			continue
+		Lazy.l("res://sim/systems/whereabouts.gd").shared(world, people)   # 1.6: and the way to wherever one of them has been
 		var pc_there := false
 		var pool := {}   # key -> [item, who had it]: what the household knows between them
 		for e in people:

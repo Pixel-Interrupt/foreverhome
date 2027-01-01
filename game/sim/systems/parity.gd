@@ -11,6 +11,11 @@ extends RefCounted
 ## the odds Magic.experiment_percent, the roll and the price Magic.experiment_tick's (the learn
 ## cost for good either way, a success the spell). Magic's three-day rest between attempts holds.
 ##
+## 1.6 (experiment_glow; the designer: "a cool glowing blue animation around the character doing it", whoever
+## it is): one in the player's sight (tier 1) sits down to it in the evening instead (`evening`, from
+## EVENING, by the same day's roll): the hours the player gives it, by the fire they stand at, the same
+## tick at its end. One who comes by no fire that evening makes the attempt at once at EVENING_ENDS, as before.
+##
 ## **Poisoning out of a grudge** (`taint`): someone who knows the poisoner's craft and carries a
 ## vial, not the player, holding a grudge of POISON_HEAT or more against someone of another
 ## village (HOLLOW_HEAT for one who knows the hollow art), rolls a hashed daily chance
@@ -66,7 +71,7 @@ static func day(world, defs) -> void:
 		if e.id == world.pc or e.kind != "person" or not e.alive or e.ai.has("undead") or e.ai.has("trader") \
 				or not Night.mine(e) or not e.combat.is_empty():
 			continue
-		if e.skills.has("magic"):
+		if e.skills.has("magic") and e.tier != 1:   # (1.6: tier 1 in the evening: `evening`)
 			experiment(world, defs, e)
 		if Poison.knows(e) and e.alive:
 			poison(world, defs, e)
@@ -97,6 +102,34 @@ static func experiment(world, defs, e) -> String:
 	if e.alive and e.action == null:
 		e.action = was
 	return ""
+
+
+## 1.6: the evening's hours, for the people about the player: whoever today's roll fell to sits down to it
+## by the fire they are at (Magic.begin_experiment: the player's own rule, hours, and price), and minds
+## nothing else till it is done; something that draws them off loses the hours and costs nothing, as ever.
+const EVENING := 17
+const EVENING_ENDS := 20
+
+static func evening(world, defs) -> void:
+	var hr := int(world.time % Clock.DAY) / 3600
+	if off or hr < EVENING or hr > EVENING_ENDS:
+		return
+	var Magic = Lazy.l("res://sim/systems/magic.gd")
+	for e in world.living_people():
+		if e.tier != 1 or e.id == world.pc or e.kind != "person" or not e.alive or not e.skills.has("magic") or e.ai.has("undead") \
+				or e.ai.has("trader") or e.ai.has("follow") or not e.combat.is_empty() or e.in_break:
+			continue
+		if e.action != null and not String(e.action.type) in ["walk", "relax"]:
+			continue   # (at something: they finish it first)
+		if hr == EVENING_ENDS:
+			experiment(world, defs, e)
+			continue
+		var tr: Array = Lazy.l("res://sim/systems/traits.gd").of(defs, e)
+		var both: bool = "curious" in tr and "ambitious" in tr
+		if not ("curious" in tr or "ambitious" in tr) or _roll(world, e, SALT_X) >= (EXPERIMENT_BOTH if both else EXPERIMENT_CHANCE):
+			continue
+		if Magic.begin_experiment(world, defs, e, "") == "":
+			e.ai["next_think"] = int(e.ai.experiment.until)
 
 
 static func _fire_near(world, defs, e) -> bool:
@@ -184,6 +217,7 @@ static func _plan(world, e, s) -> void:
 
 ## Sim's hour: plans due are done; what the player saw and left unanswered goes by.
 static func hour(world, defs) -> void:
+	evening(world, defs)   # 1.6
 	var pc = world.entities.get(int(world.pc))
 	if pc != null and pc.ai.has(SPOTTED) and world.time >= int(pc.ai[SPOTTED].get("until", 0)):
 		pc.ai.erase(SPOTTED)

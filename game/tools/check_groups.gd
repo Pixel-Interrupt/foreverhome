@@ -121,14 +121,21 @@ func _starving_village(days: int, p_seed := 7) -> World:
 		if s.has("storage"):
 			_empty_food(w, s.storage)
 	Skip.begin(w, defs)
+	for d in days:
+		_starve(w)
+		Chronicle.day(w, defs)
+	_starve(w)
+	return w
+
+
+## Brackenford's people with nothing to eat and hungry long enough to leave. Held each morning: since 1.6
+## (gathering_for_all) everyone can hunt and fish, and a day's catch would keep the next of them at home.
+func _starve(w: World) -> void:
 	for id in w.entity_ids():
 		var e = w.entities[id]
 		if e.kind == "person" and Places.home_id(w, e) == "brackenford":
 			_empty_food(w, e.inventory)
 			e.t2["hungry_days"] = int(defs.config.chronicle.leave_after_hungry_days)
-	for d in days:
-		Chronicle.day(w, defs)
-	return w
 
 
 ## A band of three in the wild, and the player back in the bubble at home with the store
@@ -333,7 +340,8 @@ func _hungry_band_raids() -> String:
 	if out.size() < people.size():
 		return "the whole band should set out (%d of %d)" % [out.size(), people.size()]
 	var raider = w.entities[out[0].who[0]]
-	var raided := _events(w, "raided")
+	# (1.6: only the band's own: one of them may have robbed Eastmere, hungry, before leaving home)
+	var raided := _events(w, "raided").filter(func(e): return String(e.data.get("place", "")) == Places.GROUP_HOME + str(g.id))
 	var foiled := _events(w, "raid_foiled")   # (0.95: parries let the household see a band off at the store: as good an end)
 	for ev in out:
 		var rr: Dictionary = w.entities[ev.who[0]].ai.get("raid", {})

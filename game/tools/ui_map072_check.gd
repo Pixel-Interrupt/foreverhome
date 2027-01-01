@@ -10,6 +10,7 @@ extends SceneTree
 ## `-- --shots /abs/dir` (under xvfb-run at 411x888, not headless): pictures for the review.
 ## Prints PASS/FAIL per step, then "ALL PASS" or "FAILED n". tests/test_ui_map072.py runs it.
 
+const Work := preload("res://sim/systems/work.gd")
 const Places := preload("res://sim/systems/places.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const News := preload("res://sim/systems/news.gd")
@@ -141,6 +142,14 @@ func _run() -> void:
 				break
 		if at.x >= 0:
 			break
+	if at.x < 0:   # (a made world whose home has water or trees all along that side: a patch of it cleared for the hut)
+		at = Vector2i(a0.end.x + 3, a0.get_center().y)
+		for y in range(at.y - 1, at.y + 4):
+			for x in range(a0.end.x - 1, at.x + 4):
+				if w.map.in_bounds(Vector2i(x, y)) and w.structure_at(Vector2i(x, y)) == null:
+					Work.work_out(w, defs, Vector2i(x, y), "grass")
+		if not _clear(w, at, Vector2i(3, 3)):
+			at = Vector2i(-1, -1)
 	check("open ground east of home", at.x >= 0, "%s" % a0)
 	if at.x >= 0:
 		w.add_structure(defs, "hut", at)
@@ -174,7 +183,7 @@ func _run() -> void:
 	m.minimap._hold_input(true, Vector2(5, 5), 1)
 	check("the note goes at the next touch", m.minimap.told() == "", m.minimap.told())
 	m.minimap._hold = {}
-	check("a_tapped_rumour_says_what_it_is", "ore in the ground" in said[0] and said[1] == said[0] and "lodge" in said[2] and "walk" in said[2], "%s" % [said])
+	check("a_tapped_rumour_says_what_it_is", "ore in the ground" in said[0] and said[1] == said[0] and "lodge" in said[2] and " hour" in said[2], "%s" % [said])
 	m.minimap.toggle()
 	await _frames(2)
 
@@ -209,8 +218,9 @@ func _run() -> void:
 	check("Realm: a village heard of says its ways, people and standing", hrow != null and _inside(hrow).contains("against magic") and Rows.has_chip(hrow, "people", "9", "")
 			and Rows.chips(hrow).any(func(c): return String(c[1]) == "comfortable"), "%s %s | %s" % [_inside(hrow), Rows.chips(hrow), t.substr(0, 900)])
 	check("Realm: and its trouble, dated", t.contains("Raided today"), t.substr(0, 900))
-	var srow := _row(sn)   # (0.82: "Nothing heard" is the row's own second line, without the full stop)
-	check("Realm: a village only seen says nothing heard", srow != null and _inside(srow).contains("Nothing heard") and Rows.chips(srow).is_empty(), "%s %s | %s" % [_inside(srow), Rows.chips(srow), t.substr(0, 900)])
+	var srow := _row(sn)   # (0.82: "Nothing heard" is the row's own second line, without the full stop; 1.6: how far it is, a chip)
+	check("Realm: a village only seen says nothing heard", srow != null and _inside(srow).contains("Nothing heard")
+			and not Rows.chips(srow).any(func(c): return String(c[0]) != "time"), "%s %s | %s" % [_inside(srow), Rows.chips(srow), t.substr(0, 900)])
 	var fresh_world_unseen := true
 	for p in w.map.places:
 		var pid := String(p.id)

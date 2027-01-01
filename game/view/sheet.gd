@@ -98,6 +98,7 @@ func build(insets: Vector2) -> void:
 	# they need up to the room left on the screen (describe), and scroll inside the card past that
 	_detail_scroll = ScrollContainer.new()
 	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UI.steady_scroll(_detail_scroll)
 	_detail_scroll.scroll_deadzone = 12
 	_detail_scroll.mouse_filter = Control.MOUSE_FILTER_PASS   # (a tap still reaches the card: put away)
 	_detail_scroll.scroll_started.connect(func(): _detail_dragged = true)
@@ -152,6 +153,7 @@ func build(insets: Vector2) -> void:
 	box.add_child(_pinned)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UI.steady_scroll(scroll)
 	scroll.scroll_deadzone = 12  # a drag anywhere on the list scrolls it, even starting on a button
 	scroll.custom_minimum_size = Vector2(0, 120)
 	box.add_child(scroll)
@@ -655,7 +657,6 @@ func open(title: String) -> void:
 	_rows.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_rows.size_flags_vertical = Control.SIZE_FILL
 	cant_words = "Can't do now"
-	fit_tab_words = false
 	for c in _tabs_box.get_children():   # 1.3: a sheet's tabs are its own (the tapped tab may be what was pressed)
 		_tabs_box.remove_child(c)
 		c.queue_free()
@@ -664,6 +665,7 @@ func open(title: String) -> void:
 	show()
 	if _fresh:
 		_scroll.scroll_vertical = 0
+		UI.loosen_scroll(_scroll)
 
 
 var _fresh := true
@@ -986,7 +988,7 @@ func _sift_list(parent: Node, words: PackedStringArray) -> int:
 				FoldStyle.show_open(h, true)
 			if not c.has_meta("cant"):
 				under += n
-		elif c is GridContainer:
+		elif c is GridContainer or c.has_meta("sift_chips"):   # (1.6: a line of chips, each found by its own words)
 			n = _sift_list(c, words)
 			_show_if(c, n > 0)
 			under += n
@@ -1307,7 +1309,7 @@ func packed_down() -> bool:
 ## Buttons: toggle, text = the word, meta "tab" (id), "tab_greyed" (the why, on a greyed one),
 ## "icon_of" (the picture).
 signal said(text: String)
-const TAB_ICON := 30
+const TAB_ICON := 32   # (1.6: 30 before: a 16 px picture doubled by whole pixels)
 const TAB_SIDE := 4.0
 const TAB_BAND_DARKEN := 0.06
 var _tabbar: PanelContainer
@@ -1334,7 +1336,7 @@ func tab_bar(tabs: Array, current: String) -> void:
 		var tex = t.get("icon", null)
 		if tex is Texture2D:
 			b.set_meta("icon_of", tex)
-			b.icon = tex
+			b.icon = _snug(tex)
 			b.expand_icon = false
 			b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			b.add_theme_constant_override("icon_max_width", TAB_ICON)
@@ -1344,7 +1346,7 @@ func tab_bar(tabs: Array, current: String) -> void:
 		var looks := {}
 		for st in states:   # (narrow side margins: a picture and a word in a quarter of the sheet)
 			var sb: StyleBox = b.get_theme_stylebox("disabled" if why != "" else ("pressed" if st == "hover_pressed" else st)).duplicate()
-			sb.content_margin_left = TAB_SIDE
+			sb.content_margin_left = UI.ICON_IN if tex is Texture2D else TAB_SIDE   # (_fit_tab_words brings it in where the words want the room)
 			sb.content_margin_right = TAB_SIDE
 			looks[st] = sb
 		for st in states:
@@ -1373,50 +1375,48 @@ func tab_bar(tabs: Array, current: String) -> void:
 	_fit_tab_words.call_deferred()
 
 
-## 1.3 (talk_sheet_redo: "Kindness" and "Family" were cut to "Kindn" and "Famil" four to a bar): on a sheet
-## that asks for it (`fit_tab_words`, set after open(); open() clears it), every tab's word whole, the bar's
-## words one size: a point smaller at a time down to TAB_FONT_FIRST, then the pictures a little smaller
-## (TAB_ICON_SMALL) and on down to TAB_FONT_LEAST, until the longest fits beside its picture.
-var fit_tab_words := false
-const TAB_FONT_FIRST := 14
+## 1.3 (talk_sheet_redo: "Kindness" and "Family" were cut to "Kindn" and "Famil" four to a bar): every tab's
+## word whole, the bar's words one size. 1.6 (icons_in): the pictures stand as far in as the main menu's
+## (UI.ICON_IN), and to make room for the longest word they are first the menu's size (TAB_ICON_SMALL), then
+## the words a point smaller at a time to TAB_FONT_FIRST, then the pictures less far in (TAB_INS), and last of
+## all the words TAB_FONT_LEAST.
+const TAB_FONT_FIRST := 14   # (pixels, of the 20 a button's words have)
 const TAB_FONT_LEAST := 12
-const TAB_ICON_SMALL := 24
+const TAB_ICON_SMALL := 22
+const TAB_INS := [UI.ICON_IN, 12.0, 8.0, TAB_SIDE]
 
 func _fit_tab_words() -> void:
 	var tabs := tab_buttons()
-	if tabs.is_empty() or not fit_tab_words:
+	if tabs.is_empty():
 		return
 	var w: float = _tabs_box.size.x if _tabs_box.size.x > 40.0 else get_viewport_rect().size.x - 40.0
 	var sep: float = float(_tabs_box.get_theme_constant("separation"))
 	var each: float = (w - sep * (tabs.size() - 1)) / tabs.size()
 	var b0: Button = tabs[0]
 	var font: Font = b0.get_theme_font("font")
-	b0.remove_theme_font_size_override("font_size")
+	for b in tabs:
+		b.remove_theme_font_size_override("font_size")
 	var base: int = b0.get_theme_font_size("font_size")
-	var pick := [base, TAB_ICON]
-	var found := false
-	for icon_px in [TAB_ICON, TAB_ICON_SMALL]:
-		var least: int = TAB_FONT_FIRST if icon_px == TAB_ICON else TAB_FONT_LEAST
-		for fs in range(base, least - 1, -1):
-			var fits := true
-			for b in tabs:
-				var room: float = each - TAB_SIDE * 2.0 - 2.0 - ((icon_px + 3.0) if b.icon != null else 0.0)
-				if font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
-					fits = false
-					break
-			pick = [fs, icon_px]
-			if fits:
-				found = true
-				break
-		if found:
+	var tries := []   # [words' size, picture's, how far in]
+	for left in TAB_INS:
+		tries.append([base, TAB_ICON, left])
+		for fs in range(base, mini(base, TAB_FONT_FIRST) - 1, -1):
+			tries.append([fs, TAB_ICON_SMALL, left])
+	for fs in range(TAB_FONT_FIRST - 1, TAB_FONT_LEAST - 1, -1):
+		tries.append([fs, TAB_ICON_SMALL, TAB_SIDE])
+	var pick: Array = tries[-1]
+	for t in tries:
+		if tabs.all(func(b): return font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(t[0])).x <= each - TAB_SIDE - 2.0 - ((float(t[2]) + float(t[1]) + 3.0) if b.icon != null else TAB_SIDE)):
+			pick = t
 			break
 	for b in tabs:
 		if int(pick[0]) < base:
 			b.add_theme_font_size_override("font_size", int(pick[0]))
-		else:
-			b.remove_theme_font_size_override("font_size")
 		if b.icon != null:
 			b.add_theme_constant_override("icon_max_width", int(pick[1]))
+			b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if int(pick[1]) == TAB_ICON_SMALL else CanvasItem.TEXTURE_FILTER_NEAREST   # (as the menu draws its own at that size)
+			for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+				b.get_theme_stylebox(st).content_margin_left = float(pick[2])
 
 
 ## The tab bar's buttons, in order (for the checks).
@@ -1473,6 +1473,7 @@ func fit(max_frac := 0.68) -> void:
 	if fixed_frac > 0.0 and _held_h <= 0.0:
 		_scroll.custom_minimum_size.y = _fixed_px()   # 0.92.1: the held height with this sheet's tabs and pinned rows in, from its first frame
 	await get_tree().process_frame
+	Rows.widen(_rows)
 	var want := _rows.get_combined_minimum_size().y
 	var vh: float = get_viewport_rect().size.y
 	var floor_px: float = vh * min_frac   # 0.31+: tabs of one sheet keep one height
@@ -1764,6 +1765,12 @@ func note(text: String, colour := Palette.MUTED, icon: Texture2D = null, min_lin
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(l)
 	_into().add_child(h)
+
+
+## 1.6: a note that heads the rows after it: the filter hides it when it hides them all.
+func note_head(text: String, colour := Palette.MUTED, icon: Texture2D = null) -> void:
+	note(text, colour, icon)
+	_into().get_child(-1).set_meta("heading", true)
 
 
 # --- compact rows (0.39, playtest: "a bit more visual and a bit less wordy") -------------------
@@ -2298,7 +2305,7 @@ static func inside(b: Button, lines: Array, whole := false) -> void:
 		b.add_theme_color_override(c, Color(0, 0, 0, 0))
 	var face := VBoxContainer.new()
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	face.offset_left = 10 + ((BUTTON_ICON + 6) if b.icon != null else 0)
+	face.offset_left = (UI.ICON_IN + BUTTON_ICON + 8.0) if b.icon != null else 10.0
 	face.offset_right = -(14 + (NavArrow.W if b.has_meta("nav") else 0))
 	face.offset_top = 5
 	face.offset_bottom = -5
@@ -2643,6 +2650,7 @@ func describe(title: String, body: String, icon: Texture2D = null, from: Control
 		_draw_lines(_detail_lines, body)
 	_detail_dragged = false
 	_detail_scroll.scroll_vertical = 0
+	UI.loosen_scroll(_detail_scroll)
 	if _detail.visible:
 		_card_fill()   # (a card over a card: the same room)
 	else:
@@ -2687,6 +2695,7 @@ func page(p: Dictionary, words: String, back := Callable()) -> void:
 		facts.add_child(_page_figure(f, 16))
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UI.steady_scroll(sc)
 	sc.scroll_deadzone = 12
 	sc.mouse_filter = Control.MOUSE_FILTER_PASS
 	sc.scroll_started.connect(func(): _detail_dragged = true)
@@ -3205,6 +3214,10 @@ static func style_nav(b: Button) -> void:
 		sb.anti_aliasing = false
 		b.add_theme_stylebox_override(state, sb)
 	b.add_child(NavArrow.new())
+	if b.has_meta("compact"):   # 1.6: and a compact row's chips
+		for c in b.get_children():
+			if c is HBoxContainer:
+				c.offset_right = -(14 + NavArrow.W)
 	if b.has_meta("inside"):   # 0.82: lines inside it stop short of the arrow
 		for c in b.get_children():
 			if c is VBoxContainer:
@@ -3244,6 +3257,7 @@ const BUTTON_ICON := 32
 
 static func button_icon(b: Button, tex: Texture2D) -> void:
 	b.set_meta("icon_of", tex)
+	b.theme_type_variation = UI.ICON_LEFT
 	var ts := tex.get_size()
 	var m := maxf(ts.x, ts.y)
 	if m * 2.0 <= BUTTON_ICON:   # small: doubled by whole pixels, once
@@ -3262,6 +3276,22 @@ static func button_icon(b: Button, tex: Texture2D) -> void:
 	b.add_theme_constant_override("icon_max_width", maxi(1, mini(BUTTON_ICON, int(full.x * minf(1.0, BUTTON_ICON / full.y)))))
 	b.add_theme_constant_override("h_separation", 8)
 	b.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.4))
+
+
+## 1.6 (icons_in): a tab's picture without the clear ground round it (the oxcart, drawn three tiles long on a square,
+## was a speck beside the others).
+static func _snug(tex: Texture2D) -> Texture2D:
+	var key := "%d:snug" % tex.get_instance_id()
+	if not _scaled.has(key):
+		var img := tex.get_image()
+		var used := img.get_used_rect() if img != null and not img.is_compressed() else Rect2i()
+		if used.size.x > 0 and (used.size.x * 4 <= img.get_width() * 3 or used.size.x * 2 <= BUTTON_ICON):
+			img = img.get_region(used)
+			if maxi(used.size.x, used.size.y) * 2 <= BUTTON_ICON:   # small: doubled by whole pixels, once (as button_icon)
+				img.resize(used.size.x * 2, used.size.y * 2, Image.INTERPOLATE_NEAREST)
+			tex = ImageTexture.create_from_image(img)
+		_scaled[key] = tex
+	return _scaled[key]
 
 
 ## A row's picture: an item icon (34 px) as it is, a 16 px figure at twice its size (0.39:
@@ -3513,6 +3543,10 @@ func chip_line(chips_list: Array) -> void:
 	_flush_held()
 	var f := _flow(10)
 	for c in chips_list:
-		f.add_child(_chip_button(c) if c.has("act") else Rows.chip(c))
+		var chip: Control = _chip_button(c) if c.has("act") else Rows.chip(c)
+		if c.has("find"):   # 1.6 (kept_filter): what the filter finds it by
+			chip.set_meta("find", String(c.find))
+			f.set_meta("sift_chips", true)
+		f.add_child(chip)
 	f.custom_minimum_size.y = 28
 	_into().add_child(f)

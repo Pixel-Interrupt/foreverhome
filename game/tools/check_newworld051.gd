@@ -13,6 +13,7 @@ const Clock := preload("res://sim/core/clock.gd")
 const Invariants := preload("res://sim/systems/invariants.gd")
 const Purpose := preload("res://sim/systems/purpose.gd")
 const Peoples := preload("res://sim/systems/peoples.gd")
+const SkillSplit := preload("res://sim/systems/skill_split.gd")
 
 const UTC := "2026-01-01T00:00:00Z"
 const ELF := {"name": "Ysolde", "people": "elf", "colour": "#8A4F4A", "hair": "plaits:#e8dca0", "skin": 2, "aim": {"id": "magic"}}
@@ -122,6 +123,10 @@ func a_people_is_theirs_alone() -> String:
 				return "%s: %s %d, want %d" % [pid, a, int(pc.attributes[a]), want]
 		for sk in defs.ids("skills"):
 			var want := float(start.skills.get(sk, 0.0)) + float(d.get("skills", {}).get(sk, 0.0))
+			if SkillSplit.EVERYONES.has(sk) and want == 0.0:   # 1.6: everyone has the gathering skills, at least at the start of them
+				want = SkillSplit.LEAST
+				for from in SkillSplit.EVERYONES[sk]:
+					want = maxf(want, float(start.skills.get(from, 0.0)) + float(d.get("skills", {}).get(from, 0.0)))
 			if absf(float(pc.skills.get(sk, 0.0)) - want) > 1e-6:
 				return "%s: %s %.2f, want %.2f" % [pid, sk, float(pc.skills.get(sk, 0.0)), want]
 		var hp := int(defs.config.combat.base_hp) + int(d.get("hp", 0))
@@ -145,6 +150,7 @@ func a_people_is_theirs_alone() -> String:
 		fresh.people = ""
 		fresh.modifiers = []
 		Peoples.become(defs, fresh, pid)
+		SkillSplit.give(defs, fresh)   # 1.6: with the gathering skills everyone has
 		if fresh.attributes != pc.attributes or fresh.skills != pc.skills or fresh.hp_max != pc.hp_max or fresh.modifiers != pc.modifiers:
 			return "%s: not as Peoples.become makes one" % pid
 	return ""

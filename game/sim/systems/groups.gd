@@ -23,6 +23,7 @@ extends RefCounted
 ## a decision is on entities and bonds, so a reloaded world goes on the same.
 
 const Lazy := preload("res://sim/core/lazy.gd")   # 0.32+: cached script lookups
+const WAYLAY := "res://sim/systems/waylay.gd"   # 1.6: robbed on the road
 const Clock := preload("res://sim/core/clock.gd")
 const Entity := preload("res://sim/state/entity.gd")
 const Social := preload("res://sim/systems/social.gd")
@@ -422,6 +423,7 @@ static func leave(world, e, place_id: String) -> void:
 	for k in ["goal", "next_think", "idle_until", "visit"]:  # the AI's memory of home; immunity (ai.immune) stays
 		e.ai.erase(k)
 	world.record("left", [e.id], {"name": e.name, "place": place_id}, true)
+	Lazy.l("res://sim/systems/whereabouts.gd").been(world, [e], place_id)   # 1.6: they know the way back
 	_wander(world, e, place_id)
 
 
@@ -543,7 +545,7 @@ static func found_band(world, defs, party: Array, extra := {}) -> bool:   # 0.39
 	if kind == "":
 		return false
 	var lead = _strongest(world, party, null)
-	var spot := camp_spot(world, defs, _from_pos(world, lead), Vector2i(-1, -1), berth(defs, lead))
+	var spot := camp_spot(world, defs, Lazy.l(WAYLAY).camp_near(world, _from_pos(world, lead), Lazy.l(WAYLAY).greed_of(defs, lead)), Vector2i(-1, -1), berth(defs, lead))   # 1.6: one of greed's by a road loads go down
 	if spot.x < 0:
 		return false
 	var g := _new_group(world, defs, kind, _band_name(world, defs, kind, lead), spot)
@@ -822,7 +824,7 @@ static func _candidate_rows(world, key: String, rows: int) -> void:
 static func _clear(world, defs, c: Vector2i) -> bool:
 	for off: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1), Vector2i(2, 1)]:
 		var p: Vector2i = c + off
-		if world.structure_at(p) != null:
+		if world.structure_at(p) != null or world.map.in_bounds(p) and world.map.terrain_at(p) == "path":   # (1.6: nor on the road)
 			return false
 		for pl in world.plans:
 			var fp: Array = defs.get_def("structures", pl.type).footprint
@@ -847,7 +849,7 @@ static func _place_camp(world, defs, g, spot: Vector2i) -> void:
 static func move_camp(world, defs, g, strict := false) -> bool:
 	var old: Vector2i = g.pos
 	var kind: String = Lazy.l("res://sim/systems/siting.gd").intended(world, defs, members(world, g))   # 0.93: the village they'd make
-	var spot := camp_spot(world, defs, old, old, berth(defs, leader(world, g)), strict, kind)
+	var spot := camp_spot(world, defs, Lazy.l(WAYLAY).camp_near(world, old, Lazy.l(WAYLAY).wanting(world, defs, g)), old, berth(defs, leader(world, g)), strict, kind)
 	if spot.x < 0:
 		return false
 	relocate(world, defs, g, spot)
@@ -923,7 +925,7 @@ static func _spots(world, defs, centre: Vector2i, pid: String, n: int) -> Array:
 	for q in _camp_spots[key]:
 		if out.size() >= n:
 			break
-		if world.map.has_tag(q, String(req.terrain_tag)) and not Work.depleted(world, q, pid) and (standing.is_empty() or not Work.bare(world, standing, q)) and not world.built_over(q):   # (0.91.1: not under a building; 1.5: and still that ground)
+		if Work.wild_here(req, pid, q) and world.map.has_tag(q, String(req.terrain_tag)) and not Work.depleted(world, q, pid) and (standing.is_empty() or not Work.bare(world, standing, q)) and not world.built_over(q):   # (0.91.1: not under a building; 1.5: and still that ground)
 			out.append(q)
 	return out
 
@@ -1268,7 +1270,7 @@ static func _camp_day(world, defs, g) -> void:
 	var people := members(world, g)
 	var lean := _lean(world, defs, people)
 	g.ai["lean"] = int(g.ai.get("lean", 0)) + 1 if lean else 0
-	if "move_camp" in kd.decisions and _wants_to_move(world, defs, g):
+	if "move_camp" in kd.decisions and (_wants_to_move(world, defs, g) or Lazy.l(WAYLAY).moves_to_road(world, defs, g)):
 		move_camp(world, defs, g)
 	elif "move_camp" in kd.decisions and too_near_to_stay(world, defs, g):
 		move_camp(world, defs, g, true)   # 0.72.1: a camp on a village's doorstep (an older world's, or the village grew) moves off, once
@@ -1314,7 +1316,7 @@ static func _shelter_fits(world, defs, at: Vector2i, fp: Array) -> bool:
 	for dy in int(fp[1]):
 		for dx in int(fp[0]):
 			var p := at + Vector2i(dx, dy)
-			if not world.map.walkable(p) or world.structure_at(p) != null:
+			if not world.map.walkable(p) or world.structure_at(p) != null or world.map.terrain_at(p) == "path":   # (1.6: nor on the road)
 				return false
 			for pl in world.plans:
 				var pfp: Array = defs.get_def("structures", pl.type).footprint
@@ -1608,6 +1610,8 @@ static func _band_raid_live(world, defs, g) -> void:
 	if hungry * 2 < people.size() and grudge == "":
 		return
 	var t := Raids.target_for(world, defs, lead)
+	if not t.is_empty() and hungry * 2 < people.size() and Lazy.l("res://sim/systems/scouts.gd").waits(world, defs, g, String(t.place)):
+		return   # 1.6 (band_scouting): with food to eat, they look first
 	g.ai.erase("grudge_place")
 	if t.is_empty():
 		return

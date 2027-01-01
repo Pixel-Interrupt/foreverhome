@@ -284,6 +284,16 @@ static func chatted(world, defs, a: int, b: int) -> void:
 	Lazy.l("res://sim/systems/news.gd").chatted(world, defs, ea, eb, w)   # 0.38: news passes in a chat
 
 
+## 1.6 (regard_why, kindness_ideas): what a chat with `other` that counts for `w` does to `e`'s regard of
+## them: chatted's own sum, asked without the chat (tools/check_small160.gd holds the two the same).
+static func chat_gain(world, defs, e, other, w: float) -> float:
+	var Peoples = Lazy.l("res://sim/systems/peoples.gd")
+	var by: float = defs.config.person.chat_opinion
+	if Peoples.kin(defs, e, other):
+		by += Peoples.KIN_CHAT
+	return by * float(Lazy.l("res://sim/systems/bent.gd").chat_mult(world, defs, e, other)) * w * float(Lazy.l("res://sim/systems/finery.gd").chat_mult(defs, other))
+
+
 ## 1.0 (belonging_lonely): talk lately, for belonging (Needs.together_parts): `ai.tk` [day, hundredths],
 ## each chat adding what it counted for (chat_weight_of), the sum halving every TALK_HALF_DAYS. Whole
 ## numbers; a person who never talks has none.

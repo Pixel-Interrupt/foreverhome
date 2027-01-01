@@ -131,8 +131,11 @@ func _rest() -> Dictionary:
 		"temple094": 1,   # (as Codec.to_dict: a save from a build with 3x3 temples)
 		"cairn095": 1,   # (as Codec.to_dict: a save from a build whose hidden caches stand as cairns)
 		"oak095": 1,   # (as Codec.to_dict: every map has someone who knows Oaksinging)
+		"skills160": 1,   # (as Codec.to_dict: everyone has the gathering skills)
 		"mark096": 1,   # (as Codec.to_dict: every burial ground carries its marker)
 		"sapling110": 1,   # (as Codec.to_dict: forest floor under the young trees sung onto forest)
+		"dyed160": 1,   # (as Codec.to_dict: clothes are dyed, cloth isn't)
+		"hide160": 1,   # (as Codec.to_dict: a cow gives three hides)
 		"save_seq": w.save_seq,
 		"saved_at_utc": Codec.utc_now(),
 		"data_fingerprint": defs.fingerprint,
@@ -175,4 +178,4 @@ func _marks() -> Array:
 	return [w.time, w.next_id, w.save_seq, w.events.size(), w.homestead_history.size(), w.structures.size(), w.plans.size(),
 			w.bonds.size(), w.bonds_rev, w.entities.size(), w.opinions.size(), Entity.roster_rev, Entity.keep_rev, Entity.hostile_rev,
 			w.ledger.hash(), w.rng.state, pc.pos if pc != null else null, pc.action.hash() if pc != null and pc.action != null else 0,
-			pc.ai.hash() if pc != null else 0, w.weather.get("day", -1), w.weather.get("sky", ""), w.paths_rev, w.footfall.size()]
+			pc.ai.hash() if pc != null else 0, w.weather.get("day", -1), w.weather.get("sky", ""), w.paths_rev, w.footfall.size(), w.trodden.size()]

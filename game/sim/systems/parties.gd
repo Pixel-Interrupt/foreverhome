@@ -139,8 +139,8 @@ static func party_of(world, defs, pid: String, builds := false) -> Array:   # (1
 	if able.size() < MIN_FOLK:
 		return []
 	able.sort_custom(func(a, b):
-		var ka := float(a.skills.get("construction", 0.0)) + float(a.skills.get("smithing", 0.0))
-		var kb := float(b.skills.get("construction", 0.0)) + float(b.skills.get("smithing", 0.0))
+		var ka := float(a.skills.get("mining", 0.0))
+		var kb := float(b.skills.get("mining", 0.0))
 		return ka > kb or (ka == kb and int(a.id) < int(b.id)))
 	if builds:
 		var l = Lazy.l(CROSSINGS).layer(world, defs, able)

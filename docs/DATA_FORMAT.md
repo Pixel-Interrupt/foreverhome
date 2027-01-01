@@ -63,7 +63,7 @@ A need is a level from 0 to 100 (100 = fully met). `change` picks a driver:
 | constant | empty_after_hours | falls steadily from full to empty in that time |
 | awake | empty_after_hours, sleep_restores_per_hour, boosted_by? | falls while awake, refills while asleep (faster with that property, e.g. a bed's comfort) |
 | exposure | comfortable_c, loss_per_degree_hour, recover_per_hour, degrees_per_insulation | falls by how far the felt temperature is below comfortable; insulation (clothes, walls) raises the felt temperature |
-| from_bonds | opinion_at_least, per_bond, per_place_bond, approach_per_hour | moves toward what the character's bonds provide |
+| from_bonds | opinion_at_least, per_bond, per_place_bond, per_home, per_housemate, approach_per_hour | moves toward what the character's bonds provide |
 
 `stages` go from mild to severe, each `at_or_below` a lower level, with `effects`.
 `satisfied_by` names the property that refills it (food is satisfied by nutrition).

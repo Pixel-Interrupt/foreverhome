@@ -645,11 +645,11 @@ func a_fishing_household_knots_a_net() -> String:
 	for o in people:
 		for it in ["net", "stone_rod", "iron_rod"]:
 			_strip(w, o.inventory, it)
-		o.skills["hunting"] = 0.0
+		o.skills["fishing"] = 0.0
 	for st in Places.stores(w, defs, area):
 		for it in ["net", "stone_rod", "iron_rod", "rope", "iron"]:
 			_strip(w, st.storage, it)
-	people[0].skills["hunting"] = 8.0
+	people[0].skills["fishing"] = 8.0
 	_give(w, store.storage, "thatch", 6)
 	var fishing := func(): return Tools.wants(w, defs, hid, people).filter(func(x): return x.fam.order.has("net"))   # (the household's other tools, an axe, a hoe, come first or not: the rods' family alone here)
 	var ws: Array = fishing.call()

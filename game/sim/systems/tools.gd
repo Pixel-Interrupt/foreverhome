@@ -132,6 +132,7 @@ static func _ix(defs) -> void:
 		f.pids.append(ln[1])
 		f.needed = bool(f.needed) or bool(ln[2])
 	for f in _families:
+		f["food"] = f.pids.any(func(p): return defs.has("processes", p) and String(defs.get_def("processes", p).kind) == "gather" and defs.get_def("processes", p).outputs.any(func(o): return float(defs.get_def("items", o.item).get("properties", NONE).get("nutrition", 0.0)) > 0.0))   # 1.6 (hungry_fishers): it brings food in
 		var order: Array = f.items.keys()
 		order.sort_custom(func(x, y): return float(f.items[x]) < float(f.items[y]) or (float(f.items[x]) == float(f.items[y]) and String(x) < String(y)))
 		f["order"] = order
@@ -493,10 +494,11 @@ static func _works(world, defs, home_id: String, people: Array, home: Rect2i, fa
 			if cache.fields:
 				return true
 		var sk := String(d.get("skill", ""))
-		if String(d.kind) == "gather" and sk != "" and defs.get_def("skills", sk).get("taught_gated", false):
+		var known := "smithing" if pid == "mine_ore" else sk   # 1.6 (skills_split): everyone can dig, so it is still a smith at home who wants the ore, and the pickaxe
+		if String(d.kind) == "gather" and known != "" and defs.get_def("skills", known).get("taught_gated", false):
 			var Work = Lazy.l("res://sim/systems/work.gd")
 			for o in people:
-				if o.id != world.pc and Work.knows_skill(defs, o, sk):
+				if o.id != world.pc and Work.knows_skill(defs, o, known):
 					return true
 		if not bool(fam.needed) and String(d.kind) == "gather" and _all_gathered(defs, fam) and _gathers(world, defs, home_id, people, d, cache):
 			return true   # 0.64: the fishing rod: a household that fishes
@@ -518,8 +520,9 @@ static func _works(world, defs, home_id: String, people: Array, home: Rect2i, fa
 const GATHER_LEVEL := 5.0
 ## 0.91: a gathering that can't be done without its tool (snaring: `hunt_small_game` needs a snare)
 ## is worked by anyone who has done it at all, so a household with someone of this much at its
-## skill keeps one (makes it, and makes another when it breaks).
-const NEEDED_LEVEL := 1.0
+## skill keeps one (makes it, and makes another when it breaks). 1.6: "has done it" is 2 now, since
+## everyone starts at 1 (skill_split.gd): at 1 every household by rock wanted a pickaxe, and everybody a snare.
+const NEEDED_LEVEL := 2.0
 
 static func _gathers(world, defs, home_id: String, people: Array, d: Dictionary, cache: Dictionary, level := GATHER_LEVEL) -> bool:
 	var pid := String(d.get("id", ""))
@@ -646,7 +649,8 @@ static func _forge_best(world, defs, e, home: Rect2i, store, fam: Dictionary, th
 
 ## The craft `e` should do for the household's tools now, or "": `stage` "need" (one it lacks:
 ## the iron one where it's forged and the work needs it, else the stone one; "needed" only those
-## the work can't be done without, "quicker" only the speed-ups), "upgrade" (an iron
+## the work can't be done without, "quicker" only the speed-ups, "food" only those that
+## bring food in), "upgrade" (an iron
 ## one for a stone one, where the work can't be done without one: the axe, the pickaxe) or
 ## "better" (any iron one for a stone one). Iron ones at a forge, never with the player's iron.
 static func job(world, defs, e, home: Rect2i, store, stage := "need", household = null, known = null) -> String:
@@ -659,7 +663,7 @@ static func job(world, defs, e, home: Rect2i, store, stage := "need", household 
 	var people: Array = household if household != null else Lazy.l("res://sim/systems/priorities.gd").members(world, hid)
 	for x in (known if known != null else wants(world, defs, hid, people)):   # (`known`: the wants, worked out once for a think's three asks)
 		var fam: Dictionary = x.fam
-		var lacking: bool = String(x.kind) == "missing" and (stage == "need" or (stage == "needed" and bool(fam.needed)) or (stage == "quicker" and not bool(fam.needed)))
+		var lacking: bool = String(x.kind) == "missing" and (stage == "need" or (stage == "needed" and bool(fam.needed)) or (stage == "quicker" and not bool(fam.needed)) or (stage == "food" and bool(fam.food)))
 		if lacking:
 			# (0.96, the designer: "If villagers aren't crafting tools like hammers and hoes, they should":
 			# a speed-up too is forged in iron where it can be, not made in stone first and iron after)

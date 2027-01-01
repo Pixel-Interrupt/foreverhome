@@ -549,9 +549,11 @@ func sent_aid_takes_the_players_orders() -> String:
 		return "nowhere to walk to"
 	var dest: Vector2i = pc.pos + way * 10
 	_go(w, {"type": "walk_to", "x": dest.x, "y": dest.y})
-	for m in 30:
+	for m in 60:   # (as long as the way round takes, and then a few minutes for whoever is behind)
 		Sim.run(w, defs, 60)
 		_fed(w)
+		if m >= 30 and pc.action == null and aid.all(func(e): return Combat.dist(e.pos, pc.pos) <= 4):
+			break
 	var far := aid.filter(func(e): return Combat.dist(e.pos, pc.pos) > 4)
 	print("  (following you: you %s, them %s)" % [pc.pos, aid.map(func(e): return e.pos)])
 	if not far.is_empty():
@@ -586,7 +588,9 @@ func sent_aid_takes_the_players_orders() -> String:
 		Sim.run(w, defs, 60)
 		_fed(w)
 	var spot := Vector2i(int(Trip.state(g).x), int(Trip.state(g).y))
-	if Defend.aid_word(w, g) != "defend" or Combat.dist(aid[0].pos, spot) > Trip.ARRIVE.defend + 2:
+	# (1.6, defenders_wait_alive: by the stores, or lending a hand about the village, no further than that goes)
+	if Defend.aid_word(w, g) != "defend" or (Combat.dist(aid[0].pos, spot) > Trip.ARRIVE.defend + 2 \
+			and not Places.area(w, "homestead").grow(int(load("res://sim/systems/seek.gd").WORK_NEAR)).has_point(aid[0].pos)):
 		return "back to the stores (%s, the spot %s)" % [aid[0].pos, spot]
 	# Go home, before the band strikes: a word kept, a little regard lost
 	var was: Array = aid.map(func(e): return Social.opinion(w, e.id, pc.id))

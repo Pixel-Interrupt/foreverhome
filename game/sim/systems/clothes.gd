@@ -62,6 +62,8 @@ static func better_in(defs, e, store) -> Array:
 		var has := String(worn.get(slot, ""))
 		var q := int(st.get("q", 0))
 		var gain: float = Needs._warmth(defs, item, q) - (Needs._warmth(defs, has, int(grades.get(slot, 0))) if has != "" else 0.0)
+		if gain == 0.0 and has != "" and Lazy.l("res://sim/systems/wishes.gd").would_show(defs, e, item, has):
+			gain = 0.001   # 1.6 (dye_for_esteem): as warm, and in colour
 		if gain > 0.0 and gain > float(by_slot.get(slot, [0.0])[0]):
 			by_slot[slot] = [gain, item, has, q]
 	var out := []

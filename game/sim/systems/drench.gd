@@ -12,7 +12,15 @@ extends RefCounted
 ## cape loses warmth about twice as fast as on a dry winter day and is drained in some ten hours:
 ## a real danger, but an hour's walk home is not death. A cape (weatherproofing) keeps a share off.
 ##
-## Villagers go in: in a storm, someone with a roof at home (their warm spot is under one) does no
+## 1.6 (storm_by_nature; the designer: "timid people can sit out a storm even if they're not getting
+## cold, normal people can handle a bit of rain, and tough [ones] wait until they're cold...
+## Make it based on need, not on race"): who a storm drives in (`drives_in`) is their nature and their
+## own warmth: the timid at once; most when soaked through they'd lose warmth in what they wear, or
+## are chilled already; the tough (bold, or Willpower TOUGH) only once chilled, and out again once WARMED.
+## Driven by: Warmth, and each one's own nature. Over-optimised: whoever never comes in from the wet
+## is chilled, and the chilled fall ill.
+##
+## Villagers go in: in a storm, someone it drives in with a roof at home (their warm spot is under one) does no
 ## errand out of doors unless it can't wait (a need past its first stage, the fire, the goals that
 ## go out after dark: AI.storm_keeps_in, the 0.35 keep-in's way). The player is told on the warmth
 ## sheet and on the clock's line.
@@ -64,6 +72,24 @@ static func roofed(world, defs, pos) -> bool:
 
 static func storming(world) -> bool:
 	return String(world.weather.get("sky", "fair")) == "storm"
+
+
+const TOUGH := 12              # Willpower
+const WARMED := 95.0           # warmth: the tough who came in chilled go out again from here
+
+## Whether the storm blowing drives `e` in under a roof (or keeps them there).
+static func drives_in(world, defs, e) -> bool:
+	var Traits = Lazy.l("res://sim/systems/traits.gd")
+	if Traits.has(defs, e, "timid"):
+		return true
+	var warm := float(e.needs.get("warmth", 100.0))
+	var d: Dictionary = defs.get_def("needs", "warmth")
+	var chilled := float(d.stages[0].at_or_below)
+	if warm <= chilled:
+		return true
+	if Traits.has(defs, e, "bold") or int(e.attributes.get("willpower", 10)) >= TOUGH:
+		return warm < WARMED and roofed(world, defs, e.pos)
+	return Lazy.l("res://sim/systems/needs.gd").felt_out(world, defs, e) - DRENCH_C < float(d.change.comfortable_c)
 
 
 ## The share of a storm's wet that `e`'s weatherproofing keeps off (0..1).

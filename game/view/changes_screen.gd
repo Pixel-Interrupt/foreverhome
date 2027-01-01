@@ -50,6 +50,7 @@ func build(insets: Vector2) -> void:
 
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UI.steady_scroll(_scroll)
 	_scroll.scroll_deadzone = 12
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var inner := MarginContainer.new()

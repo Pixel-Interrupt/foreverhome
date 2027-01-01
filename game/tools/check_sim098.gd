@@ -353,6 +353,7 @@ func villagers_go_in_in_a_storm() -> String:
 	Sim.run(w, defs, 30 * Clock.MINUTE)   # (out at their day's work)
 	for o in Places.members(w, "homestead"):
 		_feed(o)
+		o.ai["traits"] = ["timid", "steady"]   # (1.6: those a storm always sends in; the rest: check_storm160)
 	_storm(w)
 	var outside := {}
 	var t0: int = w.time
@@ -399,6 +400,7 @@ func a_field_waits_out_the_storm() -> String:
 	_storm(w)
 	for o in Places.members(w, "homestead"):
 		_feed(o)
+		o.ai["traits"] = ["timid", "steady"]
 		if o.id != w.pc and o.bed != null:
 			o.pos = Vector2i(o.bed)
 			o.action = null

@@ -69,7 +69,7 @@ static func markers(defs) -> Array:
 
 ## A body that is still lying where it fell.
 static func lying(e) -> bool:
-	return e != null and e.kind == "person" and not e.alive and e.pos != null
+	return e != null and e.kind == "person" and not e.alive and e.pos != null and not e.ai.has("restless")
 
 
 ## Whoever lies under a grave (null if no one: a stone raised for someone since risen).

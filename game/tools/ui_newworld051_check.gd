@@ -79,7 +79,7 @@ func _process(_delta: float) -> bool:
 	if expect_world:
 		if n == 8:
 			check("a saved world opens with no flow", nw == null and not m._saves_held and not m._new_world_due, "flow %s held %s" % [nw, m._saves_held])
-			check("it is the world that was begun", m.world.world_seed == 4242 and m.world.pc_entity().name == "Ysolde", "%d %s" % [m.world.world_seed, m.world.pc_entity().name])
+			check("it is the world that was begun", m.world.world_seed == 4242 and m.world.pc_entity().name == "Ysoldwyn", "%d %s" % [m.world.world_seed, m.world.pc_entity().name])
 			check("the player is drawn in their look", _img(m.map_view._pc.texture) == _img(TileArt.player(m.defs.get_def("peoples", "elf"), m.world.pc_entity().ai.look)), "sprite differs")
 			_finish()
 		return false
@@ -148,7 +148,7 @@ func _process(_delta: float) -> bool:
 			var cast0 := String(nw._meta().people[0].name)
 			_type("name", cast0)
 			check("a name already on the map is refused", nw._next.disabled and cast0 in nw.problem(), nw.problem())
-			_type("name", "Ysolde")
+			_type("name", "Ysoldwyn")
 			check("a free name can go on", not nw._next.disabled, nw.problem())
 			nw.next()
 		6:
@@ -169,6 +169,18 @@ func _process(_delta: float) -> bool:
 			nw.tap("shade:" + hair0)
 			check("the figure is the map's", _img(nw._preview.texture) == _img(TileArt.player(m.defs.get_def("peoples", "elf"), {"tunic": "8a4f4a", "hair": "braids:" + hair0, "eyes": String(nw.choice.eyes)})), "differs")   # (1.2.1: the elf's own skin writes none)
 			nw.next()
+			# 1.6 (pick_your_traits): none, one, or two, never two opposites, a third refused, a tap puts one back
+			check("then what they're like: every trait, none picked", nw.pages[nw.page] == "nature" and m.defs.config.traits.all(func(d): return nw._choices.has("trait:" + String(d.id))) and nw.choice.traits.is_empty(), str(nw.pages[nw.page]))
+			check("each says what it does for you", "hermit's life" in _text(nw) and "Never with Timid" in _text(nw), _text(nw).left(400))
+			nw.tap("trait:caring")
+			nw.tap("trait:solitary")
+			check("a trait takes its opposite's place", nw.choice.traits == ["solitary"], str(nw.choice.traits))
+			nw.tap("trait:curious")
+			nw.tap("trait:bold")
+			check("a third is refused, and it says so", nw.choice.traits == ["solitary", "curious"] and "two already" in _text(nw), str(nw.choice.traits))
+			nw.tap("trait:curious")
+			check("a tap puts one back", nw.choice.traits == ["solitary"], str(nw.choice.traits))
+			nw.next()
 		7:
 			var t := _text(nw)
 			for gid in m.defs.ids("goals"):   # (0.99: a path's first step only; tools/ui_npe099_check.gd holds the rest)
@@ -187,12 +199,12 @@ func _process(_delta: float) -> bool:
 			nw.next()
 		8:
 			var t := _text(nw)
-			check("the summary says it all", nw.page == 5 and "The Quiet" in t and "4242" in t and _pick_label in t and "Ysolde" in t and "An elf" in t and "Learn the old ways" in t and "Begin" in t, t.substr(0, 400))
+			check("the summary says it all", nw.page == 6 and "Solitary, for life" in t and "The Quiet" in t and "4242" in t and _pick_label in t and "Ysoldwyn" in t and "An elf" in t and "Learn the old ways" in t and "Begin" in t, t.substr(0, 400))
 			nw.tap("goto:you")
-			check("a line of it goes back to its page", nw.page == 1 and nw.fields.name.text == "Ysolde", str(nw.page))
-			for i in 4:
+			check("a line of it goes back to its page", nw.page == 1 and nw.fields.name.text == "Ysoldwyn", str(nw.page))
+			for i in 5:
 				nw.next()
-			check("and forward again to the summary", nw.page == 5, str(nw.page))
+			check("and forward again to the summary", nw.page == 6, str(nw.page))
 			nw.next()
 			check("Begin says it's founding", nw.founding and nw._next.disabled and nw._sweep != null, nw._next.text)
 		14:
@@ -201,15 +213,16 @@ func _process(_delta: float) -> bool:
 			var pc = w.pc_entity()
 			check("the world is the seed's", w.world_seed == 4242, str(w.world_seed))
 			check("on the seed's own map", w.map_id == "made1_%d" % load("res://sim/systems/atlas.gd").cell_seed(4242, String(w.cell)) and String(w.cell) != "" and not w.map_made.is_empty() and w.place_ids.has(_pick), "%s %s" % [w.map_id, w.place_ids.keys()])
-			check("the player is who was chosen", pc.name == "Ysolde" and String(pc.people) == "elf", "%s %s" % [pc.name, pc.people])
+			check("the player is who was chosen", pc.name == "Ysoldwyn" and String(pc.people) == "elf", "%s %s" % [pc.name, pc.people])
 			var hair0 := String(m.defs.get_def("peoples", "elf").hair[0])
 			check("their look is kept", String(pc.ai.get("look", {}).get("tunic", "")) == "8a4f4a" and String(pc.ai.look.get("hair", "")) == "braids:" + hair0, str(pc.ai.get("look", {})))
 			check("their aim is taken up", String(pc.ai.get("aim", {}).get("id", "")) == "magic", str(pc.ai.get("aim", {})))
+			check("their trait is theirs", load("res://sim/systems/traits.gd").of(m.defs, pc) == ["solitary"], str(pc.ai.get("traits", [])))
 			check("their god is taken up", String(pc.ai.get("faith", {}).get("g", "")) == "quiet", str(pc.ai.get("faith", {})))
 			check("an elf's build", int(pc.attributes.dexterity) == 12 and int(pc.attributes.strength) == 9, str(pc.attributes))
 			check("the map draws them so", _img(m.map_view._pc.texture) == _img(TileArt.player(m.defs.get_def("peoples", "elf"), pc.ai.look)), "sprite differs")
 			var saved = _saved()
-			check("the world is saved", not m._saves_held and saved != null and saved.world_seed == 4242 and saved.pc_entity().name == "Ysolde", "saved %s" % saved)
+			check("the world is saved", not m._saves_held and saved != null and saved.world_seed == 4242 and saved.pc_entity().name == "Ysoldwyn", "saved %s" % saved)
 			check("and it plays", m._command({"type": "advance", "seconds": 300}) and m.world.time > 0, "")
 			# 0.51.1 (the player's new world was 26 days on, its player dead of thirst, when it was
 			# first seen): the old world's frames had asked to run on to its own time, and the
@@ -239,7 +252,7 @@ func _process(_delta: float) -> bool:
 			m.world.time += 40 * 86400   # the old world far on (its clock only), its frames run to there
 			m._run_to = m.world.time
 			nw = m.new_world
-			for i in 5:   # (0.96: world, you, look, aim, god, then Ready)
+			for i in nw.pages.size() - 1:   # (every page, then Ready)
 				nw.next()
 			_shot = String(nw.choice.name).to_utf8_buffer()
 			nw.next()
@@ -252,7 +265,7 @@ func _process(_delta: float) -> bool:
 			var st := Store.new(dir)
 			st.wipe()
 			var w2 = load("res://sim/state/world.gd").new()
-			w2.found(m.defs, 4242, "2026-01-01T00:00:00Z", true, {"pc": {"name": "Ysolde", "people": "elf", "colour": "#8a4f4a", "hair": "plaits:" + String(m.defs.get_def("peoples", "elf").hair[0]), "skin": 1}})
+			w2.found(m.defs, 4242, "2026-01-01T00:00:00Z", true, {"pc": {"name": "Ysoldwyn", "people": "elf", "colour": "#8a4f4a", "hair": "plaits:" + String(m.defs.get_def("peoples", "elf").hair[0]), "skin": 1}})
 			check("the second run's world saves", st.save(w2, m.defs, "check") == OK, "")
 			_finish()
 	return false

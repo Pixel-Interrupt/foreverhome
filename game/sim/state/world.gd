@@ -52,6 +52,7 @@ var obituaries: Array = []
 var weather := {}             # {"day": n, "offset": C}: today's swing from the season's average (systems/weather.gd)
 var paths := {}               # 0.53 (systems/paths.gd): tile index (y * width + x) -> the path kind laid or worn there
 var footfall := {}            # 0.53: tile index -> footsteps on it, in tenths, fading by the day (desire lines)
+var trodden := {}             # 1.6.2: tile index -> the steps on it since the last night, in tenths (Paths.settle puts them into footfall)
 var paths_rev := 0            # 0.53: rises whenever a path is laid, worn or gone (the map view redraws; not saved)
 var path_plans := {}          # 0.93 (systems/paths.gd): tile index -> the path kind planned there ("Plan a path as I walk"), laid by the player's household
 var path_held := {}           # 0.93: tile index -> [kind, clearing done, laying done] (per mille): a path's tile part done, kept for whoever carries on
@@ -252,6 +253,8 @@ func add(e: Entity) -> Entity:
 	if e.kind == "person" and e.hp_max == 0 and _defs != null:
 		e.hp_max = int(_defs.config.combat.base_hp)
 		e.hp = e.hp_max
+	if e.kind == "person" and _defs != null:
+		Lazy.l("res://sim/systems/skill_split.gd").give(_defs, e)   # 1.6: everyone has the gathering skills
 	entities[e.id] = e
 	_ids_cache = []
 	return e
@@ -449,6 +452,7 @@ func index_structures(defs) -> void:
 	_gate_at = {}
 	var over := {}
 	var walls := {}
+	var slow := {}   # 1.6: a trench's tiles (systems/trench.gd)
 	var r: int = defs.config.person.warm_radius
 	for s in structures:
 		var d: Dictionary = defs.get_def("structures", s.type)
@@ -464,6 +468,12 @@ func index_structures(defs) -> void:
 							_gate_at[wp] = s
 						else:
 							walls[wp.y * map.width + wp.x] = true
+		if d.has("slows") and map != null:
+			for dy in fp[1]:
+				for dx in fp[0]:
+					var tp := Vector2i(s.pos[0] + dx, s.pos[1] + dy)
+					if map.in_bounds(tp):
+						slow[tp.y * map.width + tp.x] = float(d.slows)
 		if bool(d.get("chest", false)):   # 0.99 (systems/chest.gd): kept apart, so the dwelling or store it stands in is still what is there
 			_chest_at[Vector2i(s.pos[0], s.pos[1])] = s
 			continue
@@ -497,6 +507,7 @@ func index_structures(defs) -> void:
 		for gp in _gate_at:
 			walls.erase(gp.y * map.width + gp.x)
 		changed.append_array(map.set_walls(walls))
+		changed.append_array(map.set_slow(slow))
 		if not changed.is_empty():
 			Pathing.patch_tiles(map, changed, old_key)
 			if ways_live:
@@ -718,6 +729,7 @@ func found(defs, p_seed: int, utc: String, with_people := true, opts := {}) -> v
 	Peoples.become(defs, p, Peoples.default_id(defs))
 	_apply_pc_opts(p, opts.get("pc", {}))   # 0.51: the new-world screens' character (a hook: see below)
 	Lazy.l("res://sim/systems/knowledge.gd").seed_person(defs, p, {"skills": p.skills})   # 0.68: what the skills they start with imply, as a map person's
+	Lazy.l("res://sim/systems/skill_split.gd").give(defs, p)   # 1.6
 	pc = add(p).id
 	lineage = [{"id": pc, "from": time, "until": -1}]
 	Lazy.l("res://sim/systems/nature.gd").begin(self, p)   # 0.54.2: no traits yet: they are earned
@@ -827,6 +839,7 @@ func _apply_pc_opts(p: Entity, pc_opts: Dictionary) -> void:
 			p.skills[sk] = float(start.skills[sk])
 		p.hp_max = 0
 		Peoples.become(defs, p, pid)
+		Lazy.l("res://sim/systems/skill_split.gd").give(defs, p)
 	var look := {}
 	var colour := String(pc_opts.get("colour", "")).trim_prefix("#")
 	if colour != "" and colour.is_valid_html_color():
@@ -846,6 +859,8 @@ func _apply_pc_opts(p: Entity, pc_opts: Dictionary) -> void:
 		p.ai["look"] = look
 	if pc_opts.has("god"):   # 0.96: the god chosen at creation ("" none)
 		Lazy.l("res://sim/systems/gods.gd").chosen(self, defs, p, String(pc_opts.god))
+	if pc_opts.has("traits"):   # 1.6 (pick_your_traits)
+		Lazy.l("res://sim/systems/nature.gd").choose(defs, p, pc_opts.traits)
 	var aim = pc_opts.get("aim", "")
 	var gid := String(aim.get("id", "")) if aim is Dictionary else String(aim)
 	if gid != "" and defs.has("goals", gid):

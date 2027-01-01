@@ -20,6 +20,9 @@ static func l(path: String):
 ## purpose, traits...), and those came as hitches in the first minutes of play.
 ## tests/test_snap047.py holds that every Lazy.l path in sim/ is listed here.
 const WARM := [
+	"res://sim/systems/restless.gd",   # 1.6: who walks on a sour night (systems/restless.gd)
+	"res://sim/systems/skill_split.gd",   # 1.6: the gathering skills everyone has (systems/skill_split.gd)
+	"res://sim/systems/regard.gd",   # 1.6: why someone likes or dislikes you (systems/regard.gd)
 	"res://sim/systems/cold.gd",   # 1.3.2: chilled through away from home (systems/cold.gd)
 	"res://sim/systems/age_skills.gd",   # 1.3 (skill_pace_retrofit): older worlds' villagers lifted to their years, once
 	"res://sim/systems/help_dreams.gd",   # 1.2: help dreams on waking (systems/help_dreams.gd)
@@ -35,6 +38,11 @@ const WARM := [
 	"res://sim/systems/spoil.gd",   # 1.2: ground dug out (systems/spoil.gd)
 	"res://sim/systems/trip_end.gd",   # 1.2: the player's band never ends unseen (systems/trip_end.gd)
 	"res://sim/systems/surplus.gd",   # 1.0: villages beyond subsisting (systems/surplus.gd)
+	"res://sim/systems/backing.gd",   # 1.6: a village's project chosen by who is behind it (systems/backing.gd)
+	"res://sim/systems/habits.gd",   # 1.6: who at home is quickest to a chore (systems/habits.gd)
+	"res://sim/systems/catching.gd",   # 1.6: what somebody was seen to bring home (systems/catching.gd)
+	"res://sim/systems/doings.gd",   # 1.6: what only the player did, done by villagers (systems/doings.gd)
+	"res://sim/systems/undertakings.gd",   # 1.6: a village's projects of its own trade (systems/undertakings.gd)
 	"res://sim/systems/projects.gd",   # 1.0: a village's project (systems/projects.gd)
 	"res://sim/systems/apprentice.gd",   # 0.99: apprenticeships
 	"res://sim/systems/legacy.gd",   # 0.98: a life's mark, tallied as deeds are written
@@ -46,6 +54,7 @@ const WARM := [
 	"res://sim/sim.gd",
 	"res://sim/systems/regrass.gd",   # 0.93: the one-off grassing of empty villages
 	"res://sim/systems/cover.gd",   # 0.94: palisade stretches (raiders routed to the gate, Doors.route)
+	"res://sim/systems/trench.gd",   # 1.6: a ditch before a wall
 	"res://sim/systems/rings.gd",   # 0.94: older lands' guard villages closed into a ring, once
 	"res://sim/systems/atlas.gd",   # 0.79: the cylinder of maps (systems/atlas.gd)
 	"res://sim/systems/lands.gd",   # 0.84: the player's records across the lands (systems/lands.gd)
@@ -105,6 +114,11 @@ const WARM := [
 	"res://sim/systems/exodus.gd", "res://sim/systems/land.gd",   # 0.52 (land: exodus reads its yields)
 	"res://sim/systems/paths.gd",   # 0.53
 	"res://sim/systems/layout.gd",   # 0.85: where a village builds
+	"res://sim/systems/escort.gd",   # 1.6: guards hired for the road
+	"res://sim/systems/waylay.gd",   # 1.6: robbed on the road
+	"res://sim/systems/stand_by.gd",   # 1.6: a defending band, waiting
+	"res://sim/systems/indoors.gd",   # 1.6: idle under one roof, they talk or teach
+	"res://sim/systems/practice.gd",   # 1.6: what is practised, and a full pack home
 	"res://sim/systems/textiles.gd",   # 0.54
 	"res://sim/systems/home_crafts.gd",   # 0.61: pelts stitched into hides
 	"res://sim/systems/tailoring.gd",   # 0.74: the better clothes made for the household
@@ -122,6 +136,11 @@ const WARM := [
 	"res://sim/systems/expel.gd",   # 0.96: a head decides who is sent away
 	"res://sim/core/words.gd",   # 0.96: the one joiner, now looked up at run time
 	"res://sim/systems/tales.gd",   # 0.96: tall tales of ruins and ore
+	"res://sim/systems/scouts.gd",   # 1.6: a band looks before it robs
+	"res://sim/systems/gratitude.gd",   # 1.6: what a lesson is worth to whoever learns
+	"res://sim/systems/unease.gd",   # 1.6: strangers whose business nobody can explain
+	"res://sim/systems/whereabouts.gd",   # 1.6: where the villages are, as people know it
+	"res://sim/systems/herd_tales.gd",   # 1.6: word of the feral herds
 	"res://sim/systems/cattle.gd",   # 0.70: cows and pigs
 	"res://sim/systems/settling.gd",   # 0.56
 	"res://sim/systems/pens.gd", "res://sim/systems/wildlife.gd",   # 0.57: room in a pen; the rabbits and deer
@@ -226,7 +245,16 @@ const WARM := [
 	"res://sim/systems/outlaws.gd",   # 1.5: greed, outcasts, and jealousy
 	"res://sim/systems/finery.gd",   # 1.5: how finely someone is dressed
 	"res://sim/systems/smelter_heat.gd",   # 1.5: a fed smelter grows hot
+	"res://sim/systems/gone_wild.gd",   # 1.6: ...and what they gather, cut, cast, and plough
+	"res://sim/systems/imprint.gd",   # 1.6: what people do marks the land
 	"res://sim/systems/charring.gd",   # 1.3: a loaded smelter chars firewood
+	"res://sim/systems/hands.gd",   # 1.6: who gathers food
+	"res://sim/systems/longing.gd",   # 1.6: what people want for themselves
+	"res://sim/systems/wishes.gd",   # 1.6: ...and what sends them to it
+	"res://sim/systems/company.gd",   # 1.6: ...and what the lonely do about it
+	"res://sim/systems/setting_out.gd",   # 1.6: whether a trip to trade is worth it
+	"res://sim/systems/riches.gd",   # 1.6: what whoever longs to be rich does
+	"res://sim/systems/wary.gd",   # 1.6: what people who feel unsafe do
 ]
 
 

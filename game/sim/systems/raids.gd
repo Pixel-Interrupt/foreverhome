@@ -272,6 +272,7 @@ static func start(world, defs, e, t: Dictionary, bold := false) -> void:
 		e.ai.raid["war"] = String(t.war)   # 0.84 (folk): a village's war party (systems/forays.gd)
 	# A thief, not a fighter: engaged, they run (Combat drives them while in a fight).
 	e.stance = {"intent": "defensive" if bold else "flee", "method": String(e.stance.get("method", "melee"))}
+	e.ai.erase("scout")   # 1.6
 	_up(world, e)   # 0.58 (playtest: the Thornside band "were all asleep next to my granary"): a sleeper sets out awake
 	if e.action != null:
 		e.action = null

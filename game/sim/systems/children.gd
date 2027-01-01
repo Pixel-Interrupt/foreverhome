@@ -566,6 +566,7 @@ static func grow_up(world, defs, e) -> void:
 		e.attributes[a] = 10
 	for sk in cfg_n.get("skills", {}):
 		e.skills[sk] = maxf(float(e.skills.get(sk, 0.0)), float(cfg_n.skills[sk]))
+	Lazy.l("res://sim/systems/skill_split.gd").give(defs, e)   # 1.6: everyone has the gathering skills
 	for s in cfg_n.get("kit", []):
 		e.inventory.append({"item": s.item, "qty": int(s.qty), "spoil": 0.0})
 		world.ledger_change(s.item, int(s.qty))

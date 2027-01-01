@@ -20,6 +20,9 @@ extends RefCounted
 ##    player's "teach" request or Fellowship's), "plan" (a written plan read: write068's), took
 ##    apart (Unmake / Dismantle: `try_apart`), studied (a building beside you), found, read (0.36's
 ##    per-building writings). "default"/"history" are the seeding words: those are added quietly.
+##  - **One thing known, several done** (1.6, dyes_by_colour): a process with `known_as` in the data isn't
+##    learned by itself: whoever knows the one it names can do it. Blue is known, not each blue thing;
+##    `known_label` is what that is called. `by_colour` turned the older worlds' recipes into colours.
 ##  - **Old worlds** (`on_load`, once a world, marked `know068` on the homestead entity): everyone
 ##    knows the defaults; plus what their history shows they made or built (the event log's `made`,
 ##    folded `made` tallies by item, `built`, and the work in hand now); plus what a map person's
@@ -59,6 +62,9 @@ static var _defs = null
 static var _state := {}        # process id -> "default" | "learned" (recipes only)
 static var _learnable := []    # every key that has to be learned, processes then structures, listed order
 static var _makers := {}       # item -> [recipe process ids that make it], listed order
+static var _by := {}           # 1.6 (dyes_by_colour): process id -> the one it is known by (`known_as`)
+static var _reads := {}        # and an older world's key of one -> the key it stands for now (`plan_teaches`)
+static var _names := {}        # key -> what knowing it is called (`known_label`)
 
 
 static func _ix(defs) -> void:
@@ -68,19 +74,32 @@ static func _ix(defs) -> void:
 	_state = {}
 	_learnable = []
 	_makers = {}
+	_by = {}
+	_reads = {}
+	_names = {}
 	for pid in defs.listed("processes"):
 		var d: Dictionary = defs.get_def("processes", pid)
 		if not _recipe_shaped(d):
 			continue
 		var st := String(d.get("recipe", "learned"))
 		_state[String(pid)] = st
-		if st != "default":
+		if d.has("known_label"):
+			_names[PROCESS + String(pid)] = String(d.known_label)
+		if d.has("known_as"):   # 1.6: nothing to learn of its own
+			_by[String(pid)] = String(d.known_as)
+			_reads[PROCESS + String(pid)] = PROCESS + String(d.get("plan_teaches", d.known_as))
+		elif st != "default":
 			_learnable.append(PROCESS + String(pid))
 		for o in d.get("outputs", NO_LIST):
 			var it := String(o.item)
 			if not _makers.has(it):
 				_makers[it] = []
 			_makers[it].append(String(pid))
+	for old in Lazy.l("res://sim/systems/dyes.gd").RETIRED:   # 1.6 (dye_the_garment): what dyed cloth, and sewed it, stands for now
+		var to: Array = Lazy.l("res://sim/systems/dyes.gd").RETIRED[old]
+		if defs.has("processes", String(to[0])) and defs.has("processes", String(to[1])):
+			_by[String(old)] = String(to[0])
+			_reads[PROCESS + String(old)] = PROCESS + String(to[1])
 	for sid in defs.listed("structures"):
 		if bool(defs.get_def("structures", sid).get("build", NONE).get("plan", false)):
 			_learnable.append(STRUCTURE + String(sid))
@@ -100,17 +119,21 @@ static func _recipe_shaped(d: Dictionary) -> bool:
 
 # --- keys --------------------------------------------------------------------------------------
 
+## The key someone who can do `pid` knows: its own, or that of the one it is known by (1.6: dyeing
+## linen blue is blue; sewing a blue tunic is sewing a tunic).
 static func process_key(pid: String) -> String:
-	return PROCESS + pid
+	return PROCESS + String(_by.get(pid, pid))
 
 
 static func structure_key(sid: String) -> String:
 	return STRUCTURE + sid
 
 
-## A bare id (0.36's plan lessons and promises carried the structure's id alone) is a structure.
+## A bare id (0.36's plan lessons and promises carried the structure's id alone) is a structure. 1.6
+## (dyes_by_colour): one of the old eighteen dye recipes, written down or half taught in an older
+## world, is its colour.
 static func normal(key: String) -> String:
-	return key if key.contains(":") else STRUCTURE + key
+	return String(_reads.get(key, key)) if key.contains(":") else STRUCTURE + key
 
 
 static func kind_of(key: String) -> String:
@@ -156,6 +179,7 @@ static func makers(defs, item: String) -> Array:
 static func knows(_world, defs, e, key: String) -> bool:
 	if e == null:
 		return false
+	_ix(defs)
 	key = normal(key)
 	if key.begins_with(PROCESS):
 		return can_make(defs, e, id_of(key))
@@ -167,6 +191,7 @@ static func knows(_world, defs, e, key: String) -> bool:
 ## Whether `e` knows how to do process `pid`: anything that isn't a learned recipe, or one of theirs.
 static func can_make(defs, e, pid: String) -> bool:
 	_ix(defs)
+	pid = String(_by.get(pid, pid))
 	var st = _state.get(pid)
 	if st == null or String(st) == "default":
 		return true
@@ -186,6 +211,7 @@ static func known(defs, e) -> Array:
 
 ## Learns `key` (idempotent): into `ai`, the lesson's hours cleared, event `learned_recipe`.
 static func learn(world, defs, e, key: String, how: String, from_id := -1) -> void:
+	_ix(defs)
 	key = normal(key)
 	if e == null or not is_recipe(defs, key) or knows(world, defs, e, key):
 		return
@@ -194,6 +220,8 @@ static func learn(world, defs, e, key: String, how: String, from_id := -1) -> vo
 	var data := {"key": key, "how": how}
 	if key.begins_with(STRUCTURE):
 		data["plan"] = id_of(key)   # (what 0.36's readers of a learned plan read)
+	if how == "taught":
+		Lazy.l("res://sim/systems/gratitude.gd").learned(world, defs, e, from_id, "plan:" + key, data)   # 1.6 (teaching_regard)
 	world.record("learned_recipe", [e.id] if from_id < 0 else [e.id, from_id], data, true)
 
 
@@ -213,9 +241,18 @@ static func _add(e, key: String) -> void:
 
 # --- words -----------------------------------------------------------------------------------
 
+## Whether what `key` teaches has a name of its own ("blue dye"), and takes no article.
+static func named(key: String) -> bool:
+	return _names.has(normal(key))
+
+
+
 ## "a longbow", "a stone house": what `key` makes or builds.
 static func label(defs, key: String) -> String:
+	_ix(defs)
 	key = normal(key)
+	if _names.has(key):
+		return _names[key]
 	var id := id_of(key)
 	if key.begins_with(STRUCTURE):
 		return String(defs.get_def("structures", id).get("label", id)).to_lower()
@@ -228,8 +265,10 @@ static func label(defs, key: String) -> String:
 ## "a longbow", "charcoal", "dried berries", "a stone house": the thing, as said mid-sentence
 ## (an article for a thing one keeps or a building, none for a stuff).
 static func thing_words(defs, key: String) -> String:
-	key = normal(key)
 	var w := label(defs, key)
+	key = normal(key)
+	if _names.has(key):
+		return w
 	var counted := key.begins_with(STRUCTURE)
 	if not counted:
 		var outs: Array = defs.get_def("processes", id_of(key)).get("outputs", NO_LIST)
@@ -245,10 +284,13 @@ static func thing_words(defs, key: String) -> String:
 
 ## How `key` can be learned, in a few words.
 static func how_words(defs, key: String) -> String:
+	_ix(defs)
 	key = normal(key)
 	var ways := ["from someone who knows it", "from a written plan"]
 	if key.begins_with(STRUCTURE):
 		ways.append("by studying one")
+	elif _names.has(key):   # 1.6: a colour, from a dyed garment
+		ways.append("by taking a garment dyed with it apart")
 	elif Lazy.l("res://sim/systems/unmake.gd").making(defs, _first_output(defs, id_of(key))) == id_of(key):
 		ways.append("by taking one apart")
 	if ways.size() == 2:
@@ -266,15 +308,18 @@ static func _first_output(defs, pid: String) -> String:
 static func refusal(defs, e, pid: String) -> String:
 	if can_make(defs, e, pid):
 		return ""
-	return unknown_words(defs, PROCESS + pid)
+	return unknown_words(defs, process_key(pid))
 
 
 ## "Not known yet: a teacher, a written plan or taking one apart."
 static func unknown_words(defs, key: String) -> String:
+	_ix(defs)
 	key = normal(key)
 	var third := ""
 	if key.begins_with(STRUCTURE):
 		third = "studying one"
+	elif _names.has(key):
+		third = "taking a garment dyed with it apart"
 	elif Lazy.l("res://sim/systems/unmake.gd").making(defs, _first_output(defs, id_of(key))) == id_of(key):
 		third = "taking one apart"
 	return "Not known yet: a teacher, a written plan or %s." % third if third != "" else "Not known yet: a teacher or a written plan."
@@ -331,6 +376,7 @@ static func _lesson_key(key: String) -> String:
 
 ## A tick of a lesson: true when the hours are in and it is learned.
 static func lesson_tick(world, defs, teacher, student, key: String, hours: float) -> bool:
+	_ix(defs)
 	key = normal(key)
 	if knows(world, defs, student, key):
 		return true
@@ -359,6 +405,7 @@ static func apart_chance(e, key: String, skill: String) -> float:
 ## After `e` takes one of `key` apart: if they don't know it, a draw (world.rng) at apart_chance;
 ## learned, or the try remembered. Whether they learned it.
 static func try_apart(world, defs, e, key: String, skill: String) -> bool:
+	_ix(defs)
 	key = normal(key)
 	if not is_recipe(defs, key) or knows(world, defs, e, key):
 		return false
@@ -447,6 +494,7 @@ static func mark_new(world) -> void:
 	var home = world.entities.get(world.homestead)
 	if home != null:
 		home.ai[MARK] = 1
+		home.ai[BY_COLOUR] = 1
 
 
 ## Once a world from before 0.68: nobody loses what they've been doing (see the head of the file).
@@ -473,11 +521,11 @@ static func on_load(world, defs) -> void:
 				"made":
 					var pid := String(ev.data.get("process", ""))
 					if _state.has(pid):
-						mine[PROCESS + pid] = true
+						mine[process_key(pid)] = true
 					elif pid == "folded":   # (a month and more ago: what they made, by item)
 						for it in ev.data.get("made", NONE):
 							for mp in _makers.get(String(it), NO_LIST):
-								mine[PROCESS + String(mp)] = true
+								mine[process_key(String(mp))] = true
 				"built":
 					var t := String(ev.data.get("type", ""))
 					if t != "":
@@ -502,7 +550,7 @@ static func on_load(world, defs) -> void:
 		var mine: Dictionary = gets[id]
 		for pid in _doing(e):
 			if _state.has(pid):
-				mine[PROCESS + pid] = true
+				mine[process_key(pid)] = true
 		for k in _learnable:   # a gated skill taught: its recipes up to their level, as they could before
 			if not k.begins_with(PROCESS):
 				continue
@@ -517,6 +565,64 @@ static func on_load(world, defs) -> void:
 		for k in ks:
 			if is_recipe(defs, k) and not is_default(defs, k):
 				_add(e, k)
+
+
+const BY_COLOUR := "dyed160"   # the homestead entity's stamp: `by_colour` has been round this world (it was "colour160" while cloth was dyed)
+
+## 1.6 (dyes_by_colour; the designer: "Do we need a separate learned recipe for each different colour for
+## each different type of clothing? Is there a smarter way to handle that?"): eighteen recipes became three
+## colours. Once a world (Codec.from_dict): whoever knew one of the old ones knows
+## its colour, and, where it was the sewing of a dyed garment, the garment too, so nothing they could make
+## is lost; lessons half given, garments taken apart, and plans in writing are of the colour. Driven by:
+## nothing (it only reads what was known). Returns how many people it changed.
+static func by_colour(world, defs) -> int:
+	_ix(defs)
+	var home = world.entities.get(world.homestead)
+	if home == null or home.ai.has(BY_COLOUR) or _by.is_empty():
+		return 0
+	home.ai[BY_COLOUR] = 1
+	var n := 0
+	for id in world.entity_ids():
+		var e = world.entities[id]
+		_plans_by_colour(e.inventory)
+		if e.kind != "person":
+			continue
+		var had: Array = e.ai.get(RECIPES, NO_LIST)
+		var old: Array = had.filter(func(pid): return _by.has(String(pid)))
+		if not old.is_empty():
+			n += 1
+			e.ai[RECIPES] = had.filter(func(pid): return not _by.has(String(pid)))
+			for pid in old:
+				for key in [normal(PROCESS + String(pid)), process_key(String(pid))]:
+					if not is_default(defs, key):
+						_add(e, key)
+		for k in e.learning.keys():   # (the hours of lessons on two blues are hours on blue)
+			if _reads.has(String(k)):
+				var to := normal(String(k))
+				if not knows(world, defs, e, to):
+					e.learning[to] = float(e.learning.get(to, 0.0)) + float(e.learning[k])
+				e.learning.erase(k)
+		var tries: Dictionary = e.ai.get(TRIES, NONE)
+		if tries.keys().any(func(k): return _reads.has(String(k))):
+			var out := {}
+			for k in tries:
+				var to := normal(String(k))
+				if to == String(k) or not knows(world, defs, e, to):
+					out[to] = int(out.get(to, 0)) + int(tries[k])
+			if out.is_empty():
+				e.ai.erase(TRIES)
+			else:
+				e.ai[TRIES] = out
+	for s in world.structures:
+		if s.get("storage") is Array:
+			_plans_by_colour(s.storage)
+	return n
+
+
+static func _plans_by_colour(stacks: Array) -> void:
+	for st in stacks:
+		if st.has("plan") and _reads.has(String(st.plan)):
+			st["plan"] = normal(String(st.plan))
 
 
 ## 1.3.1 (handaxe_known; the designer: "Does anyone in my village know the recipe for handaxes?"): the

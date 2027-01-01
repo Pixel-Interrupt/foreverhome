@@ -364,7 +364,13 @@ func the_day_step_stitches() -> String:
 	var left := _count_home(w, e.home, "rabbit_pelt", folk)
 	if left < 12 - 4 * rounds or left > 12 - 4 * rounds + came:
 		return "four pelts a round (%d rounds, %d left, %d came in)" % [rounds, left, came]
-	if hides > 4 or (hides < 4 and _count_home(w, e.home, "rabbit_pelt", folk) >= 4):
+	# (1.6: what somebody made of a hide meanwhile, a belt, was one of the four)
+	var went := 0
+	for ev in w.events:
+		if int(ev.t) >= t0 and String(ev.kind) == "made" and defs.has("processes", String(ev.data.get("process", ""))):
+			for i in defs.get_def("processes", String(ev.data.process)).get("inputs", []):
+				went += int(i.qty) if String(i.item) == "hide" else 0
+	if hides > 4 or (hides + went < 4 and _count_home(w, e.home, "rabbit_pelt", folk) >= 4):
 		return "stitched up to four hides, no further (and not short of four with four pelts left)"
 	return _problems(w)
 

@@ -267,6 +267,20 @@
       "outputs": [ { "item": "sumpter_pack", "qty": 1 } ]
     },
     {
+      "id": "make_pikau",
+      "label": "Sew a pikau pack",
+      "kind": "craft",
+      "recipe": "default",
+      "skill": "crafting",
+      "labour_minutes": 120,
+      "notes": "Rabbit pelts sewn into a small pack for the back. Anyone can make one.",
+      "villagers_keep": 2,
+      "kept_after_trips": 30,
+      "stands_in_for": "make_sumpter_pack",
+      "inputs": [ { "item": "rabbit_pelt", "qty": 6 } ],
+      "outputs": [ { "item": "pikau", "qty": 1 } ]
+    },
+    {
       "id": "make_tent",
       "label": "Make a tent",
       "kind": "craft",

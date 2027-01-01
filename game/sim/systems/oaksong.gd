@@ -121,6 +121,7 @@ static func paid(world, defs, e, d: Dictionary) -> void:
 		if now.get("id", "") != was.get("id", ""):
 			Needs._record_stage(world, e, need, was, now, nd)
 	Lazy.l("res://sim/systems/strain.gd").on_song(world, defs, e, float(d.get("sung", NONE).get("rest", 0.0)))
+	Lazy.l("res://sim/systems/imprint.gd").on_song(world, defs, e, float(d.get("sung", NONE).get("rest", 0.0)))   # 1.6 (land_shows_kind): the woods hear it
 
 
 ## 1.5 (scarred_land_costs, systems/spoil.gd): whether a song sung where `e` stands fails for the dug-out

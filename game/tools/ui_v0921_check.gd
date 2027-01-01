@@ -320,6 +320,8 @@ func _teach_words(w, defs, pc) -> void:
 	var every := true
 	var long := ""
 	for sk in defs.listed("skills"):
+		if not load("res://sim/systems/skill_split.gd").taught_by_people(sk):
+			continue   # 1.6: forestry, mining, and fishing grow by doing alone: nobody teaches them
 		if not Tutor.TEACH_AS.has(sk):
 			every = false
 		for s in [Tutor.teach_words(defs, sk, "Brida"), Tutor.improve_words(defs, sk, "Brida")]:

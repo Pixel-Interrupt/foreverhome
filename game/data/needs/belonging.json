@@ -3,8 +3,8 @@
   "needs": [
     {
       "id": "belonging", "label": "Belonging", "tier": 3,
-      "notes": "Comes from the people about you: living and working together, talk, feasts, friends, partners, and family. Lonely, the mood sinks; among friends, it lifts. A pet helps.",
-      "change": { "driver": "from_bonds", "opinion_at_least": 50, "per_bond": 30, "per_place_bond": 40, "per_shared_view": 40, "per_shared_land": 15, "per_worship": 30, "per_pet": 10, "per_housemate": 4, "housemates_most": 3, "per_work": 8, "work_full": 4, "per_chat": 10, "chat_half": 2, "per_feast": 10, "feast_days": 10, "approach_per_hour": 1 },
+      "notes": "Comes from the people about you: living and working together, talk, feasts, friends, partners, and family. An empty house gives little. Lonely, the mood sinks; among friends, it lifts. A pet helps.",
+      "change": { "driver": "from_bonds", "opinion_at_least": 50, "per_bond": 30, "per_place_bond": 40, "per_home": 12, "per_shared_view": 40, "per_shared_land": 15, "per_worship": 30, "per_pet": 10, "per_housemate": 13, "housemates_most": 3, "per_work": 8, "work_full": 4, "per_chat": 10, "chat_half": 2, "per_feast": 10, "feast_days": 10, "approach_per_hour": 1 },
       "stages": [
         { "id": "lonely", "label": "Lonely", "at_or_below": 30, "effects": { "mood": -8 } },
         { "id": "isolated", "label": "Isolated", "at_or_below": 10, "effects": { "mood": -15 } }

@@ -772,6 +772,9 @@ static func _want(world, defs, place_id: String) -> Dictionary:
 	if area.size == Vector2i.ZERO:
 		return NO
 	var counts := count_about(world, defs, place_id)
+	var asked: Array = Lazy.l("res://sim/systems/undertakings.gd").trees_wanted(world, defs, place_id)   # 1.6 (trade_projects): the village's project
+	if not asked.is_empty():
+		return _with(c.kinds[asked[0]], String(asked[0]), int(asked[1]))
 	if c.kinds.has("berries"):   # 0.54.1: what it wants (`target`), not a fixed dozen
 		var short: int = target(world, defs, place_id, "berries") - int(counts.berries) - int(counts.young_berries)
 		if short > 0 and int(counts.berry_source) > 0:

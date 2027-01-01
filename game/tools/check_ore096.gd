@@ -225,6 +225,11 @@ func a_true_tale_is_chased_and_mined() -> String:
 		if String(it.get("k", "")) == "ore" and int(it.get("v", 0)) == 1:
 			piece = it
 	print("  (" + NewsText.words(w, defs, piece, w.pc_entity()) + ")")
+	# 1.6 (rumour_from_where): how far and which way from home by its name, never "of home"
+	var told_as := NewsText.words(w, defs, piece, w.pc_entity())
+	var from_home := RegEx.create_from_string("[0-9]+ hours? [a-z-]+ of " + Places.mid(w, Places.home_id(w, w.pc_entity())))
+	if told_as.contains("of home") or (not told_as.contains("close by") and from_home.search(told_as) == null):
+		return "the way there should be told from home by its name: " + told_as
 	if int(over.data.get("ore", 0)) > 0:
 		print("  (dug %d ore)" % int(over.data.ore))
 	# the smith goes for ore there: the spot search reaches the deposit
@@ -232,8 +237,8 @@ func a_true_tale_is_chased_and_mined() -> String:
 	var spot: Vector2i = AI._nearest_tag_spot(w, defs, smith.pos, "ore", "mine_ore", smith)
 	if spot.x < 0 or maxi(absi(spot.x - dep.x), absi(spot.y - dep.y)) > Prospect.KNOWN_NEAR + Prospect.LOOK + 2:
 		return "the smith's search should reach the deposit at %s: %s" % [dep, spot]
-	if AI.aim_process(w, defs, smith, "smithing") != "mine_ore":
-		return "a smith practising with a pickaxe digs ore: %s" % AI.aim_process(w, defs, smith, "smithing")
+	if not AI.aim_process(w, defs, smith, "mining") in ["mine_ore", "quarry_stone"]:   # (1.6: digging is mining's, not smithing's)
+		return "a miner practising with a pickaxe digs: %s" % AI.aim_process(w, defs, smith, "mining")
 	var ore0 := Inventory.count(smith.inventory, "iron_ore")
 	for h in 6:   # (the hourly tier's pursue_aim arm: the spot, then the hour's work there)
 		var s2: Vector2i = AI._nearest_tag_spot(w, defs, smith.pos, "ore", "mine_ore", smith)
@@ -505,8 +510,11 @@ func the_designers_world() -> String:
 		if sent.ai.has("prospect_far"):
 			w.time = maxi(w.time, int(sent.ai.prospect_far.back))
 			Prospect.far_due(w, defs)
-		var over := _last(w, "trip_over", "prospect")
-		if over.is_empty() or int(over.who[0]) != sent.id:
+		var over := {}
+		for ev in w.events:   # (theirs: another village's prospector may be home later)
+			if String(ev.kind) == "trip_over" and String(ev.data.get("k", "")) == "prospect" and int(ev.who[0]) == sent.id:
+				over = ev
+		if over.is_empty():
 			return "%s's prospect should be over within two days: %s" % [sent.name, Trip.state(Trip.band_of(w, sent)) if Trip.band_of(w, sent) != null else {}]
 		print("  (" + EventText.told(over, w, defs) + ")")
 	var after := Invariants.check(w, defs)

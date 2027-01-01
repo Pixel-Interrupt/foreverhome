@@ -138,7 +138,7 @@
     },
     {
       "id": "wool_cape",
-      "look": {"layer": "back", "shape": "cape", "colour": "#5a6a7a"},
+      "look": {"layer": "back", "shape": "cape", "colour": "#8c8474"},
       "label": "Wool cape",
       "tags": [
         "clothing"
@@ -156,7 +156,7 @@
     },
     {
       "id": "lined_cloak",
-      "look": {"layer": "back", "shape": "cloak", "colour": "#4a3a5a", "trim": "#b89050"},
+      "look": {"layer": "back", "shape": "cloak", "colour": "#6b5442", "trim": "#b89050"},
       "label": "Lined cloak",
       "tags": [
         "clothing"
@@ -191,7 +191,7 @@
     },
     {
       "id": "wool_mittens",
-      "look": {"layer": "hands", "shape": "mittens", "colour": "#a04a3a"},
+      "look": {"layer": "hands", "shape": "mittens", "colour": "#b4743e"},
       "label": "Wool mittens", "one": "Pair of wool mittens", "plural": "Pairs of wool mittens",
       "tags": [
         "clothing"

@@ -55,6 +55,7 @@
       {"id": "razer", "good": false, "regard": -10, "bents": {"warlike": 12, "hearth": -10, "mercantile": -4}, "as": "the razer of a village", "verb": "raze villages", "says": "has razed a village to the ground", "notes": "0.77 (systems/burning.gd): a village burned until nobody could live there. Most fear it (Burning.dread: tribute and fealty come easier, Pacts.weigh), the warlike admire it, the homely think less of it; the razed village's friends remember it themselves."},
       {"id": "coiner", "good": false, "regard": -10, "bents": {"mercantile": -8, "hearth": -3, "warlike": 2}, "as": "a coiner", "verb": "strike coin of your own", "says": "strikes coin of their own", "notes": "0.97 (systems/mint.gd): a village's head striking coin at its mint. Every coin struck makes everyone's coin worth a little less; traders feel it most."},
       {"id": "land_sourer", "good": false, "regard": -6, "bents": {"magic": -8, "farming": -6, "anti_magic": -6}, "as": "hard on the land", "verb": "sour others' land with casting", "says": "sours others' land with casting"},
+      {"id": "prier", "good": false, "regard": -8, "bents": {"warlike": -4, "hearth": 2}, "as": "a prying stranger", "verb": "pry into other people's business", "says": "makes people uneasy", "greet": "You're the one from %s who goes about staring at things?", "notes": "1.6 (systems/unease.gd): asked their business in a village more than once, or told to leave it for prying."},
       {"id": "realm_builder", "good": true, "regard": 8, "bents": {"mercantile": 3, "warlike": 3, "hearth": 2}, "as": "the head of a growing village", "verb": "head a village whose border keeps growing", "says": "heads a village whose border keeps growing", "greet": "You're the head of %s, whose border keeps growing?", "notes": "0.78 (systems/culture.gd): a village's draw spreads its border, and its head's name goes with it."}
     ],
     "sources": [
@@ -158,6 +159,8 @@
       {"event": "worshipped", "deed": "devout", "by": "who:*", "at": "data:place", "points": 3, "notes": "0.60: each of those who kept the day of prayer together (who:* is everyone the event names)"},
       {"event": "prayed", "deed": "devout", "by": "who:0", "at": "data:place", "points": 1},
       {"event": "coin_struck", "deed": "coiner", "by": "who:0", "at": "data:place", "points": 4, "notes": "0.97: a silver ingot struck into coin at a village's mint (systems/mint.gd)"},
+      {"event": "asked_business", "deed": "prier", "by": "who:1", "at": "data:place", "points": 4, "notes": "1.6: a stranger seen prying, asked what they want"},
+      {"event": "told_to_leave", "deed": "prier", "by": "who:1", "at": "data:place", "match": {"pry": "*"}, "points": 15, "notes": "1.6: and told to go"},
       {"event": "border_grew", "deed": "realm_builder", "by": "who:0", "at": "data:place", "points": 4, "notes": "0.78: a head's village's border grew past another ten tiles (systems/culture.gd)"},
       {"event": "absorbed", "deed": "realm_builder", "by": "who:0", "at": "data:into", "points": 10, "notes": "0.78: a head's village took another in as a quarter"}
     ]

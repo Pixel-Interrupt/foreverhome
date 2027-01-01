@@ -209,6 +209,8 @@ static func tick(world, defs, e, seconds: int) -> void:
 				Paths.plan_here(world, defs, e)
 			elif e.ai.has("thorn_walk"):   # 1.1 (thornwall): singing a thornwall as they walk
 				Lazy.l("res://sim/systems/oaksong.gd").walk_arrive(world, defs, e, a)
+		if e.kind == "person":
+			Lazy.l("res://sim/systems/imprint.gd").hauled(world, defs, e, stepped_from, next)   # 1.6 (land_shows_kind): a load treads the way and its verges
 	if a.has("dir"):
 		if a.get("blocked", false):
 			a.progress = 0  # pushing at something that won't give banks no time (0.15: it made you dart when you turned)

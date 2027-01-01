@@ -17,6 +17,7 @@ const Combat := preload("res://sim/systems/combat.gd")
 
 const CASES := ["at_once_it_sells_by_the_cartload", "away_from_the_eyes_it_goes_by_the_road", "before_your_eyes_they_hitch_and_drive",
 		"no_way_through_they_walk", "a_handful_goes_on_foot", "a_dead_drivers_cart_is_fetched", "a_village_wants_one_and_builds_it",
+		"a_carts_hides_are_kept_and_its_reeds_in_season",
 		"the_same_after_a_reload"]
 
 
@@ -243,6 +244,15 @@ func a_village_wants_one_and_builds_it() -> String:
 	var w := _farmers(false)
 	_put(w, a, "thatch", 12)   # (what a village is sure to come by: a season's reeds; the poles it cuts)
 	var folk := Places.members(w, a)
+	for m in folk:
+		Inventory.take(m.inventory, "hide", Inventory.count(m.inventory, "hide"))
+	var asks: Array = load("res://sim/systems/pricing.gd")._shortfalls(w, defs, folk[0], "hide").filter(func(r): return r.kind == "build")
+	if asks.size() != 1 or int(asks[0].qty) != 2:
+		return "it would buy the two hides the cart lacks, of whoever has them: %s" % [asks]
+	for n in 2:   # 1.6 (oxcart_hides): not while the stores lack the hides it is harnessed with: nobody can go out and cut one
+		if not Haul.want(w, defs, a, Places.area(w, a), folk, 0.5).is_empty():
+			return "wanted with %d hides in store: the plan would stand waiting" % n
+		_put(w, a, "hide", 1)
 	var got := Haul.want(w, defs, a, Places.area(w, a), folk, 0.5)
 	if String(got.get("type", "")) != "oxcart":
 		return "it isn't wanted: %s, %.0f kg" % [got, Haul.load_kg(w, defs, a)]
@@ -256,6 +266,43 @@ func a_village_wants_one_and_builds_it() -> String:
 
 
 const Chronicle := preload("res://sim/systems/chronicle.gd")
+
+
+## 1.6 (oxcart_hides): a village with a cow, no cart, and somewhere to take one keeps two hides by, from the
+## maker of boots and the maker of goods to sell too; and it plans none as the reeds run out for the winter.
+func a_carts_hides_are_kept_and_its_reeds_in_season() -> String:
+	var w := _farmers(false)
+	var home := Places.area(w, a)
+	var folk := Places.members(w, a)
+	_put(w, a, "hide", 2 - Places.count_at(w, defs, home, "hide"))
+	var kept: Dictionary = load("res://sim/systems/smithing.gd").kept_for_plans(w, defs, home)
+	if int(kept.get("hide", 0)) != 2:
+		return "two hides kept for the cart: %s" % kept
+	var Tailoring = load("res://sim/systems/tailoring.gd")
+	var maker = folk[0]
+	maker.skills["crafting"] = 30.0
+	load("res://sim/systems/knowledge.gd").all_know_all(w, defs)
+	var order := {"orders": [[maker.id, "feet", ["hide_boots"]]]}
+	var j: Dictionary = Tailoring.job_for(w, defs, maker, order)
+	if String(j.get("pid", "")) == "sew_hide_boots":
+		return "no boots of the cart's hides: %s" % j
+	_put(w, a, "hide", 2)
+	j = Tailoring.job_for(w, defs, maker, order)
+	if String(j.get("pid", "")) != "sew_hide_boots":
+		return "boots of the hides past those: %s" % j
+	var sd := int(defs.config.calendar.season_days)
+	for st in Places.stores(w, defs, home):
+		for x in st.storage.duplicate():
+			if String(x.item) == "thatch":
+				w.ledger_change("thatch", -int(x.qty))
+				st.storage.erase(x)
+	if load("res://sim/systems/supply.gd").sources(w, defs, home, "thatch").is_empty():
+		return ""   # (no reeds about this village)
+	for row in [[2, true], [sd - 3, false]]:
+		w.time = (int(defs.config.calendar.seasons.find("autumn")) * sd + int(row[0])) * Clock.DAY + 9 * Clock.HOUR
+		if Haul.want(w, defs, a, home, folk, 0.5).is_empty() == bool(row[1]):
+			return "autumn day %d, no reeds in store: %s" % [row[0], "wanted" if bool(row[1]) else "not begun"]
+	return ""
 
 
 func the_same_after_a_reload() -> String:

@@ -300,7 +300,9 @@ static func toward(world, defs, from: Vector2i, to: Vector2i, tiles: int) -> Vec
 	if not rim.is_empty():
 		for i in n:
 			if (Vector2(path[i]) - rim[0]).length() <= rim[1]:
-				return path[i]
+				n = i + 1
+				break
+	Lazy.l("res://sim/systems/imprint.gd").tread(world, defs, from, path, n)   # 1.6 (land_shows_kind): the way worn as it is in sight
 	return path[n - 1]
 
 
@@ -426,6 +428,8 @@ static func step_needs(world, defs, e) -> bool:
 		return false
 	if e.ai.has("seek_magic") and Lazy.l("res://sim/systems/traits.gd").hour_away(world, defs, e):  # 1.3.2: on the way to whoever could teach them a spell
 		return false
+	if e.ai.has("seeing") and Lazy.l("res://sim/systems/company.gd").hour_away(world, defs, e):  # 1.6: on the way to see somebody
+		return false
 	if (e.ai.has("follow") or e.ai.has("sally")) and Lazy.l("res://sim/systems/orders.gd").hour_away(world, defs, e):  # 0.79: a band under orders (camp, wait, free time, feeding themselves)
 		return false
 	if Lazy.l("res://sim/systems/trip.gd").hour_away(world, defs, e):  # 0.67: out with a band, beyond a gate, or on the way to its leader
@@ -433,6 +437,12 @@ static func step_needs(world, defs, e) -> bool:
 	if e.ai.has("tithe") and Lazy.l("res://sim/systems/pacts.gd").hour_away(world, defs, e):  # 0.69: a tithe on the road to the protector's
 		return false
 	if e.ai.has("round") and Lazy.l("res://sim/systems/rounds.gd").hour_away(world, defs, e):  # 0.85: a village's trader on the road
+		return false
+	if e.ai.has("escort") and Lazy.l("res://sim/systems/escort.gd").hour_away(world, defs, e):  # 1.6: guarding a load on the road
+		return false
+	if e.ai.has("lay") and Lazy.l("res://sim/systems/waylay.gd").hour_away(world, defs, e):  # 1.6: a band's, out for a load on the road
+		return false
+	if e.ai.has("scout") and Lazy.l("res://sim/systems/scouts.gd").hour_away(world, defs, e):  # 1.6: a band's, on the way to look a village over
 		return false
 	Sleep.collapse_if_spent(world, defs, e)
 	if e.action != null and e.action.type == "sleep":
@@ -509,6 +519,8 @@ static func step_choose(world, defs, e) -> Dictionary:
 static func step_do(world, defs, e, goal: Dictionary) -> void:
 	var home := Places.home_area(world, e)
 	e.ai["goal"] = goal.name
+	Lazy.l("res://sim/systems/undertakings.gd").whose(e, goal)   # 1.6: as in the bubble, the village's work or only their own
+	Lazy.l("res://sim/systems/habits.gd").chose(world, e, goal, 1.0)
 	AI.Claims.take(world, e, goal)   # 0.43: the hour's job is theirs: housemates stepping later this hour see it
 	e.t2.activity = goal.name
 	AI.Carts.hour(world, defs, e, goal)   # 0.65: the household's cart taken for a haul worth it, or put back (systems/carts.gd)
@@ -523,8 +535,8 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 					e.pos = gb
 			Sleep.start(world, e, false)
 			e.t2.activity = "sleep"
-		"warm":
-			pass  # at their anchor: in bed, under the roof
+		"warm", "idle":   # at their anchor: in bed, under the roof
+			Lazy.l("res://sim/systems/indoors.gd").hour(world, defs, e)   # 1.6 (indoors_together): with whoever else sits there
 		"go_home":
 			e.ai.erase("homeward")   # 0.66: back from a sally: at their anchor, home (systems/sally.gd)
 			if Places.home_area(world, e).size == Vector2i.ZERO and Lazy.l("res://sim/systems/atlas.gd").away_home(world, e) != "":
@@ -626,6 +638,8 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 			Lazy.l("res://sim/systems/comfort.gd").act_away(world, defs, e)
 		"worship":   # 0.60: the hour at the house of prayer (systems/worship.gd)
 			Lazy.l("res://sim/systems/worship.gd").act_away(world, defs, e)
+		"see_friend":   # 1.6: they set out to see somebody, and keep to it hour by hour (systems/company.gd)
+			Lazy.l("res://sim/systems/company.gd").act_away(world, defs, e, goal)
 		"seek_teacher":   # 0.41: an hour's walk toward the caster; beside them, a talk
 			var st = world.entities.get(int(goal.target))
 			if st != null and st.alive and st.pos != null:
@@ -636,6 +650,21 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 					Lazy.l("res://sim/systems/traits.gd").hour_away(world, defs, e)
 		"textiles":   # 0.54: an hour's spinning, weaving or sewing from the stores at home (systems/textiles.gd)
 			Lazy.l("res://sim/systems/textiles.gd").act_away(world, defs, e, goal.job)
+		"be_kind":   # 1.6 (long_to_be_loved; systems/wishes.gd)
+			Lazy.l("res://sim/systems/wishes.gd").act_away(world, defs, e, goal)
+		"own_stall":   # 1.6 (own_stall_sells; systems/riches.gd)
+			Lazy.l("res://sim/systems/riches.gd").act_away(world, defs, e, goal)
+		"longing":   # 1.6: an hour at a craft for what they want for themselves, or fetching what it lacks (systems/longing.gd)
+			if bool(goal.job.gather):
+				var ltag := String(defs.get_def("processes", String(goal.job.pid)).get("requires", {}).get("terrain_tag", ""))
+				var lspot := AI._nearest_tag_spot(world, defs, e.pos, ltag, String(goal.job.pid), e) if ltag != "" else Vector2i(-1, -1)
+				if lspot.x >= 0:
+					_work_hour(world, defs, e, String(goal.job.pid), lspot)
+				else:
+					AI._bench(world, e, "longing")
+				_deposit(world, defs, e, home)
+			else:
+				Lazy.l("res://sim/systems/longing.gd").act_away(world, defs, e, goal)
 		"home_craft":   # 0.61: an hour stitching pelts into a hide from the stores (systems/home_crafts.gd)
 			Lazy.l("res://sim/systems/home_crafts.gd").act_away(world, defs, e, goal.job)
 		"tailor":   # 0.74: an hour toward the household's better clothes, from the stores (systems/tailoring.gd)
@@ -653,7 +682,10 @@ static func step_do(world, defs, e, goal: Dictionary) -> void:
 		"make_cart":   # 0.65: an hour cutting poles for the handcart, or making it from the stores (systems/carts.gd)
 			AI.Carts.act_away(world, defs, e, goal.job)
 		"lay_paths":   # 0.53: an hour laying earth paths between the buildings of home (systems/paths.gd)
-			Lazy.l("res://sim/systems/paths.gd").hour_away(world, defs, e)
+			if goal.has("own"):   # 1.6 (pave_the_village): in stone, because they want it (systems/wishes.gd)
+				Lazy.l("res://sim/systems/wishes.gd").pave(world, defs, e, Lazy.l("res://sim/systems/paths.gd").HOUR_TILES)
+			else:
+				Lazy.l("res://sim/systems/paths.gd").hour_away(world, defs, e)
 		"pick_up":   # 0.95: what they put down for a fight, taken up again at once (systems/carts.gd)
 			AI.Carts.pick_up_now(world, defs, e)
 		"tidy_piles":   # 0.72: an hour carrying the piles left lying at the place into its stores (systems/piles.gd)
@@ -794,6 +826,9 @@ static func _gather(world, defs, e, home: Rect2i) -> void:
 	top *= Bent.food_work_mult(world, defs, home_id, "hunt_small_game") if defs.has("processes", "hunt_small_game") else 1.0
 	var foods: Array = AI.household_foods(world, defs, e)
 	top *= AI.best_hand(defs, e, foods)   # 0.60: as the bubble: their own hand at each weighs in
+	var Catching = Lazy.l("res://sim/systems/catching.gd")   # 1.6 (success_catches)
+	var stirred: bool = not keeping and not Catching.off and Lazy.l("res://sim/systems/longing.gd").fed(world, defs, home_id) >= 1.0
+	top *= Catching.most() if stirred else 1.0
 	for pid in foods:   # 0.46: not more of what won't keep than home can use
 		var d: Dictionary = defs.get_def("processes", pid)
 		var req: Dictionary = d.get("requires", {})
@@ -813,7 +848,7 @@ static func _gather(world, defs, e, home: Rect2i) -> void:
 		if not keeping and spot.x >= 0 and ((spot - e.pos).length() <= AI.WORTH_THE_WALK or Work.Land.wild(defs, pid)):
 			# 0.24: as in the bubble: the richest food within a fair walk (the list is richest
 			# first); 0.50: richest as the ground now gives it (systems/land.gd)
-			var v: float = AI._food_rate(defs, pid) * Work.Land.mult_at(world, defs, pid, spot) * Bent.food_work_mult(world, defs, home_id, pid) * Work.yield_mult(defs, e, d)   # 0.60
+			var v: float = AI._food_rate(defs, pid) * Work.Land.mult_at(world, defs, pid, spot) * Bent.food_work_mult(world, defs, home_id, pid) * Work.yield_mult(defs, e, d) * (Catching.mult(world, e, pid) if stirred else 1.0)   # 0.60
 			if v > rich_v:
 				rich_v = v
 				best_pid = pid
@@ -821,6 +856,7 @@ static func _gather(world, defs, e, home: Rect2i) -> void:
 	if best_pid != "":
 		_work_hour(world, defs, e, best_pid, best_spot)
 		_deposit(world, defs, e, home)
+		Catching.home_day(world, e, best_pid, 1, Work.Land.mult_at(world, defs, best_pid, best_spot), Catching.AN_HOUR)
 
 
 ## An hour of a process at a spot: progress accrues (x capacity); each finished round is

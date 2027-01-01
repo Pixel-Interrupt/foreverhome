@@ -48,6 +48,8 @@ const Social := preload("res://sim/systems/social.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
 
 const TRIP := "res://sim/systems/trip.gd"
+const WHERE := "res://sim/systems/whereabouts.gd"
+const NEWS := "res://sim/systems/news.gd"
 const GROUPS := "res://sim/systems/groups.gd"
 const TROUBLE := "res://sim/systems/trouble.gd"
 const FELLOWSHIP := "res://sim/systems/fellowship.gd"
@@ -147,7 +149,7 @@ static func teaches(world, defs, t, sk: String) -> bool:
 	if is_plan(sk):
 		if not Lazy.l(KNOWLEDGE).knows(world, defs, t, plan_of(sk)):
 			return false
-	elif float(t.skills.get(sk, 0.0)) < (1.0 if gated(defs, sk) else GOAL_LEVEL + TEACH_ABOVE):   # (1.0: any skill)
+	elif not Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(sk) or float(t.skills.get(sk, 0.0)) < (1.0 if gated(defs, sk) else GOAL_LEVEL + TEACH_ABOVE):   # (1.0: any skill)
 		return false
 	var home := Places.home_id(world, t)
 	return home != "" and not Places.is_group_home(home) and world.place_ids.has(home) and Lazy.l(TROUBLE)._grown(world, defs, t)
@@ -212,6 +214,21 @@ static func told_of(world, defs, folk: Array, sk: String, from: Vector2i, skip: 
 			best = {"pl": pl, "tch": t.id}
 			bd = d
 	return best
+
+
+## 1.6 (whereabouts.gd): the places neither `e`'s lot nor `asked` know the way to: {place id: true}.
+static func no_way(world, defs, e, asked := []) -> Dictionary:
+	var Where = Lazy.l(WHERE)
+	var ok: Dictionary = Where.reachable(world, defs, e)
+	if ok.size() < world.map.places.size():
+		for m in asked:
+			for pid in Where.ways_of(world, m):
+				ok[pid] = true
+	var out := {}
+	for p in world.map.places:
+		if not ok.has(String(p.id)):
+			out[String(p.id)] = true
+	return out
 
 
 ## The nearest village to `from` not in `skip` nor `but`, with people: "" for none.
@@ -300,10 +317,11 @@ static func target_for(world, defs, e, sk: String, folk := []) -> Dictionary:
 	if folk.is_empty():
 		folk = home_folk(world, e)
 	var home := Places.home_id(world, e)
-	var t := told_of(world, defs, folk, sk, e.pos, NONE, home, e)
+	var lost := no_way(world, defs, e)
+	var t := told_of(world, defs, folk, sk, e.pos, lost, home, e)
 	var pl := String(t.get("pl", ""))
 	if pl == "":
-		pl = nearest_unasked(world, e.pos, NONE, home)
+		pl = nearest_unasked(world, e.pos, lost, home)
 	if pl == "":
 		return NONE
 	var at := spot(world, pl, e.pos)
@@ -347,6 +365,7 @@ static func go_on(world, defs, g, leader, pl: String) -> void:
 	var skip := {}
 	for a in asked:
 		skip[String(a)] = true
+	skip.merge(no_way(world, defs, leader, Places.members(world, pl) if pl != "" else []))   # 1.6: those asked say the way to the places they know
 	var home := String(tr.get("p", ""))
 	var from: Vector2i = leader.pos if leader.pos != null else Places.area(world, pl).get_center()
 	var folk: Array = Places.members(world, pl) if pl != "" else []
@@ -360,6 +379,9 @@ static func go_on(world, defs, g, leader, pl: String) -> void:
 		Trip.finish(world, defs, g, "not_found", {"sk": sk})
 		return
 	var at := spot(world, nxt, from)
+	for m in folk:
+		if leader.id == world.pc and Lazy.l(WHERE).knows_way(world, m, nxt) and not Lazy.l(WHERE).known(world, defs, nxt):
+			Lazy.l(NEWS).learn(world, leader, Lazy.l(WHERE).piece(world, nxt), m.id)
 	tr["stage"] = "out"
 	tr["pl"] = nxt
 	tr["nm"] = Places.label(world, nxt)
@@ -612,7 +634,7 @@ static func seeker_of(world, defs, pid: String):
 		if not Lazy.l(TROUBLE)._grown(world, defs, e) or Lazy.l(GROUPS).group_of(world, e) != null:
 			continue
 		var busy := false
-		for k in ["sally", "follow", "raid", "calling", "commit", "visit", "trader", "undead", "wandering", "summon", "seek_far", "round", "tithe", "prospect_far"]:
+		for k in ["sally", "follow", "raid", "calling", "commit", "visit", "trader", "undead", "wandering", "summon", "seek_far", "round", "escort", "tithe", "prospect_far"]:
 			if e.ai.has(k):
 				busy = true
 		if busy:

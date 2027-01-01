@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "skills": [
+    { "id": "forestry", "label": "Forestry", "attribute": "strength", "taught_gated": false,
+      "notes": "1.6 (skills_split; the designer: \"split the skills into gathering and production\"): felling, firewood, poles, stumps, saplings, and planting woodland trees. Before 1.6 these trained Construction, so somebody who wanted to master building walked all day for firewood. Everyone has it, and nobody teaches it (systems/skill_split.gd)." },
+    { "id": "mining", "label": "Mining", "attribute": "strength", "taught_gated": false,
+      "notes": "1.6 (skills_split): stone, rubble, iron ore and silver ore, digging the ground out, and breaking up a ford. Anyone learns it by digging: ore used to train Smithing, and only in somebody already taught it." },
+    { "id": "fishing", "label": "Fishing", "attribute": "dexterity", "taught_gated": false,
+      "notes": "1.6 (skills_split): line, net, and fish traps. Trained Hunting before." }
+  ]
+}

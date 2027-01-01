@@ -231,6 +231,9 @@ func _create(tag: String, nm: String, cell := "", place := "", want_hook := Call
 	c.tap("cut:" + cut)
 	c.next()
 	await _frames(4)
+	check(tag + ": what they're like", c.pages[c.page] == "nature" and c.tap("trait:steady"), c.pages[c.page])   # 1.6 (pick_your_traits)
+	c.next()
+	await _frames(4)
 	check(tag + ": what they live for", c.pages[c.page] == "aim", c.pages[c.page])
 	var aim := ""
 	for gid in m.defs.ids("goals"):

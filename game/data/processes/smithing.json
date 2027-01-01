@@ -6,7 +6,7 @@
       "piles_when_full": true,
       "label": "Quarry stone",
       "kind": "gather",
-      "skill": "construction",
+      "skill": "mining",
       "labour_minutes": 90,
       "notes": "Stone broken off rock from beside it (boulders near the villages; the ridge and outcrops in the north-east). The easy pickings run out for a month. No tool needed (so stone, and the stone tools, come from nothing); a pickaxe makes it quicker.",
       "requires": {
@@ -33,7 +33,7 @@
       "piles_when_full": true,
       "label": "Pick stone from the rubble",
       "kind": "gather",
-      "skill": "construction",
+      "skill": "mining",
       "labour_minutes": 90,
       "notes": "0.55 (playtest: \"I'm currently quarrying stone that looks like rubble\"): rock quarried once is rubble for good, and rubble isn't quarried as rock: the stone left in it is picked over, half a quarry's yield. 1.5 (rubble_runs_out, ruin_salvage; systems/stone.gd): a tile holds two pickings, then it is plain ground, and the stone left in a ruin is picked over the same way. A pickaxe makes it quicker.",
       "requires": {
@@ -59,7 +59,7 @@
       "piles_when_full": true,
       "label": "Mine ore",
       "kind": "gather",
-      "skill": "smithing",
+      "skill": "mining",
       "labour_minutes": 120,
       "notes": "Ore dug out of an outcrop: 0.54.2, only with a pickaxe held (an iron one at this pace, a stone one at half of it). Anyone can dig it; only someone taught smithing learns from it (the skill is taught-gated).",
       "requires": {
@@ -85,7 +85,7 @@
       "piles_when_full": true,
       "label": "Mine silver",
       "kind": "gather",
-      "skill": "smithing",
+      "skill": "mining",
       "labour_minutes": 240,
       "notes": "0.97 (systems/mint.gd; the designer: minting \"possible but REALLY difficult\"): silver ore cut from a vein deep in the hills, one or two to a map and none on some, far from every village. Only an iron pickaxe bites it, four hours a round, and a face cut is spent for a month. Anyone can dig it; only someone taught smithing learns from it.",
       "requires": {
@@ -169,7 +169,7 @@
     },
     {
       "id": "forge_axe",
-      "label": "Forge an axe",
+      "label": "Forge an iron axe",
       "kind": "craft",
       "recipe": "learned",
       "skill": "smithing",
@@ -241,7 +241,7 @@
     },
     {
       "id": "forge_spear",
-      "label": "Forge a spear",
+      "label": "Forge an iron spear",
       "kind": "craft",
       "recipe": "learned",
       "skill": "smithing",
@@ -326,7 +326,7 @@
       "id": "grub_stumps",
       "label": "Grub out stumps",
       "kind": "clear",
-      "skill": "construction",
+      "skill": "forestry",
       "labour_minutes": 180,
       "notes": "0.53 (playtest: \"rip up tree stumps so the trees don't grow back... make room for more buildings... think uruk-hai\"): where a tree has been felled, the stumps and roots dug and dragged out. The ground is open grass for good: no tree grows there again, it is quicker underfoot, and the land about it gives less to forage and hunt. The roots burn.",
       "requires": {
@@ -347,7 +347,7 @@
       "id": "grub_bushes",
       "label": "Grub out the bush",
       "kind": "clear",
-      "skill": "construction",
+      "skill": "forestry",
       "labour_minutes": 120,
       "notes": "0.57 (playtest: \"I should have to rip up stumps and bushes before I can drop a field there\"): a berry thicket dug out, roots and all. The ground is open grass for good, the bush gone (no berries, no cuttings). No axe: a spade's work. The roots and canes burn.",
       "requires": {
@@ -366,7 +366,7 @@
       "id": "fell_fruit_tree",
       "label": "Fell the fruit tree",
       "kind": "clear",
-      "skill": "construction",
+      "skill": "forestry",
       "labour_minutes": 180,
       "notes": "1.5 (systems/orchard.gd): an apple or plum tree felled and its roots dug out. The ground is open grass for good. The wood burns.",
       "requires": {
@@ -385,7 +385,7 @@
       "id": "break_ford",
       "label": "Break up the ford",
       "kind": "clear",
-      "skill": "construction",
+      "skill": "mining",
       "labour_minutes": 360,
       "notes": "0.72.1 (playtest: \"I want to be able to build bridges over the river fords, just force me to break up the rocks first\"): the ford's stones beside you (or under you) prised up and broken, a tile of it a round: heavy work, quicker with a pickaxe, iron or stone. Some of the stone is worth carrying off. The tile is the stream's open water for good, so the crossing is gone until a bridge stands there (systems/fords.gd): nobody is stranded on it, and nothing standing on it is broken under. Villagers do it only where they are about to bridge it and would not be cut off.",
       "requires": {
@@ -410,7 +410,7 @@
       "label": "Fell timber",
       "kind": "gather",
       "piles_when_full": true,
-      "skill": "construction",
+      "skill": "forestry",
       "labour_minutes": 120,
       "notes": "The axe's point: a tree down and worked up in two hours (0.54.2: with an iron axe; a stone one takes 1.4 times as long, still quicker than by hand), poles and firewood together, where cutting poles and chopping firewood by hand take two and a half for less. A felled spot is left for a season. (A round is twenty-odd kilos: as much as a pack takes; the AI puts a laden pack away.)",
       "requires": {
@@ -621,7 +621,7 @@
       "id": "dig_out_ground",
       "label": "Dig the ground out",
       "kind": "take",
-      "skill": "construction",
+      "skill": "mining",
       "labour_minutes": 480,
       "piles_when_full": true,
       "wrecks": true,

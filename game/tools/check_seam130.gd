@@ -334,7 +334,16 @@ func _rest_land(w: World, pid: String) -> void:
 ## The day step (Chronicle, the player away) runs the same digging: a mining village's dig strikes coal
 ## there too, and it reaches the village's stores.
 func the_day_step_finds_coal_too() -> String:
-	var w := _world()
+	var why := ""
+	for sd in [7, 8, 9]:   # (1.6: coal is under few tiles: one land's thirty digs can miss it)
+		why = _coal_by_days(sd)
+		if not why.contains("none striking coal"):
+			return why
+	return why
+
+
+func _coal_by_days(p_seed: int) -> String:
+	var w := _world(p_seed)
 	var pids := []   # (1.5: every village given to mining: one has a handful of digs in it a season, and coal is in few of them)
 	for p in w.map.places:
 		if w.place_ids.has(String(p.id)) and not Places.members(w, String(p.id)).is_empty() and String(p.id) != "homestead":
@@ -413,7 +422,7 @@ func _food_days(w: World, pid: String, days: float) -> void:
 func _ask(w: World, home: String, from := 0) -> String:
 	var season_days := int(defs.config.calendar.season_days)
 	for d in range(from, from + 60):
-		w.time = (1 + d % 12) * Clock.DAY + (d / 12) * season_days * 4 * Clock.DAY + Rounds.SET_HOUR * Clock.HOUR   # (spring, another year)
+		w.time = (3 * season_days + 1 + d % 12) * Clock.DAY + (d / 12) * season_days * 4 * Clock.DAY + Rounds.SET_HOUR * Clock.HOUR   # (winter, another year; 1.6, ordinary_day_trade: in spring they'd gather more in the time)
 		w.weather = {"day": Clock.day(w.time), "offset": 0.0}
 		var pe = w.entities.get(int(w.place_ids[home]))
 		pe.ai.erase("round_at")

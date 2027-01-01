@@ -31,7 +31,7 @@ extends RefCounted
 ##    water need's day; a day a head left at home for those staying), by the same caps. A sally
 ##    (Sally.start: a fight near home) draws the same through `provision`.
 ##  - **The sumpter pack** (data/items/carts.json, carry_mult 2): anyone carrying no load-carrier
-##    takes one from home's stores (`PACK`, one each at most) on any trip but those that only fight
+##    takes one from home's stores (`_pack`, one each at most; 1.6: a pikau where there is no sumpter pack) on any trip but those that only fight
 ##    or tend (`NO_PACK`), first, so the food and the goods after it have the room it gives. The place
 ##    entity is marked (`ai.trip_at`, the time) so its household keeps two packs made for a month
 ##    (HomeCrafts' `kept_after_trips`).
@@ -52,7 +52,7 @@ const MOST_DAYS := 6.0            # never packs for longer than a trip may be ou
 const LEAST_FOOD_DAYS := 1.0      # 1.2 (band_provisions): at least a day's food, however short the trip
 const WATER_DAYS := 1.0           # 1.2: and a day's water (the water need's day)
 const WATER_KEEP_DAYS := 1.0      # ...leaving a day's a head at home for those staying
-const PACK := "sumpter_pack"      # 1.2 (travel_pack): a load-carrier for the road, one each
+const WORN_SLOWS := 0.5           # 1.6: a load-carrier that slows less than this, full, is worn on the back (`packs`)
 const NO_PACK := ["patrol", "defend", "tend"]   # trips that only fight or tend: nothing to bring home
 const STAY_HOURS := {"raid": 4.0, "trade": 2.0, "hunt": 8.0, "forage": 8.0, "fish": 8.0, "patrol": 3.0, "explore": 8.0, "prospect": 3.0, "quarry": 20.0}   # (1.2: the longer stays, Trip.HUNT_HOURS, ExploreTrip.HOURS)
 const FIGHTS := ["raid", "patrol"]
@@ -429,13 +429,30 @@ static func _water(world, defs, e, area: Rect2i, staying: int, got: Dictionary) 
 		spare -= t * hyd
 
 
-## A sumpter pack from home's stores for one carrying no load-carrier (a handcart counts: one carrier
+static var _packs_defs = null
+static var _packs := []
+
+## The packs worn on the back, the one that carries most first (1.6, pikau_pack: a sumpter pack, then a
+## pikau), from the data: what carries more (`carry_mult`) and, full, slows its carrier less than a cart.
+static func packs(defs) -> Array:
+	if not is_same(_packs_defs, defs):
+		_packs_defs = defs
+		_packs = defs.ids("items").filter(func(id):
+			var d: Dictionary = defs.get_def("items", id)
+			return float(d.get("carry_mult", 1.0)) > 1.0 and float(d.get("load_slows", 1.0)) < WORN_SLOWS)
+		_packs.sort_custom(func(a, b): return float(defs.get_def("items", a).carry_mult) > float(defs.get_def("items", b).carry_mult))
+	return _packs
+
+
+## The best pack in home's stores for one carrying no load-carrier (a handcart counts: one carrier
 ## counts, the best, Inventory.carrier).
 static func _pack(world, defs, e, area: Rect2i, got: Dictionary) -> void:
-	if not defs.has("items", PACK) or Inventory.carrier(defs, e.inventory) != "":
+	if Inventory.carrier(defs, e.inventory) != "":
 		return
-	if Places.count_at(world, defs, area, PACK) > 0:
-		_take(world, defs, e, area, PACK, 1, got)
+	for p in packs(defs):
+		if Places.count_at(world, defs, area, String(p)) > 0:
+			_take(world, defs, e, area, String(p), 1, got)
+			return
 
 
 ## `e`'s household sent a band out now (`_mark`), if they have a village home. Not in `draw`: the
@@ -485,14 +502,14 @@ static func provision(world, defs, people: Array) -> void:
 		_water(world, defs, e, area, staying, got)
 
 
-## 1.2: a sumpter pack back on the shelf once its trip is over, away from the player (the hourly tier,
+## 1.2: a sumpter pack (1.6: or a pikau) back on the shelf once its trip is over, away from the player (the hourly tier,
 ## the day step, tier 3): carried with no trip drawing it (`ai.trip_kit` gone with the trip), it goes into
 ## the store at home it belongs in. Its own path: Tiers._deposit leaves every carry_mult item to Carts.hour,
 ## which knows only the handcart. In the bubble AI._to_put_away puts it back (`_is_kit` is false then).
 static func put_back_away(world, defs, e, home: Rect2i) -> void:
 	if e.id == world.pc or e.ai.has("trader") or home.size == Vector2i.ZERO:
 		return
-	var n := Inventory.count(e.inventory, PACK)
-	if n <= 0 or int(e.ai.get(KEY, NONE).get(PACK, 0)) > 0:
-		return
-	Places.put_away_from(world, defs, e, home, e.inventory, PACK, n, Inventory.BEST)
+	for p in packs(defs):
+		var n := Inventory.count(e.inventory, String(p))
+		if n > 0 and int(e.ai.get(KEY, NONE).get(String(p), 0)) <= 0:
+			Places.put_away_from(world, defs, e, home, e.inventory, String(p), n, Inventory.BEST)

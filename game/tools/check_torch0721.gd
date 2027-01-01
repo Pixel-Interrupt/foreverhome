@@ -94,8 +94,8 @@ func _torches(w: World, place: String, spare: int, wood := -1) -> Array:
 ## What the place's hearths want in store this season (Priorities' fuel want without the lamps).
 func _hearths_want(w: World, area: Rect2i) -> float:
 	var cal: Dictionary = defs.config.calendar
-	var share: float = float(Priorities.WINTER_SHARE.get(Clock.season(w.time, cal), 0.0))
-	return Priorities.burn_per_day(w, defs, area) * (Priorities.FUEL_DAYS + float(cal.season_days) * share)
+	var share: float = Priorities.winter_share(w.time, cal)
+	return Priorities.burn_per_day(w, defs, area) * Priorities.fire_days(share, cal)
 
 
 func _lit(ts: Array) -> int:
@@ -152,7 +152,7 @@ func _problems(w: World) -> String:
 func a_log_a_torch_at_dusk() -> String:
 	var t := _world(10)
 	var w: World = t[0]
-	var ts := _torches(w, "homestead", 40)
+	var ts := _torches(w, "homestead", 28)   # (1.6: the store wanted climbs by the day: 40 over was all the torches' own by autumn's fourth)
 	var home := Places.area(w, "homestead")
 	if not Places.lamps_to_keep(w, defs, home).is_empty():
 		return "by day nobody sees to a torch"
@@ -179,7 +179,7 @@ func lit_through_the_night_in_autumn() -> String:
 	var t := _world(14)
 	var w: World = t[0]
 	var hale = t[1]
-	var ts := _torches(w, "homestead", 40)
+	var ts := _torches(w, "homestead", 28)   # (1.6: the store wanted climbs by the day: 40 over was all the torches' own by autumn's fourth)
 	var f: Dictionary = Priorities.of(w, defs, hale).get("fuel", {})
 	if f.is_empty():
 		return "the winter's wood is still wanted (as in the save): %s" % [f]
@@ -227,7 +227,7 @@ func the_hourly_tier_keeps_them_lit() -> String:
 	Sim.run(w, defs, Clock.HOUR)
 	if _who(w, "Hale").tier != 2:
 		return "the homestead in the hourly tier with the player at Brackenford (tier %d)" % _who(w, "Hale").tier
-	var ts := _torches(w, "homestead", 40)
+	var ts := _torches(w, "homestead", 28)   # (1.6: the store wanted climbs by the day: 40 over was all the torches' own by autumn's fourth)
 	var since: int = w.time
 	var r := _night_hours(w, ts, 18)
 	var feeds := _feeds(w, ts, since)

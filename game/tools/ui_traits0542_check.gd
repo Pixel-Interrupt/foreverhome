@@ -80,7 +80,7 @@ func _process(_delta: float) -> bool:
 			check("the Character sheet has Your nature", text.contains("Who I am"), text)   # (0.84: under Who I am; the "Where your nature comes from" row that also named it is gone)
 			check("nothing marks you out yet", text.contains("Nothing marks you out yet"), text)
 			# 0.84 (words): the rules' card was taller than the screen; Help's Nature topic says them, so the row is gone
-			check("the rules are in Help, not a row", not text.contains("Where your nature comes from") and load("res://view/help.gd").nature_words(m.defs, false).contains("comes from what you do"), "")
+			check("the rules are in Help, not a row", not text.contains("Where your nature comes from") and load("res://view/help.gd").nature_words(m.defs, false).contains("what you do fills any place left empty"), "")
 			for i in 4:
 				Nature.add(w, m.defs, pc, "fight_stood")
 			for i in 3:

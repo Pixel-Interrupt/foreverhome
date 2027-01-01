@@ -202,6 +202,7 @@ func the_pairs_are_in_the_data() -> String:
 			"palisade": "stone_wall", "palisade_ns": "stone_wall_ns",   # (0.77: a palisade raised to a stone wall, each way it runs)
 			"palisade_post": "stone_turret",   # (1.5, wall_end_caps: a lookout raised to a turret, as its wall is)
 			"god_sticks": "god_shrine", "god_shrine": "god_temple",   # (0.81: a god's sticks raised to a shrine, then a temple)
+			"wooden_gate": "stone_gate",   # (1.6, villagers_do_more: a plank gate raised to stone, as the wall about it)
 			"stone_storehouse": "warehouse"}   # (1.3, warehouse_upgrade: the stone storehouse built up into the traders' warehouse)
 	for k in want:
 		if Upgrades.target(defs, k) != want[k]:

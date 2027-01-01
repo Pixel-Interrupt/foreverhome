@@ -99,7 +99,7 @@ func and_on_to_the_next() -> String:
 	if ms.size() < 3:
 		return "setup: three villages"
 	for m in ms:
-		_put(w, String(m.id), "wool_cloth" if defs.has("items", "wool_cloth") else "hide", 6)   # (something of their own to pay with)
+		_put(w, String(m.id), "wool_cloth" if defs.has("items", "wool_cloth") else "hide", 24)   # (something of their own to pay with; 1.6, ordinary_day_trade: enough to make the walk worth it)
 	_put(w, a, TOOL, _heads(w, a) + 40)
 	var since := w.events.size()
 	for d in 90:

@@ -267,9 +267,14 @@ func _float_checks() -> void:
 		if String(pl.get("id", "")) == "brackenford":
 			bf = pl
 	if not bf.is_empty():
+		var was: Vector2i = hale.pos
+		for pl in w.map.places:   # (from elsewhere: by now they may have walked there of themselves)
+			if String(pl.get("id", "")) == "homestead":
+				hale.pos = (pl.area as Rect2i).get_center()
 		hale.ai["goal"] = "job"
 		hale.action = {"type": "walk", "path": [[bf.area.position.x + 1, bf.area.position.y + 1]]}
 		check("setting off for another place says where", mv._doing_words(hale) == "Off to Brackenford", mv._doing_words(hale))
+		hale.pos = was
 		hale.action = null
 	# first sight is quiet; anything new floats, from idling too; one a gap each
 	mv._last_doing.erase(id)

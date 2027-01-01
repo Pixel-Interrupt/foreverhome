@@ -121,23 +121,46 @@ static func _more_than_a_handcart(world, defs, pid: String) -> bool:
 
 ## The building a village wants of it (Buildings.want): {u, type, by} or {}. It has a grown cow and no
 ## cart, more to carry than a handcart holds, somewhere a cart can get to, and what it is built of in
-## store or to be cut about home (poles and reeds: villages hardly ever have a hide to spare).
+## store or to be cut about home. 1.6 (oxcart_hides): what nobody can go out and gather (its hides) is in
+## store in full first, or the plan would stand waiting and keep the household from building anything else.
 static func want(world, defs, pid: String, home: Rect2i, people: Array, u: float) -> Dictionary:
-	if people.is_empty() or not defs.has("structures", Cart.TYPE) or cow_for(world, defs, pid, null) == null or not of_place(world, pid).is_empty():
+	if people.is_empty() or not cart_due(world, defs, pid):
 		return {}
 	var d: Dictionary = defs.get_def("structures", Cart.TYPE)
-	if not _more_than_a_handcart(world, defs, pid) or not reaches(world, pid):
-		return {}
 	var Supply = Lazy.l("res://sim/systems/supply.gd")
 	var stacks: Array = Places.stock(world, defs, home)
 	for i in d.build.inputs:
-		if not Supply.can_have(world, defs, home, String(i.item), stacks):
+		if not Supply.can_have(world, defs, home, String(i.item), stacks) \
+				or (Inventory.count(stacks, String(i.item)) < int(i.qty) and not _to_be_cut(world, defs, Supply.sources(world, defs, home, String(i.item)))):
 			return {}
 	var by = people[0]
 	for o in people:
 		if float(o.skills.get("construction", 0.0)) > float(by.skills.get("construction", 0.0)):
 			by = o
 	return {"u": u, "type": Cart.TYPE, "by": int(by.id)}
+
+
+## Whether what `item` is cut from about home will still be there in GATHER_DAYS (reeds are cut spring to
+## autumn: a plan laid as winter came in was given up for want of them).
+const GATHER_DAYS := 8
+
+static func _to_be_cut(world, defs, sources: Array) -> bool:
+	var then := Clock.season(world.time + GATHER_DAYS * Clock.DAY, defs.config.calendar)
+	return sources.any(func(pid):
+		var ss: Array = defs.get_def("processes", String(pid)).get("requires", {}).get("season", [])
+		return ss.is_empty() or then in ss)
+
+
+## Whether a cart would earn its keep at `pid`, whatever it is made of: a grown cow, no cart yet, more than a
+## handcart to carry, and somewhere a cart can get to.
+static func cart_due(world, defs, pid: String) -> bool:
+	return could_use_cart(world, defs, pid) and _more_than_a_handcart(world, defs, pid)
+
+
+## A grown cow, no cart, and somewhere to take one: such a village keeps the hides for one by (HomeCrafts.hides_due),
+## in a lean month too: a cart planned as the reeds ran out for the winter was given up, and by spring its hides were belts.
+static func could_use_cart(world, defs, pid: String) -> bool:
+	return defs.has("structures", Cart.TYPE) and cow_for(world, defs, pid, null) != null and of_place(world, pid).is_empty() and reaches(world, pid)
 
 
 ## The kind that pulls a cart ("" with none in the data).
@@ -419,6 +442,7 @@ static func hour(world, defs, e) -> bool:
 		var was: Vector2i = e.pos
 		e.pos = next
 		Rafts.moved(world, defs, e, was)
+		Lazy.l("res://sim/systems/imprint.gd").hauled(world, defs, e, was, next)   # 1.6 (land_shows_kind)
 		if left <= 0 or (not rim.is_empty() and (Vector2(next) - rim[0]).length() <= rim[1]):
 			break
 	if _at_end(world, r, e.pos):

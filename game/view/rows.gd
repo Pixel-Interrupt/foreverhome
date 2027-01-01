@@ -257,7 +257,7 @@ static func picture(tex: Texture2D, px: float) -> TextureRect:
 static func face_width(spec: Dictionary) -> float:
 	var w := 8.0 + 14.0
 	if spec.get("icon", null) != null:
-		w += ICON + 6.0
+		w += ICON + 6.0 + UI.ICON_IN - 8.0
 	w += UI.font(600).get_string_size(String(spec.get("words", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.px(15)).x + 6.0
 	var time := String(spec.get("time", ""))
 	if time != "":
@@ -331,7 +331,7 @@ static func compact_button(spec: Dictionary, avail := 0.0) -> Button:
 	b.set_meta("compact", true)
 	var face := HBoxContainer.new()
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	face.offset_left = 8
+	face.offset_left = UI.ICON_IN if spec.get("icon", null) != null else 8.0
 	face.offset_right = -14   # (clear of the folded corner)
 	face.offset_top = 2
 	face.offset_bottom = -2
@@ -433,6 +433,23 @@ static func compact_button(spec: Dictionary, avail := 0.0) -> Button:
 			pic.modulate = Color(1, 1, 1, 0.5 if b.disabled else 1.0)
 	b.draw.connect(dim)
 	return b
+
+
+## 1.6: the rows' faces under `root` as wide as their buttons: the first sheet of a session laid them out before the
+## buttons had their width, and their words were cut (a card waiting when the game is opened).
+static func widen(root: Node) -> void:
+	for b in root.find_children("*", "Button", true, false):
+		if b.has_meta("compact") and b.get_child_count() > 0:
+			var face = b.get_child(0)
+			var left: float = UI.ICON_IN if b.has_meta("icon_of") else 8.0
+			var full: float = b.size.x - 14.0 - left
+			if face is HBoxContainer and face.size.x + 1.0 < full:
+				face.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+				face.set_anchors_preset(Control.PRESET_FULL_RECT)
+				face.offset_left = left
+				face.offset_right = -14
+				face.offset_top = 2
+				face.offset_bottom = -2
 
 
 ## The small square button at a row's right end: a picture (or a word), a thumb wide.

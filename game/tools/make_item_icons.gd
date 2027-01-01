@@ -45,7 +45,7 @@ func _initialize() -> void:
 			"fescue_seed",   # 0.68: fescue for hay in a pen
 			"tower_shield", "spell_scroll",   # 0.69.1: the tower shield; a spell in writing
 			"written_map",   # 0.76: a map in ink
-			"butter", "cheese", "cowhide", "leather", "leather_jerkin",   # 0.70: cows and pigs (0.79: manure is gone)
+			"butter", "cheese", "leather", "leather_jerkin",   # 0.70: cows and pigs (0.79: manure is gone)
 			"oats_seed", "oats", "rye_seed", "rye", "rice_seed", "rice", "cabbage_seed", "cabbage",
 			"onion_seed", "onion", "carrot_seed", "carrot", "rye_bread", "pottage",   # 0.70: the new crops (the carrot its own: roots keep the pack's)
 			"salt",   # 0.77: salt, for salting the earth
@@ -66,6 +66,7 @@ func _initialize() -> void:
 			"hide_boots", "leather_boots", "hide_gloves", "leather_gloves",   # 1.5
 			"apples", "plums", "dried_plums", "apple_graft", "plum_graft",   # 1.5: fruit trees
 			"sumpter_pack",   # 1.2: a travel pack of poles and hide
+			"pikau",   # 1.6: a small pack of rabbit fur
 			"woad", "madder", "weld", "woad_seed", "madder_seed", "weld_seed", "wall_hanging"]:   # 1.3: the dye plants, their seed, a wall hanging
 		_make(name, Callable(self, "_" + name))
 	for name: String in DYED:   # 1.3: each base dyed blue, red, and yellow
@@ -156,10 +157,24 @@ func _steel(name: String) -> void:
 ## 1.3 (sim/systems/dyes.gd): the dyes' colours, [base, lit, shade], and every dyed thing: [its base, its dye].
 const DYE := {"blue": ["3d5c9e", "6a88c8", "22386a"], "red": ["b0202e", "e0505a", "6a0c16"], "yellow": ["d0a020", "f0d060", "8a6410"]}
 const DYED := {
-	"blue_wool_cloth": ["wool_cloth", "blue"], "red_wool_cloth": ["wool_cloth", "red"], "yellow_wool_cloth": ["wool_cloth", "yellow"],
-	"blue_linen": ["linen", "blue"], "red_linen": ["linen", "red"], "yellow_linen": ["linen", "yellow"],
 	"blue_peasant_clothes": ["peasant_clothes", "blue"], "red_peasant_clothes": ["peasant_clothes", "red"], "yellow_peasant_clothes": ["peasant_clothes", "yellow"],
 	"blue_wool_tunic": ["wool_tunic", "blue"], "red_wool_tunic": ["wool_tunic", "red"], "yellow_wool_tunic": ["wool_tunic", "yellow"],
+	"blue_wool_cloak": ["wool_cloak", "blue"], "red_wool_cloak": ["wool_cloak", "red"], "yellow_wool_cloak": ["wool_cloak", "yellow"],
+	"blue_wool_cape": ["wool_cape", "blue"], "red_wool_cape": ["wool_cape", "red"], "yellow_wool_cape": ["wool_cape", "yellow"],
+	"blue_lined_cloak": ["lined_cloak", "blue"], "red_lined_cloak": ["lined_cloak", "red"], "yellow_lined_cloak": ["lined_cloak", "yellow"],
+	"blue_quilted_jerkin": ["quilted_jerkin", "blue"], "red_quilted_jerkin": ["quilted_jerkin", "red"], "yellow_quilted_jerkin": ["quilted_jerkin", "yellow"],
+	"blue_wool_mittens": ["wool_mittens", "blue"], "red_wool_mittens": ["wool_mittens", "red"], "yellow_wool_mittens": ["wool_mittens", "yellow"],
+	"blue_felt_boots": ["felt_boots", "blue"], "red_felt_boots": ["felt_boots", "red"], "yellow_felt_boots": ["felt_boots", "yellow"],
+}
+## 1.6 (dye_the_garment): the plain garment's own picture, its wool or linen in the dye: {its colour: which of the
+## dye's (0 base, 1 lit, 2 shade), how much darker}. Linings, cuffs, laces, hide, and brooches stay as they are.
+const TAKES := {
+	"wool_cloak": {"4f6f3a": [0, 0.0], "6e9150": [1, 0.0], "34492a": [2, 0.0], "1e2a16": [2, 0.45]},
+	"wool_cape": {"8c8474": [0, 0.0], "aea692": [1, 0.0], "645d50": [2, 0.0], "766e60": [2, -0.2], "2c2822": [2, 0.5]},
+	"lined_cloak": {"6b5442": [0, 0.0], "8b7058": [1, 0.0], "463628": [2, 0.0], "221812": [2, 0.6]},
+	"quilted_jerkin": {"ddd0a8": [0, -0.3], "f2ead2": [1, -0.3], "a08c5c": [0, 0.1], "8a7448": [2, 0.0]},
+	"wool_mittens": {"b4743e": [0, 0.0], "d89a60": [1, 0.0], "8a5430": [2, 0.0]},
+	"felt_boots": {"7d705f": [0, 0.0], "a39580": [1, 0.0], "5e5446": [2, 0.0], "958774": [0, -0.15], "b8aa94": [1, -0.2]},
 }
 
 
@@ -170,12 +185,16 @@ func _dyed(name: String) -> void:
 	var lit := Color(String(pal[1]))
 	var dark := Color(String(pal[2]))
 	var trim := Color("f2e6c0") if DYED[name][1] != "yellow" else Color("3d5c9e")   # embroidery: cream, blue on yellow
+	if TAKES.has(base):
+		call("_" + base)
+		for y in S:
+			for x in S:
+				var how = TAKES[base].get(img.get_pixel(x, y).to_html(false)) if img.get_pixel(x, y).a > 0.0 else null
+				if how != null:
+					var to := Color(String(pal[how[0]]))
+					img.set_pixel(x, y, to.darkened(how[1]) if how[1] >= 0.0 else to.lightened(-how[1]))
+		return
 	match base:
-		"wool_cloth":   # the bolt in the dye, a band of undyed thread at its edge
-			_cloth(c, lit, dark)
-			_box(4, 14, 22, 2, trim)
-		"linen":   # paler: linen takes the dye lighter
-			_cloth(c.lightened(0.45), c.lightened(0.65), c.lightened(0.12))
 		"peasant_clothes":   # a short smock, short sleeves, worked at the neck and hem
 			_line(11, 8, 5, 16, c, 5)
 			_line(23, 8, 29, 16, c, 5)
@@ -625,6 +644,34 @@ func _sumpter_pack() -> void:
 	_box(9, 20, 16, 2, strap)
 	_line(13, 4, 11, 10, strap)         # shoulder loops over the top
 	_line(21, 4, 23, 10, strap)
+
+
+## 1.6 (pikau_pack): a pikau: a small round pack of rabbit fur (the pelt's own greys), a pale fur flap
+## tied down, two shoulder straps.
+func _pikau() -> void:
+	var fur := Color("8a7a66")
+	var lit := Color("a8987e")
+	var dark := Color("6a5c4a")
+	var pale := Color("c9bba6")
+	_line(9, 11, 5, 17, dark, 2)           # the shoulder straps, looped out at each side
+	_line(5, 17, 9, 25, dark, 2)
+	_line(25, 11, 29, 17, dark, 2)
+	_line(29, 17, 25, 25, dark, 2)
+	_box(14, 4, 7, 2, dark)                # the loop it hangs by
+	_box(13, 5, 2, 3, dark)
+	_box(20, 5, 2, 3, dark)
+	_box(9, 8, 17, 20, fur)                # the bag, its corners rounded
+	_box(11, 28, 13, 2, fur)
+	_box(11, 18, 4, 9, lit)
+	_box(9, 8, 17, 8, pale)                # the flap over its mouth
+	_box(11, 16, 13, 2, pale)
+	_box(11, 7, 13, 1, pale)
+	_box(16, 16, 2, 6, dark)               # its tie, with a toggle
+	_box(15, 21, 4, 2, Color("efe8dc"))
+	for p in [[20, 21], [23, 24], [13, 28], [19, 27], [10, 23], [23, 19]]:   # the fur's tufts
+		_box(p[0], p[1], 1, 2, dark)
+	for p in [[12, 11], [20, 10], [23, 13], [15, 13]]:
+		_box(p[0], p[1], 1, 2, lit)
 
 
 func _handcart() -> void:
@@ -1333,10 +1380,10 @@ func _wool_cloak() -> void:   # long and full, its hood up behind: green wool, a
 	_px(16, 10, Color("f0d080"))
 
 
-func _wool_cape() -> void:   # short, to the waist: a round cape over the shoulders, a collar, ties: blue wool
-	var base := Color("3c5a92")
-	var lit := Color("5f80bc")
-	var dark := Color("263e6a")
+func _wool_cape() -> void:   # short, to the waist: a round cape over the shoulders, a collar, ties: undyed grey wool (1.6: it was blue, and is dyed blue)
+	var base := Color("8c8474")
+	var lit := Color("aea692")
+	var dark := Color("645d50")
 	for y in range(9, 27):                 # the lower half of a broad round shape
 		for x in S:
 			var dx := (x + 0.5 - 17.0) / 15.0
@@ -1346,25 +1393,25 @@ func _wool_cape() -> void:   # short, to the waist: a round cape over the should
 	_pattern(base, lit, func(x, y): return x < 12 and (x - 4) * 2 > (y - 9) * -1 and x + y < 28)
 	for x in range(5, 30, 4):              # its folds, and a scalloped hem
 		_line(17 + (x - 17) * 0.3, 12, x, 24, dark)
-	_ell(17, 9, 7, 3, Color("2e4a7c"))     # the collar
+	_ell(17, 9, 7, 3, Color("766e60"))     # the collar
 	_ell(17, 8.5, 5, 1.8, lit)
-	_ell(17, 8.5, 2.6, 1.2, Color("16223a"))
+	_ell(17, 8.5, 2.6, 1.2, Color("2c2822"))
 	_box(15, 11, 1, 6, Color("e6dcc0"))    # the ties
 	_box(19, 11, 1, 5, Color("e6dcc0"))
 	_px(15, 17, Color("c9b98f"))
 	_px(19, 16, Color("c9b98f"))
 
 
-func _lined_cloak() -> void:   # long, open at the front and turned back on its cream linen lining, a hide hem: deep red wool
-	var base := Color("8a2836")
-	var lit := Color("ad3c4a")
-	var dark := Color("561822")
+func _lined_cloak() -> void:   # long, open at the front and turned back on its cream linen lining, a hide hem: undyed brown wool (1.6: it was red, and is dyed red)
+	var base := Color("6b5442")
+	var lit := Color("8b7058")
+	var dark := Color("463628")
 	var lining := Color("ebe2c6")
 	var lining_dark := Color("c4b890")
 	_poly([Vector2(12, 5), Vector2(22, 5), Vector2(27, 9), Vector2(31, 31), Vector2(3, 31), Vector2(7, 9)], base)
 	_poly([Vector2(9, 8), Vector2(12, 8), Vector2(7, 30), Vector2(4, 30)], lit)
 	_line(23, 11, 27, 30, dark)
-	_poly([Vector2(17, 9), Vector2(24, 31), Vector2(10, 31)], Color("2a1014"))   # wide open at the front
+	_poly([Vector2(17, 9), Vector2(24, 31), Vector2(10, 31)], Color("221812"))   # wide open at the front
 	_poly([Vector2(16, 9), Vector2(17, 9), Vector2(13, 31), Vector2(9, 31)], lining)   # the lining, turned back each side
 	_poly([Vector2(17, 9), Vector2(18, 9), Vector2(25, 31), Vector2(21, 31)], lining_dark)
 	_box(3, 29, 29, 2, Color("7a5030"))    # the hide hem
@@ -2139,18 +2186,6 @@ func _cheese() -> void:   # a round of cheese, a wedge cut out, the pale paste a
 	for p in [[22, 18], [26, 17], [24, 21]]:
 		_px(p[0], p[1], Color("d9b460"))
 	_ell(10, 15, 3, 1.2, Color("fbe8a8"))
-
-
-func _cowhide() -> void:   # a whole hide, big and green: brown with a white patch, the legs splayed
-	var c := Color("7a4a2c")
-	_ell(17, 17, 11, 12, c)
-	for leg in [[5, 5], [29, 5], [4, 29], [30, 29]]:
-		_line(17 + (leg[0] - 17) * 0.45, 17 + (leg[1] - 17) * 0.45, leg[0], leg[1], c, 4)
-	_ell(17, 4, 4, 2.5, c)
-	_ell(13, 14, 5, 4, Color("ece2d0"))       # the white patch
-	_ell(22, 22, 3.5, 3, Color("ece2d0"))
-	for p in [[10, 21], [24, 12], [19, 26]]:
-		_px(p[0], p[1], Color("5a321c"))
 
 
 func _leather() -> void:   # a squared piece of tanned leather, a corner turned up, a stitched edge

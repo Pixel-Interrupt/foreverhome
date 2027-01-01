@@ -84,6 +84,14 @@ static func within_reach(world, e, target_id: int) -> bool:
 	return t != null and (int(e.tier) == 1 or int(t.tier) != 1)
 
 
+## Whether it is there to be hunted yet. The household's want is worked out once an hour, and by then it may
+## have been killed, or be off and away: nobody sets out for that (1.6.2: they stood by a dead rabbit, or
+## where one had been, till the hour was up).
+static func still(world, defs, e, home: Rect2i, target_id: int) -> bool:
+	var t = world.entities.get(target_id)
+	return within_reach(world, e, target_id) and is_game(world, defs, t) and Places.on_outskirts(world, home, t.pos)
+
+
 ## The bubble's turn: to the beast and at it.
 static func act(world, defs, e, target_id: int) -> void:
 	var t = world.entities.get(target_id)

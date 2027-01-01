@@ -52,6 +52,12 @@ static func frame(bg: Color, alpha := 1.0) -> StyleBoxFlat:
 	return sb
 
 
+## 1.6 (icons_in; the designer: "icon positions on the main menu buttons are great, make that the standard for all
+## buttons with icons on the left"): how far in from a button's left edge its picture stands, everywhere.
+## A button with one says so by the theme's ICON_LEFT look (Sheet.button_icon), or lays its face out by it.
+const ICON_IN := 16.0
+const ICON_LEFT := "IconLeft"
+
 static func make() -> Theme:
 	var t := Theme.new()
 	t.default_font = font(400)
@@ -67,6 +73,10 @@ static func make() -> Theme:
 		sb.set_content_margin_all(8)
 		sb.anti_aliasing = false
 		t.set_stylebox(state, "Button", sb)
+		var left := sb.duplicate()
+		left.content_margin_left = ICON_IN
+		t.set_stylebox(state, ICON_LEFT, left)
+	t.set_type_variation(ICON_LEFT, "Button")
 	t.set_font("font", "Button", font(600))
 	for c in ["font_color", "font_hover_color", "font_focus_color"]:
 		t.set_color(c, "Button", Palette.TEXT)
@@ -77,6 +87,34 @@ static func make() -> Theme:
 	t.set_font("bold_font", "RichTextLabel", font(700))
 	t.set_color("font_color", "Label", Palette.TEXT)
 	return t
+
+
+## 1.6.2 (steady_scroll; the designer: "freeze, crash to home screen"): a list whose bar comes and goes changes
+## width with it. A line that just fitted without the bar wraps beside it, the list's height changes, the bar
+## goes, the line fits, the bar comes: the engine went round that within one frame until its queue was full, and
+## fell over. So a bar that shows BAR_TURNS times in one frame keeps its room, until `loosen_scroll` (a new list).
+const BAR_TURNS := 4
+
+static func steady_scroll(sc: ScrollContainer) -> void:
+	sc.get_v_scroll_bar().visibility_changed.connect(_bar_seen.bind(weakref(sc)))
+
+
+static func _bar_seen(held: WeakRef) -> void:
+	var sc: ScrollContainer = held.get_ref()
+	if sc == null or not sc.get_v_scroll_bar().visible or sc.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_AUTO:
+		return
+	var now := Engine.get_process_frames()
+	var turns: int = int(sc.get_meta("bar_turns", 0)) + 1 if int(sc.get_meta("bar_frame", -1)) == now else 1
+	sc.set_meta("bar_frame", now)
+	sc.set_meta("bar_turns", turns)
+	if turns >= BAR_TURNS:
+		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+
+
+static func loosen_scroll(sc: ScrollContainer) -> void:
+	if sc.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_RESERVE:
+		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+
 
 
 static func label(text: String, font_size: int, colour: Color) -> Label:

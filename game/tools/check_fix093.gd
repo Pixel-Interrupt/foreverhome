@@ -171,8 +171,14 @@ func bands_flag_their_destination() -> String:
 	if String(why) != "":
 		return "trip_set refused: " + String(why)
 	var fl: Array = Trip.flags(w)
-	if fl.size() != 1 or int(fl[0].x) != int(ts[0].x) or int(fl[0].y) != int(ts[0].y) or String(fl[0].k) != "raid":
-		return "no flag at the target: %s" % str(fl)
+	# 1.6 (village_whereabouts): it stands where the player knows the village to be: on it once seen, about there till then
+	var Where = load("res://sim/systems/whereabouts.gd")
+	var real := Vector2i(int(ts[0].x), int(ts[0].y))
+	var want: Vector2i = Where.spot(w, defs, String(ts[0].to), real)
+	if fl.size() != 1 or Vector2i(int(fl[0].x), int(fl[0].y)) != want or String(fl[0].k) != "raid":
+		return "no flag at the target (%s, known as %s): %s" % [real, want, str(fl)]
+	if Where.seen(w, defs, String(ts[0].to)) != (want == real):
+		return "seen %s, and the flag %s on it" % [Where.seen(w, defs, String(ts[0].to)), "is" if want == real else "isn't"]
 	var mm = Minimap.new()
 	root.add_child(mm)
 	mm.build(w, defs)

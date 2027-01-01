@@ -4,7 +4,7 @@
     {
       "id": "dye_vat",
       "label": "Dye vat",
-      "notes": "1.3 (sim/systems/dyes.gd): A stone vat over a fire pit. Cloth steeped in it with woad, madder, or weld comes out blue, red, or yellow. Weavers know its plan.",
+      "notes": "1.3 (sim/systems/dyes.gd): A stone vat over a fire pit. Clothes of wool or linen steeped in it with woad, madder, or weld come out blue, red, or yellow. Weavers know its plan.",
       "footprint": [
         1,
         1

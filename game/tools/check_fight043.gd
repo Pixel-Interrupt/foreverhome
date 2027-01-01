@@ -561,6 +561,7 @@ func a_hunter_takes_the_stores_knife() -> String:
 	var store := [{"item": "knife", "qty": 1, "spoil": 0.0}]
 	hale.skills["hunting"] = 0.5
 	hale.skills["construction"] = 0.5   # 0.60: cutting thatch is construction's now, and a knife aids it: no thatcher either
+	hale.skills["foraging"] = 0.5       # 1.6: ...and foraging's since
 	if String(Arms.want(defs, hale, store).get("item", "")) == "knife":
 		return "no hunter: the knife stays"
 	hale.skills["hunting"] = 3.0

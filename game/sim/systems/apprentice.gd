@@ -45,7 +45,7 @@ const USE_WORDS := {
 	"cooking": "cook a meal at a fire",
 	"construction": "build",
 	"crafting": "make things at a bench",
-	"hunting": "hunt small game, fish, and set snares",
+	"hunting": "hunt game and set snares",
 	"melee": "fight hand to hand",
 	"ranged": "shoot a sling or a bow",
 	"social": "talk people round",
@@ -59,7 +59,7 @@ const USE_WORDS := {
 	"dark_art": "draw a spell's price from someone beside you instead of paying it yourself",
 }
 ## "apprentice <noun>": the title an apprenticeship gives.
-const NOUNS := {"foraging": "forager", "cooking": "cook", "construction": "builder", "crafting": "crafter", "hunting": "hunter",
+const NOUNS := {"foraging": "forager", "forestry": "forester", "mining": "miner", "fishing": "fisher", "cooking": "cook", "construction": "builder", "crafting": "crafter", "hunting": "hunter",
 		"melee": "fighter", "ranged": "archer", "social": "go-between", "medicine": "healer", "magic": "mage", "smithing": "smith",
 		"calligraphy": "scribe", "farming": "farmer", "animal_handling": "herder", "oaksinging": "oaksinger"}
 ## 1.5 (appr_title_grows): the skill at which the title drops "apprentice", and at which it is a master's:
@@ -79,7 +79,7 @@ static func choices(defs, e) -> Array:
 	if e == null or e.ai.has(KEY):
 		return out
 	for sk in defs.listed("skills"):
-		if float(e.skills.get(String(sk), 0.0)) < LEVEL:
+		if float(e.skills.get(String(sk), 0.0)) < LEVEL and Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(String(sk)):
 			out.append(String(sk))
 	if defs.has("spells", ART) and not e.spells.has(ART):
 		out.append(ART)
@@ -168,7 +168,7 @@ static func first(defs, e, id: String) -> String:
 		var d: Dictionary = defs.get_def("processes", pid)
 		if String(d.get("skill", "")) != id or float(d.get("requires", NONE).get("skill_level", 0.0)) > LEVEL:
 			continue
-		var key: String = Knowledge.PROCESS + String(pid)
+		var key: String = Knowledge.process_key(String(pid))
 		if Knowledge.is_recipe(defs, key) and not Knowledge.knows(null, defs, e, key) and not d.get("requires", NONE).has("lore"):
 			return key
 	return ""

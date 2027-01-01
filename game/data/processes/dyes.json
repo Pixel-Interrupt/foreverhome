@@ -193,210 +193,6 @@
       "plants": "weld"
     },
     {
-      "id": "dye_wool_cloth_blue",
-      "label": "Dye wool cloth blue",
-      "kind": "craft",
-      "recipe": "learned",
-      "skill": "crafting",
-      "labour_minutes": 90,
-      "requires": {
-        "station": "dye_vat",
-        "skill_level": 2
-      },
-      "inputs": [
-        {
-          "item": "wool_cloth",
-          "qty": 1
-        },
-        {
-          "item": "woad",
-          "qty": 2
-        },
-        {
-          "item": "water",
-          "qty": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "blue_wool_cloth",
-          "qty": 1
-        }
-      ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with woad.",
-      "villagers_keep": 1
-    },
-    {
-      "id": "dye_wool_cloth_red",
-      "label": "Dye wool cloth red",
-      "kind": "craft",
-      "recipe": "learned",
-      "skill": "crafting",
-      "labour_minutes": 90,
-      "requires": {
-        "station": "dye_vat",
-        "skill_level": 2
-      },
-      "inputs": [
-        {
-          "item": "wool_cloth",
-          "qty": 1
-        },
-        {
-          "item": "madder",
-          "qty": 2
-        },
-        {
-          "item": "water",
-          "qty": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "red_wool_cloth",
-          "qty": 1
-        }
-      ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with madder root.",
-      "villagers_keep": 1
-    },
-    {
-      "id": "dye_wool_cloth_yellow",
-      "label": "Dye wool cloth yellow",
-      "kind": "craft",
-      "recipe": "learned",
-      "skill": "crafting",
-      "labour_minutes": 90,
-      "requires": {
-        "station": "dye_vat",
-        "skill_level": 2
-      },
-      "inputs": [
-        {
-          "item": "wool_cloth",
-          "qty": 1
-        },
-        {
-          "item": "weld",
-          "qty": 2
-        },
-        {
-          "item": "water",
-          "qty": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "yellow_wool_cloth",
-          "qty": 1
-        }
-      ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with weld.",
-      "villagers_keep": 1
-    },
-    {
-      "id": "dye_linen_blue",
-      "label": "Dye linen blue",
-      "kind": "craft",
-      "recipe": "learned",
-      "skill": "crafting",
-      "labour_minutes": 90,
-      "requires": {
-        "station": "dye_vat",
-        "skill_level": 2
-      },
-      "inputs": [
-        {
-          "item": "linen",
-          "qty": 1
-        },
-        {
-          "item": "woad",
-          "qty": 2
-        },
-        {
-          "item": "water",
-          "qty": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "blue_linen",
-          "qty": 1
-        }
-      ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with woad.",
-      "villagers_keep": 1
-    },
-    {
-      "id": "dye_linen_red",
-      "label": "Dye linen red",
-      "kind": "craft",
-      "recipe": "learned",
-      "skill": "crafting",
-      "labour_minutes": 90,
-      "requires": {
-        "station": "dye_vat",
-        "skill_level": 2
-      },
-      "inputs": [
-        {
-          "item": "linen",
-          "qty": 1
-        },
-        {
-          "item": "madder",
-          "qty": 2
-        },
-        {
-          "item": "water",
-          "qty": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "red_linen",
-          "qty": 1
-        }
-      ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with madder root.",
-      "villagers_keep": 1
-    },
-    {
-      "id": "dye_linen_yellow",
-      "label": "Dye linen yellow",
-      "kind": "craft",
-      "recipe": "learned",
-      "skill": "crafting",
-      "labour_minutes": 90,
-      "requires": {
-        "station": "dye_vat",
-        "skill_level": 2
-      },
-      "inputs": [
-        {
-          "item": "linen",
-          "qty": 1
-        },
-        {
-          "item": "weld",
-          "qty": 2
-        },
-        {
-          "item": "water",
-          "qty": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "yellow_linen",
-          "qty": 1
-        }
-      ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with weld.",
-      "villagers_keep": 1
-    },
-    {
       "id": "dye_peasant_clothes_blue",
       "label": "Dye peasant clothes blue",
       "kind": "craft",
@@ -427,7 +223,9 @@
           "qty": 1
         }
       ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with woad."
+      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with woad.",
+      "known_label": "blue dye",
+      "villagers_keep": 1
     },
     {
       "id": "dye_peasant_clothes_red",
@@ -460,7 +258,9 @@
           "qty": 1
         }
       ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with madder root."
+      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with madder root.",
+      "known_label": "red dye",
+      "villagers_keep": 1
     },
     {
       "id": "dye_peasant_clothes_yellow",
@@ -493,7 +293,9 @@
           "qty": 1
         }
       ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with weld."
+      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with weld.",
+      "known_label": "yellow dye",
+      "villagers_keep": 1
     },
     {
       "id": "dye_wool_tunic_blue",
@@ -526,7 +328,8 @@
           "qty": 1
         }
       ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with woad."
+      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with woad.",
+      "known_as": "dye_peasant_clothes_blue"
     },
     {
       "id": "dye_wool_tunic_red",
@@ -559,7 +362,8 @@
           "qty": 1
         }
       ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with madder root."
+      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with madder root.",
+      "known_as": "dye_peasant_clothes_red"
     },
     {
       "id": "dye_wool_tunic_yellow",
@@ -592,151 +396,620 @@
           "qty": 1
         }
       ],
-      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with weld."
+      "notes": "1.3 (sim/systems/dyes.gd): steeped in the vat with weld.",
+      "known_as": "dye_peasant_clothes_yellow"
     },
     {
-      "id": "sew_blue_peasant_clothes",
-      "label": "Sew blue peasant clothes",
+      "id": "dye_wool_cloak_blue",
+      "label": "Dye wool cloak blue",
       "kind": "craft",
       "recipe": "learned",
       "skill": "crafting",
-      "labour_minutes": 180,
+      "labour_minutes": 90,
       "requires": {
-        "skill_level": 1
+        "station": "dye_vat",
+        "skill_level": 3
       },
       "inputs": [
         {
-          "item": "blue_linen",
+          "item": "wool_cloak",
+          "qty": 1
+        },
+        {
+          "item": "woad",
           "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
         }
       ],
       "outputs": [
         {
-          "item": "blue_peasant_clothes",
+          "item": "blue_wool_cloak",
           "qty": 1
         }
       ],
-      "notes": "1.3: from dyed cloth, anywhere, no tool."
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with woad.",
+      "known_as": "dye_peasant_clothes_blue"
     },
     {
-      "id": "sew_red_peasant_clothes",
-      "label": "Sew red peasant clothes",
+      "id": "dye_wool_cloak_red",
+      "label": "Dye wool cloak red",
       "kind": "craft",
       "recipe": "learned",
       "skill": "crafting",
-      "labour_minutes": 180,
+      "labour_minutes": 90,
       "requires": {
-        "skill_level": 1
+        "station": "dye_vat",
+        "skill_level": 3
       },
       "inputs": [
         {
-          "item": "red_linen",
+          "item": "wool_cloak",
+          "qty": 1
+        },
+        {
+          "item": "madder",
           "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
         }
       ],
       "outputs": [
         {
-          "item": "red_peasant_clothes",
+          "item": "red_wool_cloak",
           "qty": 1
         }
       ],
-      "notes": "1.3: from dyed cloth, anywhere, no tool."
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with madder root.",
+      "known_as": "dye_peasant_clothes_red"
     },
     {
-      "id": "sew_yellow_peasant_clothes",
-      "label": "Sew yellow peasant clothes",
+      "id": "dye_wool_cloak_yellow",
+      "label": "Dye wool cloak yellow",
       "kind": "craft",
       "recipe": "learned",
       "skill": "crafting",
-      "labour_minutes": 180,
+      "labour_minutes": 90,
       "requires": {
-        "skill_level": 1
+        "station": "dye_vat",
+        "skill_level": 3
       },
       "inputs": [
         {
-          "item": "yellow_linen",
+          "item": "wool_cloak",
+          "qty": 1
+        },
+        {
+          "item": "weld",
           "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
         }
       ],
       "outputs": [
         {
-          "item": "yellow_peasant_clothes",
+          "item": "yellow_wool_cloak",
           "qty": 1
         }
       ],
-      "notes": "1.3: from dyed cloth, anywhere, no tool."
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with weld.",
+      "known_as": "dye_peasant_clothes_yellow"
     },
     {
-      "id": "sew_blue_wool_tunic",
-      "label": "Sew blue wool tunic",
+      "id": "dye_wool_cape_blue",
+      "label": "Dye wool cape blue",
       "kind": "craft",
       "recipe": "learned",
       "skill": "crafting",
-      "labour_minutes": 180,
+      "labour_minutes": 90,
       "requires": {
+        "station": "dye_vat",
         "skill_level": 2
       },
       "inputs": [
         {
-          "item": "blue_wool_cloth",
+          "item": "wool_cape",
+          "qty": 1
+        },
+        {
+          "item": "woad",
           "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
         }
       ],
       "outputs": [
         {
-          "item": "blue_wool_tunic",
+          "item": "blue_wool_cape",
           "qty": 1
         }
       ],
-      "notes": "1.3: from dyed cloth, anywhere, no tool."
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with woad.",
+      "known_as": "dye_peasant_clothes_blue"
     },
     {
-      "id": "sew_red_wool_tunic",
-      "label": "Sew red wool tunic",
+      "id": "dye_wool_cape_red",
+      "label": "Dye wool cape red",
       "kind": "craft",
       "recipe": "learned",
       "skill": "crafting",
-      "labour_minutes": 180,
+      "labour_minutes": 90,
       "requires": {
+        "station": "dye_vat",
         "skill_level": 2
       },
       "inputs": [
         {
-          "item": "red_wool_cloth",
+          "item": "wool_cape",
+          "qty": 1
+        },
+        {
+          "item": "madder",
           "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
         }
       ],
       "outputs": [
         {
-          "item": "red_wool_tunic",
+          "item": "red_wool_cape",
           "qty": 1
         }
       ],
-      "notes": "1.3: from dyed cloth, anywhere, no tool."
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with madder root.",
+      "known_as": "dye_peasant_clothes_red"
     },
     {
-      "id": "sew_yellow_wool_tunic",
-      "label": "Sew yellow wool tunic",
+      "id": "dye_wool_cape_yellow",
+      "label": "Dye wool cape yellow",
       "kind": "craft",
       "recipe": "learned",
       "skill": "crafting",
-      "labour_minutes": 180,
+      "labour_minutes": 90,
       "requires": {
+        "station": "dye_vat",
         "skill_level": 2
       },
       "inputs": [
         {
-          "item": "yellow_wool_cloth",
+          "item": "wool_cape",
+          "qty": 1
+        },
+        {
+          "item": "weld",
           "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
         }
       ],
       "outputs": [
         {
-          "item": "yellow_wool_tunic",
+          "item": "yellow_wool_cape",
           "qty": 1
         }
       ],
-      "notes": "1.3: from dyed cloth, anywhere, no tool."
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with weld.",
+      "known_as": "dye_peasant_clothes_yellow"
+    },
+    {
+      "id": "dye_lined_cloak_blue",
+      "label": "Dye lined cloak blue",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 3
+      },
+      "inputs": [
+        {
+          "item": "lined_cloak",
+          "qty": 1
+        },
+        {
+          "item": "woad",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "blue_lined_cloak",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with woad.",
+      "known_as": "dye_peasant_clothes_blue"
+    },
+    {
+      "id": "dye_lined_cloak_red",
+      "label": "Dye lined cloak red",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 3
+      },
+      "inputs": [
+        {
+          "item": "lined_cloak",
+          "qty": 1
+        },
+        {
+          "item": "madder",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "red_lined_cloak",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with madder root.",
+      "known_as": "dye_peasant_clothes_red"
+    },
+    {
+      "id": "dye_lined_cloak_yellow",
+      "label": "Dye lined cloak yellow",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 3
+      },
+      "inputs": [
+        {
+          "item": "lined_cloak",
+          "qty": 1
+        },
+        {
+          "item": "weld",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "yellow_lined_cloak",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with weld.",
+      "known_as": "dye_peasant_clothes_yellow"
+    },
+    {
+      "id": "dye_quilted_jerkin_blue",
+      "label": "Dye quilted jerkin blue",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 3
+      },
+      "inputs": [
+        {
+          "item": "quilted_jerkin",
+          "qty": 1
+        },
+        {
+          "item": "woad",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "blue_quilted_jerkin",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with woad.",
+      "known_as": "dye_peasant_clothes_blue"
+    },
+    {
+      "id": "dye_quilted_jerkin_red",
+      "label": "Dye quilted jerkin red",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 3
+      },
+      "inputs": [
+        {
+          "item": "quilted_jerkin",
+          "qty": 1
+        },
+        {
+          "item": "madder",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "red_quilted_jerkin",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with madder root.",
+      "known_as": "dye_peasant_clothes_red"
+    },
+    {
+      "id": "dye_quilted_jerkin_yellow",
+      "label": "Dye quilted jerkin yellow",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 3
+      },
+      "inputs": [
+        {
+          "item": "quilted_jerkin",
+          "qty": 1
+        },
+        {
+          "item": "weld",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "yellow_quilted_jerkin",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with weld.",
+      "known_as": "dye_peasant_clothes_yellow"
+    },
+    {
+      "id": "dye_wool_mittens_blue",
+      "label": "Dye wool mittens blue",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 2
+      },
+      "inputs": [
+        {
+          "item": "wool_mittens",
+          "qty": 1
+        },
+        {
+          "item": "woad",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "blue_wool_mittens",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with woad.",
+      "known_as": "dye_peasant_clothes_blue"
+    },
+    {
+      "id": "dye_wool_mittens_red",
+      "label": "Dye wool mittens red",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 2
+      },
+      "inputs": [
+        {
+          "item": "wool_mittens",
+          "qty": 1
+        },
+        {
+          "item": "madder",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "red_wool_mittens",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with madder root.",
+      "known_as": "dye_peasant_clothes_red"
+    },
+    {
+      "id": "dye_wool_mittens_yellow",
+      "label": "Dye wool mittens yellow",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 2
+      },
+      "inputs": [
+        {
+          "item": "wool_mittens",
+          "qty": 1
+        },
+        {
+          "item": "weld",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "yellow_wool_mittens",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with weld.",
+      "known_as": "dye_peasant_clothes_yellow"
+    },
+    {
+      "id": "dye_felt_boots_blue",
+      "label": "Dye felt boots blue",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 2
+      },
+      "inputs": [
+        {
+          "item": "felt_boots",
+          "qty": 1
+        },
+        {
+          "item": "woad",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "blue_felt_boots",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with woad.",
+      "known_as": "dye_peasant_clothes_blue"
+    },
+    {
+      "id": "dye_felt_boots_red",
+      "label": "Dye felt boots red",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 2
+      },
+      "inputs": [
+        {
+          "item": "felt_boots",
+          "qty": 1
+        },
+        {
+          "item": "madder",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "red_felt_boots",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with madder root.",
+      "known_as": "dye_peasant_clothes_red"
+    },
+    {
+      "id": "dye_felt_boots_yellow",
+      "label": "Dye felt boots yellow",
+      "kind": "craft",
+      "recipe": "learned",
+      "skill": "crafting",
+      "labour_minutes": 90,
+      "requires": {
+        "station": "dye_vat",
+        "skill_level": 2
+      },
+      "inputs": [
+        {
+          "item": "felt_boots",
+          "qty": 1
+        },
+        {
+          "item": "weld",
+          "qty": 2
+        },
+        {
+          "item": "water",
+          "qty": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "yellow_felt_boots",
+          "qty": 1
+        }
+      ],
+      "notes": "1.6 (sim/systems/dyes.gd): steeped in the vat with weld.",
+      "known_as": "dye_peasant_clothes_yellow"
     },
     {
       "id": "weave_hanging",

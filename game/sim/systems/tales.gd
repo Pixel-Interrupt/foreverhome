@@ -112,6 +112,7 @@ static func _spot(world, defs, c: Vector2i, seed_h: int, clear: Callable) -> Vec
 
 ## Today's tales (Explore.rumours): each village with people learns its tales of the season.
 static func rumours(world, defs) -> void:
+	Lazy.l("res://sim/systems/herd_tales.gd").rumours(world, defs)   # 1.6: and word of the feral herds
 	var News = Lazy.l("res://sim/systems/news.gd")
 	var Explore = Lazy.l("res://sim/systems/explore.gd")
 	var site_at := []

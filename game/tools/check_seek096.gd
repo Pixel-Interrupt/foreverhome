@@ -17,6 +17,7 @@ const Social := preload("res://sim/systems/social.gd")
 const Trouble := preload("res://sim/systems/trouble.gd")
 const Disease := preload("res://sim/systems/disease.gd")
 const Fellowship := preload("res://sim/systems/fellowship.gd")
+const Tier3 := preload("res://sim/systems/tier3.gd")
 const Tiers := preload("res://sim/systems/tiers.gd")
 const Far := preload("res://sim/systems/far.gd")
 const Invariants := preload("res://sim/systems/invariants.gd")
@@ -284,6 +285,7 @@ func a_player_led_seek() -> String:
 		return "a villager learned smithing from the player in their sleep"
 	if Fellowship.brought_alone(w, pc) != ["smithing"]:
 		return "the player alone of home knows it: %s" % [Fellowship.brought_alone(w, pc)]
+	Sim.run(w, defs, Tier3.UPDATE_EVERY * 60)   # (1.6.2: the forty days went by with nobody living them: the places near the player's home come near at the tiers' next look)
 	return _problems(w)
 
 

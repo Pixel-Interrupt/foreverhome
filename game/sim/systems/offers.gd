@@ -250,6 +250,26 @@ static func _quiet(world, pc) -> void:
 	pc.ai["offer_quiet"] = world.time + QUIET
 
 
+## 1.6 (ask_leash; the designer: "wendra has something to ask and is following us forever, that behaviour should
+## leash"): someone on their way over to ask, called at each step of it. Once they've come LEASH tiles from where they
+## set out, or been CHASE at it, the player keeps walking on and it can wait: true, and nobody asks for QUIET (or the
+## next neighbour would take up the following). `ai.asking` {x, y, t (set out), l (last at it)}: a gap of CHASE is a new try.
+const LEASH := 14
+const CHASE := 30 * Clock.MINUTE
+
+static func leashed(world, e) -> bool:
+	var a: Dictionary = e.ai.get("asking", {})
+	if a.is_empty() or world.time - int(a.l) > CHASE:
+		e.ai["asking"] = {"x": e.pos.x, "y": e.pos.y, "t": world.time, "l": world.time}
+		return false
+	a["l"] = world.time
+	if world.time - int(a.t) <= CHASE and maxi(absi(e.pos.x - int(a.x)), absi(e.pos.y - int(a.y))) <= LEASH:
+		return false
+	e.ai.erase("asking")
+	_quiet(world, world.pc_entity())
+	return true
+
+
 ## 1.3.2 (playtest: "everyone's in a pile": five came at once, each to ask a hand with the one granary):
 ## whoever else near is already bringing the player an offer. One at a time: the others get on with
 ## their day, as someone would who sees a neighbour already at the door.
@@ -417,6 +437,7 @@ static func make(world, defs, e, offer: Dictionary) -> void:
 	o["t"] = world.time
 	o["until"] = world.time + EXPIRES
 	pc.ai["offer"] = o
+	e.ai.erase("asking")
 	e.ai["offered_at"] = world.time
 	if String(o.what) in ["help", "help_me"]:
 		e.ai["offered_help"] = world.time   # 0.43: one help offer a household at a time (household_offering)
@@ -701,8 +722,7 @@ static func words(world, defs, o: Dictionary) -> String:
 	match String(o.get("what", "")):
 		"join":   # 0.67
 			var g = world.entities.get(int(o.get("g", -1)))
-			var k: String = String(g.ai.get("trip", {}).get("k", "")) if g != null else ""
-			return "%s wants to come with you on %s: %s." % [name, Lazy.l("res://sim/systems/trip.gd").kind_words(k), String(o.get("why", "keen"))]
+			return "%s asks to come along on %s: %s." % [name, Lazy.l("res://sim/systems/trip.gd").yours_words(g.ai.get("trip", {}) if g != null else {}), String(o.get("why", "keen"))]
 		"teach":
 			return "%s offers to teach you %s." % [name, defs.get_def("skills", String(o.skill)).label.to_lower()]
 		"learn":   # 0.99 (asked_to_teach)

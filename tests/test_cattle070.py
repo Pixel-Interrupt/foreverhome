@@ -1,5 +1,5 @@
 """0.70: cows and pigs (game/tools/check_cattle070.gd): cows give milk, eat three times a
-goat's hay and are dear, slaughter for beef and a cowhide; cheese, butter and leather; villagers make
+goat's hay and are dear, slaughter for beef and three hides; cheese, butter and leather; villagers make
 cheese and tan hides at the rack; pigs forage only near the woods, eat what rots in the stores and
 breed in litters; no manure and no mucking out (0.79); villagers cull in the
 bubble, the hourly tier and the day step, never the player's beasts; feral cows and pigs; map

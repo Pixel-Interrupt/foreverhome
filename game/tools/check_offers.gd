@@ -11,6 +11,7 @@ const Commands := preload("res://sim/core/commands.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const Sim := preload("res://sim/sim.gd")
 const Social := preload("res://sim/systems/social.gd")
+const Args := preload("res://tools/args.gd")
 const Offers := preload("res://sim/systems/offers.gd")
 const Light := preload("res://sim/systems/light.gd")
 const Building := preload("res://sim/systems/building.gd")
@@ -29,9 +30,12 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var failed := 0
+	var only := String(Args.parse().get("only", ""))
 	for name in ["a_night_is_a_night", "a_friend_comes_when_called", "a_stranger_ignores_the_call",
 			"a_friend_comes_over_with_a_lesson", "declining_costs_a_little", "three_declines_put_a_lesson_to_rest", "a_hand_with_theirs_is_a_promise",
-			"a_torch_lights_and_burns_away", "no_offer_mid_lesson_nor_straight_after_another", "one_comes_and_calls_from_outside"]:
+			"a_torch_lights_and_burns_away", "no_offer_mid_lesson_nor_straight_after_another", "one_comes_and_calls_from_outside", "nobody_follows_you_for_ever_to_ask"]:
+		if only != "" and name != only:
+			continue
 		var msg: String = call(name)
 		print(("PASS " if msg == "" else "FAIL ") + name + ("" if msg == "" else ": " + msg))
 		if msg != "":
@@ -381,3 +385,48 @@ func a_torch_lights_and_burns_away() -> String:
 		return "dousing puts it out"
 	var p := Invariants.check(w, defs)
 	return "" if p.is_empty() else "%s" % p
+
+
+## 1.6 (ask_leash; the designer: "wendra has something to ask and is following us forever, that behaviour should leash"):
+## the player walks on, always six tiles ahead: they give it up within Offers.CHASE and a bit, not far from where they
+## set out, and nobody else takes it up for Offers.QUIET. Standing still again after that, they come and ask.
+func nobody_follows_you_for_ever_to_ask() -> String:
+	var w := _world()
+	var pc := w.pc_entity()
+	var hale = _who(w, "Hale")
+	w.opinions[Vector2i(hale.id, pc.id)] = 60.0
+	hale.pos = pc.pos + Vector2i(4, 0)
+	hale.action = null
+	hale.ai["next_think"] = 0
+	hale.ai["idle_until"] = 0
+	w.time += 3 * Clock.HOUR
+	var at := 0
+	var from := Vector2i.ZERO
+	var most := 0
+	var far := 0
+	for i in 150:
+		for n in defs.ids("needs"):
+			hale.needs[n] = 100.0
+			pc.needs[n] = 100.0
+		if String(hale.ai.get("goal", "")) == "offer":
+			if at == 0:
+				from = hale.pos
+			at += 1
+			most = maxi(most, at)
+			far = maxi(far, maxi(absi(hale.pos.x - from.x), absi(hale.pos.y - from.y)))
+			for d in [Vector2i(-6, 0), Vector2i(-6, 3), Vector2i(0, 6), Vector2i(0, -6), Vector2i(6, 0)]:   # on ahead of them, westward while there is ground
+				if w.map.walkable(hale.pos + d) and w.structure_at(hale.pos + d) == null:
+					pc.pos = hale.pos + d
+					break
+		Sim.run(w, defs, Clock.MINUTE)
+		if pc.ai.has("offer"):
+			return "(caught up with the player after %d minutes)" % at
+	print("  Hale was after the player %d minutes, %d tiles" % [most, far])
+	if most == 0:
+		return "Hale should have set out to ask"
+	if most > Offers.CHASE / Clock.MINUTE + 15:
+		return "Hale should have given it up: %d minutes, %d tiles" % [most, far]
+	if hale.ai.has("asking") or w.time >= int(pc.ai.get("offer_quiet", 0)) and most < 2:
+		return "and it should be let go of: %s" % [hale.ai.get("asking")]
+	w.time = int(pc.ai.offer_quiet) + 1
+	return "" if not Offers.candidates(w, defs, hale).is_empty() or w.time % Clock.DAY > 18 * Clock.HOUR or maxi(absi(hale.pos.x - pc.pos.x), absi(hale.pos.y - pc.pos.y)) > Offers.NEAR else "later on Hale may ask again"

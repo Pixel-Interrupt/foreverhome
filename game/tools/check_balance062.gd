@@ -22,7 +22,6 @@ const RAW := {
 	"wool": [2.0, "a sheep gives 3 a year: an hour's shearing, a winter's hay and care (~6 h a sheep-year)"],
 	"flax": [0.5, "a field of 4 seed gives 24: ~11 h of clearing, sowing, tending and pulling"],
 	"hide": [3.0, "a hunted deer, wolf or boar, or a slaughtered beast (shared with its meat); else 4 rabbit pelts"],
-	"cowhide": [6.0, "a slaughtered cow (0.70), shared with its ten meat: a cow-year of hay and care"],
 	"rabbit_pelt": [0.75, "a snared or hunted rabbit's (1.1: the fur hood and pelt cloak): a quarter of a hide, as four stitch into one"],
 }
 
@@ -32,7 +31,6 @@ const SCARCE := {
 	"hide": "hunted",
 	"wool": "sheep",
 	"flax": "a flax field",
-	"cowhide": "cows",
 	"rabbit_pelt": "hunted",
 }
 
@@ -406,8 +404,8 @@ func no_dearer_piece_is_worse_in_its_slot() -> String:
 					continue   # 0.68: a pouch's worth in its slot is the coin it holds
 				if slot in HIDE_SLOTS and float(defs.get_def("items", b).weight) < float(defs.get_def("items", a).weight) - EPS:
 					continue   # 1.5: felt and wool are the light choice there
-				if Dyes.is_dyed(defs, b) and not Dyes.is_dyed(defs, a):
-					continue   # 1.3 (dyes): a dyed piece's worth beyond the plain one is its colour (esteem), not its slot
+				if Dyes.is_dyed(defs, b):
+					continue   # 1.3 (dyes): a dyed piece's worth beyond the plain one is its colour (esteem), not its slot; 1.6: nor beyond the same one in another colour
 				bad.append("%s (%.0f h, warmth %.1f, armour %d, holds %d) is no better than %s (%.0f h, warmth %.1f, armour %d, holds %d)" % [b, h(b), warmth(b), armour(b), holds(b), a, h(a), warmth(a), armour(a), holds(a)])
 	return "; ".join(bad)
 
@@ -443,6 +441,8 @@ func the_dearest_piece_in_a_slot_is_its_warmest() -> String:
 func the_jerkin_earns_its_cost() -> String:
 	var j := "quilted_jerkin"
 	for id in clothing("body"):
+		if id.ends_with(j) and Dyes.is_dyed(defs, id):
+			continue   # 1.6 (dye_the_garment): the jerkin itself, dyed
 		if id != j and warmth(id) >= warmth(j):
 			return "%s (warmth %.1f) is no warmer than %s (%.1f)" % [j, warmth(j), id, warmth(id)]
 	if warmth(j) <= warmth("hide_cloak"):

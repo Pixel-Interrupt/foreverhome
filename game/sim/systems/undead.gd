@@ -136,7 +136,7 @@ static func unbind(world, _defs, t) -> void:
 static func day(world, defs) -> void:
 	for id in world.entity_ids():
 		var t = world.entities[id]
-		if not is_undead(t) or not t.alive:
+		if not is_undead(t) or not t.alive or t.ai.has("restless"):   # (1.6: one of the restless goes with the night: systems/restless.gd)
 			continue
 		var m = master_of(world, t)
 		if m == null:
@@ -173,6 +173,9 @@ static func tick(world, defs, e) -> bool:
 
 
 static func _minute(world, defs, e, Animals) -> bool:
+	if e.ai.has("restless"):
+		Lazy.l("res://sim/systems/restless.gd").minute(world, defs, e)   # 1.6 (dead_unfinished): after whoever they came for
+		return true
 	var m = master_of(world, e)
 	if m != null:
 		if m.pos != null and e.pos != null and maxi(absi(m.pos.x - e.pos.x), absi(m.pos.y - e.pos.y)) > 2:

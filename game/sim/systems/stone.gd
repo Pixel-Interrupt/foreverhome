@@ -84,6 +84,34 @@ static func spend(world, defs, d: Dictionary, p: Vector2i) -> bool:
 	return true
 
 
+## 1.6 (rubble_ground; the designer: "When stone rubble is cleared it seems to default to forest floor
+## instead of what it's on/surrounded by (fields)"): the open ground rubble at `p` lies in: the commonest
+## of grass, meadow, and a wood's floor in the nearest ring that has any (`plain` when level, or when none
+## within GROUND_LOOK tiles). Ties and cost: Work.work_out; up to 48 tiles looked at when a tile of rubble
+## is used up.
+const GROUND_LOOK := 3
+const LIES_IN := {"grass": "grass", "meadow": "meadow", "fescue": "meadow", "forest": "forest_floor", "forest_floor": "forest_floor"}
+
+static func ground_by(world, p: Vector2i, plain: String) -> String:
+	for r in range(1, GROUND_LOOK + 1):
+		var n := {}
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var q := p + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) == r and world.map.in_bounds(q):
+					var g := String(LIES_IN.get(world.map.terrain_at(q), ""))
+					if g != "":
+						n[g] = int(n.get(g, 0)) + 1
+		if n.is_empty():
+			continue
+		var best := plain
+		for g in ["grass", "meadow", "forest_floor"]:
+			if int(n.get(g, 0)) > int(n.get(best, 0)):
+				best = g
+		return best
+	return plain
+
+
 static func a_round(d: Dictionary) -> int:
 	var n := 0
 	for o in d.outputs:

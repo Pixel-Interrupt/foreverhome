@@ -213,7 +213,9 @@ func _names() -> void:
 		var faded: float = mv._labels[upper.id].modulate.a
 		var tw = mv._labels[upper.id].get_meta("fade_tw") if mv._labels[upper.id].has_meta("fade_tw") else null
 		# 0.85: the name eases to FADED (a tween), so it is marked faded and on its way down
-		check("1: a floater fades the name it rises across", mv._faded.has(upper.id) and (faded <= mv.FADED + 0.01 or (tw != null and tw.is_valid())), "alpha %.2f, faded %s (upper shown %s)" % [faded, mv._faded.has(upper.id), mv._labels[upper.id].visible])
+		# 1.6 (floaters_clear_names): it starts above the names when it can, and then there is nothing to fade
+		check("1: a floater misses the name above, or fades it", _floater_clear(mv, upper) \
+				or (mv._faded.has(upper.id) and (faded <= mv.FADED + 0.01 or (tw != null and tw.is_valid()))), "alpha %.2f, faded %s (upper shown %s)" % [faded, mv._faded.has(upper.id), mv._labels[upper.id].visible])
 		check("1: the floater starts clear of its own name", _floater_clear(mv, lower), "")
 	# The cost: the crowd laid out afresh, many times over.
 	var Prof = load("res://sim/core/prof.gd")

@@ -100,8 +100,8 @@ const HELP := {
 		"body": "If no village suits you, start one. A roof of your own at the spot, a tent, a lean-to, or a hut, and food in a store there are the start; once the place has drawn enough, you're asked whether to make it a village. Ask people who think well of you to come and live there, and as it grows it draws more people in."},
 	"waterways": {"title": "Waterways", "pics": ["structure:raft", "item:handcart", "stat:pace"],
 		"body": "On foot, a laden handcart or a full sumpter pack slows you down. A raft, a coracle, or a longship goes at the same pace however much it carries, so a heavy load goes best by water."},
-	"carrying": {"title": "Carrying more", "pics": ["item:sumpter_pack", "item:handcart", "stat:load"],
-		"body": "A sumpter pack carries twice what your back can, and a full one slows you only a little. A handcart carries four times as much, but the fuller it is, the slower you go, down to half your pace. With both, only the handcart counts. In a fight, either is let go and left on a pile where you stood, with whatever you couldn't carry without it."},
+	"carrying": {"title": "Carrying more", "pics": ["item:pikau", "item:sumpter_pack", "item:handcart"],
+		"body": "A pikau pack, sewn from rabbit pelts, carries half as much again as your back, and a sumpter pack twice as much; neither slows you much. A handcart carries four times as much, but the fuller it is, the slower you go, down to half your pace. Only the best of them counts. In a fight, it is let go and left on a pile where you stood, with whatever you couldn't carry without it."},
 	"stances": {"title": "Stances and formations", "pics": ["stat:stance", "stat:intent_protect", "stat:band"],
 		"body": "A stance is how you fight: an intent, such as going in hard, holding your ground, guarding others, or fleeing, and a way of fighting: hand to hand, shooting, or magic. Set it before a fight, and the fight plays out by it. Leading a band, you also choose its formation: where each of them stands about you, by their own stance, those who hold their ground in front, shooters and casters behind them, and the weak at the back."},
 	"exploring": {"title": "Exploring", "pics": ["structure:tent", "structure:ruin", "stat:range"],
@@ -211,6 +211,7 @@ func build(insets: Vector2) -> void:
 	box.add_child(_scene)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UI.steady_scroll(_scroll)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_scroll)
 	var words := VBoxContainer.new()

@@ -74,6 +74,7 @@ static func step(defs, s: Dictionary, seconds: int, lit: int) -> void:
 	var h := spec(defs, String(s.type))
 	if h.is_empty() or (lit <= 0 and not s.has(KEY)):
 		return
+	Lazy.l("res://sim/systems/imprint.gd").burn(s, mini(lit, seconds))   # 1.6 (soot_and_noise)
 	var whole := _whole(h)
 	var at := mini(whole, int(s.get(KEY, 0)) + mini(lit, seconds))
 	if seconds > lit:

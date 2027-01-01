@@ -701,6 +701,7 @@ func _line_check(w: World, step: Callable, making: bool) -> String:
 	_strip(w, store.storage, "snare")
 	people[0].skills["hunting"] = 5.0
 	if making:
+		_give(w, store.storage, "hide", 40)   # (1.6, hides_about: short of hides, a hunter cuts the pole and the reeds on the round: check_herds160)
 		_give(w, store.storage, "poles", 1)
 		for st in Places.stores(w, defs, area):
 			_strip(w, st.storage, "rope")
@@ -722,6 +723,10 @@ func _line_check(w: World, step: Callable, making: bool) -> String:
 		if _snares_of(w, hid).size() != 2 or int(Snares.tally.get("made", 0)) != 2:
 			return "the next from three bundles of reeds twisted into a rope (%d set, tally %s)" % [_snares_of(w, hid).size(), Snares.tally]
 	else:
+		for st in Places.stores(w, defs, area):   # (1.6: with little put by, as the better fed a village is the more a place must catch to be worth its checking)
+			for sk in st.storage.duplicate():
+				if float(defs.get_def("items", sk.item).get("properties", {}).get("nutrition", 0.0)) > 0.0:
+					_strip(w, st.storage, String(sk.item))
 		_give(w, store.storage, "snare", 4)
 		step.call()
 		step.call()

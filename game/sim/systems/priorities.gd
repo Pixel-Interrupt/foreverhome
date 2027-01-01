@@ -7,8 +7,8 @@ extends RefCounted
 ## For a home (the people of one place), what the months ahead call for, each as a want the
 ## AI weighs against its needs and chores (AI.choose):
 ##  - food: the store against a winter's eating, more of it asked for as the year turns
-##    (WINTER_SHARE by season); food that won't keep counts for little;
-##  - fuel: a standing two days for the hearths, and the winter's burning as the year turns;
+##    (`winter_share`, by the day), from a standing few days (`climb`); food that won't keep counts for little;
+##  - fuel: the same few days for the hearths, and the winter's burning as the year turns;
 ##  - water: a couple of days' drinking in the store;
 ##  - fields: seed in the store that no field at home could take, in a sowing season or in
 ##    the last FIELD_LEAD_DAYS before one (0.43: not all winter): dig another field (people x
@@ -34,9 +34,9 @@ const Inventory := preload("res://sim/systems/inventory.gd")
 const Places := preload("res://sim/systems/places.gd")
 const Layout := preload("res://sim/systems/layout.gd")   # 0.85: where a village builds
 
-const WINTER_SHARE := {"spring": 0.25, "summer": 0.6, "autumn": 1.0}   # of a winter's food and fuel wanted in store by now
 const LASTING_HOURS := 24.0 * 30.0   # food that keeps a month counts in full; what spoils sooner, a quarter
-const FUEL_DAYS := 2.0               # a standing stock for the hearths, all year
+const STANDING_DAYS := 6.0           # 1.6: of food and of fires in store, whatever the season (Rounds.SHORT_DAYS: with less, a home is short)
+const FUEL_DAYS := 2.0               # of fires, over and above the winter's own
 const WATER_DAYS := 2.0
 const WATER_LOW_HUT := 4             # 0.63: a dwelling's store at home with less water than this is topped up...
 const WATER_LOW_U := 0.2             # ...as a mild want
@@ -52,6 +52,30 @@ const FIELD_LEAD_DAYS := 3           # 0.43: fields are dug this many days befor
 ## Whether a caster can spare Keep's price now: water and (0.40) food both above KEEP_WATER_ABOVE.
 static func can_keep(e) -> bool:
 	return float(e.needs.get("water", 0.0)) > KEEP_WATER_ABOVE and float(e.needs.get("food", 0.0)) > KEEP_WATER_ABOVE
+
+## 1.6 (food_target_smooth): the share of a winter's food and fuel wanted in store at `t`: from
+## nothing as winter ends, up by the same step every day of spring, summer, and autumn, to all of it as
+## winter begins; through winter, what is left of it. (It was a flat share a season, 0.25, 0.6, and 1:
+## a dozen days' food more wanted overnight as autumn came, and the whole village sent for it.)
+static func winter_share(t: int, cal: Dictionary) -> float:
+	var days: int = int(cal.season_days)
+	var seasons: int = cal.seasons.size()
+	var year: int = days * seasons
+	var since: int = posmod(Clock.day(t) - (cal.seasons.find("winter") + 1) * days, year)   # days since winter ended
+	var climb: int = year - days
+	if since < climb:
+		return float(since + 1) / float(climb)
+	return maxf(0.0, float(year - 1 - since) / float(days))
+
+
+## What a home wants in store now of what it wants by winter (`winter`): a `standing` stock whatever the season, and
+## evenly up from that with `share` (`winter_share`, more with word of hard times); through winter, evenly down to it
+## again, for spring's first lean weeks. Food and fires both (in the same measure: nutrition, or logs).
+## (Climbing from nothing, spring asked for a few meals and two days' fires, and a home with that much counted itself
+## comfortable: lights went up in its first days, near three times as many as in 1.5, and each burned a log a night.)
+static func climb(share: float, winter: float, standing: float) -> float:
+	return standing + maxf(0.0, winter - standing) * share
+
 
 static var _cache := {}
 
@@ -153,6 +177,8 @@ static func drop() -> void:
 static func forget(world) -> void:
 	drop()
 	Lazy.l("res://sim/systems/surplus.gd").forget(world)   # 1.0: the surplus's hour too (systems/surplus.gd)
+	Lazy.l("res://sim/systems/hands.gd").forget(world)   # 1.6: and who gathers, and what they want for themselves
+	Lazy.l("res://sim/systems/longing.gd").forget(world)
 	var me := "%d|" % world.get_instance_id()
 	for k in _cache.keys():
 		if String(k).begins_with(me):
@@ -165,6 +191,47 @@ static func members(world, home_id: String) -> Array:
 		if o.kind == "person" and o.alive and not o.ai.has("undead") and not o.ai.has("trader"):
 			out.append(o)
 	return out
+
+
+## The share of a winter's food wanted by now, more of it with hard times heard of; and whether there is
+## word of a threat near home: [share, warned].
+static func _asked(world, people: Array, cal: Dictionary) -> Array:
+	var share: float = winter_share(world.time, cal)
+	var News = Lazy.l("res://sim/systems/news.gd")
+	var dread := 1.0
+	var warned := false
+	for o in people:
+		if not o.ai.get("news", []).is_empty():
+			dread = maxf(dread, News.dread(world, o))
+			warned = warned or News.threat_near(world, o)
+	if dread > 1.0:
+		share = minf(1.0, share * News.DREAD_SHARE)   # hard times heard of: put more by
+	return [share, warned]
+
+
+## The food `n` people of `home_id` want in store by winter, in nutrition.
+static func winter_food(world, defs, home_id: String, n: float) -> float:
+	var put_by: float = 1.0 + maxf(0.0, Lazy.l("res://sim/systems/bent.gd").effect(world, defs, home_id, "store"))   # 0.54: farmers lay by more, traders a surplus to trade
+	return n * _per_day(defs, "nutrition") * float(defs.config.calendar.season_days) * Lazy.l("res://sim/systems/years.gd").store_mult(world, defs) * put_by   # 0.50: more put by when a lean season is foretold
+
+
+## The food they want in store now, with `share` of the climb to winter behind them (`climb`).
+static func _food_want(world, defs, home_id: String, n: float, share: float) -> float:
+	return climb(share, winter_food(world, defs, home_id, n), n * _per_day(defs, "nutrition") * STANDING_DAYS)
+
+
+## The days of fires a home wants wood in store for now, with `share` of the climb behind it.
+static func fire_days(share: float, cal: Dictionary) -> float:
+	return climb(share, FUEL_DAYS + float(cal.season_days), STANDING_DAYS)
+
+
+## 1.6 (systems/longing.gd): the same two figures of the food want, {have, want}, whether or not any is
+## wanted (`of` says only what is short).
+static func larder(world, defs, home_id: String) -> Dictionary:
+	var people := members(world, home_id)
+	var home: Rect2i = Places.area(world, home_id)
+	return {"have": lasting_food(defs, Places.stock(world, defs, home), Places.stores(world, defs, home)),
+			"want": _food_want(world, defs, home_id, float(people.size()), _asked(world, people, defs.config.calendar)[0])}
 
 
 static func _work_out(world, defs, home_id: String) -> Dictionary:
@@ -224,18 +291,9 @@ static func work_step(world, defs, w: Work) -> bool:
 			w.season = season
 			var days := float(cal.season_days)
 			w.days = days
-			var share: float = float(WINTER_SHARE.get(season, 0.0))
-			if season == "winter":
-				share = maxf(0.0, (days - float(Clock.day_of_season(world.time, cal))) / days)
-			var News = Lazy.l("res://sim/systems/news.gd")
-			var dread := 1.0
-			var warned := false   # 0.38: word of a band, wolves or a raid near home
-			for o in people:
-				if not o.ai.get("news", []).is_empty():
-					dread = maxf(dread, News.dread(world, o))
-					warned = warned or News.threat_near(world, o)
-			if dread > 1.0:
-				share = minf(1.0, share * News.DREAD_SHARE)   # hard times heard of: put more by
+			var asked := _asked(world, people, cal)
+			var share: float = asked[0]
+			var warned: bool = asked[1]   # 0.38: word of a band, wolves or a raid near home
 			w.share = share
 			w.warned = warned
 			_pp = Prof.lap("pri news", _pp)
@@ -248,8 +306,7 @@ static func work_step(world, defs, w: Work) -> bool:
 			w.per_day = per_day
 			var Bent = Lazy.l("res://sim/systems/bent.gd")
 			w.Bent = Bent
-			var put_by: float = 1.0 + maxf(0.0, Bent.effect(world, defs, home_id, "store"))   # 0.54: farmers lay by more, traders a surplus to trade
-			var food_want: float = n * per_day * days * share * Lazy.l("res://sim/systems/years.gd").store_mult(world, defs) * put_by   # 0.50: more put by when a lean season is foretold
+			var food_want := _food_want(world, defs, home_id, n, share)
 			var food_have := lasting_food(defs, stacks, Places.stores(world, defs, home))
 			if food_want > 0.0 and food_have < food_want:
 				out["food"] = {"have": food_have, "want": food_want, "u": clampf(1.0 - food_have / food_want, 0.0, 1.0) * maxf(0.4, share)}
@@ -264,17 +321,17 @@ static func work_step(world, defs, w: Work) -> bool:
 				out["game"] = game   # 0.86: game loose at home, to hunt before it eats the crops (systems/hunt_chore.gd)
 			_pp = Prof.lap("pri game", _pp)
 		2:
-			var days: float = w.days
 			var share: float = w.share
-			# Fuel: two days always, and the winter's share.
+			# Fuel: a few days always, and the winter's share.
 			var hearths := burn_per_day(world, defs, home)
 			var burn := hearths + Places.lamps_burn_per_day(world, defs, home)   # 0.50.3: the standing torches kept lit too (0.72.1: a log a night each)
 			if burn > 0.0:
-				var fuel_want := burn * (FUEL_DAYS + days * share)
+				var fires := fire_days(share, defs.config.calendar)
+				var fuel_want := burn * fires
 				var fuel_have := float(fuel_in(defs, w.stacks)) + held_in_hearths(world, defs, home)   # 0.79: the hearths hold a few days' wood now
 				if fuel_have < fuel_want:
 					out["fuel"] = {"have": fuel_have, "want": fuel_want, "u": clampf(1.0 - fuel_have / fuel_want, 0.0, 1.0) * maxf(0.5, share),
-						"hearths": hearths * (FUEL_DAYS + days * share)}   # 0.72.1: what the hearths alone want (lamp_wood)
+						"hearths": hearths * fires}   # 0.72.1: what the hearths alone want (lamp_wood)
 			_pp = Prof.lap("pri fuel", _pp)
 			# Water: a couple of days in the store (a well at home, or the stream).
 			var water_item := _water_item(defs)
@@ -365,6 +422,10 @@ static func work_step(world, defs, w: Work) -> bool:
 				var stw: Dictionary = Lazy.l("res://sim/systems/surplus.gd").station_want(world, defs, home_id, home, people)
 				if stw.has("type"):
 					out["building"] = stw
+			if not out.has("beds") and not out.has("nest") and not out.has("building"):   # 1.6 (systems/doings.gd): a stone gate, a temple
+				var dw: Dictionary = Lazy.l("res://sim/systems/doings.gd").raise_want(world, defs, home_id, home, people)
+				if not dw.is_empty():
+					out["building"] = dw
 			_pp = Prof.lap("pri upgrades/plan", _pp)
 		8:
 			var Bent = w.Bent
@@ -738,12 +799,7 @@ static func held_in_hearths(world, defs, home: Rect2i) -> float:
 ## for Charring.spare when the household isn't short (no fuel want to read it from).
 static func hearths_want(world, defs, home: Rect2i) -> float:
 	var cal: Dictionary = defs.config.calendar
-	var season := Clock.season(world.time, cal)
-	var days := float(cal.season_days)
-	var share: float = float(WINTER_SHARE.get(season, 0.0))
-	if season == "winter":
-		share = maxf(0.0, (days - float(Clock.day_of_season(world.time, cal))) / days)
-	return burn_per_day(world, defs, home) * (FUEL_DAYS + days * share)
+	return burn_per_day(world, defs, home) * fire_days(winter_share(world.time, cal), cal)
 
 
 ## What the home's fires in use burn in a day (the hearths people sleep by; not a forge,
@@ -1205,6 +1261,12 @@ static func plan(world, defs, e, type: String, on := -1, mend := false) -> Strin
 		var pw: Dictionary = Lazy.l("res://sim/systems/pens.gd").want(world, defs, Places.home_id(world, e), home)
 		if not pw.is_empty():
 			at = Vector2i(int(pw.at[0]), int(pw.at[1]))
+	elif defs.get_def("structures", type).get("effects", {}).has("trench"):   # 1.6: before a wall that stands, or nowhere
+		var ds: Dictionary = Lazy.l("res://sim/systems/trench.gd").site(world, defs, home)
+		if ds.is_empty():
+			return "no wall to dig before"
+		type = String(ds.type)
+		at = ds.at
 	elif float(defs.get_def("structures", type).get("effects", {}).get("defence", 0.0)) > 0.0:
 		# 0.85 (systems/layout.gd; the designer: "put them where roads leave the village, since bandits
 		# come along the roads"): across a road leaving home, the way trouble last came first; the

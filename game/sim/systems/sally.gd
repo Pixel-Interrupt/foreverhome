@@ -304,6 +304,7 @@ static func end(world, defs, leader, why: String) -> void:
 	if s.is_empty():
 		return
 	leader.ai.erase("sally")
+	leader.ai.erase("stand")   # 1.6 (systems/stand_by.gd)
 	Lazy.l(ORDERS).on_end(world, defs, leader)   # 0.79: the band's camp taken down with it, the order gone
 	var ours: Array = [leader]
 	for id in s.get("f", NO_LIST):
@@ -350,6 +351,7 @@ static func end(world, defs, leader, why: String) -> void:
 ## A follower let go: home they go (unless asked by the player to stand down where they are: still home).
 static func release(world, f, _recalled := false) -> void:
 	f.ai.erase("follow")
+	f.ai.erase("stand")   # 1.6 (systems/stand_by.gd)
 	if f.id == world.pc:
 		return   # 0.98: the player goes their own way after (no walk home is set for them)
 	if f.alive:

@@ -418,7 +418,7 @@ static func want(world, defs, home_id: String, home: Rect2i, people: Array) -> D
 	for s in Places.in_area(world, home):
 		var to := target(defs, String(s.type))
 		var d: Dictionary = defs.get_def("structures", String(s.type))
-		if to == "" or bool(d.get("grave", false)) or d.has("god_shrine") or Lazy.l("res://sim/systems/bent.gd").against(world, defs, home_id, to):   # 0.54: never raised to what is against its ways (stone in the woods)
+		if to == "" or bool(d.get("grave", false)) or d.has("god_shrine") or bool(d.get("gate", false)) or Lazy.l("res://sim/systems/bent.gd").against(world, defs, home_id, to):   # 0.54: never raised to what is against its ways (stone in the woods); 1.6: a gate by Doings.raise_want
 			continue
 		if world.time - int(s.get("raised", -REST_DAYS * Clock.DAY - 1)) < REST_DAYS * Clock.DAY:
 			return {}   # one raised lately: a while before the next

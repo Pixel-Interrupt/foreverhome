@@ -39,6 +39,10 @@ extends RefCounted
 ##   1.3 (report_parity): a line p "parity" when villagers (anyone not the player) did something new
 ##   that day: pr processes worked, bu structures built, sp spells cast (ids; the first time this log
 ##   saw each).
+##   1.6 (links_happen; systems/longing.gd): a line p "seek", the whole map's day: sk {need: [people short
+##   of it, those of them who went after it, those of these better off for it than SEEK_BACK days
+##   before]}, sw {"need.source": people} what they went after, live 1 when the day was lived (a
+##   skipped day has no word of who drank, slept, or talked: only what `far_seeks` can tell).
 
 const Clock := preload("res://sim/core/clock.gd")
 const Places := preload("res://sim/systems/places.gd")
@@ -56,6 +60,7 @@ const TOP := 6                    # items listed in mk, ti, and to
 const BODY := ["food", "water", "warmth", "rest"]   # the body's needs (hunger, thirst, cold, tiredness)
 const AI := preload("res://sim/systems/ai.gd")
 const Why := preload("res://sim/core/why.gd")
+const Longing := preload("res://sim/systems/longing.gd")
 const Knowledge := preload("res://sim/systems/knowledge.gd")
 const HAD_KEYS := ["it", "sk", "kn", "spl", "st", "an", "fe", "lo", "se"]
 const HAD_CHUNK := 40   # entries a "had" line at most (lines stay short)
@@ -117,6 +122,9 @@ var _packs := {}                  # person id -> [the pack's hash, {item: count}
 var _loops := {}                  # person id -> {thing: [the last turn's sign, its time, undoings in a row]}
 var _loop_ev := -1                # how many events have been read (watch)
 var _minute := -1
+var _short := {}                  # need -> {person id: true}: short of it at some sample today (seek_line)
+var _went := {}                   # need -> {person id: {source: true}}
+var _levels := {}                 # person id -> [{need: level} at the end of each of the last SEEK_BACK days, oldest first]
 var _had := {}       # "<key>:<id>" -> what the "had" lines have said already (a skill: its whole level)
 
 
@@ -138,6 +146,10 @@ func reset() -> void:
 	_minute = -1
 	AI.why = {}
 	AI.why_far = {}
+	AI.why_who = {}
+	_short = {}
+	_went = {}
+	_levels = {}
 	Why.did = {}
 
 
@@ -175,7 +187,9 @@ func tick(world, defs) -> Array:
 		out.append(par)
 	if AI.why_on:
 		out.append_array(had_lines(world, defs, d - 1))
+		out.append(seek_line(world, defs, d - 1, d - _day))
 	AI.why_far = {}
+	AI.why_who = {}
 	_prune(world)
 	_day = d
 	_mark = world.time
@@ -198,6 +212,8 @@ func _bucket(place: String) -> Dictionary:
 ## and, for anyone not the player whose worst need saps capacity, the AI's goal of the moment.
 func sample(world, defs, weight: int) -> void:
 	var why: bool = reasons and AI.why_on and weight > 0 and not world.skipping
+	if reasons and AI.why_on and weight > 0:
+		_seeks(world, defs)
 	if why:
 		_read_events(world)
 	var crowds := {}
@@ -329,6 +345,87 @@ func _turn(world, _defs, id: int, thing: String, sign: int) -> void:
 	if home == "" or Places.is_group_home(home):
 		return
 	_inc(_bucket(home).lp, "%s: %s" % [e.name, thing], LOOP_LEAST if n == LOOP_LEAST else 1)
+
+
+## 1.6 (links_happen): what a household want or a chore is for: the need behind it, by the reason's own
+## name (AI.WHY_WANT, WHY_CHORE) or the day step's (Chronicle._served).
+const SEEK_FOR := {"food": "food", "sell": "food", "fields": "food", "lay_by": "food", "meals": "food", "farm": "food", "share": "food", "water": "water",
+		"fuel": "warmth", "fire": "warmth", "clothes": "warmth", "cold": "warmth", "garments": "warmth"}
+const SEEK_BACK := 3
+
+## Who is short of what now (a stage of a body need; below content for one Longing knows), and what
+## they are after (the AI's note of their choice; the day step's by person, AI.why_who).
+func _seeks(world, defs) -> void:
+	for e in world.living_people():
+		if e.kind != "person" or not e.alive or e.id == world.pc or e.ai.has("trader") or e.ai.has("undead"):
+			continue
+		var home: String = Places.home_id(world, e)
+		if home == "" or Places.is_group_home(home):
+			continue
+		for n in e.needs:
+			if Longing.short_of(defs, e, n) > 0.0 if n in Longing.NEEDS else not Needs.stage_of(defs, e, n).is_empty():
+				_mark_seek(_short, n, e.id, "")
+		var r = AI.why.get(e.id)
+		if r != null and int(e.tier) < 3 and String(r[0]) == String(e.ai.get("goal", "")):
+			var goal := String(r[0])
+			var p := String(r[1]).split(":")
+			if p[0] == "o":
+				_mark_seek(_went, p[1], e.id, p[2])
+			elif p[0] == "n" and p.size() > 2 and p[2] != "-":
+				_mark_seek(_went, p[1], e.id, goal)
+			elif p.size() > 1 and SEEK_FOR.has(p[1]):
+				_mark_seek(_went, SEEK_FOR[p[1]], e.id, p[1])
+			for s in Longing.SOURCES:   # (what answers a need by its own scoring: arms, the watch)
+				if String(s.get("by", "")) == goal and p[0] != "n":
+					_mark_seek(_went, String(s.need), e.id, String(s.id))
+	for id in AI.why_who:
+		for want in AI.why_who[id]:
+			var p := String(want).split(":")
+			if p[0] == "own":
+				_mark_seek(_went, p[1], id, p[2])
+			elif SEEK_FOR.has(want):
+				_mark_seek(_went, SEEK_FOR[want], id, want)
+	AI.why_who = {}
+
+
+static func _mark_seek(d: Dictionary, need: String, id: int, src: String) -> void:
+	if not d.has(need):
+		d[need] = {}
+	if not d[need].has(id):
+		d[need][id] = {}
+	if src != "":
+		d[need][id][src] = true
+
+
+## The day's "seek" line, and the day's levels kept for the next ones.
+func seek_line(world, defs, day: int, span: int) -> Dictionary:
+	var sk := {}
+	var sw := {}
+	for n in _short:
+		var went := 0
+		var eased := 0
+		for id in _short[n]:
+			var srcs: Dictionary = _went.get(n, {}).get(id, {})
+			if srcs.is_empty():
+				continue
+			went += 1
+			for s in srcs:
+				_inc(sw, "%s.%s" % [n, s], 1)
+			var e = world.entities.get(id)
+			var was: Array = _levels.get(id, [])
+			if e != null and e.alive and not was.is_empty() and (float(e.needs.get(n, 0.0)) > float(was[0].get(n, 100.0)) or (n in Longing.NEEDS and Longing.short_of(defs, e, n) <= 0.0)):
+				eased += 1
+		sk[n] = [_short[n].size(), went, eased]
+	var levels := {}
+	for e in world.living_people():
+		if e.kind == "person" and e.id != world.pc:
+			var was: Array = _levels.get(e.id, [])
+			was.append(e.needs.duplicate())
+			levels[e.id] = was.slice(-SEEK_BACK)
+	_levels = levels
+	_short = {}
+	_went = {}
+	return {"v": 1, "w": int(world.world_seed), "c": String(world.cell), "d": day, "s": span, "p": "seek", "live": 0 if world.skipping else 1, "sk": sk, "sw": sw}
 
 
 ## 1.3 (report_reasons): one person's goal of the moment, by the reason the AI noted when it chose it.

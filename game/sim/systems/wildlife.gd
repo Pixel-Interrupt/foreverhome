@@ -120,17 +120,24 @@ static func _put(world, defs, kind: String, cell: int, n: float) -> void:
 	Land._rev += 1   # (the land's memo of yields reads these)
 
 
-## `n` of a kind taken from a square (a hunt, a kill).
-static func take(world, defs, kind: String, cell: int, n: float) -> void:
+## `n` of a kind taken from a square (a hunt, a kill). 1.6 (dead_game): by whose village (`home`) and
+## whom (`who`), for the tally of what is taken past what breeds back (Restless.took): a beast `seen`
+## to fall counts whole, a round's taking for no more than was there.
+static func take(world, defs, kind: String, cell: int, n: float, home := "", who := -1, seen := false) -> void:
 	if n <= 0.0 or carry(world, defs, kind, cell) <= 0.0:
 		return
-	_put(world, defs, kind, cell, maxf(0.0, number(world, defs, kind, cell) - n))
+	var had := number(world, defs, kind, cell)
+	_put(world, defs, kind, cell, maxf(0.0, had - n))
+	if home != "":
+		Lazy.l("res://sim/systems/restless.gd").took(world, defs, home, kind, cell, n if seen else minf(n, had), who)
 
 
-## The share of a kind a square holds (n / K; 0 where it has no ground for it).
+## The share of a kind a square holds (n / K; 0 where it has no ground for it). 1.6 (game_shuns_scars,
+## soot_and_noise): less those keeping away from dug-out ground and a working smelter there. The number
+## itself is as it was: they are back when the land is quiet.
 static func share(world, defs, kind: String, cell: int) -> float:
 	var kk := carry(world, defs, kind, cell)
-	return _number(world, defs, kind, cell, kk) / kk if kk > 0.0 else 0.0
+	return _number(world, defs, kind, cell, kk) / kk * (1.0 - Lazy.l("res://sim/systems/imprint.gd").shuns(world, defs, cell)) if kk > 0.0 else 0.0
 
 
 ## The kinds together, by how much each eats: 1 at their full numbers, 0 hunted out (or no ground).
@@ -164,30 +171,35 @@ static func yield_mult(world, defs, pid: String, cell: int) -> float:
 
 
 ## A round of `pid` worked on a square (Land.draw): the game snared there is gone.
-static func drawn(world, defs, pid: String, cell: int, rounds: float) -> void:
+static func drawn(world, defs, pid: String, cell: int, rounds: float, home := "", who := -1) -> void:
 	var c := cfg(defs)
 	if c.is_empty():
 		return
 	for kind in kinds(defs):
 		var k: Dictionary = c.kinds[kind]
 		if pid in k.get("hunted_by", []):
-			take(world, defs, kind, cell, rounds * float(k.get("per_round", 1.0)))
+			take(world, defs, kind, cell, rounds * float(k.get("per_round", 1.0)), home, who)
 
 
 ## One killed (Combat.drops): one fewer where it fell.
-static func killed(world, defs, e) -> void:
-	if e == null or e.pos == null or not cfg(defs).get("kinds", NONE).has(String(e.animal)):
+static func killed(world, defs, e, home := "", who := -1) -> void:
+	if e == null or e.pos == null or e.ai.has("restless") or not cfg(defs).get("kinds", NONE).has(String(e.animal)):
 		return
-	take(world, defs, String(e.animal), _Land().cell_of(world, defs, e.pos), 1.0)
+	take(world, defs, String(e.animal), _Land().cell_of(world, defs, e.pos), 1.0, home, who, true)
 
 
 ## A pack about to be set down at `spot` (Animals.spawn_pack): `n` thinned by the numbers there,
 ## the fraction by the world's chance (no draw where the land is full, so an untouched world
 ## runs as before). Returns how many come.
 static func thin(world, defs, aid: String, spot: Vector2i, n: int) -> int:
-	if not cfg(defs).get("kinds", NONE).has(aid) or n <= 0:
+	if n <= 0:
 		return n
-	var s := share(world, defs, aid, _Land().cell_of(world, defs, spot))
+	var cell: int = _Land().cell_of(world, defs, spot)
+	var s := 1.0
+	if cfg(defs).get("kinds", NONE).has(aid):
+		s = share(world, defs, aid, cell)
+	elif not bool(defs.get_def("animals", aid).get("hostile", false)):
+		s = 1.0 - Lazy.l("res://sim/systems/imprint.gd").shuns(world, defs, cell)   # 1.6: boar and the like keep off dug ground too (not wolves: they come for people)
 	if s >= 1.0:
 		return n
 	var x := float(n) * s
@@ -438,7 +450,7 @@ static func words(world, defs, p: Vector2i) -> String:
 		var kk := carry(world, defs, kind, cell)
 		if kk <= 0.0:
 			continue
-		var s := number(world, defs, kind, cell) / kk
+		var s := share(world, defs, kind, cell)
 		var w := "plenty" if s >= 0.75 else ("some" if s >= 0.4 else ("few" if s > 0.05 else "none"))
 		bits.append("%s %s" % [String(defs.get_def("animals", kind).get("plural", String(defs.get_def("animals", kind).label) + "s")).to_lower(), w])
 	return ("Game about: " + ", ".join(bits) + ".") if not bits.is_empty() else ""

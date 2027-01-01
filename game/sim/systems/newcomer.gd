@@ -91,7 +91,7 @@ static func make(world, defs, name := "", ledger := true, pc := {}) -> Entity:
 		e.attributes[a] = 10
 	for sk in cfg.get("skills", {}):
 		e.skills[sk] = float(cfg.skills[sk])
-	var extra: Array = defs.ids("skills").filter(func(s): return not defs.get_def("skills", s).get("taught_gated", false) and not e.skills.has(s))
+	var extra: Array = defs.ids("skills").filter(func(s): return not defs.get_def("skills", s).get("taught_gated", false) and Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(s) and not e.skills.has(s))
 	if not extra.is_empty():
 		e.skills[extra[world.rng.randi_range(0, extra.size() - 1)]] = float(world.rng.randi_range(2, 5))
 	for s in cfg.get("kit", []):
@@ -134,6 +134,8 @@ static func _dress_as_chosen(world, defs, e, pc: Dictionary) -> void:
 		e.ai["look"] = look
 	if pc.has("god"):   # 0.96: the god chosen at creation ("" none)
 		Lazy.l("res://sim/systems/gods.gd").chosen(world, defs, e, String(pc.god))
+	if pc.has("traits"):   # 1.6 (pick_your_traits)
+		Lazy.l("res://sim/systems/nature.gd").choose(defs, e, pc.traits)
 	var aim = pc.get("aim", "")
 	var gid := String(aim.get("id", "")) if aim is Dictionary else String(aim)
 	if gid != "" and defs.has("goals", gid):

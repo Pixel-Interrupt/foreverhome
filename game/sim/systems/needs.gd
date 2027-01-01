@@ -398,6 +398,13 @@ static func mean_hour(world) -> int:
 	return Clock.day(world.time) * Clock.DAY + int((Weather.COLDEST_HOUR + Weather.WARMEST_HOUR) * 0.5 * Clock.HOUR)
 
 
+## 1.6 (storm_by_nature): what it feels like to `e` out in the open now, in what they wear, no fire by.
+static func felt_out(world, defs, e) -> float:
+	_records(defs)
+	var cover: float = minf(1.0, carried_property(defs, e, "weatherproofing") * float(defs.config.climate.weather.get("cover_per_proofing", 0.0)))
+	return Weather.air_temp(world, defs, world.time) + _per_insulation * carried_property(defs, e, "insulation") - Weather.exposure_c(world, defs) * (1.0 - cover)
+
+
 static func felt_temperature(world, defs, e) -> float:
 	var t := Weather.air_temp(world, defs, world.time if felt_at < 0 else felt_at)
 	_records(defs)
@@ -782,8 +789,8 @@ static func structure_at(world, _defs, pos: Vector2i):
 
 
 ## What a person's bonds give the from_bonds driver: per_bond for each person they like
-## at least opinion_at_least, per_place_bond for each place they belong to, and (groups,
-## slice 6) for each living group whose side of the bond provides belonging.
+## at least opinion_at_least, a home of their own (1.6, home_is_people: little by itself, Company.home_gives),
+## and (groups, slice 6) per_place_bond for each living group whose side of the bond provides belonging.
 static func belonging_target(world, defs, e, c: Dictionary) -> float:
 	var total := 0.0
 	for b in world.bond_index().get(e.id, []):   # (0.31+: only their own bonds, from the index)
@@ -796,7 +803,7 @@ static func belonging_target(world, defs, e, c: Dictionary) -> float:
 			continue
 		var o = world.entities[other]
 		if o.kind == "place":
-			total += c.per_place_bond
+			total += Lazy.l("res://sim/systems/company.gd").home_gives(defs, e, c)
 		elif o.kind == "group":
 			if o.alive and _group_provides(defs, b, "belonging"):
 				total += c.per_place_bond
@@ -830,7 +837,7 @@ static func belonging_target(world, defs, e, c: Dictionary) -> float:
 ## 1.0 (belonging_lonely; the designer, 2026-12-23: "Villagers seek company only once lonely (belonging's
 ## second stage); otherwise belonging comes from living and working together, chats, and feasts"): what
 ## everyday life gives belonging, [[key, points]] for those that give any: "home" `per_housemate` for each
-## other person living there (to `housemates_most`); "work" `per_work` x their share of a day's work for
+## other person living there (to `housemates_most`; nothing to the solitary); "work" `per_work` x their share of a day's work for
 ## the household (Share's rolling figure over `work_full` hours, only living with others); "talk"
 ## `per_chat` x t / (t + `chat_half`), t their chats lately (Social.talk_lately: each chat as it counted,
 ## halving every two days); "feast" `per_feast` fading over `feast_days` since they last sat at one
@@ -840,7 +847,9 @@ static func together_parts(world, defs, e, c: Dictionary) -> Array:
 	var out := []
 	var n := housemates(world, e)
 	if n > 0:
-		out.append(["home", float(c.per_housemate) * float(mini(n, int(c.get("housemates_most", 3))))])
+		var by_them: float = Lazy.l("res://sim/systems/company.gd").housemates_give(defs, e, c, n)
+		if by_them > 0.0:   # (1.6, true_hermits: nothing, to the solitary)
+			out.append(["home", by_them])
 		var wf: float = Lazy.l("res://sim/systems/share.gd").figure(e)
 		if wf > 0.0 and float(c.get("per_work", 0.0)) > 0.0:
 			out.append(["work", float(c.per_work) * minf(1.0, wf / maxf(0.1, float(c.get("work_full", 4.0))))])
@@ -949,6 +958,7 @@ static func die(world, defs, e, given_cause := "", by_name := "") -> void:
 	Lazy.l("res://sim/systems/raids.gd").drop_taken(world, defs, e)   # 0.70: a raider drops the goods they took
 	if e.ai.has("haul") and e.id != world.pc:
 		Lazy.l("res://sim/systems/piles.gd").set_down(world, defs, e)   # 0.72: what they were carrying in from a pile goes where it was going
+	Lazy.l("res://sim/systems/restless.gd").note(world, defs, e)   # 1.6 (dead_unfinished): what they would come back for
 	e.alive = false
 	e.action = null
 	e.died = world.time

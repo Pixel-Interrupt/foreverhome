@@ -295,6 +295,9 @@ static func _load_action(a):
 	elif out.type == "chat":
 		out.until = int(out.until)
 		out["since"] = int(out.get("since", out.until))
+		out["with"] = int(out.get("with", -1))
+		if out.has("by"):   # 1.6: a lesson sitting indoors (systems/indoors.gd)
+			out.by = int(out.by)
 	return out
 
 

@@ -1,9 +1,9 @@
 extends SceneTree
 ## 0.70: cows and pigs (CLAUDE.md "0.70 cattle070"; systems/cattle.gd). Cows give milk,
-## eat three times a goat's hay, slaughter for beef and a cowhide; cheese and butter from milk,
-## leather from a tanned cowhide; pigs forage near the woods, eat what rots in the stores, breed
-## in litters; villagers cull in the bubble, the hourly tier and the day step (never the
-## player's beasts); manure and mucking out are gone (0.79); feral cows and pigs;
+## eat three times a goat's hay, slaughter for beef and three hides (1.6); cheese and butter from milk,
+## leather from a tanned hide; pigs forage near the woods, eat what rots in the stores, breed
+## in litters; villagers cull in the bubble, the hourly tier, and the day step (1.6: what the
+## stores won't feed through the winter, the player's household too: tools/check_herds160.gd has the rest); manure and mucking out are gone (0.79); feral cows and pigs;
 ## map villages keep cows and pigs, and older worlds gain them once on load.
 ## tests/test_cattle070.py runs it. Prints PASS/FAIL per scenario, then "ALL PASS" or "FAILED n".
 ##   godot --headless --path game --script res://tools/check_cattle070.gd -- [--fixtures /abs/dir] [--playtest /abs/world.json] [--only name]
@@ -46,8 +46,8 @@ func _initialize() -> void:
 		return
 	var names := ["the_data", "a_cow_is_dear_and_hungry", "milk_beef_and_a_hide", "cheese_butter_and_leather",
 			"villagers_make_cheese_and_tan", "pigs_forage_only_near_woods", "pigs_eat_what_rots", "pigs_breed_in_litters",
-			"manure_and_mucking_are_gone", "villagers_cull_in_every_tier",
-			"never_the_players_beasts", "feral_cows_and_pigs", "map_villages_keep_cows_and_pigs",
+			"manure_and_mucking_are_gone", "villagers_cull_in_every_tier", "a_full_pack_makes_room_or_leaves_the_milking",
+			"the_players_beasts_too", "feral_cows_and_pigs", "map_villages_keep_cows_and_pigs",
 			"older_worlds_gain_them_once"]
 	if args.has("only"):
 		names = [String(args.only)]
@@ -172,22 +172,22 @@ func _count_home(w: World, place: String, item: String) -> int:
 # --- the scenarios ------------------------------------------------------------------------------
 
 func the_data() -> String:
-	for id in ["butter", "cheese", "cowhide", "leather", "leather_jerkin"]:
+	for id in ["butter", "cheese", "leather", "leather_jerkin"]:
 		if not defs.has("items", id):
 			return "item %s" % id
-	if not String(defs.sources.get("items/cowhide", "")).ends_with("items/cattle.json"):
-		return "cowhide is defined in data/items/cattle.json (%s)" % defs.sources.get("items/cowhide", "")
+	if not String(defs.sources.get("items/leather", "")).ends_with("items/cattle.json"):
+		return "leather is defined in data/items/cattle.json (%s)" % defs.sources.get("items/leather", "")
 	for k in ["cow", "pig"]:
 		var d: Dictionary = defs.get_def("animals", k)
-		if not d.has("livestock") or not d.livestock.has("feral") or not d.livestock.has("cull"):
-			return "%s is kept, has feral herds and a cull" % k
+		if not d.has("livestock") or not d.livestock.has("feral") or not Cattle.butchered(defs, k):
+			return "%s is kept, has feral herds, and can be slaughtered" % k
 		for work in ["feed", "tame", "slaughter"]:   # (feed: what it eats, never work; 0.79)
 			if Livestock.process_for(defs, k, work) == "":
 				return "%s has no %s process" % [k, work]
 	if Livestock.process_for(defs, "cow", "yield") != "milk_cow":
 		return "cows are milked"
-	if not Preserve.recipes(defs).any(func(r): return String(r.pid) == "make_cheese") or not Preserve.recipes(defs).any(func(r): return String(r.pid) == "tan_cowhide"):
-		return "cheese and tanning are laying-by recipes: %s" % [Preserve.recipes(defs).map(func(r): return r.pid)]
+	if not Preserve.recipes(defs).any(func(r): return String(r.pid) == "make_cheese"):
+		return "cheese is a laying-by recipe: %s" % [Preserve.recipes(defs).map(func(r): return r.pid)]
 	if not Lazy_warm_has("res://sim/systems/cattle.gd"):
 		return "cattle.gd is warmed (Lazy.WARM)"
 	return ""
@@ -262,8 +262,8 @@ func milk_beef_and_a_hide() -> String:
 		return "nine hours without grass and a cow is hungry: %.1f" % float(c.needs.food)
 	_empty(w, pc)
 	why = _work(w, pc, "slaughter_cow")
-	if why != "" or Inventory.count(pc.inventory, "raw_meat") < 8 or Inventory.count(pc.inventory, "cowhide") != 1:
-		return "a slaughtered cow: ten meat and a cowhide: %s %s" % [pc.inventory, why]
+	if why != "" or Inventory.count(pc.inventory, "raw_meat") < 8 or Inventory.count(pc.inventory, "hide") != 3:
+		return "a slaughtered cow: ten meat and three hides: %s %s" % [pc.inventory, why]
 	return _problems(w)
 
 
@@ -285,21 +285,25 @@ func cheese_butter_and_leather() -> String:
 	var cheese: Dictionary = defs.get_def("items", "cheese")
 	if float(cheese.spoilage.fresh_for_hours) < 24.0 * 90.0:
 		return "a cheese keeps the winter"
-	_give(w, pc, "cowhide", 1)
-	if _work(w, pc, "tan_cowhide") != "" or Inventory.count(pc.inventory, "leather") < 2:
-		return "a cowhide tans into about three leather (by skill): %s" % [pc.inventory]
+	_give(w, pc, "hide", 3)
+	for i in 3:
+		if _work(w, pc, "tan_hide") != "":
+			return "a hide tans at the rack: %s" % [pc.inventory]
+	if Inventory.count(pc.inventory, "leather") < 2:
+		return "a cow's three hides tan into about three leather (by skill): %s" % [pc.inventory]
 	_give(w, pc, "leather", 1)
 	pc.skills["crafting"] = 3.0
 	if _work(w, pc, "sew_leather_jerkin") != "" or Inventory.count(pc.inventory, "leather_jerkin") != 1:
 		return "two leather sew a jerkin: %s" % Work.check(w, defs, pc, "sew_leather_jerkin").why
 	if _work(w, pc, "sew_leather_purse") != "" or Inventory.count(pc.inventory, "hide_purse") < 1:
 		return "a leather sews a purse"
-	# a green hide rots in four days
-	var stacks := [{"item": "cowhide", "qty": 1, "spoil": 0.0}]
-	w.ledger_change("cowhide", 1)
-	Spoilage._spoil(w, defs, stacks, 97.0, pc.id)
-	if not stacks.is_empty():
-		return "an untanned cowhide rots in four days"
+	# a hide keeps (1.6: a cowhide rotted in four days; a cow gives hides)
+	var stacks := [{"item": "hide", "qty": 1, "spoil": 0.0}]
+	w.ledger_change("hide", 1)
+	Spoilage._spoil(w, defs, stacks, 24.0 * 90.0, pc.id)
+	if stacks.is_empty():
+		return "an untanned hide keeps"
+	w.ledger_change("hide", -1)
 	return _problems(w)
 
 
@@ -322,13 +326,17 @@ func villagers_make_cheese_and_tan() -> String:
 	var done := Preserve.dry(w, defs, orrin, store, j, 2)
 	if done != 2 or _count_home(w, "brackenford", "cheese") != 2:
 		return "two cheeses made at once from the store's milk, into the store: %d done, %d cheese" % [done, _count_home(w, "brackenford", "cheese")]
-	_stock(w, store, "cowhide", 1)
-	j = Preserve.job(w, defs, orrin, home, store)
-	if j.is_empty() or String(j.pid) != "tan_cowhide":
-		return "then the hide tanned (%s)" % [j]
-	var used := Preserve.member_day(w, defs, orrin, home, store, 8.0)
-	if used <= 0.0 or _count_home(w, "brackenford", "leather") < 2:
-		return "the day step tans it: %.1f h, %d leather" % [used, _count_home(w, "brackenford", "leather")]
+	for s in Places.stores(w, defs, home):   # 1.6: hides are tanned as a home craft (HomeCrafts), while leather is short
+		for it in ["leather", "rabbit_pelt", "hide"]:
+			var n := Inventory.count(s.storage, it)
+			if n > 0:
+				Inventory.take(s.storage, it, n)
+				w.ledger_change(it, -n)
+	_stock(w, store, "hide", 1)
+	var HomeCrafts = load("res://sim/systems/home_crafts.gd")
+	var hw: Dictionary = HomeCrafts.want(w, defs, home, [orrin], Places.stock(w, defs, home))
+	if hw.is_empty() or String(hw.pid) != "tan_hide":
+		return "then the hide tanned (%s)" % [hw]
 	return _problems(w)
 
 
@@ -492,9 +500,19 @@ func manure_and_mucking_are_gone() -> String:
 	return _problems(w)
 
 
+## The feed the pigs eat out of a place's stores: nothing to carry them through the winter.
+func _no_pig_feed(w: World, place: String) -> void:
+	for s in Places.stores(w, defs, Places.area(w, place)):
+		for st in s.storage.duplicate():
+			if String(st.item) in ["roots", "turnip", "barley", "oats", "carrot", "cabbage", "barley_seed"]:
+				w.ledger_change(String(st.item), -int(st.qty))
+				s.storage.erase(st)
+
+
 func villagers_cull_in_every_tier() -> String:
 	var w := _world()
-	_to_day(w, _season_day("autumn") + 2, 9)
+	_to_day(w, _season_day("autumn") + 12, 9)
+	_no_pig_feed(w, "brackenford")
 	var home := Places.area(w, "brackenford")
 	var orrin = _who(w, "Orrin")
 	Tiers.update(w, defs)
@@ -503,7 +521,7 @@ func villagers_cull_in_every_tier() -> String:
 		p.tier = orrin.tier
 	var j: Dictionary = Livestock.next_job(w, defs, orrin, home, Places.store(w, defs, orrin, home), null, "cull:pig")
 	if j.is_empty() or String(j.kind) != "cull" or int(j.animal) != pigs[5].id:
-		return "six pigs in autumn, three kept: the newest culled first (%s)" % [j]
+		return "six pigs, three days to winter, and no feed in: the newest culled first (%s)" % [j]
 	if not ChoreList.now(w, defs, "brackenford").any(func(c): return String(c.id) == "cull:pig"):
 		return "the chore board lists the killing"
 	var meat := _count_home(w, "brackenford", "raw_meat")
@@ -512,24 +530,26 @@ func villagers_cull_in_every_tier() -> String:
 		return "an hour away: one pig killed, its meat in the stores (%d pigs, +%d meat)" % [_of(w, "brackenford", "pig").size(), _count_home(w, "brackenford", "raw_meat") - meat]
 	if not Livestock.next_job(w, defs, orrin, home, Places.store(w, defs, orrin, home), null, "cull:pig").is_empty():
 		return "one a day"
-	# the day step, day by day, down to the three kept
-	for d in 4:
+	# the day step, day by day, down to the pair left to breed
+	for d in 5:
 		w.time += Clock.DAY
+		_no_pig_feed(w, "brackenford")
+		for p in _of(w, "brackenford", "pig"):
+			p.needs["food"] = 100.0   # (scraps enough for now: it is the winter they won't get through)
 		Livestock.day(w, defs, _place(w, "brackenford"), Places.members(w, "brackenford"), null)
-	if _of(w, "brackenford", "pig").size() != 3:
-		return "the day step culls to the three kept: %d" % _of(w, "brackenford", "pig").size()
-	# not in summer, unless the herd is full
+	if _of(w, "brackenford", "pig").size() != 2:
+		return "the day step culls to a breeding pair: %d" % _of(w, "brackenford", "pig").size()
+	# not in summer, however many
 	var w2 := _world()
 	_to_day(w2, _season_day("summer") + 2, 9)
-	_herd(w2, "brackenford", "pig", 6)
+	_no_pig_feed(w2, "brackenford")
+	_herd(w2, "brackenford", "pig", 10)
 	if Cattle.cull_target(w2, defs, "brackenford", Livestock.owned(w2, "brackenford")) != null:
-		return "no killing in summer with room in the herd"
-	_herd(w2, "brackenford", "pig", 4)
-	if Cattle.cull_target(w2, defs, "brackenford", Livestock.owned(w2, "brackenford")) == null:
-		return "a full herd (ten) has one culled whatever the season"
+		return "no killing in summer"
 	# the bubble: the job is the slaughter, worked through Commands beside the beast
 	var w3 := _world()
-	_to_day(w3, _season_day("autumn") + 2, 9)
+	_to_day(w3, _season_day("autumn") + 12, 9)
+	_no_pig_feed(w3, "brackenford")
 	var pc = w3.pc_entity()
 	pc.pos = Places.free_beside(w3, Rect2i(Vector2i(205, 122), Vector2i.ONE), Vector2i(205, 122))
 	Tiers.update(w3, defs)
@@ -547,15 +567,83 @@ func villagers_cull_in_every_tier() -> String:
 	return "Bree never slaughtered the pig in the bubble (%s at %s, goal %s)" % [bree.action, bree.pos, bree.ai.get("goal", "")]
 
 
-func never_the_players_beasts() -> String:
+## A think that chose the milking, acted on.
+func _turn(w: World, AI, e, job: Dictionary) -> void:
+	var t = AI.think_of(e)
+	t.best = {"name": "tend_animals", "job": job, "score": job.score}
+	AI.tick_act(w, defs, e, t)
+
+
+## 1.6.2 (nobody_stuck_at_the_pen; the designer: "Does anyone still stand about?"): a villager whose pack can't
+## take the milk stood by the cows for hours. They take home what belongs there first, torches they made among
+## it, and milk; with nothing to put away, the milking is set aside and they go and do something else.
+func a_full_pack_makes_room_or_leaves_the_milking() -> String:
+	var AI = load("res://sim/systems/ai.gd")
+	for stuck in [false, true]:
+		var w := _world()
+		_to_day(w, _season_day("summer") + 2, 9)
+		var pc = w.pc_entity()
+		pc.pos = Places.free_beside(w, Rect2i(Vector2i(205, 122), Vector2i.ONE), Vector2i(205, 122))
+		Tiers.update(w, defs)
+		var bree = _who(w, "Bree")
+		var cows := _herd(w, "brackenford", "cow", 2)
+		var home := Places.area(w, "brackenford")
+		_empty(w, bree)
+		var item := "iron_spear" if stuck else "torch"   # (one they wield, and as heavy as it takes)
+		if stuck:
+			_give(w, bree, item, 1)
+			bree.inventory[0]["qty"] = 1
+			bree.attributes["strength"] = 1.0
+		while Inventory.weight(defs, bree.inventory) + 1.0 < Inventory.carry_limit(defs, bree):
+			_give(w, bree, "water" if stuck else item, 1)
+		var job := {"kind": "yield", "pid": "milk_cow", "animal": cows[0].id, "score": Livestock.SCORE_YIELD}
+		bree.pos = Livestock.beside_animal(w, defs, cows[0], bree.pos)
+		if not Work.check(w, defs, bree, "milk_cow").why.contains("too full"):
+			return "the pack can't take the milk, to begin with: '%s'" % Work.check(w, defs, bree, "milk_cow").why
+		bree.ai["goal"] = "tend_animals"
+		if stuck:
+			_turn(w, AI, bree, job)
+			if not AI.benched(w, bree, "tend_animals") or bree.action != null:
+				return "nothing to put away: the milking set aside for others (%s)" % [bree.ai.get("bench", {})]
+			continue
+		_turn(w, AI, bree, job)
+		for i in 180:
+			if Inventory.count(bree.inventory, "torch") <= 1:
+				break
+			Sim.run(w, defs, 60)
+		var stored := 0
+		for s in Places.stores(w, defs, home):
+			stored += Inventory.count(s.storage, "torch")
+		if Inventory.count(bree.inventory, "torch") != 1 or stored < 10:
+			return "the torches are in the store, but the one they keep: %d kept, %d in the stores" % [Inventory.count(bree.inventory, "torch"), stored]
+		var p := _problems(w)
+		if p != "":
+			return p
+		bree.action = null
+		for a in cows:
+			a.needs["food"] = 100.0
+		bree.pos = Livestock.beside_animal(w, defs, cows[0], bree.pos)
+		_turn(w, AI, bree, job)
+		if bree.action == null or String(bree.action.get("process", "")) != "milk_cow":
+			return "room made, and the cows milked: %s (%s)" % [bree.action, Work.check(w, defs, bree, "milk_cow").why]
+	return ""
+
+
+## 1.6 (cull_for_winter; the designer: "Villagers in my village should follow the same rules everywhere
+## else"): the player's household does it too, but never the player.
+func the_players_beasts_too() -> String:
 	var w := _world()
-	_to_day(w, _season_day("autumn") + 2, 9)
-	_beside_pc(w, "pig", 8)
-	if Cattle.cull_target(w, defs, "homestead", Livestock.owned(w, "homestead")) != null:
-		return "the player's pigs are the player's to kill"
-	var hale = _who(w, "Hale")
-	if hale != null and not Livestock.next_job(w, defs, hale, Places.area(w, "homestead"), null, null, "cull:pig").is_empty():
-		return "a housemate doesn't cull them either"
+	_to_day(w, _season_day("autumn") + 12, 9)
+	_no_pig_feed(w, "homestead")
+	var pigs := _beside_pc(w, "pig", 8)
+	if Cattle.cull_target(w, defs, "homestead", Livestock.owned(w, "homestead")) == null:
+		return "the player's pigs are culled by the same rule"
+	if not Livestock.next_job(w, defs, w.pc_entity(), Places.area(w, "homestead"), null, null, "cull:pig").is_empty():
+		return "the player isn't set to it"
+	for p in pigs:
+		p.ai["led_by"] = w.pc
+	if Cattle.cull_target(w, defs, "homestead", Livestock.owned(w, "homestead").filter(func(a): return a.animal == "pig")) != null:
+		return "one the player leads is left"
 	return ""
 
 

@@ -13,7 +13,7 @@ const Bent := preload("res://sim/systems/bent.gd")
 const CASES := ["wild_trees_are_few_and_always_the_same", "a_graft_grows_into_a_tree_that_bears", "one_tree_gives_grafts_for_more",
 		"a_late_frost_takes_the_blossom", "orchards_stand_in_rows", "a_household_wants_fruit_as_it_wants_woods", "villagers_plant_and_pick",
 		"a_villager_goes_to_the_tree", "another_villages_fruit_is_theirs", "plums_are_dried", "nothing_is_built_on_an_orchard",
-		"a_new_world_has_orchards", "what_is_said_of_them", "how_they_look", "a_day_is_worth_the_fruit_there_is"]
+		"a_new_world_has_orchards", "a_wild_tree_bears_too", "villagers_pick_the_wild_ones", "what_is_said_of_them", "how_they_look", "a_day_is_worth_the_fruit_there_is"]
 
 
 func _initialize() -> void:
@@ -377,6 +377,102 @@ func a_new_world_has_orchards() -> String:
 		if _problems(w) != "":
 			return _problems(w)
 	return "" if had > 0 else "none of three worlds has an orchard"
+
+
+## 1.6 (wild_fruit_bears): the trees the grafts are cut from bear, half as much as a planted one, once a year,
+## anybody's, while their woods stand.
+func a_wild_tree_bears_too() -> String:
+	for kind: Array in [["take_wild_plum_graft", "pick_wild_plums", "plums", 1, "pick_plums"], ["take_wild_apple_graft", "pick_wild_apples", "apples", 2, "pick_apples"]]:
+		var w := _world()
+		var pc = w.pc_entity()
+		var pid := String(kind[1])
+		var at := Vector2i(-1, -1)
+		for y in range(3, w.map.height - 3):
+			for x in range(3, w.map.width - 3):
+				var p := Vector2i(x, y)
+				if not w.map.has_tag(p, "forest"):
+					continue
+				if Orchard.wild_at(defs, String(kind[0]), p) != Orchard.wild_at(defs, pid, p):
+					return "fruit hangs where the grafts come from: %s" % p
+				if at.x < 0 and Orchard.wild_at(defs, pid, p) and w.map.walkable(p) and w.structure_at(p) == null:
+					at = p
+		pc.pos = at
+		if Work.check(w, defs, pc, pid).why == "":
+			return "nothing on it in spring"
+		_season(w, int(kind[3]), 2)
+		if not at in Orchard.wild_ripe(w, defs, pid, Rect2i(at, Vector2i.ONE).grow(3)):
+			return "a tree in fruit is one of the ripe ones"
+		var woods: int = Orchard.wild_ripe(w, defs, pid, Rect2i(0, 0, w.map.width, w.map.height)).size()
+		var why := _do(w, {"type": "work", "process": pid, "repeat": false})
+		var n := Inventory.count(pc.inventory, String(kind[2]))
+		var full := int(defs.get_def("processes", String(kind[4])).outputs[0].qty)
+		print("  a wild tree gave %d %s (a planted one's crop is %d); %d such trees on the map" % [n, kind[2], full, woods])
+		if why != "" or n < 3 or n > full:
+			return "picked in its season: %s, %d" % [why, n]
+		if at in Orchard.wild_ripe(w, defs, pid, Rect2i(at, Vector2i.ONE).grow(3)):
+			return "one crop a year"
+		_season(w, int(kind[3]) + 4, 2)
+		Work.purge_regrown(w)
+		if not at in Orchard.wild_ripe(w, defs, pid, Rect2i(at, Vector2i.ONE).grow(3)):
+			return "and again the next year"
+		w.depleted["fell_timber"] = {at: w.time + 40 * Clock.DAY}
+		if at in Orchard.wild_ripe(w, defs, pid, Rect2i(at, Vector2i.ONE).grow(3)) or Work.source_ok(w, defs.get_def("processes", pid).requires, at, pid):
+			return "a tree cut down bears nothing"
+		if _problems(w) != "":
+			return _problems(w)
+	return ""
+
+
+func _place(w: World, id: String) -> Dictionary:
+	for p in w.map.places:
+		if String(p.id) == id:
+			return p
+	return {}
+
+
+## 1.6: a villager walks to a wild tree, not to the nearest wood; the day step's village has as much as hangs on
+## the trees in its people's reach, for as many days as they stand in fruit; and left alone for a year, some do it.
+func villagers_pick_the_wild_ones() -> String:
+	var w := _world()
+	var pid := "pick_wild_plums"
+	if not Chronicle._supply_for(w, defs, _place(w, "brackenford")).get(pid, 0) == 0:
+		return "nothing to pick in spring"
+	_season(w, 1, 3)
+	var tried := 0
+	for id in w.place_ids:
+		var e = _villager(w, String(id))
+		if e == null:
+			continue
+		var reach: Rect2i = Work.Land.reach_rect(w, String(id))
+		var ripe := Orchard.wild_ripe(w, defs, pid, reach)
+		var spot: Vector2i = AI._nearest_tag_spot(w, defs, e.pos, "forest", pid, e)
+		if ripe.is_empty() != (spot.x < 0):
+			return "%s: %d in reach, sent to %s" % [id, ripe.size(), spot]
+		var a_day: int = Chronicle._supply_for(w, defs, _place(w, String(id))).get(pid, 0)
+		if a_day != ceili(ripe.size() * 7 / 15.0):
+			return "%s: %d trees in reach, %d plums a day" % [id, ripe.size(), a_day]
+		if spot.x < 0:
+			continue
+		tried += 1
+		e.pos = spot
+		var c := Work.check(w, defs, e, pid)
+		if c.why != "" or not c.source in ripe:
+			return "%s: sent where there is none: %s %s" % [id, c.why, c.source]
+	print("  sent to a wild plum tree from %d villages" % tried)
+	if tried == 0:
+		return "a village with a wild tree in reach"
+	w = _world(7)
+	_season(w, 1, 0, 6)
+	Skip.begin(w, defs)
+	var picked := {}
+	for q in 12:
+		Chronicle.run_days(w, defs, 5)
+		for pe in w.place_ids:
+			for item in ["apples", "plums", "dried_plums"]:
+				if Places.count_at(w, defs, Places.area(w, String(pe)), String(item)) > 0:
+					picked[String(pe)] = true
+	print("  a year left alone, no orchard grown: fruit in the stores of %s" % [picked.keys()])
+	return "" if not picked.is_empty() else "some village picked wild fruit"
 
 
 func what_is_said_of_them() -> String:

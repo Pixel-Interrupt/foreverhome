@@ -14,6 +14,8 @@ extends RefCounted
 ##    the timid least. Someone greedy, held in little esteem at home, who has heard of riches they haven't
 ##    got, may take to the road (`day`): with a band camped in reach, or with others leaving the same week,
 ##    never alone. Those with a partner or a young child, or who feel they belong, stay.
+##  - **The road** (1.6: Waylay.pickings): rich loads going by their own village every few days, by carts nobody guards, are as
+##    good as riches heard of: the greedy see it for themselves. A far place's traders tell of them at home too (`word_l`).
 ##  - **From beyond the map** (`far_word`, `far_mark`, `far_party`): a far place's traders tell at home how rich
 ##    the villages they called at are and how well guarded; now and then its greedy come up the road armed, as a
 ##    band, for the best of them (Far._maybe_band, which had only the starving). Settlers and robbers come the
@@ -55,7 +57,8 @@ const RAID_CHANCE := 0.5      # ...and the chance on that day, all greed and an 
 const WORD_DAYS := 60         # a trader's word of riches is told at home so long
 const FAR_PARTY := 4.0        # the party a far place's greedy reckon on
 const FAR_EACH := 1.5         # ...and what each is worth in a fight (Threat.fighter: a spear, no armour)
-const FAR_A_DAY := 0.012      # the chance a day they set out for the richest, wholly unguarded place
+const FAR_SET_OUT := [25.0, 42.0]   # 1.6: the days of word of the richest, wholly unguarded place it takes their greedy to set out (each place its own)
+const BEFORE_SNOW := 10       # days: nobody sets out for riches with winter nearer than this
 const NEIGHBOUR := 160        # tiles: whose fortunes a village is jealous of
 const GAP_FROM := 0.25        # riches this much over their own, before it rankles
 const SHARED_DAYS := 60       # a year: this long after sharing, nobody is called stingy
@@ -169,6 +172,7 @@ static func _road_day(world, defs, places: Array) -> void:
 					var h := heard(world, defs, [e], q)
 					if h > home_worth:
 						tempts = maxf(tempts, h)
+			tempts = maxf(tempts, float(Lazy.l("res://sim/systems/waylay.gd").pickings(world, pid)))   # 1.6: what they see go by
 			if _draw(world, e.id, turn, "road") < road_chance(world, defs, e, tempts):
 				going.append([e, pid, Vector2(Places.area(world, pid).get_center())])
 				n += 1
@@ -273,19 +277,26 @@ static func _band_raid(world, defs, places: Array) -> void:
 # --- word of riches beyond the map ----------------------------------------------------------------------------------
 
 ## A trader of far place `p` has seen `pid`: the best mark they have seen is told at home (`word_p`, how rich
-## `word_b` and how well guarded `word_g`, in hundredths, and the day `word_t`), till it is old.
+## `word_b`, how well guarded `word_g`, and what goes unguarded on its roads `word_l`, in hundredths, and the day `word_t`), till it is old.
 static func far_word(world, defs, p: Dictionary, pid: String) -> void:
 	if off or Places.members(world, pid).is_empty() or Places.fullest_store(world, defs, Places.area(world, pid)) == null:
 		return
 	var r := riches(world, defs, pid)
 	var dn: float = Lazy.l("res://sim/systems/trouble.gd").night_strength(world, defs, pid, false)
+	var road: float = Lazy.l("res://sim/systems/waylay.gd").pickings(world, pid)   # 1.6: and the carts they passed, with nobody guarding them
 	var today := Clock.day(world.time)
-	if String(p.get("word_p", "")) != pid and today - int(p.get("word_t", -WORD_DAYS)) < WORD_DAYS and _worth_going(r, dn) <= _worth_going(int(p.word_b) / 100.0, int(p.word_g) / 100.0):
+	if String(p.get("word_p", "")) != pid and today - int(p.get("word_t", -WORD_DAYS)) < WORD_DAYS and _worth_going(r, dn) + road <= _drawn(p):
 		return
 	p["word_p"] = pid
 	p["word_b"] = roundi(r * 100.0)
 	p["word_g"] = roundi(dn * 100.0)
+	p["word_l"] = roundi(road * 100.0)
 	p["word_t"] = today
+
+
+## How far what the traders of far place `p` told draws its greedy: the village itself, and (1.6) the loads on its roads.
+static func _drawn(p: Dictionary) -> float:
+	return _worth_going(int(p.word_b) / 100.0, int(p.word_g) / 100.0) + int(p.get("word_l", 0)) / 100.0
 
 
 ## How far a rich, ill guarded place draws a party of FAR_PARTY, 0..1.
@@ -295,13 +306,26 @@ static func _worth_going(r: float, dn: float) -> float:
 	return odds * clampf((r - RICH_FROM) / (1.0 - RICH_FROM), 0.0, 1.0)
 
 
+## Winter, at `t`: the greedy, who have a home to be warm in, stay in it. (The starving come when they starve.)
+static func snow(defs, t: int) -> bool:
+	return Clock.season(t, defs.config.calendar) == "winter"
+
+
 ## What the greedy of far place `p` set out for today: {place, b}, {} when nobody does.
-static func far_mark(world, _defs, p: Dictionary) -> Dictionary:
+## 1.6: no chance in it. Each day the word is fresh their minds are made up by as much as it draws them (`word_r`,
+## hundredths of a day), and at the place's own measure they go; old word is forgotten, and starts again from nothing.
+static func far_mark(world, defs, p: Dictionary) -> Dictionary:
 	var today := Clock.day(world.time)
 	if off or not p.has("word_p") or today - int(p.word_t) >= WORD_DAYS:
+		p.erase("word_r")
 		return NONE
-	if _draw(world, int(p.id), today, "far") >= FAR_A_DAY * _worth_going(int(p.word_b) / 100.0, int(p.word_g) / 100.0):
+	if world.time - int(p.get("band_at", -1000000000)) < int(defs.config.far.band.rest_days) * Clock.DAY:
+		return NONE   # (those who would have gone went lately)
+	p["word_r"] = int(p.get("word_r", 0)) + roundi(_drawn(p) * 100.0)
+	if int(p.word_r) < roundi(lerpf(FAR_SET_OUT[0], FAR_SET_OUT[1], _draw(world, int(p.id), int(p.get("band_at", 0)) / Clock.DAY, "far")) * 100.0):
 		return NONE
+	if snow(defs, world.time) or snow(defs, world.time + BEFORE_SNOW * Clock.DAY):
+		return NONE   # (their minds are made up; they go when it's warm enough to sleep out)
 	return {"place": String(p.word_p), "b": int(p.word_b)}
 
 
@@ -323,6 +347,7 @@ static func far_party(world, defs, p: Dictionary, party: Array, rich: Dictionary
 		if not world.skipping:
 			Lazy.l("res://sim/systems/news.gd").learn(world, e, {"k": "ways", "p": String(rich.place), "s": "", "t": world.time, "n": 0,
 					"m": Places.members(world, String(rich.place)).size(), "b": roundi(int(rich.b) / 100.0 * Lazy.l("res://sim/systems/prosperity.gd").BANDS.size())})
+	p.erase("word_r")
 	p.erase("word_p")   # (the greedy of it have gone: till a trader says so again)
 
 

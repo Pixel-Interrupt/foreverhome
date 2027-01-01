@@ -395,5 +395,14 @@ func the_far_greedy_come_for_it() -> String:
 		print("   on day %d, %d came from %s" % [d + 1, folk.size(), p.name])
 		if Outlaws.heard(w, defs, folk, rich) <= Outlaws.RICH_FROM:
 			return "they know what they came for"
-		return _problems(w)
+		var bad: String = _problems(w)
+		if bad == "" and g.pos != null:   # 1.6: another place's greedy keep off what a far band is working, and not off a village far from it
+			var at: Vector2i = Places.area(w, rich).get_center()
+			g.pos = at + Vector2i(20, 0)
+			if not Far._worked(w, {"place": rich}):
+				return "a second far band comes for the same village"
+			g.pos = at + Vector2i(int(Far.FAR_APART) + 5, 0)
+			if Far._worked(w, {"place": rich}) or not Far._worked(w, {}):
+				return "one far off keeps the greedy away, or doesn't keep the starving"
+		return bad
 	return "nobody in 600 days"

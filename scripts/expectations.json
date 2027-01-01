@@ -111,6 +111,7 @@
       "muster": "walking to the band's leader",
       "go_home": "the walk home",
       "calling": "a friend's walk to the player and the visit",
+      "see_friend": "the walk to somebody's home, and the talk there",
       "come": "walking over when called"
     }
   },
@@ -178,6 +179,7 @@
       "security_max",
       "threat_within",
       "light_full",
+      "fear_days",
       "rise_per_hour",
       "fall_per_hour",
       "respect_at",
@@ -213,30 +215,27 @@
       },
       "belonging.per_place_bond": {
         "how": "given",
-        "by": "having a home"
+        "by": "a band's people on the road"
       },
       "belonging.per_shared_view": {
         "how": "sought",
         "by": "grumbles push the village's work; the unhappy move"
       },
       "belonging.per_shared_land": {
-        "how": "partly",
-        "by": "trees planted or cleared and buildings raised by the village's ways; nobody paves because they like stone",
-        "ask": "pave_the_village"
+        "how": "sought",
+        "by": "stone laid by whoever belongs among it; trees planted or cleared and buildings raised by the village's ways"
       },
       "belonging.per_worship": {
         "how": "given",
         "by": "the day of prayer"
       },
       "belonging.per_pet": {
-        "how": "missing",
-        "by": "strays are fed by a daily chance, whoever is lonely",
-        "ask": "stray_at_home"
+        "how": "sought",
+        "by": "the lonely take in a stray"
       },
       "belonging.per_housemate": {
-        "how": "partly",
-        "by": "people move, but not for company at home",
-        "ask": "home_is_people"
+        "how": "sought",
+        "by": "the lonely ask a friend to come and live with them, or move to people they like"
       },
       "belonging.per_work": {
         "how": "given",
@@ -247,9 +246,8 @@
         "by": "the lonely go and talk"
       },
       "belonging.per_feast": {
-        "how": "missing",
-        "by": "a feast is held for Comfort, never because people are lonely",
-        "ask": "feast_for_company"
+        "how": "sought",
+        "by": "whoever decides for a home short of company calls one"
       },
       "safety.shelter": {
         "how": "sought",
@@ -260,9 +258,16 @@
         "by": "the home fire is tended"
       },
       "safety.security_per_point": {
-        "how": "partly",
-        "by": "walls and a watchtower only on word of a band, not because people feel unsafe",
-        "ask": "walls_when_unsafe"
+        "how": "sought",
+        "by": "walls and a watchtower on word of a band, and because people feel unsafe"
+      },
+      "safety.ring": {
+        "how": "sought",
+        "by": "walls across the roads out of home, by those who feel unsafe"
+      },
+      "safety.fear": {
+        "how": "sought",
+        "by": "walls, a watchtower, and lights, after trouble that came to their own"
       },
       "safety.health": {
         "how": "sought",
@@ -277,29 +282,26 @@
         "by": "arms and walls on word of a band"
       },
       "safety.light": {
-        "how": "missing",
-        "by": "lights are kept lit, but no villager puts one up",
-        "ask": "village_lights"
+        "how": "sought",
+        "by": "a comfortable home lights itself, and so do people who feel unsafe"
       },
       "esteem.per_regard": {
         "how": "missing",
         "by": "gifts and help are given, but not by those who want to be thought well of",
-        "ask": "enough_then_craft"
+        "ask": "long_to_be_loved"
       },
       "esteem.per_admirer": {
         "how": "missing",
         "by": "gifts and help are given, but not by those who want to be thought well of",
-        "ask": "enough_then_craft"
+        "ask": "long_to_be_loved"
       },
       "esteem.per_level": {
-        "how": "missing",
-        "by": "skills grow by work and life aims, not by wanting respect",
-        "ask": "enough_then_craft"
+        "how": "sought",
+        "by": "making the finest thing they can grows the skill"
       },
       "esteem.per_dyed": {
-        "how": "missing",
-        "by": "people put on the warmest thing they have, whatever its colour",
-        "ask": "dye_for_esteem"
+        "how": "sought",
+        "by": "they dye what they wear, or ask for or buy it dyed, and of two as warm put on the dyed one"
       },
       "esteem.per_finery": {
         "how": "partly",
@@ -315,73 +317,75 @@
         "by": "the hut is raised to a stone house"
       },
       "comfort.clothes": {
-        "how": "partly",
-        "by": "clothes are made for winter's warmth, not for what a well-off home expects",
-        "ask": "enough_then_craft"
+        "how": "sought",
+        "by": "those in rough clothes make themselves better ones"
       },
       "comfort.variety": {
-        "how": "partly",
-        "by": "a trader values a new food; nobody gathers, grows, or cooks for a change",
-        "ask": "varied_table"
+        "how": "sought",
+        "by": "they cook, gather, grow, or trade for something they haven't had lately"
       },
       "comfort.feast": {
         "how": "sought",
         "by": "the household's feast"
       },
       "comfort.paths": {
-        "how": "partly",
-        "by": "home's paths are laid as a spare-time chore, not for comfort",
-        "ask": "paths_for_comfort"
+        "how": "sought",
+        "by": "home's own ways laid, in stone by those who like it"
       },
       "comfort.hanging": {
-        "how": "partly",
-        "by": "one made at home is hung; nobody buys or asks for one",
-        "ask": "hangings_wanted"
+        "how": "sought",
+        "by": "they weave one, ask a housemate for one, or their trader buys one"
       },
       "purpose.per_progress": {
         "how": "partly",
         "by": "see the life goals",
-        "ask": "enough_then_craft"
+        "ask": "second_craft"
       },
       "purpose.achieved": {
         "how": "given",
         "by": "a goal reached"
+      },
+      "purpose.per_work": {
+        "how": "sought",
+        "by": "the unfulfilled work at the craft they live for"
+      },
+      "esteem.per_work": {
+        "how": "sought",
+        "by": "the overlooked make the finest thing they can"
+      },
+      "belonging.per_home": {
+        "how": "given",
+        "by": "having a home"
       }
     },
     "goals": {
       "skill": {
-        "how": "partly",
-        "by": "gathering and drill practise it; a craft made at a bench isn't practised for its own sake",
-        "ask": "enough_then_craft"
+        "how": "sought",
+        "by": "they work at the craft itself, or its gathering, or drill"
       },
       "skill_level": {
-        "how": "partly",
-        "by": "gathering and drill practise it; a craft made at a bench isn't practised for its own sake",
-        "ask": "enough_then_craft"
+        "how": "sought",
+        "by": "they work at the craft itself, or its gathering, or drill"
       },
       "skills_at": {
-        "how": "missing",
-        "by": "nobody takes up a second craft for it",
-        "ask": "second_craft"
+        "how": "sought",
+        "by": "the next craft is worked at, or a lesson in it asked for"
       },
       "spell": {
         "how": "sought",
         "by": "they seek a teacher"
       },
       "spells_of": {
-        "how": "missing",
-        "by": "nobody seeks the spells it names",
-        "ask": "second_craft"
+        "how": "sought",
+        "by": "they go to somebody who knows a spell it names"
       },
       "bond": {
-        "how": "missing",
-        "by": "friends and partners come of regard, whoever wants one",
-        "ask": "seek_company"
+        "how": "sought",
+        "by": "they go and see whoever could be the friend or partner they want"
       },
       "child": {
-        "how": "missing",
-        "by": "children come of partners, whoever wants a family",
-        "ask": "seek_company"
+        "how": "sought",
+        "by": "they go and see whoever could be their partner, or the partner who lives elsewhere"
       },
       "built": {
         "how": "missing",
@@ -389,14 +393,12 @@
         "ask": "villagers_do_more"
       },
       "wealth": {
-        "how": "missing",
-        "by": "nobody trades or saves because they long to be rich",
-        "ask": "long_to_be_rich"
+        "how": "sought",
+        "by": "they make what sells best, sell it at their own village's stall, go on the rounds first, and keep the coin"
       },
       "regard": {
-        "how": "missing",
-        "by": "nobody is kinder because they long to be loved",
-        "ask": "long_to_be_loved"
+        "how": "sought",
+        "by": "a gift, a lesson, or company for whoever thinks least of them"
       },
       "worship": {
         "how": "given",
@@ -424,6 +426,334 @@
       }
     },
     "notes": "Who seeks each thing a need is fed by: sought (someone low on it goes after it), given (it comes of living, by design), partly, or missing. `ask` is its row in docs/ASKS.md. A source or kind of life goal in the data and not here turns the line RED: say who seeks it before adding it."
+  },
+  "seeking": {
+    "title": "Those who lack something go after it",
+    "seen_least": 20,
+    "acts": {
+      "food.empty_after_hours": ["r:n:food", "gather_food", "hunt_game", "farm"],
+      "water.empty_after_hours": ["r:n:water", "stock_water"],
+      "rest.empty_after_hours": ["sleep"],
+      "warmth.loss_per_degree_hour": ["r:n:warmth", "tend_fire", "stock_firewood", "tailor", "stock_clothes"],
+      "belonging.per_bond": ["company", "see_friend", "e:chatted", "e:went_to_see"],
+      "belonging.per_chat": ["company", "see_friend", "e:chatted", "e:went_to_see"],
+      "belonging.per_feast": ["feast", "e:feast"],
+      "belonging.per_housemate": ["see_friend", "e:moved", "e:went_to_see"],
+      "belonging.per_pet": ["e:fed_stray"],
+      "belonging.per_shared_view": ["e:grumbled", "e:moved_in", "e:moved"],
+      "safety.shelter": ["build", "supply_plan"],
+      "safety.fire": ["tend_fire", "stock_firewood"],
+      "safety.health": ["remedy", "sleep", "e:treated", "r:n:sick"],
+      "comfort.bed": ["build", "supply_plan"],
+      "comfort.roof": ["build", "supply_plan"],
+      "comfort.feast": ["feast", "e:feast"]
+    },
+    "uncounted": {
+      "esteem.per_level": "what they long for is counted by the day: `happens`, esteem",
+      "esteem.per_work": "`happens`, esteem.fine_work",
+      "comfort.clothes": "`happens`, comfort.own_clothes",
+      "comfort.variety": "`happens`, comfort.new_dish and comfort.other_food",
+      "comfort.paths": "`happens`, comfort.paths and comfort.stone_home",
+      "comfort.hanging": "`happens`, comfort.hanging",
+      "esteem.per_dyed": "`happens`, esteem.dye",
+      "belonging.per_shared_land": "`happens`, belonging.stone_ways",
+      "purpose.per_work": "`happens`, purpose",
+      "safety.security_per_point": "`happens`, safety.walls and safety.tower",
+      "safety.ring": "`happens`, safety.walls",
+      "safety.fear": "`happens`, safety.walls and safety.lights",
+      "safety.light": "`happens`, safety.lights",
+      "rest.boosted_by": "a better bed is safety.shelter's and comfort.bed's",
+      "safety.threat": "a fight, not a day's doing: the raids line",
+      "safety.word": "arms on word of a band: the raids line"
+    }
+  },
+  "happens": {
+    "title": "Every way of meeting a need gets used",
+    "least": 300,
+    "name_most": 6,
+    "sources": {
+      "purpose.goal_craft": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "the craft they live for"
+      },
+      "purpose.goal_gather": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "the gathering they live for"
+      },
+      "purpose.best_trade": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "their best trade"
+      },
+      "esteem.fine_work": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "the finest thing they can make"
+      },
+      "comfort.own_clothes": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "better clothes for themselves",
+        "least": 48000,
+        "note": "Used about once in 16,000 comfort-short person-days (3 times in 30 skipped years, 1.6): the household makes what its people lack to wear before anyone wants for it. A year has about 1,600 such days, so a year without it is no fault; this many without it is."
+      },
+      "comfort.new_dish": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "a dish they haven't had lately"
+      },
+      "purpose.build": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "building at home, for whoever lives for it",
+        "least": 17000,
+        "note": "Taken up by 22 people in 24 two-year worlds (1.6). Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "purpose.be_kind": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "a kindness to whoever thinks least of them",
+        "least": 7500,
+        "note": "Taken up by 51 people in 24 two-year worlds (1.6). Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "purpose.next_craft": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "the next craft of a goal of several",
+        "least": 150000,
+        "note": "Only for the third step of a path of life goals, which nobody reached in 24 two-year worlds; taken up by 2 people in three ten-year ones (1.6). Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "purpose.to_sell": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "making something to sell, for whoever longs to be rich",
+        "least": 8900,
+        "note": "Taken up by 42 people in 24 two-year worlds (1.6). Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "purpose.own_stall": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "leaving their own things at home's stall, for whoever longs to be rich",
+        "least": 17000,
+        "note": "Taken up by 22 people in 24 two-year worlds (1.6). Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "purpose.order": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "work at their trade that somebody asked for",
+        "least": 8500,
+        "note": "Taken up by 44 people in 24 two-year worlds (1.6). Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "esteem.dye": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "dyeing what they wear",
+        "least": 10000,
+        "note": "Taken up by 18 people in 24 two-year worlds (1.6): few villages have a dye vat. Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "esteem.asked": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "what a housemate asked for",
+        "least": 62000,
+        "note": "Taken up by 3 people in 24 two-year worlds (1.6): few weavers want for esteem. Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "comfort.other_food": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "food from the land they haven't had lately"
+      },
+      "comfort.hanging": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "a hanging for a bare wall",
+        "least": 54000,
+        "note": "Taken up by 7 people in 24 two-year worlds (1.6): few villages have a loom. Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "comfort.paths": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "home's own ways laid",
+        "least": 6500,
+        "note": "Taken up by 60 people in 24 two-year worlds (1.6). Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "comfort.stone_home": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "home's ways laid in stone",
+        "least": 5000,
+        "note": "Taken up by 78 people in 24 two-year worlds (1.6). Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "belonging.stone_ways": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "stone underfoot, for whoever belongs among it",
+        "least": 8000,
+        "note": "Taken up by 14 people in 24 two-year worlds (1.6). Seldom, so silence is a fault only after about three times as long as it usually takes."
+      },
+      "belonging.company": {
+        "in": [
+          "live"
+        ],
+        "by": "company"
+      },
+      "safety.arms": {
+        "in": [
+          "live"
+        ],
+        "by": "arming"
+      },
+      "safety.walls": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "walls across the roads home"
+      },
+      "safety.tower": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "a watchtower",
+        "least": 60000,
+        "note": "Nobody in 24 two-year worlds (1.6): few villages know how to raise one."
+      },
+      "safety.lights": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "lights about home"
+      },
+      "safety.watch": {
+        "in": [
+          "live"
+        ],
+        "by": "keeping watch"
+      },
+      "food.satisfy": {
+        "in": [
+          "live"
+        ],
+        "by": "a meal"
+      },
+      "water.satisfy": {
+        "in": [
+          "live"
+        ],
+        "by": "a drink"
+      },
+      "rest.sleep": {
+        "in": [
+          "live"
+        ],
+        "by": "bed"
+      },
+      "warmth.warm": {
+        "in": [
+          "live"
+        ],
+        "by": "the hearth"
+      },
+      "food.food": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "gathering food"
+      },
+      "warmth.fuel": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "firewood"
+      },
+      "purpose.goal_company": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "seeing whoever could be the friend or partner they live for"
+      },
+      "belonging.call": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "a call on a friend in another village",
+        "least": 500,
+        "note": "Used about once in 125 belonging-short person-days (247 times in 64 made worlds left alone two years (1.6)): most who are short have somebody at home, or a home short of food to see to first."
+      },
+      "belonging.ask_in": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "asking a friend to come and live with them",
+        "least": 18500,
+        "note": "Used about once in 6,000 belonging-short person-days (5 times in 64 made worlds left alone two years (1.6)): it wants a bed and food to spare, and somebody who would be better off for coming. A year has about 240 such days, so a year without it is no fault; this many without it is."
+      },
+      "belonging.move_for_company": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "moving to be with people they like",
+        "least": 31000,
+        "note": "Used about once in 10,000 belonging-short person-days (3 times in 64 made worlds left alone two years (1.6)): people mostly move for food or a partner, and company only tips it."
+      },
+      "belonging.feast_for_company": {
+        "in": [
+          "live",
+          "skip"
+        ],
+        "by": "a feast called for the company of it",
+        "least": 23000,
+        "note": "Used about once in 7,700 belonging-short person-days (4 times in 64 made worlds left alone two years (1.6)): the whole home must be low, with twenty days' food a head laid by."
+      }
+    }
   },
   "strain": {
     "title": "Land strain heals",

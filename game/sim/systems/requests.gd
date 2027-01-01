@@ -463,7 +463,7 @@ static func ask(world, defs, asker, target, request: String) -> String:
 		"teach_recipe":   # 0.68: a recipe, taught as a plan is (systems/knowledge.gd)
 			var pid := request.get_slice(":", 1)
 			var Knowledge = Lazy.l("res://sim/systems/knowledge.gd")
-			var key: String = Knowledge.process_key(pid)
+			var key: String = Knowledge.normal(Knowledge.PROCESS + pid)   # (1.6: an old dye recipe asked for is its colour)
 			if not defs.has("processes", pid) or not _has_request(world, defs, target, asker, "teach_skill") or Knowledge.is_default(defs, key) or not Knowledge.knows(world, defs, target, key):
 				return "%s can't teach you that." % target.name
 			if Knowledge.knows(world, defs, asker, key):
@@ -937,7 +937,7 @@ static func lesson_over(world, c: Dictionary) -> bool:
 
 static func _can_teach(defs, target, asker, sk: String) -> bool:
 	var theirs: float = target.skills.get(sk, -1.0)
-	if theirs < 1.0:
+	if theirs < 1.0 or not Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(sk):
 		return false
 	if defs.get_def("skills", sk).get("taught_gated", false):
 		return not asker.skills.has(sk)

@@ -132,6 +132,7 @@ func build(insets: Vector2, p_defs) -> void:
 	page_box.add_child(_page_title)
 	_page_scroll = ScrollContainer.new()
 	_page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UI.steady_scroll(_page_scroll)
 	_page_scroll.scroll_deadzone = 12
 	_page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_page_scroll.add_child(_page)

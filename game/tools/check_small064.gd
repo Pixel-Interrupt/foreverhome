@@ -377,7 +377,7 @@ func the_day_step_fishes_with_a_rod() -> String:
 				_drop(w, hale.inventory, String(s.item))
 		if rod != "":
 			_give(w, hale.inventory, rod, 1)
-		hale.skills["hunting"] = 20.0
+		hale.skills["fishing"] = 20.0
 		var month: int = defs.config.calendar.seasons.find("summer")
 		w.time = (month * int(defs.config.calendar.season_days) + 3) * Clock.DAY + 8 * Clock.HOUR
 		var into := []
@@ -402,10 +402,10 @@ func a_fishing_household_makes_a_rod() -> String:
 	if people.is_empty():
 		return "Eastmere has people"
 	for o in people:
-		o.skills["hunting"] = 0.0
+		o.skills["fishing"] = 0.0
 	if Tools.wants(w, defs, hid, people).any(func(x): return String(x.fam.id) == "iron_rod"):
 		return "nobody there fishes: no rod wanted"
-	people[0].skills["hunting"] = 12.0
+	people[0].skills["fishing"] = 12.0
 	var wants := Tools.wants(w, defs, hid, people).filter(func(x): return String(x.fam.id) == "iron_rod")
 	if wants.is_empty() or String(wants[0].kind) != "missing" or absf(float(wants[0].u) - Tools.U_QUICKER) > 0.001:
 		return "Eastmere by its mere, with a fisher, wants a rod: %s" % [Tools.wants(w, defs, hid, people).map(func(x): return [x.fam.id, x.kind])]
@@ -429,12 +429,13 @@ func a_fishing_household_makes_a_rod() -> String:
 	if not job in FISHING_GEAR_MADE:   # (1.1 hf_nets: a net is of the rods' family, quicker to a catch than a stone rod: two rope knot one)
 		return "with rope, stone and a pole at home, someone makes a rod or a net: %s" % job
 	Skip.begin(w, defs)
-	for day in 7:   # (each looks to the household's gear once a week: Smithing.gear_day)
+	for day in 10:   # (each looks to the household's gear once a week: Smithing.gear_day; 1.6: and its hunter has
+		# a snare line to set for want of hides first, so the net came on the eighth day, not the seventh)
 		Chronicle.run_days(w, defs, 1)
 		if _held_in_household(w, hid, FISHING_GEAR) >= 1:
 			break
 	if _held_in_household(w, hid, FISHING_GEAR) < 1 or not FISHING_GEAR_MADE.any(func(p): return _made(w, null, p)):
-		return "within a week Eastmere has a rod: %s" % [w.events.filter(func(ev): return ev.kind == "made").map(func(ev): return ev.data.get("process")).slice(-12)]
+		return "within ten days Eastmere has a rod: %s" % [w.events.filter(func(ev): return ev.kind == "made").map(func(ev): return ev.data.get("process")).slice(-12)]
 	if _held_in_household(w, hid, FISHING_GEAR) != 1:
 		return "one, not one a day: %d" % _held_in_household(w, hid, FISHING_GEAR)
 	return _problems(w)
@@ -450,7 +451,7 @@ func a_smith_forges_an_iron_rod() -> String:
 	var store = Places.store(w, defs, orrin, area)
 	var people: Array = Priorities.members(w, hid)
 	for o in people:
-		o.skills["hunting"] = 12.0
+		o.skills["fishing"] = 12.0
 	if Tools.wants(w, defs, hid, people).all(func(x): return String(x.fam.id) != "iron_rod"):
 		return "Brackenford fishes too (there is water about): %s" % [Tools.wants(w, defs, hid, people).map(func(x): return x.fam.id)]
 	_give(w, store.storage, "stone_rod", 1)
@@ -493,7 +494,7 @@ func the_help_says_so() -> String:
 # --- 3. names -----------------------------------------------------------------------------------
 
 ## A cat with a name of its own is called by it in what is said: fed, ate from the stores, strayed
-## (its name kept on the event, as it is gone from the world after), killed, starved.
+## (its name kept on the event), killed, starved.
 func a_named_cat_is_called_by_its_name() -> String:
 	var w := _world()
 	var cat = _cat(w)
@@ -512,7 +513,7 @@ func a_named_cat_is_called_by_its_name() -> String:
 	var hfed := {"kind": "fed_animal", "who": [pc.id, hen.id], "data": {"animal": "hen", "process": "feed_hen"}, "t": w.time}
 	if not EventText.sentence(hfed, w, defs).contains("fed a hen"):
 		return "an unnamed hen is still a hen: %s" % EventText.sentence(hfed, w, defs)
-	Livestock._stray(w, cat)
+	Livestock._stray(w, defs, cat)
 	var ev: Dictionary = w.events.filter(func(x): return x.kind == "strayed").back()
 	if String(ev.data.get("nm", "")) != "Moss" or not EventText.sentence(ev, w, defs).begins_with("Moss,"):
 		return "strayed: %s %s" % [ev.data, EventText.sentence(ev, w, defs)]

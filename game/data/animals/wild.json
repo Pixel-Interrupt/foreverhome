@@ -29,8 +29,8 @@
       "spawn": { "terrain_tag": "forest", "seasons": ["summer", "autumn"], "chance_per_day": 0.15, "min_distance": 15, "max_alive": 2 },
       "colour": "#5a4636",
       "notes": "0.48: in the woods in summer and autumn, rooting for mast. It runs like a deer, but brought to bay (whoever is attacking it beside it) it turns and gores for d6 (at_bay): a sling from a distance is the safe way, a spear at close quarters the brave one. Five meat and a hide. Never hunts people. 0.50.3 (playtest: a bow, hunting 5, ranged 0 \"was way too easy, it died before it had a chance to move\"): tougher (HP 12, was 8), and charges_when_hurt: hurt, it charges whoever hurt it at a run from up to 1.5x its sight (a bow's reach), for a minute after the last hurt; a charge that gores runs on past for half a minute, then a fresh hurt brings it round again; cornered, it turns; its nerve broken, it runs rather than stand at bay. A novice archer is gored most hunts and now and then killed; a practised one rarely hurt. 0.54.2: shots can miss (evade -0.1: big and slow, an easy mark, easier still charging), and a charge runs on 40 s past, not 30. 0.67.1 (playtest: \"I still one-shot boars... A boar is a big, tough beast; it should take several good blows\"): HP 20 (was 12): a master's greatsword takes two or three blows (its first no longer brings it to 0 HP, where its nerve was checked and it often ran), a seasoned spear three; a beginner's bow a third more hits. A hide of armour 1 was tried and dropped: it took a whole point off every small blow, and a novice's bow or sling almost never killed one (tools/check_hunt0503 --stats). 0.68: willpower 11 (was 12): with nerve rolled on 2d10 (was a d20) a boar of 12 held at first blood 64% of the time, not 60%, and a novice archer died of it 38.5% of hunts from six tiles (26% on the d20; check_hunt0503 holds 35%); at 11 it holds 55% and the novice dies 35%." },
-    { "id": "dog", "label": "Stray dog", "hp": 5, "strength": 9, "dexterity": 13, "willpower": 11,
-      "pet": { "hungry_below": 50, "starving_below": 10, "seeks_within": 16, "round": 2, "call_again_hours": 6, "noun": "dog", "call": "whines and barks at you, over and over", "hint": "Maybe they're hungry.", "sound": "Woof!" },
+    { "id": "dog", "label": "Dog", "stray_name": "Stray dog", "hp": 5, "strength": 9, "dexterity": 13, "willpower": 11,
+      "pet": { "hungry_below": 50, "starving_below": 10, "leaves_after_days": 3, "seeks_within": 16, "round": 2, "call_again_hours": 6, "noun": "dog", "call": "whines and barks at you, over and over", "hint": "Maybe they're hungry.", "sound": "Woof!" },
       "damage": "d4", "armour": 0, "walk_seconds": 20, "sight": 8, "evade": 0.1, "hostile": false, "pack": [1, 1],
       "food_need_hours": 48, "hunts_when_hungry_below": 0,
       "drops": [],
@@ -38,6 +38,6 @@
       "tames": { "per_feed": 15, "trusts_at": 20, "follows_at": 60, "leaves_below": 25, "drift_per_day": 4,
         "eats": ["raw_meat", "cooked_meat", "dried_meat", "raw_fish", "cooked_fish", "dried_fish", "smoked_meat", "smoked_fish", "salted_meat", "salted_fish"] },
       "colour": "#9a6a3a",
-      "notes": "0.31: a stray, wary of people. Toss it something meaty from a few tiles off and it thinks better of you; fed often enough it stops running, then follows you, stands with you in a fight, and goes its own way if you stop feeding it." }
+      "notes": "0.31: a stray, wary of people. Toss it something meaty from a few tiles off and it thinks better of you; fed often enough it stops running, then follows you, stands with you in a fight, and goes off to find its own food, a stray again, if you stop feeding it." }
   ]
 }

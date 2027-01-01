@@ -45,11 +45,14 @@ const Minigames := preload("res://view/minigames.gd")
 const BEGINNER := {
 	"foraging": {"pid": "forage_berries", "at": "tag:berries", "season": 1},
 	"cooking": {"pid": "cook_fish", "at": "campfire", "give": {"raw_fish": 1}},
-	"construction": {"pid": "chop_firewood", "at": "tag:forest"},
+	"forestry": {"pid": "chop_firewood", "at": "tag:forest"},
+	"mining": {"pid": "quarry_stone", "at": "tag:rock"},
+	"fishing": {"pid": "catch_fish", "at": "tag:water", "season": 1},
+	"construction": {"way": "build"},
 	"crafting": {"pid": "make_club", "give": {"poles": 1}},
-	"hunting": {"pid": "catch_fish", "at": "tag:water", "season": 1},
+	"hunting": {"pid": "set_snare", "at": "on:meadow", "season": 1, "give": {"snare": 1}},
 	"farming": {"pid": "sow_barley", "at": "field", "season": 0, "give": {"barley_seed": 4}},
-	"animal_handling": {"pid": "cut_hay", "at": "tag:meadow", "season": 1},
+	"animal_handling": {"way": "milk"},
 	"medicine": {"pid": "brew_berry_cordial", "at": "campfire", "give": {"berries": 4, "water": 1}},
 	"smithing": {"pid": "smelt_iron", "at": "forge", "give": {"iron_ore": 2, "charcoal": 2}},
 	"calligraphy": {"pid": "make_ink", "at": "campfire", "give": {"berries": 4}},
@@ -211,6 +214,8 @@ func _do_process(sk: String, b: Dictionary) -> String:
 	var spot: Vector2i = w.map.spawn
 	if at.begins_with("tag:"):
 		spot = _beside_tag(w, at.substr(4))
+	elif at.begins_with("on:"):
+		spot = _find(w, w.map.spawn, 160, func(p: Vector2i) -> bool: return w.map.has_tag(p, at.substr(3)))
 	elif at == "campfire" or at == "forge" or at == "field":
 		var fp: Array = defs.get_def("structures", at).get("footprint", [1, 1])
 		var where := _find(w, w.map.spawn + Vector2i(4, 4), 40, func(p: Vector2i) -> bool:
@@ -287,6 +292,36 @@ func _do_way(sk: String, b: Dictionary) -> String:
 			if err != "":
 				return "a chat: %s" % err
 			_run(w, Clock.HOUR)
+		"build":   # 1.6: chopping wood is forestry's: a torch stood up, from a pole and thatch
+			_give(w, pc.inventory, "poles", 1)
+			_give(w, pc.inventory, "thatch", 2)
+			var at := _find(w, pc.pos + Vector2i(1, 0), 10, func(p: Vector2i) -> bool: return w.structure_at(p) == null)
+			pc.pos = _find(w, at + Vector2i(1, 0), 3, func(p: Vector2i) -> bool: return p != at and w.structure_at(p) == null)
+			var err := Commands.apply(w, defs, {"type": "place_plan", "structure": "standing_torch", "x": at.x, "y": at.y})
+			if err == "":
+				err = Commands.apply(w, defs, {"type": "build"})
+			if err != "":
+				return "a torch stood up: %s" % err
+			_run(w, 2 * Clock.HOUR)
+		"milk":   # 1.6: cutting hay is farming's: one of the goats at home, milked
+			var goat = null
+			for id in w.entity_ids():
+				var a = w.entities[id]
+				if a.kind == "animal" and a.alive and String(a.animal) == "goat" and a.pos != null and Places.home_id(w, a) == Places.home_id(w, pc):
+					goat = a
+					break
+			if goat == null:
+				goat = load("res://sim/systems/livestock.gd").keep(w, defs, "goat", Places.home_id(w, pc), _find(w, pc.pos + Vector2i(2, 0), 6, func(_p): return true))
+			pc.pos = _find(w, goat.pos + Vector2i(1, 0), 3, func(_p): return true)
+			goat.needs["food"] = 100.0
+			var err := Commands.apply(w, defs, {"type": "work", "process": "milk_goat", "repeat": false})
+			if err != "":
+				return "milking: %s" % err
+			var by: Vector2i = goat.pos
+			for i in 40:   # (a loose goat, held there)
+				_run(w, Clock.MINUTE)
+				goat.pos = by
+				goat.action = null
 		"experiment":
 			var fire := w.add_structure(defs, "campfire", _find(w, w.map.spawn + Vector2i(4, 4), 40, func(p): return true), 24.0)
 			pc.pos = Places.beside(w, defs, fire, Vector2i(fire.pos[0], fire.pos[1]))

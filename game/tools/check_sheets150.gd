@@ -167,8 +167,15 @@ func markets_told_in_time() -> String:
 	var rows: Array = MarketNotice.due(w, defs)
 	if rows.is_empty() or String(rows[0].p) != home or not bool(rows[0].own):
 		return "on waking, your own village's market day is told: %s" % [rows]
-	if not "Market day today" in NewsText.market_notices(w, defs, rows)[0]:
+	var own := "Market day at %s today" % Places.label(w, home)   # 1.6 (market_toast_place): named, wherever you are
+	if not NewsText.market_notices(w, defs, rows)[0].begins_with(own):
 		return "in these words: %s" % [NewsText.market_notices(w, defs, rows)]
+	var was: Vector2i = pc.pos
+	pc.pos = Places.area(w, near).get_center()
+	var away: String = NewsText.market_notices(w, defs, rows)[0]
+	pc.pos = was
+	if not away.begins_with(own) or not "anyone there" in away:
+		return "and from another village: %s" % away
 	MarketNotice.mark(w, rows)
 	if home in told.call():
 		return "once"

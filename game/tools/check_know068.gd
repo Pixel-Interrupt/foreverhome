@@ -159,7 +159,7 @@ func the_defaults_are_the_designers_list() -> String:
 	# 0.70: the new crops' and beasts' everyday cooking and laying by, as the list's porridge, drying
 	# and hide purse (cheese and tanning are laying-by recipes that villagers must know to keep
 	# their milk and hides; the leather jerkin stays learned)
-	decided.append_array(["cook_oat_porridge", "bake_rye_bread", "cook_pottage", "churn_butter", "make_cheese", "tan_cowhide", "sew_leather_purse"])
+	decided.append_array(["cook_oat_porridge", "bake_rye_bread", "cook_pottage", "churn_butter", "make_cheese", "sew_leather_purse"])
 	# 0.77 Viking: boiling down salt (for salting meat and fish) is everyday laying by too
 	decided.append("boil_salt")
 	# 0.94: rope twisted from flax too (cordage is on the list)
@@ -170,7 +170,7 @@ func the_defaults_are_the_designers_list() -> String:
 	decided.append_array(["forge_pickaxe", "forge_hoe", "forge_sickle", "forge_hammer"])
 	# 0.92: the potion belts, everyday leatherwork like the purses (sim/systems/belt.gd)
 	decided.append_array(["sew_hide_belt", "sew_leather_belt"])
-	# 0.86 (playtest: "tan goat hides"): a hide tanned on the rack, beside the cowhide's
+	# 0.86 (playtest: "tan goat hides"): a hide tanned on the rack
 	decided.append("tan_hide")
 	# 0.87: salting meat and fish (a salt cures six raw, anywhere): everyday laying by, as boiling salt is
 	decided.append_array(["salt_meat", "salt_fish"])
@@ -193,6 +193,7 @@ func the_defaults_are_the_designers_list() -> String:
 	decided.append("smelt_blooms")
 	# 1.2 bands (travel_pack): the sumpter pack, poles and hide at crafting 4, made by anyone like the hide tent
 	decided.append("make_sumpter_pack")
+	decided.append("make_pikau")   # 1.6 (pikau_pack: "can make it with just rabbit pelts"; anybody can)
 	# 1.5 (hide_leather_hands_feet, the designer's ask): home-made, as the purses and belts; plums dried as berries are
 	decided.append_array(["sew_hide_boots", "sew_hide_gloves", "sew_leather_boots", "sew_leather_gloves", "dry_plums"])
 	extra.sort()

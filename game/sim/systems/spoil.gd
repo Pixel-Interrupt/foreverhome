@@ -133,6 +133,7 @@ static func on_worked(world, defs, p: Vector2i) -> void:
 		var list: Array = h.ai.get(KEY, []).duplicate()
 		list.append("%d,%d,%d" % [p.x, p.y, Clock.day(world.time)])
 		h.ai[KEY] = list
+	Lazy.l("res://sim/systems/land.gd")._rev += 1   # 1.6 (game_shuns_scars, pits_foul_water): the land's yields there are poorer from now
 	_strain(world, defs, p, WRECK_STRAIN)
 
 
@@ -233,13 +234,31 @@ static func short_of_stone(world, defs, pid: String) -> bool:
 
 
 ## 1.3 (century_strain): village `pid`'s chance a day of digging out ground, when it wants to:
-## WRECK_CHANCE x (1 - wary) for the land the tile it would dig lies in (its own, as a rule).
+## WRECK_CHANCE x (1 - wary) for its own land and every other the tile it would dig lies in reach of
+## (1.6: a pit on a neighbour's side, or on nobody's, is taken in when a village grows over it, and its
+## strain with it). The wariest counts.
 static func chance(world, defs, pid: String, folk: Array) -> float:
-	var land := pid
+	var held := wary(world, defs, pid, folk)
 	var p := site_for(world, defs, pid)
 	if p.x >= 0:
-		land = Lazy.l("res://sim/systems/strain.gd").place_at(world, defs, p)
-	return WRECK_CHANCE * (1.0 - wary(world, defs, land, folk)) * (1.0 - _who_cast(defs, folk))   # (1.5: those whose magic it would spoil speak against it)
+		for pl in world.map.places:
+			if held < 1.0 and String(pl.id) != pid and _in_reach(world, defs, String(pl.id), p):
+				held = maxf(held, wary(world, defs, String(pl.id), folk))
+	return WRECK_CHANCE * (1.0 - held) * (1.0 - _who_cast(defs, folk))   # (1.5: those whose magic it would spoil speak against it)
+
+
+## 1.6: whether a tile's strain is a place's or may come to be: within the land's reach of its area, or on
+## ground its homes may yet grow over (Places.grow_areas), whoever's land it counts as today.
+static func _in_reach(world, defs, pid: String, p: Vector2i) -> bool:
+	var area: Rect2i = Places.area(world, pid)
+	if area.size == Vector2i.ZERO:
+		return false
+	if area.grow(int(Lazy.l("res://sim/systems/strain.gd").cfg(defs).get("reach", 0))).has_point(p):
+		return true
+	for pl in world.map.places:
+		if String(pl.id) == pid:
+			return (pl.get("base", area) as Rect2i).grow(Places.GROW_LOOK).has_point(p)
+	return false
 
 
 ## 1.5: the share of a village's folk who cast or sing (know a spell, or Oaksinging).
@@ -307,7 +326,8 @@ static func wary(world, defs, pid: String, folk: Array) -> float:
 
 ## 1.3: the strain the spoil standing in `pid`'s land will hold it at, by itself (what the land's
 ## healing settles at against SPOIL_STRAIN_DAY a tile: (a day's strain - rest_per_day) / (1 - the
-## day's halving), the halving quicker with standing stones there). The pits are in plain sight.
+## day's halving), the halving quicker with standing stones there). The pits are in plain sight: 1.6,
+## every one about its homes, a neighbour's too, for its land may take them in as it grows.
 static func coming(world, defs, pid: String) -> float:
 	var h = _home(world)
 	if h == null or not h.ai.has(KEY):
@@ -316,7 +336,7 @@ static func coming(world, defs, pid: String) -> float:
 	var c: Dictionary = Strain.cfg(defs)
 	var n := 0
 	for t in tiles(world):
-		if Strain.place_at(world, defs, t[0]) == pid:
+		if _in_reach(world, defs, pid, t[0]):
 			n += 1
 	var a_day := SPOIL_STRAIN_DAY * float(n) - float(c.get("rest_per_day", 0.0))
 	if a_day <= 0.0:
@@ -350,7 +370,7 @@ static func site_for(world, defs, pid: String) -> Vector2i:
 	return soft
 
 
-## The village's best builder, grown, alive, at home (not out with a band), or null.
+## The village's best miner, grown, alive, at home (not out with a band), or null.
 static func digger_of(world, defs, folk: Array):
 	var Trip = Lazy.l("res://sim/systems/trip.gd")
 	var best = null
@@ -359,7 +379,7 @@ static func digger_of(world, defs, folk: Array):
 			continue
 		if Lazy.l("res://sim/systems/children.gd").is_child(o):
 			continue
-		if best == null or float(o.skills.get("construction", 0.0)) > float(best.skills.get("construction", 0.0)):
+		if best == null or float(o.skills.get("mining", 0.0)) > float(best.skills.get("mining", 0.0)):
 			best = o
 	return best
 

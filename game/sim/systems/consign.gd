@@ -9,7 +9,8 @@ extends RefCounted
 ## Built on the goods an outsider keeps in a village's store (`kept`, systems/theft.gd, 0.22), here
 ## kept by the village itself on its place entity (`ai.consign` {"<owner id>|<key>": n}, `ai.owed`
 ## {"<owner id>": coin}, whole numbers: no format change), so a village's own dealing never sells
-## them as its own. While left they are off the ledger (nothing made or lost: they come back onto
+## them as its own. 1.6 (own_stall_sells): at one's own village's stall too, on the same terms; a visitor there waits for the
+## player to deal with them first, and buys at the stall as they go (Far.at_players_stall). While left they are off the ledger (nothing made or lost: they come back onto
 ## it in the buyer's pack or the owner's), so only things that keep may be left (nothing spoils
 ## there). They are sold in the visitors' own dealing (Far._deal_at, which rounds, caravans, and far
 ## traders all deal through: `sell`): a visitor buys a unit while it is worth to them the plentiful
@@ -35,6 +36,7 @@ const SHARE_REGARD := 60.0   # the keeper's regard at which the share is least
 const KINDS_MOST := 6        # kinds of thing one owner may leave with one keeper
 const LOT_MOST := 40         # ...and at most this many of each
 const NPC_KINDS := 2         # a carrier leaves at most this many kinds of what it couldn't sell
+const ASK_LEAST := 0.5       # ...and asks at least this much of the plentiful price for it
 const SEP := "|"
 
 const NONE := {}
@@ -120,8 +122,6 @@ static func held_for(world, owner_id: int) -> Array:
 static func refusal(world, defs, e, pid: String, key: String, qty: int) -> String:
 	if pid == "" or Lazy.l(BUILDINGS).market(world, defs, pid) == null:
 		return "There's no market stall here."
-	if Places.home_id(world, e) == pid:
-		return "It's your own village's stall: whoever comes trades with you there."
 	if keeper(world, defs, pid) == null:
 		return "Nobody keeps this stall."
 	var item := Inventory.key_item(key)
@@ -142,6 +142,12 @@ static func refusal(world, defs, e, pid: String, key: String, qty: int) -> Strin
 	if int(mine.get(key, 0)) + qty > LOT_MOST:
 		return "The keeper won't take more than %d of a thing." % LOT_MOST
 	return ""
+
+
+## Whether `pid` has a stall with somebody to keep it and anything left there to sell.
+static func holds(world, defs, pid: String) -> bool:
+	var pe = _pe(world, pid)
+	return pe != null and pe.ai.has("consign") and Lazy.l(BUILDINGS).market(world, defs, pid) != null and keeper(world, defs, pid) != null
 
 
 ## `e` leaves `qty` of `key` (an item, maybe graded) with `pid`'s keeper: off their pack and the
@@ -208,8 +214,25 @@ static func collect(world, defs, e, pid: String, household := false, what := "")
 	return out
 
 
+## What each of `n` `key` is asked for, at most `plenty` (the plentiful price). The player's goods, and those of somebody
+## dead or gone, are asked for at that. 1.6 (own_stall_sells): a villager takes what a thing is worth to them with what home has
+## of it, as their village does for its own goods, so that a visitor who would sell it on has something to gain by it (asked for at
+## the plentiful price, nothing but the odd thing somebody badly wanted ever sold).
+static func _asks(world, defs, them, key: String, n: int, plenty: float) -> Array:
+	var out := []
+	for i in n:
+		out.append(plenty)
+	if them == null or not them.alive or them.id == world.pc or Lazy.l("res://sim/systems/riches.gd").off or key.contains("#"):
+		return out
+	var home: Array = Places.stock(world, defs, Places.home_area(world, them))
+	var worth: Array = Lazy.l("res://sim/systems/pricing.gd").lot(world, defs, them, key, n, false, [home]).units
+	for i in mini(n, worth.size()):
+		out[i] = clampf(float(worth[i]), plenty * ASK_LEAST, plenty)
+	return out
+
+
 ## A visitor dealing at `pid` (Far._deal_at) buys what is left there to sell: each lot by the
-## visitor's worth of each unit (`units_fn`(key, n) -> Array) against the plentiful price x `margin`,
+## visitor's worth of each unit (`units_fn`(key, n) -> Array) against what is asked for it (`_asks`) x `margin`,
 ## paid in whole coin from `pack` (no more than `purse_fn`.call() allows), as far as their back goes.
 ## The keeper's share into the village's store (`store`), the rest owed to the owner. {key: n bought}.
 static func sell(world, defs, pid: String, pack: Array, limit: float, units_fn: Callable, purse_fn: Callable, margin: float, cv: float, store) -> Dictionary:
@@ -241,9 +264,8 @@ static func sell(world, defs, pid: String, pack: Array, limit: float, units_fn: 
 		var ask: float = float(Trade.base_worth(defs, item)) * float(Quality.worth_mult(Inventory.key_grade(key)))
 		if key.contains("#"):   # 1.5 (leave_writings): a writing at what it is worth to someone who has read it, as a village parts with its spare ones (Calligraphy.trader_deal)
 			ask = float(Trade.base_worth(defs, key)) * float(Lazy.l("res://sim/systems/calligraphy.gd").KNOWN_MULT)
-		var asks := []
-		for i in n:
-			asks.append(ask)
+		var them = world.entities.get(owner)
+		var asks: Array = _asks(world, defs, them, key, n, ask)
 		var vu: Array = units_fn.call(key, n)
 		n = Far._worth_while(vu, asks, margin)
 		if n <= 0:
@@ -269,7 +291,7 @@ static func sell(world, defs, pid: String, pack: Array, limit: float, units_fn: 
 		# the coin: the keeper's share into the store, the owner's onto the book (off the ledger)
 		var got := Inventory.take(pack, coin, pay)
 		var paid := int(got.get("qty", 0))
-		var theirs := paid - roundi(paid * share(world, defs, pid, owner))
+		var theirs := paid - roundi(paid * share(world, defs, pid, owner)) if them != null and them.alive else 0   # (1.6: an owner who has died leaves it to the village)
 		if paid - theirs > 0:
 			Inventory.add(store.storage, coin, paid - theirs)
 		if theirs > 0:

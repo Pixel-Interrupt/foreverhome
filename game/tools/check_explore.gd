@@ -452,7 +452,7 @@ func rumours_of_sites_spread_and_point_the_way() -> String:
 	var piece: Dictionary = pc.ai.news.filter(func(it): return String(it.k) == "site" and String(it.s) == "old_mill")[0]
 	var words := NewsText.words(w, defs, piece, pc)
 	print("  heard: %s" % words)
-	if not "old mill" in words or not "walk" in words or not "north" in words:
+	if not "old mill" in words or not " hour" in words or not "north" in words:
 		return "the words say what, how far and which way: %s" % words
 	# Told again tomorrow, it is the same news: not heard twice.
 	w.time += Clock.DAY

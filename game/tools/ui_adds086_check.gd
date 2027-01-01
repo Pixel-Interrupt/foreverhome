@@ -254,6 +254,14 @@ func _run() -> void:
 		check("and, at level 12, why not", all.contains("You need level 20 in magic to teach it"), all.replace("\n", " | ").substr(0, 1500))
 		check("crafting they have, offered to improve", all.contains("Hone %s's handiwork" % pupil.name), "")
 		m.sheet.close()
+		# 1.6 (teaching_regard): what they'd think of you for it is on the row
+		var thanks := roundi(load("res://sim/systems/gratitude.gd").worth(w, defs, pupil, "skill:magic"))
+		m._open_talk(pupil)
+		await _frames(10)
+		check("and what they'd think of you for it", thanks > 0 and _sheet_text().contains("+%d" % thanks), "+%d: %s" % [thanks, _sheet_text().replace("\n", " | ").substr(0, 1500)])
+		if DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().has("--shots"):
+			root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--shots") + 1].path_join("offer_teach.png"))
+		m.sheet.close()
 		await _frames(4)
 
 	# Spells you can see.

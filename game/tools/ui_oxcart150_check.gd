@@ -162,6 +162,23 @@ func _run() -> void:
 	await _shot("13_cart_tab")
 	var cart_said := _texts(m.sheet)
 	check("the Cart tab shows the hold", cart_said.contains("Barley ×120") and cart_said.contains("In the cart"), cart_said.left(500))
+	# 1.6 (cart_take_all; the designer: "The oxcart sheet needs a "Take all" button")
+	var held: Array = Cart.cart_of(w, cow)[0].storage
+	var kept: Array = held.duplicate(true)
+	var pack: Array = pc.inventory.duplicate(true)
+	held.clear()
+	Inventory.add(held, "barley", 3)
+	Inventory.add(held, "stone", 1)
+	m._open_pack()
+	await _frames(3)
+	check("the Cart tab has Take all, ×4", _button("Take all") != null and int(_button("Take all").get_meta("take_all", 0)) == 4, _texts(m.sheet).left(300))
+	await _shot("13_cart_take_all")
+	var had := [Inventory.count(pc.inventory, "barley"), Inventory.count(pc.inventory, "stone")]
+	_button("Take all").pressed.emit()
+	await _frames(3)
+	check("and it empties the cart into the pack", held.is_empty() and Inventory.count(pc.inventory, "barley") == had[0] + 3 and Inventory.count(pc.inventory, "stone") == had[1] + 1, str(held))
+	held.append_array(kept)
+	pc.inventory = pack
 	m._pack_tab = "store"
 	m._open_pack()
 	await _shot("14_store_tab")
@@ -178,6 +195,22 @@ func _run() -> void:
 	_button("Load").pressed.emit()
 	await _frames(3)
 	check("out of the store and into the cart from one spot", carried > 0 and Inventory.count(Cart.cart_of(w, cow)[0].storage, "stone") == carried, "%d carried, %d in the cart" % [carried, Inventory.count(Cart.cart_of(w, cow)[0].storage, "stone")])
+	# 1.6 (cart_beside): from the back end of the wagon, two tiles from the driver's seat
+	var stood: Vector2i = pc.pos
+	pc.pos = cart_at - Rafts.face_of(Cart.cart_of(w, cow)[0]) * 2
+	Inventory.add(pc.inventory, "stone", 1)
+	w.ledger_change("stone", 1)
+	m._pack_tab = "cart"
+	m._open_pack()
+	await _frames(3)
+	await _shot("14b_cart_from_behind")
+	check("the Cart tab from behind the wagon", _texts(m.sheet).contains("In the cart"), _texts(m.sheet).left(300))
+	m._open_quantity("stone", 1, "Load", 0, -1, Cart.cart_of(w, cow)[0])
+	await _frames(3)
+	_button("Load").pressed.emit()
+	await _frames(3)
+	check("and it loads", Inventory.count(Cart.cart_of(w, cow)[0].storage, "stone") == carried + 1, "%d" % Inventory.count(Cart.cart_of(w, cow)[0].storage, "stone"))
+	pc.pos = stood
 	m._pack_tab = "pack"
 	m.sheet.close()
 	# 1.5.4 (lost_animals_told)

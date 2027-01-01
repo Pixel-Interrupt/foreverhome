@@ -205,11 +205,16 @@ func a_road_brings_trade() -> String:
 		return "a stone road all the way saved next to nothing: %.0f, from %.0f" % [now, was]
 	if now < Ways2.cost(w, a, first) and String(pick.call()) != other:
 		return "the nearer by road isn't gone to"
-	# the player's village: the share of rounds that call there
-	var far_s: float = Rounds._home_share(w, a, first, other)
-	var near_s: float = Rounds._home_share(w, a, other, first)
-	if (now < Ways2.cost(w, a, first)) != (near_s > far_s) or near_s > Rounds.HOME_SHARE * Rounds.HOME_NEARER[1] + 1e-9:
-		return "the sooner reached isn't called at oftener: %.2f, %.2f" % [near_s, far_s]
+	# as much to be had at either, the sooner reached wins (1.6: systems/setting_out.gd; it was the player's share of the rounds)
+	var SO := preload("res://sim/systems/setting_out.gd")
+	var ms2: Array = Rounds.markets(w, defs)
+	var m2: Dictionary = SO._by_id(ms2, a)
+	Rounds.aways(w, m2, ms2)
+	var found := []
+	for x in [other, first]:
+		SO._weigh(w, defs, m2, Rounds.carrier(w, defs, a), SO._by_id(ms2, x), "goods", 1000.0, found)
+	if found.size() < 2 or (now < Ways2.cost(w, a, first)) != (float(found[0].score) > float(found[1].score)):
+		return "the sooner reached isn't chosen first: %s" % [found]
 	return ""
 
 

@@ -12,8 +12,14 @@ extends RefCounted
 ## damage (a weapon), +1 insulation (clothing), and a quarter more worth in trade and as
 ## a gift (the third base mechanic, bonds). No new meter: it is a word on the item.
 ##
+## **One piece is one piece** (1.6, fewer_free_extras; the designer: "the whole chance-to-make-two
+## thing for crafting"): a round of a craft that makes a garment, a weapon, a tool, a pack, or a hanging
+## never gives a second for skill, luck, or a blessing (`piece`, read by Work.yield_of): skill
+## makes it finer, above. What is made by the batch (charcoal, rope, thread, torches, food, a
+## remedy) still comes out larger from better hands.
+##
 ## **Materials saved.** A round of a craft that turns materials into something else has a
-## chance, 2% a level of its skill, that one unit of one input is not used up. Food being
+## chance, 1% a level of its skill, that one unit of one input is not used up. Food being
 ## cooked or dried is not a material (the input is the thing itself), nor are seed sown or
 ## fodder fed. The same rule wherever a craft completes: Work._complete (the bubble and the
 ## hourly tier's forge and clothes arms), Smithing._forge_day and Chronicle._clothes (the
@@ -57,7 +63,8 @@ const DAMAGE_PER_GRADE := 1
 const INSULATION_PER_GRADE := 1.0
 const WORTH_PER_GRADE := 0.25      # trade worth and a gift's warmth
 
-const RETURN_PER_LEVEL := 0.02     # the chance a round of a craft saves one unit of one input
+const RETURN_PER_LEVEL := 0.01     # the chance a round of a craft saves one unit of one input (1.6, fewer_free_extras: half the 0.02 it was)
+const PILE := 10                   # 1.6 (fewer_free_extras): a thing that stacks at least this high is a stuff made by the batch; lower, a piece (`piece`)
 
 
 # --- which things have a grade ------------------------------------------------------------
@@ -199,6 +206,30 @@ static func worth_mult(q: int) -> float:
 static func words(defs, item: String, q: int, n := -1) -> String:   # 0.59: `n`, the label for that many (Defs.item_words)
 	var label: String = String(defs.get_def("items", item).get("label", item)).to_lower() if n < 0 else defs.item_words(item, n)
 	return label if q <= 0 or q >= WORDS.size() else "%s %s" % [WORDS[q], label]
+
+
+# --- one piece or a batch (1.6, fewer_free_extras) -------------------------------------------
+
+static var _pieces := {}
+static var _pieces_defs = null
+
+## Whether `item` is a piece, made one at a time, and not a stuff made by the batch. Read off the item,
+## so a new one falls on its side by itself: a thing worn, wielded, or worked with (`gradable`) is a
+## piece, a remedy aside (it is brewed by the dose); anything else is by how it stacks: rope, charcoal,
+## torches, and food pile up by the ten and more (PILE), a shield, a tent, or a purse doesn't.
+static func piece(defs, item: String) -> bool:
+	if _pieces_defs != defs:
+		_pieces_defs = defs
+		_pieces = {}
+	if not _pieces.has(item):
+		var it: Dictionary = defs.get_def("items", item)
+		_pieces[item] = (gradable(defs, item) and not it.has("remedy")) or int(it.get("stack", 1)) < PILE
+	return _pieces[item]
+
+
+## Whether a round of craft `d` makes a piece: exactly what the recipe says, whoever's hands it is in.
+static func makes_piece(defs, d: Dictionary) -> bool:
+	return String(d.get("kind", "")) == "craft" and not d.get("outputs", []).is_empty() and piece(defs, String(d.outputs[0].item))
 
 
 # --- made over (1.3.2; playtest: "dyeing my tunic created two new tunics") ------------------

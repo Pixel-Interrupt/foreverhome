@@ -69,7 +69,7 @@ static func spec(defs, pid: String) -> Array:
 	var d: Dictionary = defs.get_def("processes", pid)
 	var req: Dictionary = d.get("requires", NONE)
 	if not c.is_empty() and String(d.get("kind", "")) == "gather" and req.has("terrain_tag") and d.has("depletes_source") \
-			and String(req.terrain_tag) in c.tags:
+			and String(req.terrain_tag) in c.tags and not req.has("wild_share"):   # (1.6: a wild fruit tree is a tree, not so much ground)
 		var regrow: float = maxf(0.5, float(d.depletes_source.get("regrows_after_days", 1.0)))
 		var h: float = float(c.get("half_take", NONE).get(pid, float(c.half_take_regrows) / regrow))
 		var rec: float = float(c.get("recovery", NONE).get(pid, c.recovery_days))
@@ -182,7 +182,7 @@ static func pressure(world, defs, pid: String, cell: int) -> float:
 
 
 ## `rounds` taken from a square now.
-static func draw(world, defs, pid: String, cell: int, rounds: float) -> void:
+static func draw(world, defs, pid: String, cell: int, rounds: float, home := "", who := -1) -> void:   # (1.6: whose taking: Wildlife.take)
 	if rounds <= 0.0 or not wild(defs, pid):
 		return
 	var p := pressure(world, defs, pid, cell) + rounds
@@ -191,7 +191,8 @@ static func draw(world, defs, pid: String, cell: int, rounds: float) -> void:
 		book[pid] = {}
 	book[pid][str(cell)] = [roundi(p * 100.0), world.time / Clock.HOUR]
 	_rev += 1
-	Lazy.l("res://sim/systems/wildlife.gd").drawn(world, defs, pid, cell, rounds)   # 0.57: the game snared there is gone
+	Lazy.l("res://sim/systems/gone_wild.gd").drawn(world, defs, pid, cell, rounds)   # 1.6: the herbs and dyes seed themselves
+	Lazy.l("res://sim/systems/wildlife.gd").drawn(world, defs, pid, cell, rounds, home, who)   # 0.57: the game snared there is gone
 
 
 ## (speed) What the ground gives and the best ground near a spot are asked many times a think
@@ -244,6 +245,9 @@ static func _mult(world, defs, pid: String, sp: Array, cell: int, ground: int, a
 		if r > 0.0:
 			v = a * maxf(float(sp[3]), 1.0 / (1.0 + pow(r, float(sp[4]))))
 		v *= Lazy.l("res://sim/systems/wildlife.gd").yield_mult(world, defs, pid, cell)   # 0.57: no rabbits, no meat; fewer of them, more berries
+		if String(sp[0]) == "water":
+			v *= 1.0 - Lazy.l("res://sim/systems/imprint.gd").fouls(world, defs, cell)   # 1.6 (pits_foul_water): muck off dug ground, fewer fish
+		v *= Lazy.l("res://sim/systems/gone_wild.gd").mult(world, defs, pid, cell)   # 1.6 (land_shows_kind): what has seeded itself there, bare banks, strained ground
 	per[cell] = v
 	return v
 
@@ -617,7 +621,7 @@ static func day(world, defs) -> void:
 				continue
 			var rounds := float(n[pid]) / 100.0
 			for it in _ground(world, defs, p, String(pid), rounds):
-				draw(world, defs, String(pid), int(it[0]), float(it[1]))
+				draw(world, defs, String(pid), int(it[0]), float(it[1]), String(p.id))
 		pe.ai[DAY_KEY] = {"d": Clock.day(world.time), "y": {}, "n": {}, "last": n.duplicate()}
 	if Clock.day(world.time) % 10 == 0 and Night.whole():
 		_forget(world, defs)
@@ -664,6 +668,7 @@ static func _forget(world, defs) -> void:
 		for k in per.keys():
 			if pressure(world, defs, String(pid), int(k)) < 0.01:
 				per.erase(k)
+	Lazy.l("res://sim/systems/gone_wild.gd").forget(world)
 	_rev += 1
 
 

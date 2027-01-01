@@ -5,6 +5,7 @@ extends SceneTree
 ##    tab, the words that float over them, a fight and a bad spell first, and nowhere twice;
 ##  - the_item_page (item_screen): the picture at one size, the facts beside it, what it does, "This one" in
 ##    its box (only what is particular, and what it means), the spare room over how another is made, Close last;
+##  - the_kept_list_has_a_filter (1.6, kept_filter): a word leaves the stores that have it, and only it in them;
 ##  - a_kept_icon_opens_its_page (kept_icons_open): on Kept here, an icon opens its page, whose box says what that
 ##    store holds of it, and Close goes back to the list where it was;
 ##  - recipes_say_who_knows (recipe_teachers): on the Recipes tab, a recipe you don't know says who you know of
@@ -21,7 +22,7 @@ const Social := preload("res://sim/systems/social.gd")
 const Pictures := preload("res://view/pictures.gd")
 const Sheet := preload("res://view/sheet.gd")
 
-const SCENARIOS := ["doing_under_the_name", "the_item_page", "a_kept_icon_opens_its_page", "recipes_say_who_knows", "told_of_a_market", "a_page_waits_for_another_card"]
+const SCENARIOS := ["doing_under_the_name", "the_item_page", "a_kept_icon_opens_its_page", "the_kept_list_has_a_filter", "recipes_say_who_knows", "told_of_a_market", "a_page_waits_for_another_card"]
 
 var m
 var n := 0
@@ -312,6 +313,49 @@ func the_item_page() -> void:
 			check("%s has a page" % id, false, str(p))
 
 
+# --- 1.6: kept_filter ---------------------------------------------------------------------------------
+
+## The designer: "In village where things are kept, add a filter here too so I can check if we have" something.
+func the_kept_list_has_a_filter() -> void:
+	var w = m.world
+	var pc = w.pc_entity()
+	var rows: Array = m.Buildings.kept_where(w, m.defs, Places.area(w, Places.home_id(w, pc)))
+	var s: Dictionary = rows[0][0]
+	var was: Array = s.storage.duplicate(true)
+	s.storage.clear()
+	Inventory.add(s.storage, "spear", 2, 0.0, 2)
+	Inventory.add(s.storage, "rye_bread", 10, 10.0)
+	var stood: Vector2i = pc.pos
+	pc.pos = Vector2i(int(s.pos[0]), int(s.pos[1]) + 1)
+	if m._store_here(pc) == null:
+		pc.pos = Vector2i(int(s.pos[0]), int(s.pos[1]))
+	m._pack_tab = "kept"
+	m._open_pack()
+	await _frames(8)
+	var seen := func(): return m.sheet.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.has_meta("chip_button")).map(func(b): return String(b.get_meta("chip_button")))
+	var heads := func(): return m.sheet._rows.get_children().filter(func(c): return c.has_meta("heading") and c.visible).size()
+	var all: Array = seen.call()
+	var stores: int = heads.call()
+	check("a filter over the list", m.sheet._filter != null and m.sheet._filter.is_visible_in_tree())
+	m.sheet._filter.text = "spear"
+	m.sheet._filter.text_changed.emit("spear")
+	await _frames(4)
+	await _shot("kept_filtered")
+	check("only what matches, and the stores that have it", not seen.call().is_empty() and seen.call().all(func(k): return "spear" in k) and heads.call() >= 1 and heads.call() <= stores, "%s in %d of %d stores" % [seen.call(), heads.call(), stores])
+	m.sheet._filter.text = "zzz"
+	m.sheet._filter.text_changed.emit("zzz")
+	await _frames(4)
+	check("what you haven't got shows nothing", seen.call().is_empty() and heads.call() == 0, str(seen.call()))
+	m.sheet._filter.text = ""
+	m.sheet._filter.text_changed.emit("")
+	await _frames(4)
+	check("cleared, the list is as it was", seen.call() == all and heads.call() == stores, "%d of %d" % [seen.call().size(), all.size()])
+	m.sheet.close()
+	s.storage.assign(was)
+	pc.pos = stood
+	m._pack_tab = "pack"
+
+
 # --- kept_icons_open ----------------------------------------------------------------------------------
 
 func a_kept_icon_opens_its_page() -> void:
@@ -464,7 +508,7 @@ func told_of_a_market() -> void:
 	m._market_watch()
 	await _frames(20)
 	await _shot("market_toast")
-	var said: Array = m.hud.find_children("*", "Label", true, false).filter(func(l): return _live(l) and String(l.text).begins_with("Market day today"))
+	var said: Array = m.hud.find_children("*", "Label", true, false).filter(func(l): return _live(l) and String(l.text).begins_with("Market day at ") and " today" in String(l.text))
 	check("a toast on the morning of your village's market", said.size() == 1, str(said.size()))
 	check("told: whole numbers kept", pc.ai.get("markets", {}).get(home, -9) == d and pc.ai.markets[home] is int, str(pc.ai.get("markets")))
 	m._market_hour = -1

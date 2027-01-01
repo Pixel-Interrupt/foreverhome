@@ -181,6 +181,8 @@ func _process(_delta: float) -> bool:
 
 ## The parchment about the mark on the screen, in pixels.
 func _plate() -> int:
+	if DisplayServer.get_name() == "headless":
+		return -1   # (nothing is drawn to count; the checks that read this ask first)
 	var mv = m.map_view
 	var c: Vector2 = mv._pasture.get_global_transform_with_canvas() * ((_mark().at as Vector2) * 16.0)
 	var img: Image = root.get_texture().get_image()

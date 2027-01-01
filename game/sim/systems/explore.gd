@@ -305,6 +305,7 @@ static func look(world, defs) -> void:
 		Lazy.l("res://sim/systems/nature.gd").explored(world, defs, fresh)   # 0.54.2: new ground is a curious nature's
 	_note_heard(world, pc)
 	Lazy.l("res://sim/systems/tales.gd").note(world, defs, pc)   # 0.96: tales heard, and found out
+	Lazy.l("res://sim/systems/herd_tales.gd").look(world, defs, pc)   # 1.6: a herd told of, its ground in view
 
 
 ## How far the player sees from `p`: SIGHT, or a structure's `sight` beside them.
@@ -534,6 +535,8 @@ static func new_eyes(world, defs, old_id: int) -> void:
 	var Known = Lazy.l("res://sim/systems/known.gd")
 	if int(home.ai.get(Known.BY, -1)) != int(world.pc):
 		Known.new_book(world, old_id)   # 0.94: the book of villages and the sites heard of are theirs too (the almanac stays the family's)
+		home.ai.erase("ways_told")   # 1.6: nor where they were told the villages are (systems/whereabouts.gd)
+		home.ai.erase("herds_heard")   # 1.6: nor the herds the old one was told of (systems/herd_tales.gd)
 	home.ai["eyes093"] = 1
 	home.ai.erase("seen_at")
 	home.ai.erase(SEEN_BUILT)

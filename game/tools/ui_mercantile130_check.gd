@@ -182,7 +182,7 @@ func _run() -> void:
 	check("2: home's partners", t.contains("Trades with"), t.substr(0, 800))
 	await _shot("mercantile130_realm")
 	m.sheet.close()
-	# --- 1.5 (own_stall_says_how): at home's own stall there's nobody to leave things with, and Do says so ---
+	# --- 1.5 (own_stall_says_how), 1.6 (own_stall_sells): home's own stall sells for the player too, and Do says the difference ---
 	var was: Vector2i = pc.pos
 	var ha := Places.area(w, home)
 	var own = _stall_in(w, defs, home)
@@ -193,7 +193,7 @@ func _run() -> void:
 	m._open_do()
 	await _frames(8)
 	t = _texts(m.sheet)
-	check("own_stall_says_how", t.contains("tap one of them to deal") and t.contains("another village's stall") and _button("Leave goods to sell") == null, "%s: %s" % [Consign.stall_beside(w, defs, pc), t.substr(0, 800)])
+	check("own_stall_says_how", t.contains("all the coin is yours") and t.contains("offered to them as they go") and (_button("Leave goods to sell") != null or Consign.keeper(w, defs, home) == null), "%s: %s" % [Consign.stall_beside(w, defs, pc), t.substr(0, 800)])
 	await _shot("mercantile130_own_stall")
 	# --- 1.5 (no_bare_headings): a heading over nothing but greyed buttons goes with them; one with a row stays ---
 	m.sheet.open("Test")

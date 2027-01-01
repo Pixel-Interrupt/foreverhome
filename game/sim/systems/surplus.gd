@@ -62,7 +62,7 @@ const SEEK_SCORE := 0.34      # the AI goal's pull by day when sent: among the h
 const SEEK_RISE := 0.12       # ... and more as the time runs out (0.46 at the end: over the wants, under a fire going out)
 const WANT_U := 0.3           # a station's want (Upgrades.WANT_U, Buildings.WANT_U)
 const SEED_KEEP := 8          # seed a household keeps of a kind (Rounds.SEED_KEEP)
-const BUSY := ["trader", "undead", "raid", "sally", "follow", "abroad", "tithe", "round", "trip_goods", "calling",
+const BUSY := ["trader", "undead", "raid", "sally", "follow", "abroad", "tithe", "round", "escort", "trip_goods", "calling",
 		"visit", "commit", "wandering", "order", "summon", "trip", "seek_far", "prospect_far"]
 const ROLL_LESSON := 1
 const ROLL_BUILD := 2

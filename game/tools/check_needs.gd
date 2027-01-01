@@ -345,10 +345,11 @@ func _belonging_from_the_home_bond() -> String:
 	var w := _world()
 	var pc := w.pc_entity()
 	_run_hours(w, "belonging", 90, func(ww, h): return false)
-	var target: float = defs.get_def("needs", "belonging").change.per_place_bond
+	var target: float = defs.get_def("needs", "belonging").change.per_home   # (1.6, home_is_people: an empty house)
 	if absf(pc.needs.belonging - target) > 0.01:
 		return "with only the home bond belonging should settle at %s, is %.1f" % [target, pc.needs.belonging]
 	w.bonds = []
+	pc.needs["belonging"] = 40.0
 	var lonely := _run_hours(w, "belonging", 90, func(ww, h): return _stage(ww, "belonging") == "lonely")
 	return "" if absi(lonely - 10) <= 1 else "without bonds, lonely after %d h (expected ~10: 40 -> 30 at 1 an hour)" % lonely
 

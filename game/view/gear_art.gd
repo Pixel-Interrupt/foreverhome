@@ -6,7 +6,7 @@ extends RefCounted
 ## Every wearable or wieldable item may say how it shows in its definition's `look`
 ## {layer, shape, colour, trim} (schema `?look`, vocab LOOK_LAYERS). `layer` is where it goes:
 ## the hand (a weapon, a staff or idol, a tool at work), the arm (a shield), the head, the body
-## (armour over the shirt), the back (a cloak or cape), the feet, the hands (mittens), the belt (a
+## (armour over the shirt), the back (a cloak or cape, a pack over it), the feet, the hands (mittens), the belt (a
 ## pouch). `shape` names a drawing in SHAPES: most are cut from the folk sheet the people are made
 ## of (Kenney's Roguelike Characters: its weapons, shields and caps sit on the same 16 x 16 grid as
 ## the bodies), a few are drawn here. `colour` recolours the shape about its own middle tone, as a
@@ -77,6 +77,7 @@ const SHAPES := {
 	# over the figure
 	"cloak": {"layer": "back", "draw": "cloak", "colour": "6a6458"},
 	"cape": {"layer": "back", "draw": "cape", "colour": "8a7a5a"},
+	"pack": {"layer": "back", "draw": "pack", "colour": "8a7a66"},   # 1.6 (pikau_pack): a pack on the back, its straps over the shoulders in the trim
 	"boots": {"layer": "feet", "draw": "boots", "colour": "5a4a3a"},
 	"mittens": {"layer": "hands", "draw": "mittens", "colour": "a04a3a"},
 	"pouch": {"layer": "belt", "draw": "pouch", "colour": "7a5a3a"},
@@ -164,6 +165,8 @@ static func fallback(d: Dictionary) -> Dictionary:
 			"hands":
 				return {"layer": "hands", "shape": "mittens"}
 		return {"layer": "body", "shape": "quilted" if int(d.get("armour", 0)) > 0 else "plain"}
+	if float(d.get("carry_mult", 1.0)) > 1.0 and float(d.get("load_slows", 1.0)) < 0.5:   # 1.6: worn, not pushed (TripKit.packs)
+		return {"layer": "back", "shape": "pack"}
 	if d.has("pouch") or String(d.get("slot", "")) == "pouch":
 		return {"layer": "belt", "shape": "pouch"}
 	if d.has("belt") or String(d.get("slot", "")) == "belt":   # 0.92
@@ -331,6 +334,16 @@ static func _lay(on: Image, fig: Image, lk: Dictionary) -> void:
 			for x in range(6, 10):   # the collar
 				on.set_pixel(x, y0 + 7, t)
 			on.set_pixel(7, y0 + 8, t.darkened(0.2))   # the clasp
+		"pack":   # behind the figure, past the shoulder, and its straps down the front
+			for y in range(4, 14):   # the most of it at one side, as they stand a little turned
+				var ends := y == 4 or y == 13
+				for x in range(10, 15 if ends else 16):
+					if fig.get_pixel(x, y0 + y).a <= 0.5:
+						on.set_pixel(x, y0 + y, dark if ends or x == 15 else (t if y < 8 else c))
+			for y in range(7, 11):
+				for x in [5, 10]:
+					if fig.get_pixel(x, y0 + y).a > 0.5:
+						on.set_pixel(x, y0 + y, t if y < 10 else t.darkened(0.25))
 		"boots":
 			for y in range(13, 16):
 				for x in W:

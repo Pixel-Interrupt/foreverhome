@@ -16,6 +16,7 @@ extends SceneTree
 ##   head takes the weakest part of the draw (food: more days laid by; kinds: a building the village
 ##   lacks and can lay out, laid as the project's plan and not the household's one plan), holds it
 ##   against a small change, and changes it for a much weaker part once the hold is over.
+## - a_food_project_gives_way_as_the_stores_fill: 1.6.2.
 ## - villagers_work_it_below_chores: a villager weighs the project's work at its score, below every
 ##   chore (the build project's plan supplied and raised at that score, a food project gathered at
 ##   it, and not let up by the surplus taper); the day step works it after the day's chores.
@@ -43,7 +44,10 @@ const Social := preload("res://sim/systems/social.gd")
 const Sight := preload("res://sim/systems/sight.gd")
 const Farming := preload("res://sim/systems/farming.gd")
 const Building := preload("res://sim/systems/building.gd")
+const Longing := preload("res://sim/systems/longing.gd")
 const Projects := preload("res://sim/systems/projects.gd")
+const Undertakings := preload("res://sim/systems/undertakings.gd")
+const Backing := preload("res://sim/systems/backing.gd")
 const Claims := preload("res://sim/systems/claims.gd")
 const Culture := preload("res://sim/systems/culture.gd")
 const Trouble := preload("res://sim/systems/trouble.gd")
@@ -59,7 +63,7 @@ var defs
 var failed := 0
 
 const SCENARIOS := ["a_starving_neighbour_comes_before_the_harvest", "company_only_once_lonely", "belonging_from_life_together",
-		"a_head_picks_the_weakest_part", "villagers_work_it_below_chores", "a_wealth_project_sends_a_band",
+		"a_head_picks_the_weakest_part", "villagers_work_it_below_chores", "a_food_project_gives_way_as_the_stores_fill", "a_wealth_project_sends_a_band",
 		"a_skill_lacking_project_seeks_a_teacher", "the_player_sets_their_villages_project"]
 const UTC := "2026-01-01T00:00:00Z"
 
@@ -71,6 +75,7 @@ func _initialize() -> void:
 		print("data errors:\n" + "\n".join(defs.errors))
 		quit(1)
 		return
+	Backing.off = true   # (what each kind of project does; who gets behind one is check_village160.gd's: a day or two of asking first)
 	var only := String(args.get("only", ""))
 	for n in SCENARIOS:
 		if only != "" and n != only:
@@ -379,6 +384,9 @@ func _covered(w: World, pid: String) -> void:
 	Priorities.of(w, defs, head)
 	var key := "%d|%s|%d" % [w.get_instance_id(), pid, w.time / Clock.HOUR]
 	Priorities._cache[key] = {}
+	load("res://sim/systems/longing.gd").forget(w)   # (1.6: and how well fed it is, looked at afresh)
+	Priorities.of(w, defs, head)
+	Priorities._cache[key] = {}
 
 
 func _full(w: World, pid: String) -> void:
@@ -429,8 +437,11 @@ func a_head_picks_the_weakest_part() -> String:
 	if String(Projects.of(w, BR).get("k", "")) != "food":
 		return "past the hold, with nothing weaker, the project should stand: %s" % [Projects.of(w, BR)]
 	_draw(w, BR, [12, 0, 25, 6, 20, 5])   # (kinds 0 against food 6/20 = 0.3: weaker by more than SWITCH)
-	_covered(w, BR)
-	Projects.day(w, defs)
+	for i in Undertakings.LOOK_DAYS:   # (1.6: what stands is weighed against the rest every few days)
+		if String(Projects.of(w, BR).get("k", "")) == "food":
+			w.time += Clock.DAY
+			_covered(w, BR)
+			Projects.day(w, defs)
 	p = Projects.of(w, BR)
 	if String(p.get("k", "")) != "build":
 		return "kinds much weaker: the project should be a new kind of building, not %s" % [p]
@@ -454,6 +465,57 @@ func a_head_picks_the_weakest_part() -> String:
 		Projects.option(w, defs, m, Places.area(w, BR), Claims.EMPTY)
 	print("   cost: the day's pass %.2f ms (every place); a think's option %.1f us" % [day_us / 1000.0, (Time.get_ticks_usec() - t0) / 200.0])
 	return _problems(w)
+
+
+## 1.6.2 (food_project_gives_way): more food laid by pulls in full while the household is short of plenty, less as the
+## stores fill, and at the full surplus no harder than the least of what anyone wants for themselves, in the
+## bubble's option and the day step alike; what nobody wants for themselves still goes to it.
+func a_food_project_gives_way_as_the_stores_fill() -> String:
+	var w := _world()
+	var store = Places.stores(w, defs, Places.area(w, BR))[0]
+	_pe(w, BR).ai[Projects.KEY] = {"k": "food", "p": 3, "n": 400, "t": Clock.day(w.time)}
+	var who = null
+	for m in Places.members(w, BR):
+		if m.kind == "person" and m.alive and m.id != w.pc:
+			who = m
+			break
+	var was := INF
+	var seen := []
+	for step in 30:
+		w.time += Clock.HOUR   # (the household's surplus is reckoned once an hour)
+		var r: Dictionary = Surplus.reckon(w, defs, BR)
+		var o: Dictionary = Projects.option(w, defs, who, Places.area(w, BR), Claims.EMPTY)
+		if String(o.get("name", "")) != "gather_food":
+			return "a food project is worked by gathering food: %s" % [o]
+		seen.append([float(r.days), float(r.enough), float(o.score)])
+		if float(r.days) < float(r.enough) and absf(float(o.score) - Projects.SCORE) > 0.0001:
+			return "short of enough (%.0f days of %.0f), the project pulls in full, not %.3f" % [r.days, r.enough, o.score]
+		if float(o.score) > was + 0.0001:
+			return "the fuller the stores the less it pulls: %s" % [seen]
+		was = float(o.score)
+		if float(r.s) >= 1.0:
+			break
+		_give(w, store.storage, "dried_berries", 60)
+	if not seen.any(func(x): return x[2] >= Projects.SCORE) or absf(was - Projects.LAID_BY) > 0.0001:
+		return "from all its pull to the least of it: %s" % [seen]
+	if was >= Longing.strength(0.3, 0.0, 1.0) or was <= 0.12:
+		return "with plenty, whoever is a third short of what they want goes to that first, and nobody idles (%.3f)" % was
+	# the day step: with plenty, none of the spare hours before people's own wants, and some after them
+	var got := []
+	for food in [false, true]:
+		if not food:
+			for x in store.storage.duplicate():
+				if String(x.item) == "dried_berries":
+					w.ledger_change("dried_berries", -int(x.qty))
+					store.storage.erase(x)
+		else:
+			_give(w, store.storage, "dried_berries", 2400)
+		w.time += Clock.HOUR
+		got.append(Projects.pull(w, defs, BR, Projects.of(w, BR)))
+	if got != [1.0, 0.0]:
+		return "the day step gives it the same share: %s" % [got]
+	print("   days of lasting food, and how hard it pulls: %s" % [seen.map(func(x): return "%.0f: %.3f" % [x[0], x[2]])])
+	return ""
 
 
 func villagers_work_it_below_chores() -> String:

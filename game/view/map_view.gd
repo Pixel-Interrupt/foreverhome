@@ -42,6 +42,9 @@ const GearArt := preload("res://view/gear_art.gd")
 const Oxcarts := preload("res://sim/systems/oxcarts.gd")   # 1.5
 const Rafts := preload("res://sim/systems/rafts.gd")   # 0.82: the longship three tiles long
 const Children := preload("res://sim/systems/children.gd")   # 0.84: children at home, drawn small
+const GoneWild := preload("res://sim/systems/gone_wild.gd")   # 1.6: what has come up by itself
+const Imprint := preload("res://sim/systems/imprint.gd")   # 1.6: turf, soot, and worn stone
+const Paths := preload("res://sim/systems/paths.gd")   # 1.6
 const Explore := preload("res://sim/systems/explore.gd")
 const Maps := preload("res://sim/systems/maps.gd")   # 0.95: the cairns' glow   # 0.92.1: the explored map is what the screen shows
 
@@ -241,6 +244,8 @@ func _sync_people() -> void:
 		name.visible = _label_on[id]
 		spr.add_child(name)
 		_centre_name(name)
+		if guard_marks.has(id):
+			_guard_badge(id)
 		spr.visible = shown_on_map(e)
 		_people_root.add_child(spr)
 		_people[id] = spr
@@ -1124,7 +1129,7 @@ func wild_shown() -> Array:
 	return out
 
 
-## 1.5 (fruit_trees): the wild fruit trees in blossom near the player: [[tile, the graft's gathering]]. Where they
+## 1.5 (fruit_trees): the wild fruit trees in blossom (1.6: or in fruit) near the player: [[tile, the graft's gathering]]. Where they
 ## stand never changes, so each block of ground is worked out once; whether the wood there still does is asked now.
 const WILD_TREE_REACH := 28   # (past the widest view, as the spent ground is drawn again every eight tiles walked)
 var _wild_trees := {}
@@ -1150,9 +1155,8 @@ func wild_trees() -> Array:
 				for i in size * size:
 					var p := b * size + Vector2i(i % size, i / size)
 					for pid in TileArt.WILD_TREES:
-						if world.map.in_bounds(p) and Orchard.wild_at(defs, pid, p):
+						if world.map.in_bounds(p) and defs.has("processes", pid) and Orchard.wild_at(defs, pid, p):
 							found.append([p, pid])
-							break
 				_wild_trees[b] = found
 			for f in _wild_trees[b]:
 				if f[1] in on and world.map.has_tag(f[0], String(defs.get_def("processes", f[1]).requires.terrain_tag)) and world.structure_at(f[0]) == null \
@@ -1476,7 +1480,7 @@ var _road_fam = null         # terrain index -> 1 where the ground is the map's 
 
 func _refresh_paths() -> void:
 	var pc: Vector2i = world.pc_entity().pos
-	var sig := "%d %d %d %s" % [world.paths_rev, pc.x / 8, pc.y / 8, _land_season()]
+	var sig := "%d %d %d %s %d" % [world.paths_rev, pc.x / 8, pc.y / 8, _land_season(), Imprint._turned]   # (1.6: and once a day, for the turf and the soot)
 	if sig != _paths_sig:
 		_paths_sig = sig
 		_paths.queue_redraw()
@@ -1544,7 +1548,106 @@ func _path_tex(tex: Texture2D, at: Vector2, tint := Color.WHITE) -> void:
 		_paths.draw_texture_rect_region(_atlas_tex, Rect2(at, Vector2(T, T)), Rect2(Vector2(o), Vector2(T, T)), tint)
 
 
+## 1.6 (land_shows_kind, soot_and_noise): what the beasts have grazed short, under the paths.
+func _draw_turf(box: Rect2i, season: String) -> void:
+	var m = world.map
+	for t in Imprint.turf(world, defs):
+		var pens: Rect2i = t[0]
+		var r := pens.grow(int(t[1]))
+		if not r.intersects(box):
+			continue
+		for y in range(maxi(0, r.position.y), mini(m.height, r.end.y)):
+			for x in range(maxi(0, r.position.x), mini(m.width, r.end.x)):
+				var p := Vector2i(x, y)
+				var out := maxi(maxi(pens.position.x - x, x - pens.end.x + 1), maxi(pens.position.y - y, y - pens.end.y + 1))
+				if out == int(t[1]) and TileArt.variant(x, y) % 3 == 0:
+					continue   # (a ragged edge)
+				if not world.paths.has(y * m.width + x) and m.terrain_at(p) in ["grass", "meadow", "fescue"]:
+					var bare := clampi(roundi(float(t[2]) * 4.0 + (0.5 if out <= 1 else -0.5)) - int(out == int(t[1])), 0, 3) if float(t[2]) > 0.0 else 0
+					var tex := TileArt.turf_tile(p, bare, season)
+					if tex != null:
+						_path_tex(tex, Vector2(p * T))
+
+
+## 1.6 (land_shows_kind, systems/gone_wild.gd): what has come up by itself: herbs and dye plants where they've run
+## wild, flowers along the fields with a crop in (neither in the cold), and glowing mushrooms on ground with a
+## little magic in it. A tile's own number says whether it has any, so they stay put.
+const WILD_AS := {"gather_woundwort": "woundwort", "gather_woad": "woad", "gather_weld": "weld", "dig_madder": "madder"}
+
+func _draw_wild(box: Rect2i, season: String) -> void:
+	var m = world.map
+	var land := Rect2i(0, 0, m.width, m.height)
+	var warm := season.begins_with("spring") or season.begins_with("summer")
+	var cs: int = Imprint.Land.cell_size(defs)
+	var b := box.intersection(land)
+	for cy in range(b.position.y / cs, (b.end.y - 1) / cs + 1):
+		for cx in range(b.position.x / cs, (b.end.x - 1) / cs + 1):
+			var cell: int = cy * Imprint.Land.STRIDE + cx
+			var grown := []   # [kind, share of its ground's tiles, the ground's tag]
+			if warm:
+				for pid in WILD_AS:
+					var v := GoneWild.wild(world, pid, cell)
+					if v >= 0.1:
+						grown.append([WILD_AS[pid], v * 0.5, String(Imprint.Land.spec(defs, pid)[0])])
+			if season.begins_with("autumn") or season.begins_with("spring"):
+				var g := GoneWild.glow(world, defs, Vector2i(cx * cs + cs / 2, cy * cs + cs / 2))
+				if g > 0.1:
+					grown.append(["glow", g * 0.25, "floor"])
+			if grown.is_empty():
+				continue
+			for p in _tiles_in(Rect2i(cx * cs, cy * cs, cs, cs).intersection(b)):
+				if world.paths.has(p.y * m.width + p.x) or world.structure_at(p) != null:
+					continue
+				var h := absi(hash(p)) % 1000
+				var gr: Array = grown[h % grown.size()]
+				if float(h / 10 % 100) / 100.0 < float(gr[1]) and m.has_tag(p, String(gr[2])):
+					_path_tex(TileArt.wild_tile(String(gr[0]), h % 4, season), Vector2(p * T))
+	if not warm:
+		return
+	for s in world.structures:
+		if not (s.get("crop") is Dictionary) or s.crop.is_empty() or not box.has_point(Vector2i(int(s.pos[0]), int(s.pos[1]))):
+			continue
+		var fp: Array = defs.get_def("structures", String(s.type)).footprint
+		var r := Rect2i(int(s.pos[0]), int(s.pos[1]), int(fp[0]), int(fp[1]))
+		for p in _tiles_in(r.grow(1).intersection(land)):
+			var h := absi(hash(p)) % 1000
+			if h < 350 and not r.has_point(p) and m.terrain_at(p) in ["grass", "meadow"] and not world.paths.has(p.y * m.width + p.x) and world.structure_at(p) == null:
+				_path_tex(TileArt.wild_tile("field", h % 4, season), Vector2(p * T))
+
+
+func _tiles_in(r: Rect2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## ...and the soot about a smelter that has been burning, over them: one picture each, as dark as it is sooty.
+func _draw_soot(box: Rect2i) -> void:
+	for s in world.structures:
+		if not s.has("soot") or int(s.soot[0]) < 50:
+			continue
+		var fp: Array = defs.get_def("structures", String(s.type)).footprint
+		var size := Vector2i(int(fp[0]), int(fp[1]))
+		var r := Rect2i(Vector2i(int(s.pos[0]), int(s.pos[1])), size).grow(Imprint.SOOT_REACH)
+		if r.intersects(box):
+			_paths.draw_texture_rect(TileArt.soot_stain(size, Imprint.SOOT_REACH), Rect2(r.position * T, r.size * T), false,
+					Color(1, 1, 1, float(s.soot[0]) / 1000.0))
+
+
 func _draw_paths() -> void:
+	var at: Vector2i = world.pc_entity().pos
+	var near_box := Rect2i(at.x - PATH_REACH, at.y - PATH_REACH, PATH_REACH * 2 + 1, PATH_REACH * 2 + 1)
+	if TileArt.has_sheets():
+		_draw_turf(near_box, _land_season())
+		_draw_wild(near_box, _land_season())
+	_draw_ways()
+	if TileArt.has_sheets():
+		_draw_soot(near_box)
+
+
+func _draw_ways() -> void:
 	if world.paths.is_empty() and world.path_plans.is_empty():
 		return
 	var m = world.map
@@ -1591,7 +1694,7 @@ func _draw_paths() -> void:
 			_path_tex(rt, Vector2(q * T))
 	for i: int in near:
 		var p := Vector2i(i % w, i / w)
-		var tex := TileArt.path_tile(defs, String(world.paths[i]), p, _path_mask(p, w, h), season, _solid_sides(p, w, h))
+		var tex := TileArt.path_tile(defs, String(world.paths[i]), p, _path_mask(p, w, h), season, _solid_sides(p, w, h), Paths.worn_smooth(world, defs, i))
 		if tex != null:
 			_path_tex(tex, Vector2(p * T))
 
@@ -1723,7 +1826,7 @@ func repaint_tile(p: Vector2i) -> void:
 ## list: the last word on a tile a terrain some `clear` process of the woods or the thicket leaves,
 ## and that tile that terrain still), drawn as the wood's floor (TileArt.CLEARED). Read when the
 ## terrain is planned and when a tile is worked out; nothing a frame.
-const NOT_WOOD := ["spoil", "path"]   # 1.3.2: ground that turns to grass with no trees grubbed out of it
+const NOT_WOOD := ["spoil", "path", "rubble"]   # 1.3.2: ground that turns to grass with no trees grubbed out of it (1.6: rubble picked clean)
 
 func _cleared_tiles() -> Array:
 	var out := []
@@ -2163,10 +2266,51 @@ var need_marks := {}:
 				_set_label_text(id)
 
 
+## 1.6 (defenders_wait_alive): person id -> the village they came to defend (StandBy.defenders, set with the marks above):
+## a small sign beside their name says why they are there.
+var guard_marks := {}:
+	set(v):
+		if v == guard_marks:
+			return
+		guard_marks = v
+		for id in _labels:
+			_guard_badge(id)
+
+
+func _guard_badge(id: int) -> void:
+	var l: Label = _labels.get(id)
+	if l == null:
+		return
+	var b: TextureRect = l.get_node_or_null("guard")
+	if not guard_marks.has(id):
+		if b != null:
+			b.queue_free()
+			b.name = "gone"
+		return
+	if b == null:
+		b = TextureRect.new()
+		b.name = "guard"
+		b.texture = Pictures.stat("safety")
+		b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		b.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.material = _unshaded()
+		b.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		b.offset_top = (l.get_line_height() - GUARD_PX) * 0.5
+		b.offset_bottom = b.offset_top + GUARD_PX
+		l.add_child(b)
+	# Beside the letters (above them it hid the person; the label's own box is wider than a short name).
+	b.offset_left = -l.get_minimum_size().x * 0.5 - GUARD_PX - 1.0
+	b.offset_right = b.offset_left + GUARD_PX
+
+
+const GUARD_PX := 9.0
+
+
 func _tint(e, now: int) -> Color:
 	if int(_flash_until.get(e.id, 0)) > now:
 		return FLASH_TINT
-	if e.alive and e.kind == "person" and e.ai.has("undead"):
+	if e.alive and (e.kind == "person" or e.ai.has("restless")) and e.ai.has("undead"):   # (1.6: dead game too)
 		return Color(0.62, 0.78, 0.66, 1) if not e.hostile else Color(0.75, 0.6, 0.62, 1)   # 0.31+: the risen, grey-green; turned, a sickly red
 	if not e.alive and e.kind == "animal":
 		return CARCASS_TINT
@@ -3226,6 +3370,9 @@ func float_text(id: int, text: String, colour := Palette.ON_MAP, small := false,
 	l.size = Vector2(80, 12)
 	var name_row := 0 if at == _pc else int(_label_row.get(id, 0))   # 0.59: above their name where it is drawn now
 	l.position = at.position + (Vector2(9, -6) if small else Vector2(-40, -30 - LABEL_H * maxi(0, name_row) - 8 * stack))  # a whisper sits beside them, clear of the name and the proper floaters
+	if not small:   # 1.6 (floaters_clear_names)
+		var fw := UI.font(600).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.px(8)).x
+		l.position.y -= _lift_over_names(Rect2(l.position.x + 40.0 - fw * 0.5, l.position.y + 1.0, fw, 10.0))
 	l.z_index = 5
 	l.material = _unshaded()   # 0.50.3 (playtest: "xp notifications are dimmed at nighttime"): outside the night's shade, as the fireflies are
 	if small:
@@ -3402,6 +3549,8 @@ func _set_label_text(id: int) -> void:
 	if l.text != t:
 		l.text = t
 		_centre_name(l)
+		if guard_marks.has(id):
+			_guard_badge(id)
 	_layout_key = -1
 
 
@@ -3574,6 +3723,41 @@ func _layout_labels(key := -2, count := -1) -> void:
 	Prof.lap("labels fade", _lt)
 
 
+## 1.6 (floaters_clear_names; the designer: "Reduce the amount of times word floaters cross villager names to
+## minimize the amount the name turns grey"): how much higher words must start so that nothing they rise
+## through (`box`, where they would start, and FLOAT_RISE above it) is anyone's name: just over the highest
+## name in the way, then over any that puts in the way. 0 past LIFT_MOST: in a crowd of names there is no
+## way round, and words far from the head they came from read as somebody else's; those names fade.
+const LIFT_MOST := 34.0
+
+func _lift_over_names(box: Rect2) -> float:
+	var names: Array[Rect2] = []
+	for n: Array in _shown_names:
+		_name_box(n, names)
+	if _pc_label.visible:
+		_name_box([-1, _pc_label, _pc, _text_width(_pc_label, _pc_label.text)], names)
+	var lift := 0.0
+	for _i in names.size() + 1:
+		var way := Rect2(box.position.x, box.position.y - lift - FLOAT_RISE, box.size.x, box.size.y + FLOAT_RISE)
+		var top := INF
+		for r in names:
+			if way.intersects(r):
+				top = minf(top, r.position.y)
+		if top == INF:
+			return lift
+		lift = box.end.y - top + 0.5
+		if lift > LIFT_MOST:
+			return 0.0
+	return 0.0
+
+
+func _name_box(n: Array, into: Array[Rect2]) -> void:
+	var l: Label = n[1]
+	var spr: Node2D = n[2]
+	if is_instance_valid(l) and l.visible and is_instance_valid(spr):
+		into.append(Rect2(spr.position.x - float(n[3]) * 0.5, spr.position.y + l.position.y * spr.scale.y, float(n[3]), LABEL_H))
+
+
 ## A name a rising floater crosses is faded until it has passed (the floater is what's new).
 func _fade_under_floaters() -> void:
 	if _floats.is_empty():
@@ -3735,6 +3919,8 @@ func _doing_words(e) -> String:
 			"sleep":
 				return "Sleeping"
 			"chat":
+				if a.has("teach"):   # 1.6 (indoors_together)
+					return "Teaching" if int(a.by) == e.id else "Learning"
 				return "Chatting"
 			"teach":
 				return "Teaching"
@@ -3756,16 +3942,39 @@ func _doing_words(e) -> String:
 	var goal := String(e.ai.get("goal", ""))
 	if goal == "come" and world.entities.has(int(e.ai.get("commit", {}).get("for", -1))):
 		return "Coming to %s" % world.entities[int(e.ai.commit["for"])].name
+	if guard_marks.has(e.id) and goal in ["follow", "sally"]:   # 1.6 (defenders_wait_alive)
+		var post := String(guard_marks[e.id])
+		match String(e.ai.get("stand", {}).get("d", "")):
+			"watch":
+				return "On watch for %s" % _the(Places.label(world, post))
+			"fire":
+				return "Sitting by the fire"
+			"hand":
+				return "Lending %s a hand" % _the(Places.label(world, post))
+		return "Here to defend %s" % _the(Places.label(world, post))
 	if goal == "follow" and e.ai.has("follow") and world.entities.has(int(e.ai.follow.get("l", -1))):
 		return "With %s" % world.entities[int(e.ai.follow.l)].name   # 0.66: out with whoever leads them
 	if goal == "satisfy":   # which need: the worse of food and water
 		return _satisfy_words(e)
+	if goal == "round" and round_words(world, e) != "":
+		return round_words(world, e)
 	# 0.40: setting off for another place says where (not a raid: that's "up to something")
 	if a != null and a.type == "walk" and not a.path.is_empty() and goal != "raid" and e.pos != null:
 		var to: Dictionary = world.map.place_at(Vector2i(int(a.path[-1][0]), int(a.path[-1][1])))
 		if not to.is_empty() and String(to.get("id", "")) != String(world.map.place_at(e.pos).get("id", "")):
 			return "Heading home" if String(to.get("id", "")) == Places.home_id(world, e) else "Off to %s" % _the(String(to.get("label", "somewhere")))
 	return GOAL_WORDS.get(goal, "")
+
+
+## 1.6 (winter_food_by_trade): on the road to buy food, and where ("" for any other errand).
+static func round_words(w, e) -> String:
+	var r: Dictionary = e.ai.get("round", {})
+	if String(r.get("why", "")) != "buy" or String(r.get("stage", "")) != "out":
+		return ""
+	for p in w.map.places:
+		if String(p.id) == String(r.get("to", "")):
+			return "Off to trade for food at %s" % _the(String(p.get("label", "the next village")))
+	return ""
 
 
 ## "The homestead" -> "the homestead" (mid-sentence); other names as they are.
@@ -3792,7 +4001,7 @@ const GOAL_WORDS := {
 	"raid": "Up to something", "revenge": "Out for revenge", "satisfy": "Needs something", "smith": "To the forge", "make_tool": "Making a tool", "keep_watch": "Keeping watch by the stores", "fight_fire": "Running to put the fire out", "calling": "Come to see you", "preserve": "Drying food for later", "cook_meal": "Cooking the day's meal", "dress": "Fetching warmer clothes", "kindness": "Bringing someone something", "offer": "Has something to ask",
 	# 0.40: the goals since 0.37 (households look ahead), and the rest
 	"stock_water": "Fetching water", "supply_plan": "Fetching for the building", "plan_build": "Planning a building",
-	"keep_store": "Keeping the food", "rite": "Tending the land", "arm": "Arming", "pursue_aim": "Practising", "drill": "Off to drill", "lay_paths": "Laying a path", "clear_land": "Clearing the woods", "ford": "Breaking up the ford", "textiles": "Spinning and weaving", "plant": "Planting", "tend_planting": "Tending a young tree", "seek_teacher": "Off to learn a spell", "feast": "Off to the feast", "worship": "Off to prayer", "home_craft": "Stitching pelts", "tailor": "Making clothes", "sow_sward": "Sowing fescue", "make_cart": "Making a handcart", "enchant": "Laying an enchantment",
+	"keep_store": "Keeping the food", "rite": "Tending the land", "arm": "Arming", "see_friend": "Off to see someone", "doing": "Seeing to something", "pursue_aim": "Practising", "drill": "Off to drill", "lay_paths": "Laying a path", "be_kind": "Bringing someone cheer", "own_stall": "Off to the stall", "clear_land": "Clearing the woods", "ford": "Breaking up the ford", "textiles": "Spinning and weaving", "plant": "Planting", "tend_planting": "Tending a young tree", "seek_teacher": "Off to learn a spell", "feast": "Off to the feast", "worship": "Off to prayer", "home_craft": "Stitching pelts", "longing": "Working at a craft", "tailor": "Making clothes", "sow_sward": "Sowing fescue", "make_cart": "Making a handcart", "enchant": "Laying an enchantment",
 	"tend_animals": "Seeing to the animals", "assign": "Setting a task", "trader": "On the road", "come": "Coming over",
 	"remedy": "Seeing to the sick", "take_apart": "Taking something apart",   # 0.46
 	"sally": "Leading them out", "follow": "Going out together", "go_home": "Heading home",   # 0.66 (systems/sally.gd)
@@ -3800,9 +4009,12 @@ const GOAL_WORDS := {
 	"camp": "Making camp", "camp_watch": "On watch", "forage": "Foraging for the road", "wait": "Waiting here", "strike_camp": "Striking the tent", "board": "Waiting for the boat", "raze": "Setting fires",   # 0.79 (systems/orders.gd; 0.84 board)
 	"muster": "Joining the band",   # 0.67 (systems/trip.gd)
 	"tithe": "Carrying the tithe",   # 0.69 (systems/pacts.gd)
+	"escort": "Guarding a load",   # 1.6 (systems/escort.gd)
+	"waylay": "Watching the road",   # 1.6 (systems/waylay.gd)
+	"scout": "Looking about",   # 1.6 (systems/scouts.gd)
 	"round": "Off to trade",   # 0.85 (systems/rounds.gd)
 	"write_plan": "Writing a plan", "ret_hemp": "Retting hemp",   # 0.68 (systems/calligraphy.gd, hemp.gd)
-	"gather_dye": "Gathering dye plants", "cartographer": "Off mapping",   # 1.3 (systems/dyes.gd, cartography.gd)
+	"gather_dye": "Gathering dye plants", "cartographer": "Making a map for the watchtower",   # 1.3 (systems/dyes.gd, cartography.gd)
 	"tidy_piles": "Tidying up",   # 0.72 (systems/piles.gd)
 	"pick_up": "Taking up their things",   # 0.95: what they put down for a fight (systems/carts.gd)
 	"idle": "Taking it easy",

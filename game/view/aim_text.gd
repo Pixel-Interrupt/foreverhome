@@ -192,7 +192,7 @@ static func _omen(world, ev: Dictionary) -> String:
 ## better than you')"): why the hawk is over them, after a comma, or "".
 const OMEN_SKILL := {"melee": "fights better than you", "ranged": "shoots better than you", "magic": "knows more of magic than you",
 		"smithing": "is a better smith than you", "medicine": "is a better healer than you", "farming": "farms better than you",
-		"hunting": "hunts better than you", "cooking": "cooks better than you", "social": "has a better way with people than you"}
+		"hunting": "hunts better than you", "fishing": "fishes better than you", "mining": "is a better miner than you", "forestry": "is a better forester than you", "cooking": "cooks better than you", "social": "has a better way with people than you"}
 
 static func _omen_why(world, ev: Dictionary) -> String:
 	if int(ev.data.get("fond", 0)) == 1:

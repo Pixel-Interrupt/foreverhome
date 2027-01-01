@@ -55,7 +55,7 @@
       "notes": "0.23 (playtest: \"can I do anything with eggs?\"): at a lit fire, two at a time. A cooked egg feeds twice what a raw one does.",
       "requires": { "station": "fire" },
       "inputs": [ { "item": "egg", "qty": 2 } ], "outputs": [ { "item": "cooked_egg", "qty": 2 } ] },
-    { "id": "cut_hay", "label": "Cut hay", "kind": "gather", "skill": "animal_handling", "labour_minutes": 60, "tools": { "steel_sickle": 0.51, "sickle": 0.6, "stone_sickle": 0.8 },
+    { "id": "cut_hay", "label": "Cut hay", "kind": "gather", "skill": "farming", "labour_minutes": 60, "tools": { "steel_sickle": 0.51, "sickle": 0.6, "stone_sickle": 0.8 },
       "notes": "Winter fodder for the goats, cut from a meadow while the grass stands. Two goats eat thirty over a winter: five rounds. 0.68 (playtest: the designer presumed a sickle): a sickle speeds it as it does the harvest (iron 0.6, stone 0.8).",
       "requires": { "terrain_tag": "meadow", "season": ["summer", "autumn"] },
       "inputs": [], "outputs": [ { "item": "hay", "qty": 6 } ], "depletes_source": { "regrows_after_days": 20 } },

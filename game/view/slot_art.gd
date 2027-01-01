@@ -24,7 +24,7 @@ const WHAT := {"melee": "a weapon for close up", "ranged": "something to throw o
 		"body": "clothes for the body", "cloak": "a cloak or cape over the shoulders", "head": "a cap", "feet": "boots",
 		"hands": "gloves or mittens", "tool": "a tool, held for the work it speeds", "pouch": "a coin pouch: coin in it is never put away",
 		"belt": "a potion belt: draughts on it are drunk in a fight without losing the round",
-		"transport": "a handcart or a sumpter pack: you carry far more, and a full load slows you"}
+		"transport": "a handcart, a sumpter pack, or a pikau pack: you carry far more, and a full load slows you"}
 ## The picture an empty slot is drawn with (an outline of it), when the data has the item.
 const PICTURE := {"melee": "spear", "ranged": "sling", "shield": "shield", "body": "peasant_clothes", "cloak": "wool_cloak",
 		"head": "iron_cap", "feet": "felt_boots", "hands": "wool_mittens", "tool": "stone_axe", "pouch": "hide_purse", "belt": "hide_belt", "transport": "handcart"}

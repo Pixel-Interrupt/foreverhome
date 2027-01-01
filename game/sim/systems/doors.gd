@@ -123,6 +123,8 @@ static func _at_home(world, defs, s: Dictionary, e) -> bool:
 ## open through, or null}. why: "home", "nobody", "band" (0.83.2), "guests", "let_in", "partner",
 ## "friend", "regard", "shut".
 static func door(world, defs, s: Dictionary, e) -> Dictionary:
+	if e.ai.has("restless"):
+		return Lazy.l("res://sim/systems/restless.gd").door(world, defs, s, e)   # 1.6: shut to the dead till it gives
 	if _at_home(world, defs, s, e):
 		return {"open": true, "why": "home", "by": null}
 	var home := household(world, defs, s)
@@ -195,7 +197,8 @@ static func wall_refusal(world, defs, e, from: Vector2i, to: Vector2i) -> String
 		var s = world.structure_at(to)
 		var label := String(defs.get_def("structures", s.type).get("label", "wall")).to_lower() if s != null and defs != null else "wall"
 		return "A %s is in the way: go round by a gate." % label
-	if world.gate_at(to) != null and hostile_walker(e):
+	if world.gate_at(to) != null and hostile_walker(e) \
+			and not (e.ai.has("restless") and Lazy.l("res://sim/systems/restless.gd").gave(world, e, world.gate_at(to))):   # (1.6: till it gives)
 		return "The gate is barred."
 	return ""
 
@@ -205,7 +208,7 @@ static func wall_refusal(world, defs, e, from: Vector2i, to: Vector2i) -> String
 static func hostile_walker(e) -> bool:
 	if e == null:
 		return false
-	if e.hostile:
+	if e.hostile or e.ai.has("restless"):   # (1.6: come in love or not)
 		return true
 	var raid: Dictionary = e.ai.get("raid", {})
 	return not raid.is_empty() and String(raid.get("stage", "")) == "going"

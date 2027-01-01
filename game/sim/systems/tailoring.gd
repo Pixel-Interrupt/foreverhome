@@ -36,6 +36,7 @@ extends RefCounted
 ## player it goes to the stores and the one it was made for dresses from them at once (Clothes.dress:
 ## what they had goes back); in the bubble the maker carries it to them (`ai.tailored` until then).
 
+const HIDE := "hide"
 const Clock := preload("res://sim/core/clock.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
@@ -45,6 +46,7 @@ const GOAL := "tailor"
 const KEY := "garments"         # Priorities' want
 const PENDING := "tailored"     # ai key: [item, for id, how many of it the maker had before]: made, to hand over
 const SCORE := 0.21             # AI: above idle pursuits (pursue_aim 0.2)...
+const DELIVER := 0.45          # 1.6: ...but a garment made for somebody is carried to them before any everyday work (once an evening's spinning beside them came first, then bed, and they went cold)
 const SCORE_PER_U := 0.025      # ...below arms at their least (0.24), water (0.27), the woodpile (0.29) and the larder (0.3)
 const URGENCY := {"autumn": 1.0, "winter": 0.8}   # the winter needs
 const EVERYDAY_U := 0.3         # an everyday upgrade, any season
@@ -340,6 +342,8 @@ static func job_for(world, defs, e, w: Dictionary, base = null) -> Dictionary:
 		return NONE
 	var Tex = Lazy.l("res://sim/systems/textiles.gd")
 	var have := _have(world, defs, e, home, base)
+	if int(have.get(HIDE, 0)) > 0:   # 1.6 (oxcart_hides): a cart's hides are no boots: there's wool, linen, and any hide past those
+		have[HIDE] = maxi(0, int(have[HIDE]) - int(Lazy.l("res://sim/systems/smithing.gd").kept_for_plans(world, defs, home).get(HIDE, 0)))
 	for row in w.get("orders", NO_LIST):
 		for item in row[2]:
 			var pid: String = Tex.step(world, defs, e, String(item), have, home)
@@ -455,7 +459,7 @@ static func _hand_over(world, defs, e, home: Rect2i, bubble: bool) -> bool:
 	var ok: bool = o != null and o.alive and o.kind == "person" and Places.home_id(world, o) == Places.home_id(world, e)
 	if bubble and ok and o.tier == 1 and o.pos != null and e.pos != null and Places.on_outskirts(world, home, o.pos):
 		if (o.pos - e.pos).length() > 1.5:
-			var spot := Places.free_beside(world, Rect2i(o.pos, Vector2i.ONE), e.pos)
+			var spot := Places.by_person(world, defs, o.pos, e.pos, e)   # 1.6 (come_inside)
 			if spot.x >= 0 and Lazy.l("res://sim/systems/ai.gd")._walk(world, defs, e, spot):
 				return true
 		else:
@@ -549,11 +553,17 @@ static func member_day(world, defs, e, home: Rect2i, hours: float, supply: Dicti
 	var pri: Dictionary = Lazy.l("res://sim/systems/priorities.gd").of(world, defs, e)
 	if not pri.has(KEY):
 		return 0.0
+	return make_day(world, defs, e, home, hours, supply, taken, pri[KEY])
+
+
+## A day's rounds at the orders of `w`, for up to `hours` (DAY_HOURS at most). 1.6: also what someone
+## makes for their own back (systems/longing.gd). Hours used.
+static func make_day(world, defs, e, home: Rect2i, hours: float, supply: Dictionary, taken: Dictionary, w: Dictionary) -> float:
+	var own: bool = w.has("own")
 	var Tex = Lazy.l("res://sim/systems/textiles.gd")
 	var Chronicle = Lazy.l("res://sim/systems/chronicle.gd")
 	var budget := minf(hours, DAY_HOURS)
 	var used := 0.0
-	var w: Dictionary = pri[KEY]
 	for i in 12:
 		if used >= budget:
 			break
@@ -579,7 +589,7 @@ static func member_day(world, defs, e, home: Rect2i, hours: float, supply: Dicti
 			break
 		used += need
 		if Tex.maker(defs, String(j.item)) == pid:   # (a garment made: the hour's want is out of date, so the orders afresh)
-			var folk: Array = Lazy.l("res://sim/systems/priorities.gd").members(world, Places.home_id(world, e)).filter(func(o): return o.id != world.pc)
+			var folk: Array = Lazy.l("res://sim/systems/priorities.gd").members(world, Places.home_id(world, e)).filter(func(o): return o.id != world.pc) if not own else [e]
 			w = w.duplicate()
 			w["orders"] = orders_for(world, defs, folk, Places.stock(world, defs, home), bool(w.get("winter", false)))
 	Tex._put_by(world, defs, e, home, "", false)

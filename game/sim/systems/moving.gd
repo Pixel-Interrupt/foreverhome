@@ -48,6 +48,7 @@ const PULL_FRIEND := 0.15       # a friend lives there
 const PULL_PEOPLE := 0.15       # at most, from regard for its people
 const TIE_PARTNER := 0.4        # 1.5 (partners_move_together): a partner they live with: more than a full store and nothing else
 const PULL_PARTNER := 0.4       # ...or one who lives there
+const COMPANY := "res://sim/systems/company.gd"   # 1.6 (seek_company): and the lonely go to people they like (`draw`)
 
 
 ## How well a place would provide for one more (or for `e`, who lives there): 0..1, and why
@@ -169,10 +170,10 @@ static func all_follow(world, defs, e, to: String, seen := {}) -> bool:
 	return true
 
 
-## 1.5: `e` moves, and the partners they live with go along where they would (`all_follow`).
-static func go(world, defs, e, to: String, why: String) -> void:
+## 1.5: `e` moves, and the partners they live with go along where they would (`all_follow`). (1.6: `by`: who asked them.)
+static func go(world, defs, e, to: String, why: String, by := -1) -> void:
 	var mates := partners_in(world, e, Places.home_id(world, e)) if all_follow(world, defs, e, to) else []
-	move(world, defs, e, to, why)
+	move(world, defs, e, to, why, -1, by)
 	for m in mates:
 		move(world, defs, m, to, "partner", e.id)
 
@@ -199,6 +200,8 @@ static func better_place(world, defs, e, seen := {}) -> Dictionary:
 	var hollowed: float = Hollow.move_push(world, defs, e, home)   # 0.86: the unwilling leave hollowed land
 	restless += hollowed
 	var with_mate: bool = partners_in(world, e, home).size() > 0   # 1.5
+	var missing: float = Lazy.l(COMPANY).misses(world, defs, e)   # 1.6: how lonely they are
+	var by_home: float = Lazy.l(COMPANY).draw(world, e, _place(world, defs, home, seen).people, missing)
 	var mate_away: float = PULL_PARTNER if not with_mate and not Social.bonds_of(world, e.id, "partner").is_empty() else 0.0
 	for p in world.map.places:
 		var pid := String(p.id)
@@ -216,19 +219,23 @@ static func better_place(world, defs, e, seen := {}) -> Dictionary:
 		if Lazy.l("res://sim/systems/repute.gd").shunned_at(world, defs, e, pid, _place(world, defs, pid, seen).people):
 			continue   # 0.59: a village that has heard ill of them won't have them
 		var Bent = Lazy.l("res://sim/systems/bent.gd")
-		if float(there.score) + PULL_FRIEND + PULL_PEOPLE + 2.0 * Bent.moving_most(defs) + Lazy.l("res://sim/systems/culture.gd").PULL_MOST + mate_away - float(here.score) + restless < BETTER_BY:
+		if float(there.score) + PULL_FRIEND + PULL_PEOPLE + 2.0 * Bent.moving_most(defs) + Lazy.l("res://sim/systems/culture.gd").PULL_MOST + mate_away + missing * Lazy.l(COMPANY).DRAW - float(here.score) + restless < BETTER_BY:
 			continue  # not even with a friend there, no ties here and the best fit (0.54) there and the worst here
 		if stay < 0.0:
 			stay = float(here.score) + ties(world, e, home, seen)
 			if with_mate:
 				stay -= TIE_PARTNER   # (put back below, unless they'd go together)
 		var gain: float = float(there.score) + pull(world, e, pid, seen) - stay + restless - Hollow.move_push(world, defs, e, pid)
+		var for_company: float = Lazy.l(COMPANY).draw(world, e, at.people, missing) - by_home if missing > 0.0 else 0.0
+		gain += for_company
 		if with_mate and gain >= BETTER_BY and gain < BETTER_BY + TIE_PARTNER and not all_follow(world, defs, e, pid, seen):
 			continue
 		if gain >= BETTER_BY and gain > float(best.get("gain", 0.0)):
 			var why := "food" if float(here.food_days) < float(there.food_days) * 0.5 else ("bed" if not bool(here.bed) else ("fire" if not bool(here.fire) else "people"))
 			if hollowed > 0.0 and gain - hollowed < BETTER_BY:
 				why = "hollow"   # 0.86: it was the land going grey about home that tipped it
+			elif for_company > 0.0 and gain - for_company < BETTER_BY:
+				why = "company"   # 1.6: it was the people there
 			elif why == "people" and restless - hollowed > 0.0 and gain - restless + hollowed < BETTER_BY:
 				why = "comfort"   # 0.39: it was wanting for more that tipped it
 			elif why == "people" and Bent.moving_term(world, defs, e, pid) - Bent.moving_term(world, defs, e, home) > 0.0 \
@@ -236,6 +243,29 @@ static func better_place(world, defs, e, seen := {}) -> Dictionary:
 				why = "view"   # 0.54: it was the way they think there that tipped it
 			best = {"to": pid, "gain": gain, "why": why}
 	return best
+
+
+## 1.6 (seek_company): what `e` would gain by living at `pid`, as `better_place` weighs it; far under nothing
+## when they couldn't or wouldn't go there at all.
+static func gain_at(world, defs, e, pid: String) -> float:
+	world._defs = defs
+	var home := Places.home_id(world, e)
+	var seen := {}
+	var there: Dictionary = provision(world, defs, pid, e, false, seen)
+	var people: Array = _place(world, defs, pid, seen).people
+	if pid == home or not bool(there.bed) or float(there.food_days) < 3.0 or Lazy.l("res://sim/systems/salt.gd").barred(world, pid) \
+			or Lazy.l("res://sim/systems/welcome.gd").turned_from(world, e, pid) or Lazy.l("res://sim/systems/repute.gd").shunned_at(world, defs, e, pid, people):
+		return -INF
+	var Hollow = Lazy.l("res://sim/systems/hollow.gd")
+	var stay: float = float(provision(world, defs, home, e, true, seen).score) + ties(world, e, home, seen)
+	if not partners_in(world, e, home).is_empty():
+		if not all_follow(world, defs, e, pid, seen):
+			return -INF
+		stay -= TIE_PARTNER
+	var missing: float = Lazy.l(COMPANY).misses(world, defs, e)
+	return float(there.score) + pull(world, e, pid, seen) - stay + float(Lazy.l("res://sim/systems/comfort.gd").restless(defs, e)) \
+			+ Hollow.move_push(world, defs, e, home) - Hollow.move_push(world, defs, e, pid) \
+			+ Lazy.l(COMPANY).draw(world, e, people, missing) - Lazy.l(COMPANY).draw(world, e, _place(world, defs, home, seen).people, missing)
 
 
 ## Once a day: anyone with somewhere better to be may go there.
@@ -270,12 +300,14 @@ static func day(world, defs) -> void:
 		if not Lazy.l("res://sim/systems/welcome.gd").may_move(world, defs, e, String(b.to), String(b.why)):   # 0.96: the head of where they'd go says yes first (systems/welcome.gd)
 			continue
 		go(world, defs, e, String(b.to), String(b.why))
+		if String(b.why) == "company":
+			Lazy.l(COMPANY).moved_for(world, e)
 		seen.clear()  # the places are not as they were
 
 
 ## `e` goes to live at a place: the home bond, a bed there, and where they stand.
 ## (1.5: `with`: the partner they go along with, for the telling.)
-static func move(world, defs, e, to: String, why: String, with := -1) -> void:
+static func move(world, defs, e, to: String, why: String, with := -1, by := -1) -> void:
 	var from := Places.home_id(world, e)
 	for b in Social.bonds_of(world, e.id, "home"):
 		Social.end(world, b, "moved")
@@ -292,4 +324,6 @@ static func move(world, defs, e, to: String, why: String, with := -1) -> void:
 	var data := {"from": from, "to": to, "why": why}
 	if with >= 0:
 		data["with"] = with
+	if by >= 0:
+		data["by"] = by
 	world.record("moved", [e.id], data, true)

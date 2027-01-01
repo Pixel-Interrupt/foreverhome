@@ -161,7 +161,7 @@
     },
     {
       "id": "forge_pickaxe",
-      "label": "Forge a pickaxe",
+      "label": "Forge an iron pickaxe",
       "kind": "craft",
       "recipe": "default",
       "skill": "smithing",
@@ -177,7 +177,7 @@
     },
     {
       "id": "forge_hoe",
-      "label": "Forge a hoe",
+      "label": "Forge an iron hoe",
       "kind": "craft",
       "recipe": "default",
       "skill": "smithing",
@@ -193,7 +193,7 @@
     },
     {
       "id": "forge_sickle",
-      "label": "Forge a sickle",
+      "label": "Forge an iron sickle",
       "kind": "craft",
       "recipe": "default",
       "skill": "smithing",
@@ -209,7 +209,7 @@
     },
     {
       "id": "forge_hammer",
-      "label": "Forge a hammer",
+      "label": "Forge an iron hammer",
       "kind": "craft",
       "recipe": "default",
       "skill": "smithing",

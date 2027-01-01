@@ -193,6 +193,7 @@ func _run() -> void:
 		m.sheet.close()
 	Dreaming.mark(d, "eat")
 	Dreaming.mark(d, "drink")
+	Dreaming.mark(d, "draw")
 	m._refresh_hud()
 	await _frames(3)
 	check("1: the need step outlines the chips", String(g.words.text).contains("needs come first") and g.target_control() == m.hud.tutor["needs"], "%s / %s" % [g.words.text, g.target])
@@ -209,6 +210,39 @@ func _run() -> void:
 	check("1: nothing past the right edge", _over(g) == "", _over(g))
 	await _shot("dream099_shore_campfire")
 	Dreaming.mark(d, "campfire")
+	# 1.6: water drawn, the first hunt, and the way to the village (the acts themselves: check_dream160)
+	d.dreaming.seen.erase("draw")
+	pc.action = null
+	pc.pos = d.map.spawn
+	m.map_view.centre()
+	for want in ["draw", "thatch", "sling", "rabbit", "cook", "meal", "hood", "village", "talk"]:
+		check("1: the next step is %s" % want, String(Dreaming.current(d).get("id", "")) == want, "%s" % [Dreaming.current(d)])
+		if want == "rabbit":
+			pc.inventory.append({"item": "sling", "qty": 1, "spoil": 0.0})
+			Sim.run(d, defs, 120)
+		m._refresh_hud()
+		await _frames(4)
+		var said := String(g.words.text)
+		check("1: %s: its words fit the banner" % want, said != "" and not said.contains("%") and _over(g) == "", "%s / %s" % [said, _over(g)])
+		await _shot("dream160_" + want)
+		if want == "rabbit":
+			var r = Dreaming.nearest_rabbit(d, Dreaming.RABBIT_NEAR)
+			check("1: a rabbit in reach", r != null)
+			if r != null:
+				m._open_animal(r)
+				await _frames(4)
+				check("1: its sheet has Hunt", _button("Hunt") != null, _title())
+				await _shot("dream160_rabbit_sheet")
+				if _button("Hunt") != null:
+					_button("Hunt").pressed.emit()
+				await _frames(4)
+				check("1: Hunt goes after it with the sling", String(pc.stance.get("method", "")) == "ranged" and not pc.combat.is_empty(), "%s" % [pc.stance])
+				m._stop_time()
+				pc.combat = {}
+				r.combat = {}
+				if m.sheet.visible:
+					m.sheet.close()
+		Dreaming.mark(d, want)
 	Dreaming.mark(d, "sleep")
 	m._refresh_hud()
 	await _frames(6)
@@ -248,9 +282,8 @@ func _run() -> void:
 	check("3: built from the apprentice", float(hp.skills.get("smithing", 0.0)) >= 1.0 and "smithing" in h.dreaming.tries, "%s" % [h.dreaming.tries])
 	m._refresh_hud()
 	await _frames(3)
-	check("3: the banner says Talk", g != null and String(g.words.text).contains("Talk"), String(g.words.text) if g != null else "")
-	await _shot("dream099_hearth_talk")
-	Dreaming.mark(h, "talk")
+	check("3: the banner says a good turn", g != null and String(g.words.text).contains("good turn"), String(g.words.text) if g != null else "")
+	await _shot("dream099_hearth_good_turn")
 	Dreaming.mark(h, "kindness")
 	h.time = int(h.time / 86400) * 86400 + 10 * 3600
 	var asked := false

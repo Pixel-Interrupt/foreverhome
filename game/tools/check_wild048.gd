@@ -509,17 +509,23 @@ func prey_and_hunters_have_caps_apart() -> String:
 
 ## Three summer days out on the meadows: rabbits and deer come by.
 func rabbits_and_deer_come() -> String:
-	var w := _world(7)
-	_season(w, 1, 2, 6)
-	var pc := w.pc_entity()
-	pc.pos = Vector2i(120, 170)
-	var spot := _open_near(w, pc.pos, 0)
-	pc.pos = spot
-	Tiers.update(w, defs)
-	_run(w, 3 * Clock.DAY)
+	# 1.6: up to three worlds, and the same three days in each: which hour they come is a roll, and one world's dice can
+	# pass over a kind for days (measured in world 7: any hour of the three days had room and ground for rabbits, and
+	# none came; the five worlds after it had six to eight each).
 	var seen := {}
-	for ev in _events(w, "animals_came"):
-		seen[String(ev.data.animal)] = int(seen.get(String(ev.data.animal), 0)) + int(ev.data.count)
+	var w = null
+	for s in [7, 8, 9]:
+		w = _world(s)
+		_season(w, 1, 2, 6)
+		var pc = w.pc_entity()
+		pc.pos = Vector2i(120, 170)
+		pc.pos = _open_near(w, pc.pos, 0)
+		Tiers.update(w, defs)
+		_run(w, 3 * Clock.DAY)
+		for ev in _events(w, "animals_came"):
+			seen[String(ev.data.animal)] = int(seen.get(String(ev.data.animal), 0)) + int(ev.data.count)
+		if seen.has("rabbit") and seen.has("deer"):
+			break
 	if int(seen.get("rabbit", 0)) < 1 or int(seen.get("deer", 0)) < 1:
 		return "three summer days should bring rabbits and deer: %s" % [seen]
 	print("  three summer days: %s" % [seen])

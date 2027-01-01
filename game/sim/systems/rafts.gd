@@ -265,7 +265,7 @@ static func board_refusal(world, defs, e, s) -> String:
 		return "You're aboard already."
 	if s == null or not is_raft(defs, s):
 		return "There's no raft here."
-	if e.pos == null or not Rect2i(int(s.pos[0]), int(s.pos[1]), 1, 1).grow(1).has_point(e.pos):
+	if e.pos == null or not _by(s, e.pos):
 		return "Stand beside the %s first." % word(defs, s)
 	if e.action != null and String(e.action.type) == "sleep":
 		return "%s is asleep." % e.name
@@ -282,13 +282,18 @@ static func board_refusal(world, defs, e, s) -> String:
 	return ""
 
 
+## Whether `pos` is on `s` or beside it (1.6, cart_beside: an oxcart by its whole length).
+static func _by(s, pos: Vector2i) -> bool:
+	return Cart.beside(s, pos) if Cart.is_cart(s) else Rect2i(int(s.pos[0]), int(s.pos[1]), 1, 1).grow(1).has_point(pos)
+
+
 ## The rafts `e` stands on or beside, nearest first (then by id).
 static func beside(world, defs, e) -> Array:
 	var out := []
 	if e.pos == null:
 		return out
 	for s in world.structures:
-		if is_raft(defs, s) and Rect2i(int(s.pos[0]), int(s.pos[1]), 1, 1).grow(1).has_point(e.pos):
+		if is_raft(defs, s) and _by(s, e.pos):
 			out.append(s)
 	out.sort_custom(func(a, b):
 		var da := absi(int(a.pos[0]) - e.pos.x) + absi(int(a.pos[1]) - e.pos.y)
@@ -746,8 +751,8 @@ static func land(world, defs, e) -> void:
 ## it), on the keeper's tile, carried with them a step at a time (`moved`), taking no seat (the boat's
 ## crew list and its capacity are people only). It steps off with them, wherever they step off or are
 ## put ashore (`lap_off`). Aboard, its minute is `lap_tick` (from Animals._think): it stays put, and
-## hungry, it eats one of what it eats from the boat's hold (a longship's), through the ledger, as it
-## eats from a store at home (Pets._to_larder). Parity: anyone's companion, the player's or a
+## hungry, it eats one of what it eats from the boat's or the cart's hold, else (1.6, lap_eats_pack) from its
+## keeper's pack, through the ledger, as it eats from a store at home (Pets._to_larder). Parity: anyone's companion, the player's or a
 ## villager's. Ties and cost: the companion bond, the crew's carrying, the hold; a bond lookup per
 ## boarding, per step of a boat, and per minute of a companion aboard. No draw on world.rng.
 static func lap_on(world, p) -> void:
@@ -818,15 +823,18 @@ static func lap_tick(world, defs, e) -> bool:
 	if not Pets.hungry(defs, e):
 		return true
 	var s = boat_of(world, k)
-	var hold: Array = s.get("storage", []) if s != null else []
-	for it in Lazy.l("res://sim/systems/companion.gd").tames(defs, e).get("eats", []):
-		if Lazy.l("res://sim/systems/inventory.gd").count(hold, it) > 0:
-			world.ledger_change(String(it), -int(Lazy.l("res://sim/systems/inventory.gd").take(hold, String(it), 1).qty))
+	var Inv = Lazy.l("res://sim/systems/inventory.gd")
+	var eats: Array = Lazy.l("res://sim/systems/companion.gd").tames(defs, e).get("eats", [])
+	for from in [s.get("storage", []) if s != null else [], k.inventory]:   # the hold first; 1.6 (lap_eats_pack): then its keeper's pack
+		var at := eats.find_custom(func(i): return Inv.count(from, String(i)) > 0)
+		if at >= 0:
+			var it := String(eats[at])
+			world.ledger_change(it, -int(Inv.take(from, it, 1).qty))
 			e.ai["fed_at"] = world.time
 			e.ai["fed_day"] = Lazy.l("res://sim/core/clock.gd").day(world.time)
 			e.needs["food"] = 100.0
 			e.ai.erase("pet_called")
-			world.record("fed_itself", [e.id], {"animal": e.animal, "item": String(it), "hold": 1})
+			world.record("fed_itself", [e.id], {"animal": e.animal, "item": it, "hold": 1})
 			break
 	return true
 

@@ -38,6 +38,9 @@ The hand is at the bottom of the screen. Every new or redone sheet:
   screen, so the buttons and Close are always in the same place. Every sheet is full unless it calls
   `half()` after `open()`; a half one whose words don't fit when it opens is a full one instead. Cards that
   come up by themselves (`centre_card()`) are not sheets, and are as tall as their words.
+- **Shows a picture and a number rather than words** wherever those can say it (designer, 2026-12-31: "a
+  picture speaks a thousand words"): a skill is its picture and level, a cost its item and count. The same
+  picture means the same thing on every sheet, and a long press says what it is.
 - **Keeps one height** while it is open. A sheet that keeps resizing is worse than one with spare room.
 - **Reading starts at the top**: the name, the picture, the facts, and the words.
 - **Buttons sit at the bottom**, above Close, when there are only a few. Mostly, not always: a long
@@ -53,6 +56,9 @@ The hand is at the bottom of the screen. Every new or redone sheet:
 - **A fight starting closes the sheet.** One opened during the fight stays.
 - **A line stands over pinned rows** (1.3.2): anything pinned under the list (`foot()`) has a clear rule
   above it, so what scrolls and what stays are told apart.
+- **A picture at a button's left stands as far in as the main menu's** (designer, 1.6): `UI.ICON_IN`, 16 px
+  from the button's edge, on tabs, rows, and big buttons alike. Only a bar of tabs too tight for its words
+  brings them nearer the edge.
 - **What is only read is not a button** (1.3.2): a picture, a name, figures, and words (`reading()`).
   A greyed button is for what could be done and can't be yet.
 - **A page opened from a sheet goes back by the button in Close's place** (`back_to()`), never by a

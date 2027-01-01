@@ -121,10 +121,11 @@ static func _stretch(world, defs, e, r: int) -> Dictionary:
 			if maxi(absi(mid.x - e.pos.x), absi(mid.y - e.pos.y)) > r:
 				continue
 			var n := 0.0
+			var quiet: float = 1.0 - Lazy.l("res://sim/systems/imprint.gd").shuns(world, defs, cell)   # 1.6: the game keeps off dug ground
 			var k := ""
 			var kw := -1.0
 			for kind in kinds:
-				var m: float = Wildlife.number(world, defs, String(kind), cell)
+				var m: float = Wildlife.number(world, defs, String(kind), cell) * quiet
 				n += m
 				var w: float = m * float(Wildlife.cfg(defs).kinds[kind].get("eats", 1.0))
 				if w > kw:

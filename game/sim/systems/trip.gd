@@ -57,10 +57,12 @@ const PRICING := "res://sim/systems/pricing.gd"   # 0.71: a lot priced unit by u
 const RAIDS := "res://sim/systems/raids.gd"
 const AI := "res://sim/systems/ai.gd"
 const NEEDS := "res://sim/systems/needs.gd"
+const STAND_BY := "res://sim/systems/stand_by.gd"   # 1.6: a band there to defend, waiting like people
 const DEFEND := "res://sim/systems/defend.gd"   # 0.69: a band sent to stand with a pact partner (kind "defend": not one you set in Talk)
 
 const KINDS := ["raid", "trade", "hunt", "forage", "fish", "patrol", "explore", "tend", "seek", "prospect", "quarry"]   # (1.2: quarry, a work party, systems/parties.gd) vocabulary: each one's doing is `arrive`, `_there` and `resolve_away` (0.92: explore in systems/explore_trip.gd, tend in systems/tend.gd; 0.96: seek, a teacher sought, in systems/seek.gd; prospect, an ore tale looked into, in systems/prospect.gd)
 const SEEK := "res://sim/systems/seek.gd"   # 0.96: the band that seeks a teacher for its leader
+const WHERE := "res://sim/systems/whereabouts.gd"   # 1.6: who knows where the villages are
 const PROSPECT := "res://sim/systems/prospect.gd"   # 0.96: an ore tale looked into
 const EXPLORE_TRIP := "res://sim/systems/explore_trip.gd"   # 0.92: the exploring band (ruins searched, a land beyond a gate scouted)
 const TRIP_KIT := "res://sim/systems/trip_kit.gd"           # 0.92: members draw kit for the trip as it sets out
@@ -150,8 +152,14 @@ static func flags(world) -> Array:
 		var tr: Dictionary = g.ai.trip
 		if not tr.has("x") or ((String(tr.get("p", "")) != home or home == "") and mine != g):
 			continue
-		out.append({"x": int(tr.x), "y": int(tr.y), "k": String(tr.get("k", "")), "nm": String(tr.get("nm", "")), "g": int(g.id)})
+		var at: Vector2i = Lazy.l(WHERE).spot(world, world._defs, place_of(tr), Vector2i(int(tr.x), int(tr.y)))   # 1.6: no nearer than what is known
+		out.append({"x": at.x, "y": at.y, "k": String(tr.get("k", "")), "nm": String(tr.get("nm", "")), "g": int(g.id)})
 	return out
+
+
+## 1.6: the village a trip is headed for, "" for one that goes to no village.
+static func place_of(tr: Dictionary) -> String:
+	return String(tr.get("pl", tr.get("to", ""))) if String(tr.get("k", "")) in ["raid", "trade", "tend", "seek"] and not tr.has("far") else ""
 
 
 static func _index(world, g, add: bool) -> void:
@@ -221,6 +229,16 @@ static func kind_words(k: String) -> String:
 	return {"raid": "a raid", "trade": "a caravan", "hunt": "a hunt", "forage": "a foraging trip", "fish": "a fishing trip", "patrol": "a patrol", "defend": "a call to arms", "explore": "an exploring trip", "tend": "a healer's round", "seek": "a search for a teacher", "prospect": "a search for ore", "quarry": "a work party"}.get(k, "a trip")
 
 
+## 1.6 (join_offer_told): the player's own trip and where it goes: "your caravan to Nylvenn", "your hunt (the woods
+## nearby)".
+static func yours_words(tr: Dictionary) -> String:
+	var it := "your " + kind_words(String(tr.get("k", ""))).trim_prefix("an ").trim_prefix("a ")
+	var nm := String(tr.get("nm", ""))
+	if nm == "":
+		return it
+	return "%s to %s" % [it, nm] if place_of(tr) != "" and String(tr.get("k", "")) != "seek" else "%s (%s)" % [it, nm]
+
+
 ## 1.2: the hours a gathering trip works its ground: a work party camps a day and a night.
 static func stay_hours(k: String) -> int:
 	return int(Lazy.l(PARTIES).STAY_HOURS) if k == "quarry" else HUNT_HOURS
@@ -254,11 +272,12 @@ static func targets(world, defs, e, k: String) -> Array:
 		return out
 	var home := Places.home_id(world, e)
 	var C = Lazy.l(COMBAT)
+	var known: Dictionary = Lazy.l(WHERE).reachable(world, defs, e) if k in ["raid", "trade", "tend"] else NONE   # 1.6: where the player's lot know the way
 	match k:
 		"raid", "trade":
 			for p in world.map.places:
 				var pid := String(p.id)
-				if pid == home or Places.members(world, pid).is_empty():
+				if not known.has(pid) or pid == home or Places.members(world, pid).is_empty():
 					continue
 				var store = Places.fullest_store(world, defs, p.area)
 				if store == null:
@@ -288,7 +307,7 @@ static func targets(world, defs, e, k: String) -> Array:
 				if deep.x >= 0:
 					out.append({"to": "deep", "nm": String(names[1]), "x": deep.x, "y": deep.y, "d": C.dist(e.pos, deep)})
 		"tend":
-			out = Lazy.l(TEND).targets(world, defs, e)
+			out = Lazy.l(TEND).targets(world, defs, e).filter(func(t): return known.has(String(t.to)))
 		"patrol":
 			var Groups = Lazy.l(GROUPS)
 			var own = Groups.group_of(world, e)
@@ -388,6 +407,7 @@ static func set_trip(world, defs, e, k: String, to: String) -> String:
 	if t.has("far"):
 		tr["far"] = int(t.far)
 	_seek_fields(tr, t)
+	Lazy.l(WHERE).told_for(world, defs, e, String(tr.get("pl", to)))   # 1.6
 	g.ai["trip"] = tr
 	_index(world, g, true)
 	world.record("trip_set", [e.id, g.id], {"k": k, "to": to, "nm": String(t.nm), "name": g.name}, e.id == world.pc)
@@ -421,6 +441,7 @@ static func set_where(world, defs, e, to: String) -> String:
 	if t.has("far"):
 		tr["far"] = int(t.far)
 	_seek_fields(tr, t)
+	Lazy.l(WHERE).told_for(world, defs, e, String(tr.get("pl", to)))   # 1.6
 	return ""
 
 
@@ -531,17 +552,17 @@ static func _fit(world, defs, e, k: String) -> float:
 		"forage":
 			return minf(2.0, float(e.skills.get("foraging", 0.0)) / 3.0)
 		"fish":
-			return minf(2.0, float(e.skills.get("hunting", 0.0)) / 3.0)
+			return minf(2.0, float(e.skills.get("fishing", 0.0)) / 3.0)
 		"explore":   # 0.92: a fighter for what wakes, and someone who knows the land
 			return minf(1.5, Threat.fighter(world, defs, e) * 0.3 + float(e.skills.get("foraging", 0.0)) / 6.0 + float(e.skills.get("hunting", 0.0)) / 6.0)
 		"tend":
 			return minf(2.0, float(e.skills.get("medicine", 0.0)) / 2.0)
 		"seek":   # 0.96: they'll gather for the host while the leader learns
-			return minf(1.5, float(e.skills.get("foraging", 0.0)) / 4.0 + float(e.skills.get("construction", 0.0)) / 8.0)
+			return minf(1.5, float(e.skills.get("foraging", 0.0)) / 4.0 + float(e.skills.get("forestry", 0.0)) / 8.0)
 		"prospect":   # 0.96: someone who knows rock and the wilds
-			return minf(1.5, float(e.skills.get("smithing", 0.0)) / 3.0 + float(e.skills.get("foraging", 0.0)) / 6.0)
+			return minf(1.5, float(e.skills.get("mining", 0.0)) / 3.0 + float(e.skills.get("foraging", 0.0)) / 6.0)
 		"quarry":   # 1.2: a strong back that knows rock
-			return minf(1.5, float(e.skills.get("construction", 0.0)) / 4.0 + float(e.skills.get("smithing", 0.0)) / 4.0)
+			return minf(1.5, float(e.skills.get("mining", 0.0)) / 2.0)
 	return 0.0
 
 
@@ -920,12 +941,30 @@ static func check(world, defs, leader) -> bool:
 				if b != null and C.dist(b.pos, leader.pos) <= int(ARRIVE.patrol):
 					arrive(world, defs, g, leader)
 					return leader.ai.has("sally")
-			if C.dist(leader.pos, at) <= near:
+			if C.dist(leader.pos, at) <= near or at_market(world, leader, tr):
 				arrive(world, defs, g, leader)
 				return leader.ai.has("sally")
 		"there":
 			return _there(world, defs, g, leader)
 	return true
+
+
+## 1.6 (caravan_ends_there; the designer: "I did actually do a caravan but assumed it would auto-close after I got to
+## my destination and sold stuff"): the player's caravan is there once they are in the village, by its stores or not.
+static func at_market(world, leader, tr: Dictionary) -> bool:
+	return leader.id == world.pc and String(tr.k) == "trade" and not tr.has("far") and leader.pos != null \
+			and Places.area(world, String(tr.to)).has_point(leader.pos)
+
+
+## ...and one never told to set out, its leader walked there all the same: whoever is with them has set out, and it
+## goes on as any; alone, it is over (whoever said they'd come and stayed at home is let go).
+static func _walked_there(world, defs, g, l) -> void:
+	if not at_market(world, l, state(g)) or not l.combat.is_empty() or _camp(defs, g):
+		return
+	if who_comes(world, defs, l).is_empty():
+		arrive(world, defs, g, l)
+	else:
+		set_out(world, defs, l)
 
 
 ## The band's people of the band patrolled against nearest `from`, or null.
@@ -953,6 +992,7 @@ static func arrive(world, defs, g, leader) -> void:
 	tr["stage"] = "there"
 	tr["at"] = world.time
 	var fs := _following(world, leader)
+	Lazy.l(WHERE).been(world, [leader] + fs, String(tr.get("pl", tr.to)))   # 1.6: they know the way from now on
 	match k:
 		"raid":
 			var place := String(tr.to)
@@ -1493,6 +1533,9 @@ static func follower_minute(world, defs, e, leader, s: Dictionary) -> bool:
 		if float(e.needs[need]) < 25.0 and is_trip(g):
 			_leave_band(world, defs, g, e, "hungry" if need == "food" else "thirsty")
 			return true
+	if String(state(g).get("k", "")) == "defend" and String(state(g).get("stage", "")) == "there" and Lazy.l("res://sim/systems/defend.gd").aid_commander(world, g) == null \
+			and Lazy.l(STAND_BY).awake(world, e, leader, g):   # (told to follow somebody, they go: one stayed an hour at the berries they had begun on)
+		return Lazy.l(STAND_BY).minute(world, defs, e, leader, g)   # 1.6 (defenders_wait_alive): the watch, a talk, the fire, a hand lent
 	if leader.action != null and leader.action.type == "sleep" and float(e.needs.get("rest", 100.0)) < 90.0 and e.combat.is_empty():
 		if leader.pos != null and Lazy.l("res://sim/systems/orders.gd").to_camp_bed(world, defs, e, leader, leader.pos) == 1:
 			return true   # 0.83.2: a free bed about the leader (a band tent, a lean-to nobody's): systems/orders.gd
@@ -1605,9 +1648,10 @@ static func act_lead(world, defs, e) -> void:
 			_hunt_minute(world, defs, e, e, g)
 		elif String(tr.k) == "explore":   # 0.92
 			Lazy.l(EXPLORE_TRIP).search_minute(world, defs, e, e, g)
-		elif String(tr.k) == "defend" and e.pos != null and Lazy.l(COMBAT).dist(e.pos, Vector2i(int(tr.x), int(tr.y))) > int(ARRIVE.defend):
+		elif String(tr.k) == "defend" and not Lazy.l(STAND_BY).minute(world, defs, e, e, g) \
+				and e.pos != null and Lazy.l(COMBAT).dist(e.pos, Vector2i(int(tr.x), int(tr.y))) > int(ARRIVE.defend):   # 1.6 (defenders_wait_alive): about the village like the rest
 			var back: Vector2i = Places.free_beside(world, Rect2i(Vector2i(int(tr.x), int(tr.y)), Vector2i.ONE), e.pos)
-			Lazy.l(AI)._walk(world, defs, e, back if back.x >= 0 else Vector2i(int(tr.x), int(tr.y)))   # (back to the stores after a chase)
+			Lazy.l(AI)._walk(world, defs, e, back if back.x >= 0 else Vector2i(int(tr.x), int(tr.y)))   # (back to the stores: a chase over, or the band come)
 		e.ai["next_think"] = world.time + 2 * 60
 		return
 	var to := Vector2i(int(tr.x), int(tr.y))
@@ -1639,6 +1683,9 @@ static func hour_away(world, defs, e) -> bool:
 			e.pos = l.pos if l.tier != 1 else _beside(world, l.pos, e.pos)
 		if e.action == null or e.action.type != "sleep":
 			e.t2["activity"] = "travel"
+			var tg = world.entities.get(int(l.ai.sally.get("g", -1)))
+			if String(state(tg).get("k", "")) == "defend" and String(state(tg).get("stage", "")) == "there":
+				Lazy.l(STAND_BY).hour(world, defs, e, tg)   # 1.6 (defenders_wait_alive)
 		return true
 	var g = band_of(world, e)
 	if g != null and String(state(g).get("stage", "")) == "set" and Clock.daylight(world.time, defs.config.calendar) > 0.0 and not e.in_break:
@@ -1705,6 +1752,7 @@ static func _leader_hour(world, defs, e) -> bool:
 			finish(world, defs, g, Lazy.l(DEFEND).outcome(world, g))
 		elif not Lazy.l(DEFEND).aid_hour(world, defs, e):   # (0.80: under Follow me, toward the one they follow)
 			e.t2["activity"] = "travel"
+			Lazy.l(STAND_BY).hour(world, defs, e, g)   # 1.6 (defenders_wait_alive)
 		return true
 	if String(tr.k) == "seek" and String(tr.get("stage", "")) == "there":   # 0.96: at the teacher's village (Seek.day does its days)
 		e.t2["activity"] = "visit"
@@ -1903,6 +1951,7 @@ static func on_end(world, defs, g, why: String) -> void:
 	world.record("trip_over", who, data, true)   # 1.2 (band_disband_told): a line in the history for every band of the player's village, theirs or not (History.AT_HOME keeps it by `place`)
 	_index(world, g, false)
 	for m in people(world, g):
+		Lazy.l("res://sim/systems/escort.gd").trip_over(world, defs, l, m, tr.has("out"))   # 1.6: hired for it: paid the rest
 		m.ai.erase("trip_goods")
 		m.ai.erase("trip_kit")   # 0.92 (systems/trip_kit.gd)
 	if _camp(defs, g):   # 0.92: a permanent band's trip ends; the band goes on (systems/camp_band.gd)
@@ -1959,6 +2008,8 @@ static func minute(world, defs) -> void:
 		var l = leader(world, g)
 		if l != null and l.alive and l.tier == 1 and l.ai.has("sally") and int(l.ai.sally.get("g", -1)) == int(g.id):
 			Lazy.l(SALLY).check(world, defs, l)
+		elif l != null and l.alive and l.id == world.pc and l.tier == 1 and String(state(g).get("stage", "")) == "set":
+			_walked_there(world, defs, g, l)
 
 
 ## Once a game hour: a band never led out breaks up; a caravan beyond the gate comes back; the one

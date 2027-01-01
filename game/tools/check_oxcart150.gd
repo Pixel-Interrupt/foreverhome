@@ -13,7 +13,7 @@ const Sim2 := preload("res://sim/sim.gd")
 
 const CART_NAMES := ["hitched_boarded_and_driven", "what_stops_it", "a_road_is_quicker", "the_hold_bears_so_much_and_slows_it",
 		"no_milk_on_a_day_she_pulls", "she_eats_what_the_cart_carries", "she_eats_on_the_move", "dealt_out_of_at_market", "it_saves_and_loads", "somebody_elses_is_stolen",
-		"one_in_the_shafts_is_never_loose", "one_lost_from_the_shafts_comes_back", "a_store_by_the_cart_is_the_store", "a_stall_sells_out_of_the_cart"]
+		"one_in_the_shafts_is_never_loose", "one_lost_from_the_shafts_comes_back", "a_store_by_the_cart_is_the_store", "anywhere_beside_the_cart_as_drawn_is_beside_it", "a_stall_sells_out_of_the_cart"]
 
 
 func _initialize() -> void:
@@ -355,6 +355,7 @@ func one_in_the_shafts_is_never_loose() -> String:
 	var y := _far_yard()
 	var w: World = y.w
 	Cart.hitch_now(w, y.cart, y.cow)
+	y.pc.pos = Places.home_area(w, y.pc).get_center()   # (1.6: a beast beside its keeper doesn't stray, so they're home)
 	for i in 40:
 		Livestock2.day_change(w, defs)
 		if not w.entities.has(y.cow.id):
@@ -363,7 +364,7 @@ func one_in_the_shafts_is_never_loose() -> String:
 	y.cow.pos = y.at
 	for i in 40:
 		Livestock2.day_change(w, defs)
-		if not w.entities.has(y.cow.id):
+		if not w.entities.has(y.cow.id) or Livestock2.place_of(w, y.cow) == "":   # (1.6, stray_walks_off: it goes wild, and is nobody's)
 			return ""
 	return "a loose cow there is never lost, so the forty nights prove nothing"
 
@@ -396,7 +397,8 @@ func one_lost_from_the_shafts_comes_back() -> String:
 		if ridden:
 			Commands.apply(w, defs, {"type": "board", "raft": int(y.cart.id)})
 		var was: int = y.cow.id
-		Livestock2._stray(w, y.cow)   # as 1.5.3 lost her
+		w.record("strayed", [was], {"animal": y.cow.animal, "place": Livestock2.place_of(w, y.cow)}, true)   # as 1.5.3 lost her: gone from the world
+		load("res://sim/systems/animals.gd").remove(w, y.cow)
 		var cows: int = Livestock2.owned(w, Places.home_id(w, y.pc)).size()
 		var back: World = Codec.from_dict(JSON.parse_string(Codec.to_json(Codec.to_dict(w, defs, "t"))), defs).world
 		var kept: Array = Livestock2.owned(back, Places.home_id(back, back.pc_entity())).filter(func(a): return a.ai.has("hitched"))
@@ -437,6 +439,44 @@ func a_store_by_the_cart_is_the_store() -> String:
 	why = Commands.apply(w, defs, {"type": "store", "item": "barley", "qty": 4})
 	if why != "" or Inventory.count(y.pc.ai.raft.storage, "barley") != 10:
 		return "and into the hold: %s, %d" % [why, Inventory.count(y.pc.ai.raft.storage, "barley")]
+	return ""
+
+
+## 1.6 (cart_beside; the designer: "Putting things into the oxcart storage only seems to work if you stand on top of
+## it"): the cart is drawn three tiles long, so whoever stands beside any of the three loads it, takes from it,
+## hitches it, and climbs up, whichever way it faces; a tile further off they don't.
+func anywhere_beside_the_cart_as_drawn_is_beside_it() -> String:
+	for face in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var y := _yard()
+		var w: World = y.w
+		var id := int(y.cart.id)
+		y.cart["pos"] = [y.at.x + 5, y.at.y]
+		y.cart["face"] = [face.x, face.y]
+		w.index_structures(defs)
+		var c: Vector2i = Cart.at(y.cart)
+		y.cow.pos = c + face
+		_give(w, y.pc, "barley", 20)
+		var side := Vector2i(face.y, face.x)
+		for p in [c - face * 2, c + face * 2, c - face * 2 + side, c + face * 2 - side, c + side, c - side, c]:
+			y.pc.pos = p
+			var was := Inventory.count(y.cart.storage, "barley")
+			for cmd in [{"type": "store", "item": "barley", "qty": 2}, {"type": "store", "item": "barley", "qty": 2, "at": id}, {"type": "take", "item": "barley", "qty": 2, "at": id}]:
+				var why: String = Commands.apply(w, defs, cmd)
+				if why != "":
+					return "facing %s, stood %s from its middle, %s: %s" % [face, p - c, cmd, why]
+			if Inventory.count(y.cart.storage, "barley") != was + 2:
+				return "facing %s, stood %s from its middle: %d in it, from %d" % [face, p - c, Inventory.count(y.cart.storage, "barley"), was]
+		for p in [c - face * 3, c + face * 3, c + side * 2, c - side * 2]:
+			y.pc.pos = p
+			if Commands.apply(w, defs, {"type": "store", "item": "barley", "qty": 1, "at": id}) == "" or Commands.apply(w, defs, {"type": "hitch", "cart": id}) == "":
+				return "facing %s, in reach from %s off" % [face, p - c]
+		y.pc.pos = c - face * 2
+		for cmd in [{"type": "hitch", "cart": id}, {"type": "board", "raft": id}]:
+			var why: String = Commands.apply(w, defs, cmd)
+			if why != "":
+				return "facing %s, from the back of it, %s: %s" % [face, cmd.type, why]
+		if y.pc.pos != c:
+			return "up on it, not where it is: %s, %s" % [y.pc.pos, c]
 	return ""
 
 

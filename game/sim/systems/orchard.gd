@@ -12,6 +12,9 @@ extends RefCounted
 ##  - it bears once a year, all at once (`supply`: the day step's share of the crop each day of its season);
 ##  - in the last `blossom.days` of spring it flowers, and each night then colder than `below_c` takes the
 ##    year's crop off some of the trees (`day`), the plum's sooner than the apple's;
+##  - a wild tree bears too (1.6, wild_fruit_bears; the designer: "wild fruit trees should bear fruit you can
+##    pick - that was kind of the point of them"): half a planted one's crop, anybody's, where its woods still
+##    stand (`requires.wild_as`: the same trees as its grafts');
 ##  - it belongs to the village it stands by (Saplings.owner): anyone may pick it, and what someone from
 ##    elsewhere picks goes into that village's store, as a harvest does (`picked`).
 ##
@@ -20,7 +23,7 @@ extends RefCounted
 ## spare hours, against the berries and the woods it is short of.
 ## Over-optimised: fruit comes in a week or two and is gone for the year, plums turn in days, one cold
 ## night can take the lot, and the ground is a tree's for good: a village that eats nothing else starves
-## in the year the frost comes late.
+## in the year the frost comes late. Wild trees are few and far apart: a walk each, once a year.
 
 const Lazy := preload("res://sim/core/lazy.gd")
 const Clock := preload("res://sim/core/clock.gd")
@@ -43,11 +46,11 @@ static var _cfg_for = null
 static var _cfg := {}
 
 ## {kinds: {kind (the fruit's own ground tag): {type, into, pick, blossom}}, of: {terrain: kind},
-## picks: {process: kind}, tags: {a ground tag whose tiles are looked for as they grow: true}}.
+## picks: {process: kind}, wild: {process: true}, tags: {a ground tag whose tiles are looked for as they grow: true}}.
 static func cfg(defs) -> Dictionary:
 	if _cfg_for == defs:
 		return _cfg
-	var out := {"kinds": {}, "of": {}, "picks": {}, "tags": {}}
+	var out := {"kinds": {}, "of": {}, "picks": {}, "wild": {}, "tags": {}}
 	var c: Dictionary = Lazy.l(SAPLINGS).cfg(defs)
 	for kind in c.kinds:
 		var g: Dictionary = defs.get_def("structures", String(c.kinds[kind].type)).grows
@@ -59,6 +62,10 @@ static func cfg(defs) -> Dictionary:
 		if TAG in tags:
 			out.kinds[String(kind)] = {"type": String(c.kinds[kind].type), "into": String(g.into), "pick": String(g.bears.process), "blossom": g.get("blossom", NO)}
 			out.picks[String(g.bears.process)] = String(kind)
+	for pid in defs.ids("processes"):
+		var d: Dictionary = defs.get_def("processes", pid)
+		if String(d.get("kind", "")) == "gather" and d.get("requires", NO).has("wild_share"):
+			out.wild[String(pid)] = true
 	_cfg = out
 	_cfg_for = defs
 	return out
@@ -144,8 +151,78 @@ static func spot_near(world, defs, from: Vector2i, tag: String, pid: String, rad
 
 ## Whether the woods at `p` have a tree `pid` wants (its `requires.wild_share`; true for work with none).
 static func wild_at(defs, pid: String, p: Vector2i) -> bool:
-	var share := float(defs.get_def("processes", pid).get("requires", NO).get("wild_share", 1.0))
-	return share >= 1.0 or Lazy.l("res://sim/systems/work.gd").bears(p, pid, share)
+	return Lazy.l("res://sim/systems/work.gd").wild_here(defs.get_def("processes", pid).get("requires", NO), pid, p)
+
+
+## Whether `pid` picks the fruit of wild trees.
+static func is_wild(defs, pid: String) -> bool:
+	return cfg(defs).wild.has(pid)
+
+
+const BLOCK := 16
+static var _wild_of = null
+static var _wild := {}
+
+## The tiles of the block of ground at `b` (BLOCK a side) where `pid`'s wild trees would stand, woods or not: a
+## hash of the place, so worked out once a map.
+static func _wild_block(world, defs, pid: String, b: Vector2i) -> Array:
+	var size := Vector2i(world.map.width, world.map.height)
+	if _wild_of != size:
+		_wild_of = size
+		_wild = {}
+	if not _wild.has(pid):
+		_wild[pid] = {}
+	var got = _wild[pid].get(b)
+	if got == null:
+		got = []
+		for i in BLOCK * BLOCK:
+			var p := b * BLOCK + Vector2i(i % BLOCK, i / BLOCK)
+			if world.map.in_bounds(p) and wild_at(defs, pid, p):
+				got.append(p)
+		_wild[pid][b] = got
+	return got
+
+
+## The wild trees inside `r` with a crop on them for `pid` to pick now.
+static func wild_ripe(world, defs, pid: String, r: Rect2i) -> Array:
+	var out := []
+	var req: Dictionary = defs.get_def("processes", pid).requires
+	if r.size == Vector2i.ZERO or not Lazy.l("res://sim/systems/farming.gd").in_season(world, defs, pid):
+		return out
+	var Work = Lazy.l("res://sim/systems/work.gd")
+	var last := r.end - Vector2i.ONE
+	for by in range(floori(float(r.position.y) / BLOCK), floori(float(last.y) / BLOCK) + 1):
+		for bx in range(floori(float(r.position.x) / BLOCK), floori(float(last.x) / BLOCK) + 1):
+			for p: Vector2i in _wild_block(world, defs, pid, Vector2i(bx, by)):
+				if r.has_point(p) and Work.source_ok(world, req, p, pid):
+					out.append(p)
+	return out
+
+
+## The AI's spot (AI._nearest_tag_spot) for picking wild fruit: beside the nearest wild tree in fruit within
+## `radius` of `from`, and inside `bound` when there is one.
+static func wild_spot(world, defs, from: Vector2i, pid: String, radius: int, bound := Rect2i()) -> Vector2i:
+	var r := Rect2i(from, Vector2i.ONE).grow(radius)
+	if bound.size != Vector2i.ZERO:
+		r = r.intersection(bound)
+	var best := NOWHERE
+	var best_d := radius + 1
+	for p: Vector2i in wild_ripe(world, defs, pid, r):
+		var d: int = maxi(absi(p.x - from.x), absi(p.y - from.y))
+		if d >= best_d:
+			continue
+		for off in Lazy.l("res://sim/systems/work.gd").AROUND:
+			var at: Vector2i = p + off
+			if world.map.in_bounds(at) and world.map.walkable(at) and world.structure_at(at) == null:
+				best = at
+				best_d = d
+				break
+	return best
+
+
+## The ground a village's people gather on (Land.reach_rect).
+static func _reach(world, home: String) -> Rect2i:
+	return Lazy.l("res://sim/systems/land.gd").reach_rect(world, home)
 
 
 ## Whether there is a graft of `kind` to be had within `r`: a grown tree, or a wild one in woods still standing.
@@ -240,6 +317,9 @@ static func supply(world, defs, place: Dictionary, base: Dictionary) -> Dictiona
 		for o in d.outputs:
 			per += int(o.qty)
 		out[pid] = ceili(float(n * per) / float(int(defs.config.calendar.season_days) * d.requires.season.size()))
+	for pid in c.wild:   # 1.6: and off the wild trees in its people's reach
+		var d: Dictionary = defs.get_def("processes", pid)
+		out[pid] = ceili(float(wild_ripe(world, defs, String(pid), _reach(world, String(place.id))).size() * int(d.outputs[0].qty)) / float(int(defs.config.calendar.season_days) * d.requires.season.size()))
 	return out
 
 
@@ -247,12 +327,15 @@ static func supply(world, defs, place: Dictionary, base: Dictionary) -> Dictiona
 ## takes, to 1; none, 0. 1 for any work but picking fruit.
 static func day_share(world, defs, home: String, pid: String) -> float:
 	var kind := String(cfg(defs).picks.get(pid, ""))
+	var hours := float(defs.get_def("processes", pid).labour_minutes) / 60.0 / float(defs.config.chronicle.work_hours_per_day)
+	if is_wild(defs, pid):
+		return clampf(wild_ripe(world, defs, pid, _reach(world, home)).size() * hours, 0.0, 1.0)
 	if kind == "":
 		return 1.0
 	var Work = Lazy.l("res://sim/systems/work.gd")
 	var box: Rect2i = Places.area(world, home).grow(int(Lazy.l(SAPLINGS).REACH))
 	var ripe := within(world, defs, kind, box).filter(func(p): return not Work.depleted(world, p, pid)).size()
-	return clampf(ripe * float(defs.get_def("processes", pid).labour_minutes) / 60.0 / float(defs.config.chronicle.work_hours_per_day), 0.0, 1.0)
+	return clampf(ripe * hours, 0.0, 1.0)
 
 
 # --- whose it is ------------------------------------------------------------------------------------

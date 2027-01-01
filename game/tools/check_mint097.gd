@@ -650,6 +650,7 @@ func the_plan_is_found_bought_and_wanted() -> String:
 func a_reload_mid_way_goes_on_the_same() -> String:
 	var w := _world()
 	var b := _brackenford_mint(w, 20)
+	_give(w, b.mint.storage, Mint.DIE, 8)   # (one cracks on a few strikes in a hundred: spares, so luck isn't what is tested)
 	w.pc_entity().pos = AWAY
 	Tiers.update(w, defs)
 	Mint.after_strike(w, defs, b.head, "brackenford", 10, b.mint.storage)

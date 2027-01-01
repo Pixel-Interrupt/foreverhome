@@ -583,6 +583,25 @@ static func keeps_line(defs, s: Dictionary) -> String:
 	return "%s takes anything: what isn't food or firewood comes here before the huts, unless a craft's store keeps it." % label
 
 
+## 1.6 (walls_of_stone; the designer: "pretty sure we had a shitton of stone in storage... I don't expect forest or
+## farming villages to go straight to stone walls but we're a mining town"): the wall a village raises where it would
+## raise `t`: its better kind when the stone for WALL_AHEAD stretches lies in its stores already (so nobody quarries for
+## it), stone isn't against its ways, and what it lives by most isn't the fields or the woods, else `t`.
+const WALL_AHEAD := 2
+const WOOD_FIRST := ["farming", "hunting"]
+
+static func _wall_of(world, defs, home_id: String, home: Rect2i, t: String, kinds: Array) -> String:
+	var up := String(defs.get_def("structures", t).get("upgrades_to", ""))
+	if up == "" or not up in kinds or Lazy.l("res://sim/systems/bent.gd").against(world, defs, home_id, up) \
+			or Lazy.l("res://sim/systems/plans.gd").needs_plan(defs, up):
+		return t
+	var most: Array = Lazy.l("res://sim/systems/bent.gd").top(world, defs, home_id, 1)
+	if not most.is_empty() and String(most[0]) in WOOD_FIRST:
+		return t
+	var need: int = Lazy.l("res://sim/systems/supply.gd").stone_of(defs, up)
+	return up if Inventory.count(Places.stock(world, defs, home), "stone") >= WALL_AHEAD * need else t
+
+
 # --- the household's want (Priorities) ------------------------------------------------------
 
 ## A building the household needs and one of them knows how to raise: {u, type, by} or {}.
@@ -603,7 +622,7 @@ static func want(world, defs, home_id: String, home: Rect2i, people: Array, warn
 				for o in people:
 					if float(o.skills.get("construction", 0.0)) > float(by.skills.get("construction", 0.0)):
 						by = o
-				return {"u": WANT_U, "type": t, "by": int(by.id)}
+				return {"u": WANT_U, "type": _wall_of(world, defs, home_id, home, t, wall_types), "by": int(by.id)}
 	_pb = Prof.lap("bw walls", _pb)
 	var known := {}
 	for o in people:
@@ -617,7 +636,9 @@ static func want(world, defs, home_id: String, home: Rect2i, people: Array, warn
 	var Bent = Lazy.l("res://sim/systems/bent.gd")
 	if known.is_empty():
 		var bw: Dictionary = Bent.building_want(world, defs, home_id, people, known, have)
-		return bw if not bw.is_empty() else Lazy.l("res://sim/systems/haulage.gd").want(world, defs, home_id, home, people, WANT_U)   # 0.54: what its ways call for, of what needs no plan
+		if bw.is_empty():
+			bw = Lazy.l("res://sim/systems/haulage.gd").want(world, defs, home_id, home, people, WANT_U)
+		return bw if not bw.is_empty() else Lazy.l("res://sim/systems/trench.gd").want(world, defs, home_id, home, people, WANT_U)   # 0.54: what its ways call for, of what needs no plan
 	# 0.86 (systems/supply.gd; the designer's save): a building wanting much stone, with none in a store
 	# at home or in reach, is passed over: the timber kind instead (a storehouse, a granary), or nothing
 	var Supply = Lazy.l("res://sim/systems/supply.gd")
@@ -736,7 +757,9 @@ static func want(world, defs, home_id: String, home: Rect2i, people: Array, warn
 		return cart
 	var bridge: Dictionary = Lazy.l("res://sim/systems/bridges.gd").want(world, defs, home, known, WANT_U)
 	Prof.lap("bw bridge", _pb)
-	return {} if not bridge.is_empty() and Bent.against(world, defs, home_id, String(bridge.get("type", ""))) else bridge
+	if not bridge.is_empty() and not Bent.against(world, defs, home_id, String(bridge.get("type", ""))):
+		return bridge
+	return Lazy.l("res://sim/systems/trench.gd").want(world, defs, home_id, home, people, WANT_U)   # 1.6 (trench_palisade): with nothing else wanted
 
 
 ## 1.2 (smelter; the designer: industrial villages "make a lot"): a household raises a smelter when it
@@ -888,6 +911,8 @@ static func purpose(defs, type: String) -> String:
 		return Lazy.l("res://sim/systems/bridges.gd").purpose(defs, type) + "."
 	if d.has("caps"):   # 1.5 (wall_end_caps)
 		return "Goes on a %s or on open ground: at its end, on a corner, along it, or either side of a gate." % String(defs.get_def("structures", String(d.caps)).label).to_lower()
+	if d.has("slows"):   # 1.6 (systems/trench.gd)
+		return "Crossing it takes %d times as long. Dig it along the outside of a wall, clear of the road, and whoever comes over the wall comes slowly." % int(d.slows)
 	if d.has("raft"):   # 0.62 (systems/rafts.gd)
 		if int(d.raft.get("crew", 1)) > 1:   # 0.77: a longship
 			return "Carries %d (you at the helm, and your household or band) and a small hold over the water, a tile up onto a bank, and sails itself on a heading along the water." % int(d.raft.crew)

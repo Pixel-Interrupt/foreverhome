@@ -62,6 +62,17 @@ static func at(s) -> Vector2i:
 	return Vector2i(int(s.pos[0]), int(s.pos[1]))
 
 
+## 1.6 (cart_beside; the designer: "Putting things into the oxcart storage only seems to work if you stand on top
+## of it"): whether `pos` is on or beside the cart as it is drawn, three tiles long: the wagon on the tile behind
+## its own, its shafts on the tile ahead.
+static func beside(s, pos) -> bool:
+	if s == null or pos == null:
+		return false
+	var f: Vector2i = Lazy.l(RAFTS).face_of(s)
+	var a := at(s)
+	return Rect2i(a - f.abs(), Vector2i.ONE + f.abs() * 2).grow(1).has_point(pos)
+
+
 # --- the cow -------------------------------------------------------------------------------------
 
 ## The cow hitched to `s`, or null.
@@ -83,7 +94,7 @@ static func cart_of(world, a) -> Array:
 
 
 static func hitch_refusal(world, defs, e, s, a) -> String:
-	if not is_cart(s) or e.pos == null or maxi(absi(at(s).x - e.pos.x), absi(at(s).y - e.pos.y)) > 1:
+	if not is_cart(s) or not beside(s, e.pos):
 		return "Stand beside the cart first."
 	if ox(world, s) != null:
 		return "There's a cow hitched to it already."
@@ -135,7 +146,7 @@ static func hitch_now(world, s, a) -> void:
 
 
 static func unhitch(world, _defs, e, s) -> String:
-	if not is_cart(s) or e.pos == null or maxi(absi(at(s).x - e.pos.x), absi(at(s).y - e.pos.y)) > 1:
+	if not is_cart(s) or not beside(s, e.pos):
 		return "Stand beside the cart first."
 	var a = ox(world, s)
 	if a == null:

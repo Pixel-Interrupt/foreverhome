@@ -102,7 +102,7 @@ static func watchers(world, place: String, pos: Vector2i, thief_id: int, people 
 		if m.action != null and m.action.type == "sleep":
 			continue
 		var d: int = maxi(absi(m.pos.x - pos.x), absi(m.pos.y - pos.y))
-		if d <= near or (d <= watch and world._defs != null and Repute.wary(world, world._defs, m, thief_id)):   # (0.99: `near`, a chest broken open is heard further)
+		if d <= near or (d <= watch and world._defs != null and (Repute.wary(world, world._defs, m, thief_id) or Lazy.l("res://sim/systems/unease.gd").wary(world, m, thief_id))):   # (0.99: `near`, a chest broken open is heard further)
 			seen.append(m)
 		elif d <= ABOUT_WITHIN:
 			about.append(m)

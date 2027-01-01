@@ -515,6 +515,7 @@ static func day(world, defs) -> void:
 	_pairs(world, defs, lived)
 	_rev += 1
 	_rest_land(world, defs)
+	Lazy.l("res://sim/systems/habits.gd").day(world, defs)   # 1.6: habits nobody keeps up wear off (systems/habits.gd)
 	Lazy.l("res://sim/systems/projects.gd").day(world, defs)   # 1.0: each village's project, from the draw just kept (systems/projects.gd)
 	var us := Time.get_ticks_usec() - t0
 	STATS.us = int(STATS.us) + us

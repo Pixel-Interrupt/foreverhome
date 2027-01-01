@@ -137,6 +137,7 @@ func _process(_delta: float) -> bool:
 			if mate == null or other == null:
 				return false
 			mate.ai["news"] = pc.ai.get("news", []).duplicate(true)   # all they know, you know
+			load("res://sim/systems/whereabouts.gd").tell(w, m.defs, mate, 99)   # (1.6: and where every village they know is)
 			mate.pos = pc.pos + Vector2i(1, 0)
 			m._command({"type": "ask_news", "of": mate.id})
 			m._after_asking(mate.id)

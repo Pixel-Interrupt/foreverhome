@@ -148,11 +148,10 @@ func _run() -> void:
 			break
 	nf.text = free_name
 	nf.text_changed.emit(free_name)
-	nw.next()
-	nw.next()
-	nw.next()
-	nw.next()   # (0.96: the god's page)
-	check("ready to begin", nw.page == 5, "page %d: %s" % [nw.page, nw.problem()])   # (why a page wouldn't be left, when it wouldn't)
+	for i in nw.pages.size():   # (every page as it comes: 0.96 the god's, 1.6 what you're like)
+		if String(nw.pages[nw.page]) != "ready":
+			nw.next()
+	check("ready to begin", String(nw.pages[nw.page]) == "ready", "page %d: %s" % [nw.page, nw.problem()])   # (why a page wouldn't be left, when it wouldn't)
 	nw.next()   # Begin
 	for i in 3600:
 		if m.new_world == null:

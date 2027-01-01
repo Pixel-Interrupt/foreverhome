@@ -138,7 +138,7 @@ func _routine(world, defs, ev: Dictionary) -> void:
 	# 0.50.1: a sowing or harvest says whose home it was for when it happened (the sower may have
 	# moved or died before the page is read: settlers come and go in a long skip)
 	var of: String = String(data.get("of", "")) if data.has("of") else (Places.home_id(world, e) if e != null else "")
-	if e == null or e.kind != "person" or of != home:
+	if of != home or (e != null and e.kind != "person"):   # (1.6: one who sowed for the village and has left the land since still sowed)
 		return
 	if ev.kind == "made" and (data.has("for") or String(data.get("process", "")) == "folded"
 			or defs.get_def("processes", String(data.get("process", ""))).has("crop_work")):

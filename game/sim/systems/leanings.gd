@@ -218,11 +218,11 @@ static func takes_up(world, defs, e, sk: String, cen: Dictionary) -> bool:
 	return _u(e.id + 7919, sk) < clampf(p, TAKE_MIN, TAKE_MAX)
 
 
-## How many skills they know at a useful level.
+## How many skills they know at a useful level (1.6: not the gathering ones, which everyone has).
 static func breadth(e) -> int:
 	var n := 0
 	for sk in e.skills:
-		if float(e.skills[sk]) >= USEFUL:
+		if float(e.skills[sk]) >= USEFUL and Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(sk):
 			n += 1
 	return n
 
@@ -232,7 +232,7 @@ static func breadth(e) -> int:
 const BREADTH := 7   # (the household's chores alone make four or five)
 
 static func open_to(e, sk: String, wide := -1) -> bool:
-	if float(e.skills.get(sk, 0.0)) >= USEFUL:
+	if float(e.skills.get(sk, 0.0)) >= USEFUL or not Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(sk):
 		return true
 	return (wide if wide >= 0 else breadth(e)) < BREADTH
 

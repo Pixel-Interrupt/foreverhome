@@ -347,10 +347,11 @@ static func villages(world, defs, except: String) -> Array:
 ## the facts.
 static func summary(world, defs, place_id: String) -> Dictionary:
 	var e := of(world, place_id)
-	var out := {"name": Places.label(world, place_id), "known": not e.is_empty(), "line": "", "trouble": "", "last": "", "facts": []}
+	var out := {"name": Places.label(world, place_id), "known": not e.is_empty(), "line": "", "trouble": "", "last": "", "facts": []}   # (where it is: main.gd's _where_row, 1.6)
 	if e.is_empty():
 		out.line = "Nothing heard."
-		out.facts = [["Word", "Nothing heard of them yet. Talk to their people, trade, or visit."]]
+		var seen_short := short_words(world, defs, place_id)
+		out.facts = ([["Short of", seen_short]] if seen_short != "" else []) + [["Word", "Nothing heard of them yet. Talk to their people, trade, or visit."]]
 		return out
 	var bits := PackedStringArray()
 	var facts := []
@@ -410,6 +411,11 @@ static func summary(world, defs, place_id: String) -> Dictionary:
 	for tr in troubles:
 		tw.append("%s %s" % [tr[1], _ago(world, int(tr[0]))])
 	out.trouble = ", ".join(tw.slice(0, 3)).substr(0, 1).to_upper() + ", ".join(tw.slice(0, 3)).substr(1) if not tw.is_empty() else ""
+	var lacks := short_words(world, defs, place_id)
+	if lacks != "":   # 1.6 (village_short_of): nothing known, nothing said
+		if e.has("hungry") and lacks.to_lower().contains("food"):   # (a fair price heard before their stores ran out says nothing now)
+			facts = facts.filter(func(f): return f[0] != "Food" or String(f[1]).begins_with("Dear"))
+		facts.append(["Short of", lacks])
 	facts.append(["Trouble", ("%s." % ", ".join(tw)).substr(0, 1).to_upper() + ("%s." % ", ".join(tw)).substr(1) if not tw.is_empty() else "None heard of lately."])
 	if e.has("v"):
 		facts.append(["You were there", _ago(world, int(e.v))])
@@ -417,6 +423,77 @@ static func summary(world, defs, place_id: String) -> Dictionary:
 	out.last = "Word %s" % _ago(world, int(e.get("t", world.time)))
 	out.facts = facts
 	return out
+
+
+## 1.6 (village_short_of; the designer, building a workshop, to know what is worth making: "Should see
+## what they are short of"): what a village is short of, as far as the player knows: [[what, when]], the
+## freshest first; [] for nothing known of it. Only what they have come by, none of it older than
+## TROUBLE_DAYS:
+##  - what they see there now, standing in the village: its food, firewood, and water (Priorities' own
+##    wants, `seen`);
+##  - its prices, as last heard (a `prices` piece in their head): a thing at News.dear_at times its
+##    plentiful worth, the mark at which people talk of it as dear;
+##  - what they were told: its stores near empty, and its people asking them for food or water.
+## Driven by: the village's own wants, as they reach the player. Over-optimised: carrying what one is
+## told to where it is short is a trader's living, and the price falls as it fills.
+## Ties and cost: News and this book, read when a village's page opens; nothing kept.
+const ASKED := {"short_food": "food", "hungry": "food", "thirsty": "water"}
+const SEEN_SHORT := [["food", "food"], ["fuel", "firewood"], ["water", "water"]]
+
+static func short_of(world, defs, place_id: String) -> Array:
+	var News = Lazy.l("res://sim/systems/news.gd")
+	var pc = world.pc_entity()
+	var e := of(world, place_id)
+	var at := {}   # what -> when last known short
+	var fine := {} # what -> when last known not to be
+	var dear: int = int(News.dear_at(world))
+	if e.has("f"):
+		(at if int(e.f) >= dear else fine)["food"] = int(e.ft)
+	if e.has("hungry"):
+		at["food"] = maxi(int(at.get("food", -1)), int(e.hungry))
+	if e.has("f") and int(e.f) < dear and int(at.get("food", -1)) <= int(e.ft):
+		at.erase("food")
+	if pc != null:
+		for it in pc.ai.get("news", []):
+			if String(it.k) != "prices" or String(it.get("p", "")) != place_id:
+				continue
+			for item in it.get("w", NONE):
+				if not defs.has("items", item) or float(defs.get_def("items", item).get("properties", NONE).get("nutrition", 0.0)) > 0.0:
+					continue   # (food is weighed as a whole, `f`)
+				var worth := float(Lazy.l("res://sim/systems/trade.gd").base_worth(defs, item)) * 10.0
+				if worth > 0.0 and float(it.w[item]) * 10.0 >= worth * float(dear):
+					at[defs.item_words(item, 2)] = int(it.t)   # ("hides", "wool cloaks", "iron")
+		for ev in world.events:
+			if ev.kind == "help_answered" and int(ev.who[0]) == pc.id and String(ev.data.get("place", "")) == place_id and ASKED.has(String(ev.data.get("need", ""))):
+				var what: String = ASKED[String(ev.data.need)]
+				if int(ev.t) >= int(fine.get(what, -1)):
+					at[what] = maxi(int(at.get(what, -1)), int(ev.t))
+		if pc.pos != null and String(world.map.place_at(pc.pos).get("id", "")) == place_id:
+			var ms: Array = Places.members(world, place_id)
+			var pri: Dictionary = Lazy.l("res://sim/systems/priorities.gd").of(world, defs, ms[0]) if not ms.is_empty() else NONE
+			for w in SEEN_SHORT:
+				if pri.has(w[0]) and float(pri[w[0]].get("u", 0.0)) > 0.0:
+					at[w[1]] = int(world.time)
+				elif not ms.is_empty():
+					at.erase(w[1])   # (seen, and they have enough)
+	var out := []
+	for what in at:
+		if world.time - int(at[what]) <= TROUBLE_DAYS * Clock.DAY:
+			out.append([what, int(at[what])])
+	out.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and String(a[0]) < String(b[0])))
+	return out
+
+
+## `short_of` in words, each with how long ago ("Food (today), iron, and hides (3d ago)"); "" for nothing known.
+static func short_words(world, defs, place_id: String) -> String:
+	var list := short_of(world, defs, place_id)
+	var parts := []
+	for i in list.size():
+		var ago := _ago(world, int(list[i][1]))
+		var last: bool = i == list.size() - 1 or _ago(world, int(list[i + 1][1])) != ago
+		parts.append("%s%s" % [list[i][0], " (%s)" % ago if last else ""])
+	var w: String = Lazy.l("res://sim/core/words.gd").and_list(parts)
+	return w.substr(0, 1).to_upper() + w.substr(1)
 
 
 ## A village's ways in a few words: "farmers, against magic".

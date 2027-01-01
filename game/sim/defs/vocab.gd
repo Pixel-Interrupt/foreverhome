@@ -29,6 +29,7 @@ const DISEASE_EFFECTS := {"capacity": "number:0..1", "mood": "number:-100..0", "
 const BUILDING_EFFECTS := {"craft_levels": "number:0..", "craft_pace": "number:>0", "recovery": "number:>0",
 		"treat_window": "number:>0", "sight": "int:0..", "watch": "number:0..",
 		"defence": "number:0..", "deter": "number:0..",   # 0.50: walls and towers (systems/trouble.gd)
+		"trench": "number:0..",   # 1.6 (systems/trench.gd): what a ditch before the walls adds to them in a clash
 		"lessons": "number:>0",   # 0.52 (systems/training.gd): a lesson in a skill it `serves` counts this much more beside it
 		"works": "number:>0",     # 0.54 (systems/bent.gd): gatherings of its `works_on` tags by anyone of its home yield this much more
 		"market": "number:0..1",  # 0.54: its home deals at this share better prices (Trade.appraise)
@@ -132,6 +133,7 @@ const THEME_EFFECTS := ["store", "fields", "arms", "watch", "trade", "spells", "
 		"ward", "care", "welcome", "hunt", "keep", "clear", "plant",
 		"worship",   # 0.60 (systems/worship.gd): the village's day of prayer: how many come, a god's shrine raised (0.87: was a chapel).
 		"frugal", "craft_levels", "craft_pace",
+		"trench",   # 1.6 (systems/trench.gd): how readily it digs a ditch before its walls (below nothing: never)
 		"host"]   # 0.88 (systems/hospitality.gd head_day): how open its head keeps the village's beds, store and well to travellers   # 0.60 (systems/bent.gd): its people's food and warmth run down this share slower (themes.frugal_needs); its crafts (a theme's `crafts`) made as this many levels better, this share faster. 0.54.1: plant (systems/saplings.gd: berry bushes and woods planted about home x 1 + it, none at -1)
 ## 0.54.2: the deeds that earn the player their nature (systems/nature.gd; config nature.deeds).
 const NATURE_DEEDS := ["fight_stood", "fight_started", "hunted_danger", "raid_foiled", "robbed", "stood_firm", "rallied",

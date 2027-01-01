@@ -243,8 +243,10 @@ func the_day_step_raids() -> String:
 	var raided := _events(w, "raided")
 	if raided.is_empty():
 		return "the day step should raid for a village hungry %d days" % int(defs.config.raids.after_hungry_days)
-	if AI.food_in(defs, s.home.storage) >= 120 * 1.5:
-		return "the homestead store should be lighter"
+	# (what they took, not what the store is down to: the household's own day puts food by as well)
+	var taken: Dictionary = raided[0].data.taken
+	if taken.is_empty() or not taken.keys().all(func(k): return int(taken[k]) > 0 and AI.food_in(defs, [{"item": k, "qty": 1}]) > 0.0):
+		return "the raid should have taken food: %s" % [taken]
 	var p := Invariants.check(w, defs)
 	return "" if p.is_empty() else "%s" % p
 

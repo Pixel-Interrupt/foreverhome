@@ -40,7 +40,7 @@ const UTC := "2026-12-12T00:00:00Z"
 
 var defs: Defs
 const NAMES := ["grubbing_a_full_pack_spills", "the_open_map_is_over_the_toasts",
-		"game_at_home_is_a_chore_and_hunted", "away_the_hour_hunts_it", "nothing_near_you_dies_by_the_hour", "no_weapon_no_hunt",
+		"game_at_home_is_a_chore_and_hunted", "away_the_hour_hunts_it", "nothing_near_you_dies_by_the_hour", "nobody_stands_by_game_that_is_gone", "no_weapon_no_hunt",
 		"traders_stand_by_the_market_stall", "a_shrine_taken_down_displeases_its_god",
 		"a_villager_taking_one_down_too", "a_shrine_burned_angers_its_god",
 		"the_fire_in_the_building_goes_out", "music_plays_on_through_a_fight", "a_goat_hide_is_tanned",
@@ -324,6 +324,28 @@ func nothing_near_you_dies_by_the_hour() -> String:
 	return "" if HuntChore.within_reach(w, hunter, int(g.rabbit.id)) else "one who is there goes for it"
 
 
+## 1.6.2 (nobody_stuck_at_the_pen): the want stands for an hour, and by then the rabbit may be dead, or off and
+## away: nobody sets out for it, or stands where it was.
+func nobody_stands_by_game_that_is_gone() -> String:
+	for gone in ["dead", "away"]:
+		var w := _world(true)
+		var g := _game_at_home(w)
+		var hunter = g.folk[0]
+		_give(w, hunter, "sling", 1)
+		if not Priorities.of(w, defs, hunter).has("game") or not HuntChore.still(w, defs, hunter, g.area, int(g.rabbit.id)):
+			return "a rabbit in the yard is there to be hunted"
+		if gone == "dead":
+			g.rabbit.alive = false
+		else:
+			g.rabbit.pos = g.area.end + Vector2i(40, 40)
+		if not Priorities.of(w, defs, hunter).has("game"):
+			return "the hour's want stands yet"
+		var best: Dictionary = AI.choose(w, defs, hunter)
+		if String(best.name) == "hunt_game":
+			return "%s, and %s goes after it" % [gone, hunter.name]
+	return ""
+
+
 ## Nobody unarmed goes (the board says why), and game off the home's ground is nobody's chore.
 func no_weapon_no_hunt() -> String:
 	var w := _world(true)
@@ -571,17 +593,14 @@ func music_plays_on_through_a_fight() -> String:
 
 # --- 16. tan a hide ---------------------------------------------------------------------------------
 
-## "Tan a hide": a hide into leather on the drying rack, fewer than a cowhide gives; a village with a
+## "Tan a hide": a hide into leather on the drying rack; a village with a
 ## rack and a hide in store, short of leather, keeps it up (Priorities' home_craft).
 func a_goat_hide_is_tanned() -> String:
 	if not defs.has("processes", "tan_hide"):
 		return "the process stands"
 	var d: Dictionary = defs.get_def("processes", "tan_hide")
-	var cow: Dictionary = defs.get_def("processes", "tan_cowhide")
-	if String(d.requires.get("station", "")) != String(cow.requires.get("station", "")) or String(d.inputs[0].item) != "hide" or String(d.outputs[0].item) != "leather":
-		return "a hide into leather at the cowhide's station"
-	if int(d.outputs[0].qty) >= int(cow.outputs[0].qty):
-		return "a smaller yield than a cowhide's"
+	if String(d.requires.get("station", "")) != "drying" or String(d.inputs[0].item) != "hide" or String(d.outputs[0].item) != "leather":
+		return "a hide into leather at the drying rack"
 	var HC = load("res://sim/systems/home_crafts.gd")
 	if not HC.crafts(defs).any(func(c): return String(c[0]) == "tan_hide"):
 		return "villagers keep it up"

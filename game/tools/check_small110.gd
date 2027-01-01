@@ -328,6 +328,8 @@ func villagers_befriend_a_stray_dog() -> String:
 	var store = Places.stores(w, defs, area)[0]
 	Inventory.add(store.storage, "raw_meat", 12)
 	w.ledger_change("raw_meat", 12)
+	for o in Places.members(w, "brackenford"):
+		o.needs["belonging"] = 60.0   # (1.6: whoever is short of company takes a stray in)
 	var dog = _dog_near(w, area, 3)
 	var days := 0
 	var keeper = null

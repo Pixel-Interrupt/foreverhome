@@ -9,6 +9,7 @@ const Clock := preload("res://sim/core/clock.gd")
 const Places := preload("res://sim/systems/places.gd")
 const News := preload("res://sim/systems/news.gd")
 const Trade := preload("res://sim/systems/trade.gd")
+const Livestock := preload("res://sim/systems/livestock.gd")   # 1.6: a kind's name
 
 
 static func place(world, id: String) -> String:
@@ -38,7 +39,7 @@ static func road(world, defs, gate: String) -> String:
 	return ("the %s road" % gate) if paved else ("the land's %s edge" % gate)
 
 
-## ", far to the west of home" (", west of here" without a home): where a gate lies from the hearer,
+## ", west of Sedgedale" (", west of here" without a home): where a gate lies from the hearer,
 ## when that isn't the way its name says ("" when it is, or close by).
 static func gate_where(world, defs, hearer, gate: String) -> String:
 	if gate == "" or world == null or world.map == null or defs == null or hearer == null:
@@ -52,7 +53,8 @@ static func gate_where(world, defs, hearer, gate: String) -> String:
 	return ", " + where
 
 
-## "north-east of here", "close by" — from the hearer's home (else where they stand).
+## "north-east of Sedgedale", "close by": from the hearer's home, by its name (1.6, the designer: of "home",
+## said by somebody of another village, "I don't know if they mean my home or theirs"), else where they stand.
 static func bearing(world, e, at: Vector2i) -> String:
 	if at.x < 0 or e == null:
 		return ""
@@ -64,15 +66,28 @@ static func bearing(world, e, at: Vector2i) -> String:
 	var ns := "north" if d.y < -absi(d.x) / 2 else "south" if d.y > absi(d.x) / 2 else ""
 	var ew := "west" if d.x < -absi(d.y) / 2 else "east" if d.x > absi(d.y) / 2 else ""
 	var dir := ns + ("-" if ns != "" and ew != "" else "") + ew
-	return "%s of %s" % [dir, "home" if r.size != Vector2i.ZERO else "here"]
+	return "%s of %s" % [dir, Places.mid(world, Places.home_id(world, e)) if r.size != Vector2i.ZERO else "here"]
+
+
+## 1.6 (rumour_from_where): how far and which way in one: "6 hours east of Sedgedale", "close by".
+static func way_to(world, defs, e, at: Vector2i) -> String:
+	var b := bearing(world, e, at)
+	if b == "" or b == "close by":
+		return b
+	var h := maxi(1, walk_hours(world, defs, e, at))
+	return "%d hour%s %s" % [h, "" if h == 1 else "s", b]
 
 
 ## 0.40: how long a walk it is to `at` from the hearer's home: "about three hours' walk".
 static func walk(world, defs, e, at: Vector2i) -> String:
+	return walk_words(walk_hours(world, defs, e, at))
+
+
+static func walk_hours(world, defs, e, at: Vector2i) -> int:
 	var r: Rect2i = Places.home_area(world, e) if e != null else Rect2i()
 	var from: Vector2i = r.position + r.size / 2 if r.size != Vector2i.ZERO else (e.pos if e != null and e.pos != null else at)
 	var tiles_an_hour := 3600.0 / maxf(1.0, float(defs.config.clock.get("tile_walk_seconds", 60)))
-	return walk_words(roundi((at - from).length() * 1.3 / tiles_an_hour))   # roads wind
+	return roundi((at - from).length() * 1.3 / tiles_an_hour)   # roads wind
 
 
 static func walk_words(hours: int) -> String:
@@ -169,6 +184,10 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 			return "At %s they're %s.%s" % [at, ways, warn]
 		"raided":
 			return "The store at %s was raided%s." % [at, (" by a band, %d strong" % n) if n > 1 else (" by " + nm) if nm != "" else ""]
+		"waylaid":   # 1.6 (sim/systems/waylay.gd)
+			var where := bearing(world, hearer, News.where(world, it))
+			var by := String(it.get("o", "a band"))
+			return "%s was %s on the road near %s%s by %s." % [nm if nm != "" else "Someone", "robbed" if n > 0 else "set on", at, (", " + where) if where != "" else "", by]
 		"band":
 			var where := bearing(world, hearer, News.where(world, it))
 			return "A hungry band%s camps in the wilds near %s%s. They may raid." % [
@@ -192,7 +211,7 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 				return "Blight took the %s at %s%s." % [crop, at, ": it can jump %d tile%s now" % [n, "" if n == 1 else "s"] if n > 0 else ""]
 			return "%s took the %s at %s." % ["Frost" if nm == "frost" else "Rot", crop, at]
 		"strained":   # 0.50 (systems/strain.gd): word from someone who reads the land
-			return "The land about %s is %s: too much magic is worked there%s." % [at, s, ". The dead are restless" if n >= int(100.0 * float(defs.config.get("balance", {}).get("restless_from", 1.0))) else ""]
+			return "The land about %s is %s: more is taken from it than it can give%s." % [at, s, ". The dead are restless" if it.has("d") else ""]
 		"resents":   # 1.5 (systems/outlaws.gd)
 			return "People in %s grumble that %s has plenty and shares none of it. Food sent there, or gifts to its people, would mend it." % [at, nm]
 		"border":   # 0.78 (systems/culture.gd): a bigger neighbour's border closing in
@@ -235,6 +254,10 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 		"pursuers":
 			var where := bearing(world, hearer, News.where(world, it))
 			return "Riders, %d strong, have made camp%s, asking after %s." % [maxi(n, 2), (" " + where) if where != "" else " near home", s if s != "" else "someone"]
+		"sighted" when s == "scout":   # 1.6 (sim/systems/scouts.gd)
+			var from_b: String = Places.bearing(Places.area(world, String(it.p)), Vector2i(int(it.get("x", 0)), int(it.get("y", 0))))
+			return "From %s watchtower: a stranger coming%s, alone, with an eye on the stores. There may be a band behind them." % [
+					"the" if hearer != null and Places.home_id(world, hearer) == String(it.p) else at + "'s", "" if from_b == "middle" else " from the " + from_b]
 		"sighted":   # 0.40: the watchtower (sim/systems/story.gd)
 			# 0.83.3 (playtest: "Watchtower warning 'a day out' should also state direction"; and,
 			# camped by Lindenthorpe while home was another land, its tower's word read "toward
@@ -262,13 +285,28 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 			var where := bearing(world, hearer, spot)
 			if where == "close by":
 				return "There's %s close by. Nobody has been through it in years." % what
-			return "There's %s, %s %s. Nobody has been through it in years." % [what, walk(world, defs, hearer, spot), where]
+			return "There's %s, %s. Nobody has been through it in years." % [what, way_to(world, defs, hearer, spot)]
 		"seam":   # 1.2: a new seam of silver struck in the hills (sim/systems/seams.gd)
 			var spot := News.where(world, it)
 			var where := bearing(world, hearer, spot)
 			if where == "close by":
 				return "A new seam of silver has turned up in the rock close by."
-			return "A new seam of silver has turned up in the rock, %s %s." % [walk(world, defs, hearer, spot), where]
+			return "A new seam of silver has turned up in the rock, %s." % way_to(world, defs, hearer, spot)
+		"way":   # 1.6: where a village is, about (sim/systems/whereabouts.gd)
+			var spot := News.where(world, it)
+			var where := bearing(world, hearer, spot)
+			if where == "close by":
+				return "%s is close by." % at
+			return "%s is %s." % [at, way_to(world, defs, hearer, spot)]
+		"herd":   # 1.6: feral beasts seen (sim/systems/herd_tales.gd); how long ago, as they move
+			var what := (("%s feral %s are" % [["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"][n] if n <= 10 else str(n), Livestock.plural(defs, s)]) if n > 1 else "A feral %s is" % Livestock.label(defs, s)) + " running loose"
+			var spot := News.where(world, it)
+			var where := bearing(world, hearer, spot)
+			var when := ago(world, int(it.get("t", world.time)))
+			var old: String = " Last seen %s." % when if world.time - int(it.get("t", world.time)) >= Clock.DAY else ""
+			if where == "close by":
+				return "%s close by.%s" % [what, old]
+			return "%s, %s.%s" % [what, way_to(world, defs, hearer, spot), old]
 		"ore":   # 0.96: a tale of ore to be had (sim/systems/tales.gd), true or not
 			var spot := News.where(world, it)
 			var where := bearing(world, hearer, spot)
@@ -276,10 +314,10 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 				var finder := place(world, String(it.get("o", ""))) if String(it.get("o", "")) != "" else "a village"
 				if where == "close by":
 					return "There's ore in the ground close by: %s's prospector found it." % finder
-				return "There's ore in the ground, %s %s: %s's prospector found it." % [walk(world, defs, hearer, spot), where, finder]
+				return "There's ore in the ground, %s: %s's prospector found it." % [way_to(world, defs, hearer, spot), finder]
 			if where == "close by":
 				return "They say there's ore in the ground close by. Nobody's sure."
-			return "They say there's ore in the ground, %s %s. Nobody's sure." % [walk(world, defs, hearer, spot), where]
+			return "They say there's ore in the ground, %s. Nobody's sure." % way_to(world, defs, hearer, spot)
 	return "Word of %s." % at
 
 
@@ -321,7 +359,9 @@ static func market_notices(world, defs, rows: Array) -> PackedStringArray:
 	var far := []
 	for r in rows:
 		if bool(r.own):
-			out.append("Market day today: anyone here will trade with you, and for a little less.")
+			var pc = world.pc_entity()   # 1.6 (market_toast_place): which village's, and whether you're in it
+			var here: bool = pc != null and pc.pos != null and String(world.map.place_at(pc.pos).get("id", "")) == String(r.p)
+			out.append("Market day at %s today: anyone %s will trade with you, and for a little less." % [place(world, String(r.p)), "here" if here else "there"])
 		else:
 			far.append(String(r.p))
 	if far.size() == 1:

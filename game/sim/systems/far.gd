@@ -28,6 +28,7 @@ extends RefCounted
 ##    traveller from there is on the map or one came within `rumour_days`.
 ##  - Trouble (0.19): a place hungry long enough sends a band up its road (`_maybe_band`).
 
+const FAR_APART := 150.0   # 1.6: tiles from a village within which a far band has it to itself
 const Clock := preload("res://sim/core/clock.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
 const BUILDINGS := "res://sim/systems/buildings.gd"   # 0.86: the market stall traders stand by
@@ -222,7 +223,7 @@ static func _place_day(world, defs, cfg: Dictionary, p: Dictionary, season: Stri
 ## A far place hungry for `band.hungry_days` may lose several people at once: they come up
 ## its road together and camp near the gate as a band (Groups: gather, hunt, raid when
 ## hungry, break up, or be brought in by someone their leader thinks well of). One far
-## band on the map at a time; a place sends one at most every `band.rest_days`. Not during
+## band on the map at a time (1.6: for the greedy, one to a village: `_worked`); a place sends one at most every `band.rest_days`. Not during
 ## the century skip (the day step has bands enough of its own).
 static func _maybe_band(world, defs, cfg: Dictionary, p: Dictionary) -> void:
 	var b: Dictionary = cfg.get("band", {})
@@ -232,7 +233,7 @@ static func _maybe_band(world, defs, cfg: Dictionary, p: Dictionary) -> void:
 		return
 	if world.time - int(p.get("band_at", -1000000000)) < int(b.rest_days) * Clock.DAY:
 		return
-	if not far_bands(world).is_empty() or not Lazy.l("res://sim/systems/bands.gd").room(world, defs) or (rich.is_empty() and world.rng.randf() >= float(b.chance_per_day) * Lazy.l("res://sim/systems/exodus.gd").slow(world, defs)):   # 0.53: and as the world nears its ceiling
+	if _worked(world, rich) or not Lazy.l("res://sim/systems/bands.gd").room(world, defs) or (rich.is_empty() and world.rng.randf() >= float(b.chance_per_day) * Lazy.l("res://sim/systems/exodus.gd").slow(world, defs)):   # 0.53: and as the world nears its ceiling
 		return
 	var n: int = world.rng.randi_range(int(b.size[0]), int(b.size[1]))
 	var Threat = Lazy.l("res://sim/systems/threat.gd")   # 0.46: the hungry of a far place come in numbers to match the strong home they've heard of
@@ -291,6 +292,15 @@ static func _refugee(world, defs, p: Dictionary, name: String, born: int, at: Ve
 	e.ai["wandering"] = {"since": world.time, "from": "far:%d" % int(p.id)}
 	e.ai["from_far"] = String(p.name)
 	return e
+
+
+## Whether a band from beyond the map keeps the next at home: the starving come one band at a time; the greedy (`rich`,
+## Outlaws.far_mark; 1.6) stay away only from what another far band is already working, camped within FAR_APART of it.
+static func _worked(world, rich: Dictionary) -> bool:
+	if rich.is_empty():
+		return not far_bands(world).is_empty()
+	var at := Vector2(Places.area(world, String(rich.place)).get_center())
+	return far_bands(world).any(func(g): return g.pos == null or Vector2(g.pos).distance_to(at) < FAR_APART)
 
 
 ## The bands on the map that came from beyond it.
@@ -865,20 +875,7 @@ static func _deal_at(world, defs, pack: Array, kit: Dictionary, limit: float, p:
 		sold[Inventory.key(PLAN, 0, Inventory.NO_EN, key)] = int(pd.sold[key])
 	# 1.3 (systems/consign.gd): what others left with the stall keeper to sell, by the visitor's worth
 	if not only.is_valid():
-		var road: float = 24.0 * float(p.get("days", 0)) if not worth_fn.is_valid() and carrier == null else 0.0
-		var units_fn := func(key: String, n: int) -> Array:
-			if carrier != null:
-				return Pricing.lot(world, defs, carrier, key, n, true, [[]]).units
-			var tv0 := 0.0
-			if worth_fn.is_valid():
-				tv0 = float(worth_fn.call(key))
-			elif key.contains("#"):   # 1.5 (leave_writings): by what is written on it
-				tv0 = Lazy.l("res://sim/systems/calligraphy.gd").worth_in(world, defs, Inventory.key_plan(key))
-			else:   # (1.5: and by its grade: a fine thing was asked for as fine and valued as plain, so it never sold)
-				tv0 = worth(defs, p, Inventory.key_item(key)) * float(Lazy.l("res://sim/systems/quality.gd").worth_mult(Inventory.key_grade(key)))
-			return Pricing.carried(defs, Inventory.key_item(key), n, [[]], tv0, road)
-		var purse_fn := func() -> int: return Inventory.count(pack, coin) - (int(kit.get(coin, 0)) if keep_days >= 0.0 else 0)
-		var cs: Dictionary = Lazy.l(CONSIGN).sell(world, defs, place_id, pack, limit, units_fn, purse_fn, margin, cv, _into(world, defs, rep, home, store, coin))
+		var cs: Dictionary = _buy_left(world, defs, pack, kit, limit, p, place_id, worth_fn, carrier, keep_days >= 0.0, margin, cv, _into(world, defs, rep, home, store, coin))
 		for key in cs:
 			bought[key] = int(bought.get(key, 0)) + int(cs[key])
 	if sold.is_empty() and bought.is_empty():
@@ -886,9 +883,45 @@ static func _deal_at(world, defs, pack: Array, kit: Dictionary, limit: float, p:
 	return {"sold": sold, "bought": bought}
 
 
-## 0.58: where coin (or anything) paid to a place goes: the store it belongs in, else `store`.
+## 1.3 (systems/consign.gd): a visitor buys what was left with `place_id`'s stall keeper, valuing it as `_deal_at` has them
+## value things; `own_coin`: the coin in their kit stays theirs; `into`, the store the keeper's share goes to. {key: n}.
+static func _buy_left(world, defs, pack: Array, kit: Dictionary, limit: float, p: Dictionary, place_id: String, worth_fn: Callable, carrier, own_coin: bool, margin: float, cv: float, into) -> Dictionary:
+	var Pricing = Lazy.l("res://sim/systems/pricing.gd")
+	var coin := _coin(defs)
+	var road: float = 24.0 * float(p.get("days", 0)) if not worth_fn.is_valid() and carrier == null else 0.0
+	var units_fn := func(key: String, n: int) -> Array:
+		if carrier != null:
+			return Pricing.lot(world, defs, carrier, key, n, true, [[]]).units
+		var tv0 := 0.0
+		if worth_fn.is_valid():
+			tv0 = float(worth_fn.call(key))
+		elif key.contains("#"):   # 1.5 (leave_writings): by what is written on it
+			tv0 = Lazy.l("res://sim/systems/calligraphy.gd").worth_in(world, defs, Inventory.key_plan(key))
+		else:   # (1.5: and by its grade: a fine thing was asked for as fine and valued as plain, so it never sold)
+			tv0 = worth(defs, p, Inventory.key_item(key)) * float(Lazy.l("res://sim/systems/quality.gd").worth_mult(Inventory.key_grade(key)))
+		return Pricing.carried(defs, Inventory.key_item(key), n, [[]], tv0, road)
+	var purse_fn := func() -> int: return Inventory.count(pack, coin) - (int(kit.get(coin, 0)) if own_coin else 0)
+	return Lazy.l(CONSIGN).sell(world, defs, place_id, pack, limit, units_fn, purse_fn, margin, cv, into)
+
+
+## 1.6 (own_stall_sells; the designer: "Can I leave goods at my villages stall for traders from other villages to buy?"): `e`, who called
+## at the player's village and has waited for the player to deal with them, buys at its stall what was left there to
+## sell, as they turn to go: whoever is there to sell their own keeps all the coin, and the keeper has the rest.
+static func at_players_stall(world, defs, e, kit: Dictionary, from_place: String) -> void:
+	var pid := _pc_home(world)
+	var store: Variant = Raids.store_in(world, Places.area(world, pid)) if pid != "" else null
+	if store == null or _coin(defs) == "" or not Lazy.l(CONSIGN).holds(world, defs, pid):
+		return
+	var p: Variant = place_by_id(world, int(e.ai.trader.from)) if e.ai.has("trader") else null
+	var cv: float = Lazy.l("res://sim/systems/trade.gd").coin_worth(world, defs)
+	var margin: float = Lazy.l(MERC).margin(world, defs, pid, float(defs.config.far.trader.margin), from_place)
+	_buy_left(world, defs, e.inventory, kit, Inventory.carry_limit(defs, e), p if p != null else {}, pid, Callable(), null if p != null else e, p == null, margin, cv,
+			_into(world, defs, Places.members(world, pid)[0], Places.area(world, pid), store, _coin(defs)))
+
+
+## 0.58: where coin (or anything) paid to a place goes: the store it belongs in, else `store` (1.6: if it takes it: Places.lay_in).
 static func _into(world, defs, e, home: Rect2i, store, item: String):
-	var s = Places.store_for(world, defs, e, home, item)
+	var s = Places.lay_in(world, defs, e, home, item, store)
 	return s if s != null else store
 
 
@@ -1081,6 +1114,8 @@ static func _arrive(world, defs, p: Dictionary) -> void:
 ## On to the next settlement that still has a store, or back to the gate.
 static func _move_on(world, defs, e) -> void:
 	var tr: Dictionary = e.ai.trader
+	if String(tr.stage) == "staying" and int(tr.at) >= 0 and int(tr.at) < tr.stops.size() and String(tr.stops[int(tr.at)]) == _pc_home(world):
+		at_players_stall(world, defs, e, tr.kit, "far:%d" % int(tr.from))   # 1.6 (own_stall_sells)
 	e.ai.erase("visit")
 	e.ai["next_think"] = 0
 	e.ai["idle_until"] = 0

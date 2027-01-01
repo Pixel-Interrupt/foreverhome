@@ -4,10 +4,13 @@ extends RefCounted
 ## skills they come with, and the basic game mechanics... Second - it needs to showcase the depth of
 ## the game... Maybe we have the player move between different islands for different stages of the
 ## NPE and sleep in between"): three nights, an isle each, slept between.
-##  1. The Shore (needs): walk, gather (the work runs by itself), eat, drink, a need's card (needs
-##     come first), a campfire laid out and then worked on (Do, Here), and a night's sleep.
+##  1. The Shore (needs), alone in the woods at first (1.6): walk, gather (the work runs by itself), eat, draw water, drink, a need's card (needs
+##     come first), a campfire laid out and then worked on (Do, Here), a first hunt (1.6, dream_first_hunt;
+##     the designer: "maybe craft a sling, shoot a rabbit, cook the meat, eat the meat, make a fur hood.
+##     don't carry any of that over to the real world"); then up the path to a village, for a chat (belonging)
+##     and a night's sleep.
 ##  (the apprenticeship is chosen here, on the real character: view/dream_view.gd, apprentice_card.gd)
-##  2. The Hearth (people): a small village of kind, unhurried folk. A chat (belonging), a good turn
+##  2. The Hearth (people): a small village of kind, unhurried folk. A good turn
 ##     (a favour or a gift: being thought well of), an answer to someone who comes to ask (a lesson
 ##     offered), a short lesson (about two hours, or four practice games: npe_short_lesson), what you
 ##     live for (the first step of a path), a try of each skill the character starts with, the
@@ -39,12 +42,18 @@ const Lazy := preload("res://sim/core/lazy.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const World := preload("res://sim/state/world.gd")
 const Explore := preload("res://sim/systems/explore.gd")
+const Inventory := preload("res://sim/systems/inventory.gd")
 
 const FLOOR := 55.0          # no need goes below this in a dream: the first stage at worst (hungry, thirsty, tired, chilled)
 const WALK_TILES := 3        # tiles from the start that count as having walked
 const START_NEEDS := {"food": 62.0, "water": 56.0, "rest": 82.0}   # hungry and thirsty enough to eat and drink, tired enough to sleep by evening
 const GIFTS := [{"item": "thatch", "qty": 4}, {"item": "poles", "qty": 2}]   # enough to make a first thing with
-const CRAFTS := ["make_sling", "twist_reed_rope", "make_torches", "make_club"]   # the first known (else taught here) is the one suggested
+const HUNT_GIFTS := [{"item": "rabbit_pelt", "qty": 2}]   # 1.6: the first night's: with the rabbit's own, a fur hood's worth (the thatch for the sling they cut)
+const CRAFTS := ["twist_reed_rope", "make_torches", "make_club", "make_sling"]   # the first known (else taught here) is the one suggested (1.6: a sling is the first night's)
+const HUNT_FOOD := 60.0      # 1.6: hungry enough, once the meat is cooked, to eat it
+const RABBIT_NEAR := 8       # 1.6: a rabbit within this of the dreamer, while they have one to shoot (one that gets away is let go)
+const RABBIT_OFF := 5        # ...brought on to the grass this far off: in a sling's reach, on a phone's screen, and past where it startles
+const RABBIT_OUT := 14       # ...or, with no open ground there, out to this
 const PLACE_NAME := "Driftholm"
 const HEARTH_NAME := "Emberwick"
 const SEED_SALT := 84084
@@ -66,14 +75,26 @@ const SHORE_STEPS := [
 	{"id": "walk", "target": "pad", "words": "Hold the pad to walk. Take a few steps."},
 	{"id": "gather", "target": "do", "words": "Walk up to the berry bushes or the trees, tap Do, and gather something. The work starts by itself."},
 	{"id": "eat", "target": "eat", "words": "You're hungry. Tap Eat."},
-	{"id": "drink", "target": "drink", "words": "And thirsty. Tap Drink."},
+	# 1.6 (dream_draw_water; the designer: "make them draw water from a stream to drink")
+	{"id": "draw", "target": "do", "words": "And thirsty. Walk down to the stream, on the east side of the clearing, and draw some water: Do, then Here, then Draw water."},
+	{"id": "drink", "target": "drink", "words": "Now tap Drink."},
 	{"id": "need", "target": "needs", "words": "Your needs come first. Tap one at the top to see what's behind it."},
 	{"id": "campfire", "target": "do", "words": "Build a campfire: Do, then Build, then Campfire, and tap where it goes. Then walk up to it, and Do, then Here, then work on it."},
+	# 1.6 (dream_first_hunt): a first hunt, from the sling to the hood
+	{"id": "thatch", "target": "do", "words": "Now a hunt, and for that you need a sling. Go to the reeds by the stream and cut some thatch: Do, then Here, then Cut thatch."},
+	{"id": "sling", "target": "do", "words": "Twist it into a sling: Do, then Craft, then Make a sling."},
+	{"id": "rabbit", "target": "", "words": "%s Stand still, tap it, and choose Hunt."},
+	{"id": "cook", "target": "do", "words": "That's dinner. Stand by your campfire and cook the meat: Do, then Craft, then Cook meat."},
+	{"id": "meal", "target": "eat", "words": "Hunting is hungry work. Tap Eat."},
+	{"id": "hood", "target": "do", "words": "Nothing goes to waste. With the two pelts you brought, there's enough for a hood: Do, then Craft, then Sew a fur hood."},
+	# 1.6 (dream_woods_first; the designer: "you've met your food and drink needs, you have needs to
+	# belong and to rest. let's find a village")
+	{"id": "village", "target": "", "words": "You've met your needs for food and drink. You need to belong, and to rest, too. Let's find a village: follow the path north through the trees."},
+	{"id": "talk", "target": "talk", "words": "People are a need too. Go up to someone, tap Talk, and choose Chat."},
 	{"id": "sleep", "target": "rest", "words": "Night is coming. Move inside one of the huts, then tap Rest and sleep."},
 ]
 ## The second night's (the tries and the sleep are added after them: `steps`).
 const HEARTH_STEPS := [
-	{"id": "talk", "target": "talk", "words": "People are a need too. Go up to someone, tap Talk, and choose Chat."},
 	{"id": "kindness", "target": "talk", "words": "Being thought well of is a need too. Do someone a good turn: Talk, then give them something they need, or a gift."},
 	{"id": "answer", "target": "", "words": "%s is coming over to ask you something. Answer them."},
 	{"id": "lesson", "target": "", "words": "%s"},
@@ -88,9 +109,9 @@ const STEPS := SHORE_STEPS
 const TRY_WORDS := {
 	"foraging": "You know foraging: pick berries at the thicket in the north-east, or dig roots on the meadow.",
 	"cooking": "You know cooking: by the fire in the middle of the village, Do, then Craft, and cook the fish you carry.",
-	"construction": "You know building: cut poles in the wood to the west. Do, then Here, by the trees.",
+	"construction": "You know building: raise a standing torch with the poles and thatch you carry. Do, then Build, then Standing torch, and tap where it goes. Then Do, then Here, beside it.",
 	"crafting": "You know crafting: make %s. Do, then Craft.",
-	"hunting": "You know hunting: fish from the shore or the reeds. Do, then Here, by the water.",
+	"hunting": "You know hunting: set the snare you carry in the wood to the west. Do, then Here, among the trees.",
 	"melee": "You know melee: drill at the training yard on the east side of the village. Walk up to it, then Do, then Here.",
 	"ranged": "You know ranged: shoot at the butts on the east side with the sling you carry. Walk up to them, then Do, then Here.",
 	"social": "You know how to talk people round: chat with someone, and do them a good turn.",
@@ -107,6 +128,8 @@ const TRY_WORDS_ANY := "You know %s: try it."
 ## What each try puts in the pack, if anything.
 const TRY_KIT := {
 	"cooking": [{"item": "raw_fish", "qty": 2}],
+	"construction": [{"item": "poles", "qty": 1}, {"item": "thatch", "qty": 2}],   # 1.6: raising something (cutting poles is Forestry now)
+	"hunting": [{"item": "snare", "qty": 1}],   # 1.6: (fishing is its own skill)
 	"ranged": [{"item": "sling", "qty": 1}],
 	"medicine": [{"item": "woundwort", "qty": 3}, {"item": "water", "qty": 2}],
 	"smithing": [{"item": "iron", "qty": 1}],
@@ -116,7 +139,10 @@ const TRY_KIT := {
 const GIFT_ITEMS := ["torch", "sling", "reed_cape"]   # the first giftable is carried for the good turn
 const ART := "dark_art"
 
-## The first isle: 36 x 30, water all round (the stream's tiles: drinkable, not walkable).
+## The first isle: 36 x 58, water all round (the stream's tiles: drinkable, not walkable). 1.6
+## (dream_woods_first; the designer: "start them in a forested part of the island by themselves, do a
+## few things like that, and then walk to the village"): the woods are its south, with a clearing where
+## the dreamer starts, berries on its west side, a stream down its east with reeds on its bank, and a path north to the village.
 const ROWS := [
 	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
 	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
@@ -142,10 +168,38 @@ const ROWS := [
 	"~~~~..,,,,,,,,................r~~~~~",
 	"~~~~~.,,,,,,,,..............rrr~~~~~",
 	"~~~~~~~,,,,,,,..............r~~~~~~~",
-	"~~~~~~~,,,,,,,..............rr~~~~~~~",
-	"~~~~~~~~..............rrrrrr~~~~~~~~",
-	"~~~~~~~~~~~...........r~~~~~~~~~~~~~",
-	"~~~~~~~~~~~~~~~.......r~~~~~~~~~~~~~",
+	"~~~~~~~,,,,,,,..............rr~~~~~~",
+	"~~~~~~~T...T...T...T...T...T.~~~~~~~",
+	"~~~~~~~......TTT...........TTT~~~~~~",
+	"~~~~~~.T....T....T....T..T.T..T~~~~~",
+	"~~~~~~TTTTTTTTT...TTTTTTTTTTTTT~~~~~",
+	"~~~~TTTTTTTTTTTT...TTTTTTTTTTTTT~~~~",
+	"~~~~TTTTTTTTTTTTT...TTTTTTTTTTT~~~~~",
+	"~~~~TTTTTTTTTTTTT...TTTTTTTTTTTTT~~~",
+	"~~~~TTTTTTTTTTTTTT...TTTTT~TTTTT~~~~",
+	"~~~~TTTTTTTTT.T,.T...TTTT~~TTTTT~~~~",
+	"~~~~~TTTT.TT.,,,,....TT.T~TTTTT~~~~~",
+	"~~~~TTTTTT,,,,,,,,,,,,,.~~TTTTTT~~~~",
+	"~~~~TTT.Tbb,,,,,,,,,,,,,~TTTTTTT~~~~",
+	"~~~~TTTT.b,,,,,,,,,,,,,,~.TTTTTT~~~~",
+	"~~~~TTT..,b,,,,,,,,,,,r~~TTTTTT~~~~~",
+	"~~~~~TTT.b,b,,,,,,,,,rr~TTTTTTT~~~~~",
+	"~~~~~TTTT,b,,,,,,,,,,rr~T.TTTT~~~~~~",
+	"~~~~~~TTTT,,,,,,,,,,,,r~~TTTTTT~~~~~",
+	"~~~~~~~TTT..,,,,,,,,..TT~TTTTT~~~~~~",
+	"~~~~~~~~TTT.T.T.T.T.T.TT~~TTT~~~~~~~",
+	"~~~~~~~~TTTTTTTTTTTTTTTTT~T~~~~~~~~~",
+	"~~~~~~~~~TTTTTTTTTTTTTTTT~~~~~~~~~~~",
+	"~~~~~~~~~~~TTTTTTTTTTTTTT~~~~~~~~~~~",
+	"~~~~~~~~~~~~~~TTTTTTTT~~~~~~~~~~~~~~",
+	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
 	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
 	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
 ]
@@ -230,7 +284,7 @@ const HEARTH_FOLK := [
 static func island() -> Dictionary:
 	var stock := [{"item": "dried_berries", "qty": 30}, {"item": "roots", "qty": 12}, {"item": "firewood", "qty": 16},
 			{"item": "water", "qty": 10}, {"item": "thatch", "qty": 6}, {"item": "poles", "qty": 4}]
-	return _src("dream_isle", "The dreaming isle", ROWS, [18, 20], PLACE_NAME, [13, 11, 11, 9], FOLK,
+	return _src("dream_isle", "The dreaming isle", ROWS, [16, 38], PLACE_NAME, [13, 11, 11, 9], FOLK,
 			[{"type": "hut", "pos": [14, 12]}, {"type": "hut", "pos": [20, 12]}],
 			[{"at": [14, 12], "items": stock}, {"at": [20, 12], "items": stock}])
 
@@ -292,17 +346,22 @@ static func build(defs, real, utc: String, night := "shore") -> World:
 	w.far = {"v": 1, "founded": w.time, "places": [], "trader": {}, "due": {}}
 	var p = w.pc_entity()
 	copy_dreamer(defs, real_pc, p)
+	if not hearth:
+		p.pos = w.map.spawn   # 1.6: alone in the woods, not at the village they have a bed in
 	p.born = w.time - maxi(0, int(real.time) - int(real_pc.born))
 	if not hearth:
 		for n in START_NEEDS:
 			if p.needs.has(n):
 				p.needs[n] = float(START_NEEDS[n])
-	for s in GIFTS:
+		var had: int = Inventory.count(p.inventory, "water")   # 1.6: they draw their own
+		p.inventory = p.inventory.filter(func(st): return String(st.item) != "water")
+		w.ledger_change("water", -had)
+	for s in GIFTS if hearth else HUNT_GIFTS:
 		_give(w, p, String(s.item), int(s.qty))
 	var Knowledge = Lazy.l("res://sim/systems/knowledge.gd")
 	var craft := craft_for(defs, p)
 	if craft != "" and not Knowledge.can_make(defs, p, craft):
-		Knowledge._add(p, Knowledge.PROCESS + craft)
+		Knowledge._add(p, Knowledge.process_key(craft))
 	var Places = Lazy.l("res://sim/systems/places.gd")
 	w._home_cache = {}
 	var bed: Vector2i = Places.free_bed(w, defs, Places.area(w, "homestead"), p)
@@ -386,7 +445,7 @@ static func _hearth(w, defs, p) -> void:
 static func tries_for(defs, p) -> Array:
 	var out := []
 	for sk in defs.listed("skills"):
-		if float(p.skills.get(String(sk), 0.0)) >= 1.0:
+		if float(p.skills.get(String(sk), 0.0)) >= 1.0 and (String(sk) in ["foraging", "hunting"] or Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(String(sk))):   # (1.6: of the skills everyone has, these two)
 			out.append(String(sk))
 	if p.spells.has(ART):
 		out.append(ART)
@@ -495,6 +554,8 @@ static func words(world, defs, s: Dictionary) -> String:
 	var id := String(s.get("id", ""))
 	if id == "sleep" and t.begins_with("Night is coming."):
 		t = sleep_opening(world, defs) + t.trim_prefix("Night is coming.")
+	elif id == "rabbit":
+		t = t % rabbit_words(world)
 	elif id == "answer":
 		var asker = _asker(world)
 		t = t % (String(asker.name) if asker != null else "Someone")
@@ -565,6 +626,8 @@ static func saw(world, ev: Dictionary) -> void:
 				if defs != null and defs.has("processes", pid):
 					var k := String(defs.get_def("processes", pid).get("kind", ""))
 					act = "gather" if k == "gather" else ("craft" if k == "craft" else "")
+					if not hearth and STEP_OF.has(pid):   # 1.6: water drawn, and the first hunt's
+						act = STEP_OF[pid]
 					if hearth:   # 0.99: something made with a skill is that skill tried
 						var sk := String(defs.get_def("processes", pid).get("skill", ""))
 						if sk in world.dreaming.get("tries", []):
@@ -572,6 +635,11 @@ static func saw(world, ev: Dictionary) -> void:
 		"satisfied":
 			if int(who[0]) == pc_id:
 				act = {"food": "eat", "water": "drink"}.get(String(data.get("need", "")), "")
+				if (data.get("used", {}) as Dictionary).has("cooked_meat"):
+					mark(world, "meal")   # 1.6
+		"hunted":   # 1.6: whatever they brought down
+			if int(who[0]) == pc_id and not hearth:
+				act = "rabbit"
 		"built":
 			if int(who[0]) == pc_id and String(data.get("type", "")) == "campfire":
 				act = "campfire"
@@ -630,6 +698,9 @@ static func minute(world, defs) -> void:
 		if from.size() >= 2 and maxi(absi(pc.pos.x - int(from[0])), absi(pc.pos.y - int(from[1]))) >= WALK_TILES:
 			mark(world, "walk")
 	if String(world.dreaming.get("night", "")) != "hearth":
+		_hunt(world, defs, pc)
+		if not seen.has("village") and (Lazy.l("res://sim/systems/places.gd").area(world, "homestead") as Rect2i).has_point(pc.pos):
+			mark(world, "village")
 		return
 	var cur := String(current(world).get("id", ""))
 	if cur == "answer" and not seen.has("answer"):
@@ -647,6 +718,8 @@ static func minute(world, defs) -> void:
 		mark(world, "try:calligraphy")   # (a writing's practice comes at its end: being at it is the try)
 	var at_work: String = String(defs.get_def("processes", String(pc.action.get("process", ""))).get("skill", "")) \
 			if pc.action != null and String(pc.action.get("type", "")) == "work" and float(pc.action.get("progress", 0)) >= TRY_WORK else ""
+	if pc.action != null and String(pc.action.get("type", "")) == "build" and "construction" in world.dreaming.get("tries", []):
+		mark(world, "try:construction")   # 1.6: at a building site
 	if at_work != "" and at_work in world.dreaming.get("tries", []):
 		mark(world, "try:" + at_work)   # (a few minutes at the work is the try: some works grow the skill only at their end)
 	var start: Dictionary = world.dreaming.get("skills", {})
@@ -656,6 +729,83 @@ static func minute(world, defs) -> void:
 			continue
 		if float(pc.skills.get(String(sk), 0.0)) >= float(start.get(String(sk), 0.0)) + TRY_GAIN:
 			mark(world, k)
+
+
+## 1.6 (dream_first_hunt, dream_draw_water): the first night's works that are steps of their own.
+const STEP_OF := {"draw_water": "draw", "cut_thatch": "thatch", "make_sling": "sling", "cook_meat": "cook", "sew_fur_hood": "hood"}
+
+
+## The first night's hunt, each minute: while there is a rabbit to shoot, one about (the isle has no
+## wild beasts of its own: Sim.DREAM_STILL); the campfire alight to cook on; and the meat cooked, somebody hungry enough to eat it.
+## `persistent`: the isle's own folk leave it to the dreamer (HuntChore.is_game).
+static func _hunt(world, defs, pc) -> void:
+	var cur := String(current(world).get("id", ""))
+	if cur == "rabbit" and nearest_rabbit(world, RABBIT_NEAR) == null and defs.has("animals", "rabbit"):
+		var at := _rabbit_spot(world, pc.pos)
+		if at.x >= 0:
+			for id in world.entity_ids():   # (the ones that got away go to ground)
+				var a = world.entities[id]
+				if a.kind == "animal" and a.alive and String(a.animal) == "rabbit" and a.combat.is_empty():
+					a.alive = false
+					a.pos = null
+			var r = Lazy.l("res://sim/systems/animals.gd").spawn_at(world, defs, "rabbit", at)
+			r.persistent = true
+	elif cur == "cook":
+		for s in world.structures:   # (a dream's fire waits for the hunter, however long the hunt was)
+			if String(s.type) == "campfire":
+				s["fuel"] = maxf(float(s.get("fuel", 0.0)), 2.0)
+	elif cur == "meal" and float(pc.needs.get("food", 0.0)) > HUNT_FOOD:
+		pc.needs["food"] = HUNT_FOOD
+
+
+## Open ground for a rabbit, off the village's own: RABBIT_OFF to one side of the dreamer, where a phone
+## shows it (the banner is above them); with none there, the first found going round, further and further.
+static func _rabbit_spot(world, from: Vector2i) -> Vector2i:
+	var area: Rect2i = Lazy.l("res://sim/systems/places.gd").area(world, "homestead")
+	var spots := []
+	for y in [0, 1, -1, 2, -2, 3]:
+		for x in [-RABBIT_OFF, RABBIT_OFF]:
+			spots.append(Vector2i(x, y))
+	for r in range(RABBIT_OFF, RABBIT_OUT):
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				if maxi(absi(x), absi(y)) == r:
+					spots.append(Vector2i(x, y))
+	for o in spots:
+		var p: Vector2i = from + o
+		if world.map.in_bounds(p) and world.map.walkable(p) and not area.has_point(p) and not world.map.has_tag(p, "forest") \
+				and world.structure_at(p) == null:
+			return p
+	return Vector2i(-1, -1)
+
+
+## The living rabbit nearest the dreamer, within `within` tiles, or null.
+static func nearest_rabbit(world, within := 1 << 20):
+	var pc = world.pc_entity()
+	var best = null
+	var bd := within + 1
+	for id in world.entity_ids():
+		var a = world.entities[id]
+		if a.kind != "animal" or not a.alive or a.pos == null or String(a.animal) != "rabbit":
+			continue
+		var d: int = maxi(absi(a.pos.x - pc.pos.x), absi(a.pos.y - pc.pos.y))
+		if d < bd:
+			bd = d
+			best = a
+	return best
+
+
+## "There's a rabbit to the north-east." for the banner.
+static func rabbit_words(world) -> String:
+	var a = nearest_rabbit(world)
+	if a == null:
+		return "There's a rabbit about."
+	return "There's a rabbit to the %s." % Lazy.l("res://sim/systems/places.gd").bearing(Rect2i(world.pc_entity().pos, Vector2i.ONE), a.pos)
+
+
+## What the dreamer eats first: the meat they cooked, when that is the step ("" otherwise).
+static func eats_first(world) -> String:
+	return "cooked_meat" if not world.dreaming.is_empty() and String(current(world).get("id", "")) == "meal" else ""
 
 
 ## 0.99 (npe_short_lesson: "Make it about 2 hours, or 4 minigames"): the lesson is over; the teacher
@@ -724,7 +874,7 @@ static func lesson_for(defs, e, pc, tries: Array) -> String:
 	var best_l := 0.0
 	for sk in e.skills:
 		var s := String(sk)
-		if s in tries or not defs.has("skills", s) or bool(defs.get_def("skills", s).get("taught_gated", false)):
+		if s in tries or not defs.has("skills", s) or not Lazy.l("res://sim/systems/skill_split.gd").taught_by_people(s) or bool(defs.get_def("skills", s).get("taught_gated", false)):
 			continue
 		var l := float(e.skills[sk])
 		if l >= float(pc.skills.get(s, 0.0)) + 1.0 and l > best_l:

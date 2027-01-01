@@ -195,11 +195,12 @@ func _run() -> void:
 	# light"): a sung glow-lantern by night throws as much light as a standing torch beside it, not
 	# a lantern's softened glow shared out to a third of one
 	var free := []
-	for r in range(2, 9):
-		for dx in range(-r, r + 1):
-			var q: Vector2i = pc.pos + Vector2i(dx, -r)
-			if free.size() < 2 and w.map.in_bounds(q) and w.map.walkable(q) and w.structure_at(q) == null and (free.is_empty() or absi(q.x - free[0].x) >= 4):
-				free.append(q)
+	for r in range(2, 12):
+		for dy in [-r, r]:   # (north first; south of them too, in a world with water or trees all along the north)
+			for dx in range(-r, r + 1):
+				var q: Vector2i = pc.pos + Vector2i(dx, dy)
+				if free.size() < 2 and w.map.in_bounds(q) and w.map.walkable(q) and w.structure_at(q) == null and (free.is_empty() or absi(q.x - free[0].x) >= 4):
+					free.append(q)
 	var lp: Vector2i = free[0]
 	var tp: Vector2i = free[1]
 	var glow: Dictionary = w.add_structure(m.defs, "sung_lantern", lp, 10.0)

@@ -65,6 +65,7 @@ func build(insets: Vector2) -> void:
 	box.add_child(_sub)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UI.steady_scroll(_scroll)
 	box.add_child(_scroll)
 	_lines = VBoxContainer.new()
 	_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -288,6 +288,7 @@ func priorities_shift_with_the_bent() -> String:
 	_even(w, home)
 	Priorities._cache.clear()
 	var even := Priorities._work_out(w, defs, home)
+	var winter_even := Priorities.winter_food(w, defs, home, 5.0)
 	var fields_even := Priorities.fields_wanted(w, defs, Priorities.members(w, home), home)
 	_set_bent(w, home, {"farming": 0.45})
 	Priorities._cache.clear()
@@ -296,9 +297,12 @@ func priorities_shift_with_the_bent() -> String:
 	var s: float = Bent.strength(w, defs, home, "farming")
 	if not farm.has("food") or not even.has("food"):
 		return "a spring household wants food in store: %s / %s" % [even.keys(), farm.keys()]
-	var ratio: float = float(farm.food.want) / float(even.food.want)
+	# (1.6: in early spring a home wants a standing few days, the bent's share of the winter's coming in with the climb to it)
+	var ratio: float = Priorities.winter_food(w, defs, home, 5.0) / winter_even
+	if float(farm.food.want) <= float(even.food.want):
+		return "and some of that already in spring: %.1f vs %.1f" % [float(farm.food.want), float(even.food.want)]
 	if absf(ratio - (1.0 + 0.4 * s)) > 0.02:
-		return "farmers want x%.2f the food put by (strength %.2f): got x%.2f" % [1.0 + 0.4 * s, s, ratio]
+		return "farmers want x%.2f the food put by for winter (strength %.2f): got x%.2f" % [1.0 + 0.4 * s, s, ratio]
 	if fields_farm <= fields_even:
 		return "farmers dig more fields: %d vs %d" % [fields_farm, fields_even]
 	if even.has("arms"):

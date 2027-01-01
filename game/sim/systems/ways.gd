@@ -391,10 +391,13 @@ static func minute(world, defs) -> void:
 	var w := wanted(world)
 	if not w.is_empty():
 		measure(world, defs, w[0][2], w[0][3])
+	else:
+		Lazy.l("res://sim/systems/imprint.gd").trip_due(world, defs)   # 1.6 (land_shows_kind): then a far trader's road worn, one a minute
 
 
 ## The day step: one never measured, or now and then one marked.
 static func day_step(world, defs) -> void:
+	Lazy.l("res://sim/systems/imprint.gd").trip_due(world, defs)   # 1.6 (land_shows_kind): the roads the day's traders wore, a pair a day
 	if off:
 		return
 	var w := wanted(world, false)

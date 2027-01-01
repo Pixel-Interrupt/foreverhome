@@ -264,6 +264,8 @@ func the_woods_creep_over_a_skipped_decade() -> String:
 			if Paths.at(w, p) != "":
 				continue   # 0.96: a singing village's forest path (Paths.sing_aside) is forest floor too: its own work
 			for h in by_home:
+				if load("res://sim/systems/imprint.gd").sung(w, String(h)) > 0.05:
+					continue   # 1.6 (land_shows_kind): the woods close in on a village that sings to them, its own ground too
 				if String(h) != "" and not (by_home[h] as Array).is_empty() and not Places.is_group_home(String(h)) and Places.area(w, String(h)).has_point(p):
 					wrong[0] = "forest floor came up inside %s's ground at %s" % [h, p]
 					return

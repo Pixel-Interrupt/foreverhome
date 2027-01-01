@@ -67,6 +67,8 @@ const Priorities := preload("res://sim/systems/priorities.gd")
 const AwaySummary := preload("res://view/away_summary.gd")
 const Villages := preload("res://sim/systems/villages.gd")   # 0.51: every place a village with a name
 const Projects := preload("res://sim/systems/projects.gd")   # 1.0: a village's project
+const Undertakings := preload("res://sim/systems/undertakings.gd")   # 1.6: those of its own trade
+const Backing := preload("res://sim/systems/backing.gd")
 const StartCards := preload("res://sim/systems/start_cards.gd")   # 0.70: the villages a new character may start in
 const Bent := preload("res://sim/systems/bent.gd")   # 0.54: themed villages (the chore board, the Talk sheet)
 const Covenant := preload("res://sim/systems/covenant.gd")   # 0.84: a village's covenant, leaving it, challenging its head
@@ -107,7 +109,10 @@ const Trip := preload("res://sim/systems/trip.gd")   # 0.67: bands for your own 
 const Parties := preload("res://sim/systems/parties.gd")   # 1.2: work parties (join one)
 const Orders := preload("res://sim/systems/orders.gd")   # 0.79: band orders
 const Pacts := preload("res://sim/systems/pacts.gd")   # 0.69: pacts between villages, tithes, the Realm
+const Gratitude := preload("res://sim/systems/gratitude.gd")   # 1.6: what a lesson is worth to whoever learns
+const Whereabouts := preload("res://sim/systems/whereabouts.gd")   # 1.6: who knows where the villages are
 const Known := preload("res://sim/systems/known.gd")   # 0.72: what the household has heard of the other villages
+const StandBy := preload("res://sim/systems/stand_by.gd")   # 1.6: a band here to defend, waiting
 const Defend := preload("res://sim/systems/defend.gd")   # 0.69: a call to arms from a pact partner
 const Threat := preload("res://sim/systems/threat.gd")   # 0.67: a band member's worth in a fight
 const Trouble := preload("res://sim/systems/trouble.gd")   # 0.67: what a raid goes against
@@ -151,6 +156,7 @@ const Light := preload("res://sim/systems/light.gd")  # 0.12: torches, lanterns,
 const Farming := preload("res://sim/systems/farming.gd")  # slice 4: the Do sheet's crop work and the fields' toasts
 const Soil := preload("res://sim/systems/soil.gd")  # 0.70: a field's heart (the Do rows' chips)
 const Trade := preload("res://sim/systems/trade.gd")
+const Escort := preload("res://sim/systems/escort.gd")
 const Pricing := preload("res://sim/systems/pricing.gd")   # 0.71: a lot priced unit by unit, and why
 const Kindness := preload("res://sim/systems/kindness.gd")   # 0.16: favours and gifts in the talk sheet
 const News := preload("res://sim/systems/news.gd")   # 0.38: word gets around
@@ -203,6 +209,7 @@ const Pens := preload("res://sim/systems/pens.gd")   # 0.57: room in a pen
 const Wildlife := preload("res://sim/systems/wildlife.gd")   # 0.57: rabbits and deer on the land  # slice 5: the kept animals' sheet, the Do sheet's animal work, the herd's toasts
 const Feral := preload("res://sim/systems/feral.gd")  # 0.48: goats and hens gone wild, out on the land
 const Strain := preload("res://sim/systems/strain.gd")  # 0.50: magic's price on the land (the Magic tab, the inspector, the chore board)
+const Scouts := preload("res://sim/systems/scouts.gd")    # 1.6: what the player can judge of a band's camp
 const Bands := preload("res://sim/systems/bands.gd")      # 0.77: the bands on the map (Realm's rows, a band's sheet)
 const Culture := preload("res://sim/systems/culture.gd")   # 0.78: draw and borders (Realm's rows, the map's lines)
 const Prosperity := preload("res://sim/systems/prosperity.gd")   # 0.82: how well off, as a chip on Realm's villages
@@ -220,6 +227,7 @@ const Maps := preload("res://sim/systems/maps.gd")
 const Explore := preload("res://sim/systems/explore.gd")   # 0.76: how much of the land is seen (the Do sheet's maps)
 const Lands := preload("res://sim/systems/lands.gd")   # 0.92.1: the lands' thumbs of real ground (backfilled once at start-up)
 const Couples := preload("res://sim/systems/couples.gd")   # 0.92.1: close kin (a stranger's god)
+const RegardText := preload("res://view/regard_text.gd")   # 1.6: why someone likes or dislikes you, and what would help
 const ReputeText := preload("res://view/repute_text.gd")   # 0.59: reputation in words
 const Share := preload("res://sim/systems/share.gd")        # 0.50: pulling your weight (Mood, Character, the chore board)
 const Nature := preload("res://sim/systems/nature.gd")      # 0.54.2: the player's nature, earned (the Character sheet)
@@ -746,6 +754,8 @@ func _run_frame(delta: float) -> void:
 	_idle_frames = _idle_frames + 1 if not (_pad_held or hud.hold_button.button_pressed or _sleeping) else 0
 	if _idle_frames > 20 and _idle_frames % (1 if _warming else 45) == 0:
 		_warming = AI.prewarm(world, defs)
+		if not _warming:
+			_warming = TileArt.warm_flags(Clock.season(world.time, defs.config.calendar))   # 1.6: the stone paths' looks
 	_perf_save = _perf_snap   # (0.49: the snapshot's slice, if any, counts as the frame's save)
 	var p_sim := 0.0
 	var p_ticks := 0
@@ -1121,7 +1131,7 @@ func _on_new_world_begun(opts: Dictionary) -> void:
 	_save_now()
 	_close_new_world()
 	var home: String = String(opts.get("village_name", ""))
-	hud.toast(("Welcome to %s, %s." % [home, world.pc_entity().name]) if home != "" else "Welcome, %s." % world.pc_entity().name, Palette.GOOD, 5.0)
+	_welcome = [("Welcome to %s, %s." % [home, world.pc_entity().name]) if home != "" else "Welcome, %s." % world.pc_entity().name, Palette.GOOD, 5.0]
 	_dream().offer()   # 0.84 (dream): "Dream first?" (No leaves the new world exactly as founded)
 	# 0.99 (apprentice): then the apprenticeship, once the dream is woken from or declined (DreamView's
 	# wake and its "No, wake now" call `_after_dream`), before play: the switch (0.98, "Try as a new
@@ -2666,7 +2676,7 @@ func _announce_events() -> void:
 				continue
 			"heard":  # 0.38: news that matters is said aloud; the rest waits in Menu → News
 				if bool(ev.data.get("loud", false)):
-					hud.toast(EventText.told(ev, world, defs), Palette.TEXT, 7.0)
+					hud.toast(EventText.told(ev, world, defs), Palette.TEXT, 7.0, _telling_key(ev))
 				continue
 			"chatted":  # 0.99 (chat_wears): the day's third chat with someone says they've talked enough
 				if ev.who.has(pc.id) and ev.who.size() > 1 and int(ev.data.get("n", 1)) >= Social.CHAT_TIRED:
@@ -2760,6 +2770,24 @@ func _announce_events() -> void:
 				elif ev.who.size() > 1:
 					hud.to_bell(EventText.told(ev, world, defs), Palette.MUTED)   # 0.73: someone else asked: the bell only
 				continue
+			"asked_business":  # 1.6 (sim/systems/unease.gd): the clear warning
+				if ev.who.size() > 1 and int(ev.who[1]) == pc.id:
+					hud.toast("%s: \"%s\"" % [world.entities[int(ev.who[0])].name, String(ASKED_BUSINESS.get(String(ev.data.get("why", "")), "What's your business here?"))], Palette.DANGER, 10.0)
+				elif mine:
+					hud.toast(EventText.told(ev, world, defs), Palette.TEXT, 8.0)
+				continue
+			"guard_paid", "guard_left", "guards_unpaid", "hired_guards":  # 1.6 (sim/systems/escort.gd)
+				if ev.who.has(pc.id):
+					hud.toast(EventText.told(ev, world, defs), Palette.GOOD if ev.kind in ["guard_paid", "hired_guards"] else Palette.DANGER, 6.0)
+				continue
+			"waylaid":  # 1.6 (sim/systems/waylay.gd): the player robbed on the road, or seeing them off
+				if ev.who.has(pc.id):
+					hud.toast(_waylaid_words(ev), Palette.DANGER if not ev.data.get("taken", {}).is_empty() else Palette.GOOD, 8.0)
+				continue
+			"camp_warned", "camp_set_on":  # 1.6 (sim/systems/scouts.gd): too close to a band's camp for too long
+				if int(ev.who[1]) == pc.id:
+					hud.toast(("%s: \"That's close enough. Clear off, or we'll come over there.\"" if ev.kind == "camp_warned" else "%s has had enough of you watching their camp.") % world.entities[int(ev.who[0])].name, Palette.DANGER, 10.0)
+				continue
 			"told_to_leave", "driven_out", "set_upon":  # 0.54: a village against magic (sim/systems/bent.gd)
 				# 0.96 (playtest: "I didn't break the covenant, Mabel did. And I didn't ask Mabel to leave"): who[1] is
 				# the one told; who[0] the teller, the player only when they chose it (the head's card, Tell them to leave)
@@ -2769,9 +2797,11 @@ func _announce_events() -> void:
 							"they move out within a few days." if bool(ev.data.get("lives", false)) else "they are barred from it for a while."], Palette.TEXT, 8.0)
 				elif ev.who.size() > 1 and int(ev.who[1]) == pc.id:
 					var told_why := "You've broken its covenant once too often. %s" if ev.data.has("cov") else "They saw you cast. Be wary of village covenants. %s"
+					if ev.data.has("pry"):   # 1.6: a stranger prying (sim/systems/unease.gd)
+						told_why = "%s told you to leave %s: people there are uneasy about you. Stay away for a few days." % [_who_told(ev), Places.label(world, String(ev.data.get("place", "")))]
 					if ev.data.has("hd"):   # 0.97: its head sent you away (most of the village think ill of you: sim/systems/expel.gd)
 						told_why = "%s " + "You have %d days to find somewhere else to live; stay on and you'll be driven out." % int(Bent.cfg(defs).get("hostile", {}).get("leave_days", 3))
-					var lines := {"told_to_leave": told_why % EventText.told(ev, world, defs),
+					var lines := {"told_to_leave": (told_why % EventText.told(ev, world, defs)) if not ev.data.has("pry") or ev.data.has("hd") else told_why,
 							"driven_out": "%s Stay away a while: they'll set on you if they find you there." % EventText.told(ev, world, defs),
 							"set_upon": EventText.told(ev, world, defs)}
 					hud.toast(String(lines[ev.kind]), Palette.DANGER, 10.0)
@@ -2931,6 +2961,7 @@ func _announce_events() -> void:
 					hud.toast("Camp struck: the band follows you on.", Palette.TEXT, 4.0)
 				continue
 			"defend_answered", "defend_there", "defend_kept", "defend_failed", "defend_stood":   # 0.69: a call to arms between pact partners (sim/systems/defend.gd)
+				_sight_marked_at = -1   # 1.6: their shields over their names, put up or taken down now
 				if mine and not (ev.kind == "defend_answered" and ev.who.has(pc.id)):   # (your own answer was said on the card)
 					var told_d: String = _you(EventText.told(ev, world, defs), pc.name)
 					if ev.kind == "defend_there" and not ev.who.has(pc.id) and String(ev.data.get("p", "")) == Places.home_id(world, pc):
@@ -3014,12 +3045,24 @@ func _announce_events() -> void:
 				if mine:
 					hud.toast(EventText.told(ev, world, defs), Palette.DANGER, 7.0)
 				continue
+			"dead_at_door":   # 1.6: at the player's own door, while they are in
+				if ev.who.slice(1).has(pc.id):
+					hud.toast("%s." % ("Someone you knew is standing at your door" if bool(ev.data.get("loved", false)) else "The dead are beating at your door. It won't hold for ever"), Palette.DANGER, 7.0)
+				continue
+			"door_broken":
+				if mine:
+					hud.toast(EventText.told(ev, world, defs), Palette.DANGER, 7.0)
+				continue
+			"restless_felled":
+				if not ev.who.is_empty() and int(ev.who[0]) == pc.id:
+					hud.toast(EventText.told(ev, world, defs), Palette.TEXT, 5.0)
+				continue
 			"livestock_soured":   # 0.50: as a starved animal is told
 				if mine:
 					hud.toast(EventText.told(ev, world, defs), Palette.DANGER, 5.0)
 				continue
-			"born_animal", "strayed", "livestock_killed", "livestock_starved":  # slice 5: the herd at home, or in sight
-				if mine:
+			"born_animal", "strayed", "livestock_killed", "livestock_starved", "slaughtered":  # slice 5: the herd at home, or in sight (1.6: a housemate's killing for the winter)
+				if mine and (ev.kind != "slaughtered" or not ev.who.has(pc.id)):
 					_announce_livestock(ev)
 				continue
 			"entered_place":   # 0.84: a village's covenant, said as you come into it (once a day a village)
@@ -3090,7 +3133,7 @@ func _announce_events() -> void:
 					hud.toast(dropped_words(ev), Palette.TEXT, 5.0)   # 1.3 (fight_drop_words): what you carried, by name
 			"took_back":   # 0.95: taken back up after the fight (Carts.player_minute)
 				if ev.who.size() > 0 and int(ev.who[0]) == pc.id:
-					hud.toast(_took_back_words(ev) if int(ev.data.get("cart", 0)) == 1 else "Took the load back up.", Palette.GOOD, 3.0)   # (1.2: or the sumpter pack)
+					hud.toast(_took_back_words(ev) if int(ev.data.get("cart", 0)) == 1 else "Took the load back up.", Palette.GOOD, 3.0)   # (1.2: or the pack)
 			"dropped_where":   # 0.95: the fight over away from the pile: where it lies
 				if ev.who.size() > 0 and int(ev.who[0]) == pc.id:
 					hud.toast("Your %s is on a pile %d tiles %s: step beside it to take it back." % [EventText._carrier_word(defs, String(ev.data.get("c", ""))) if int(ev.data.get("cart", 0)) == 1 else "load", int(ev.data.get("d", 0)), String(ev.data.get("way", ""))], Palette.TEXT, 5.0)
@@ -3104,7 +3147,9 @@ func _announce_events() -> void:
 				var back: Dictionary = ev.data.get("back", {})
 				hud.toast("You take up the %s.%s" % [Paths.label(defs, String(ev.data.get("path", ""))).to_lower() if String(ev.data.get("path", "")) != "" else "old road",
 						(" " + Building.materials_words(defs, back).capitalize() + " back.") if not back.is_empty() else ""], Palette.GOOD, 3.0)
-			"tale_false", "tale_seen_through":   # 0.96: a tale found out (systems/tales.gd); 1.3: seen through as it was told
+			"tale_seen_through":   # 1.3: a false tale seen through as it was told; 1.6 (rumour_one_toast): in with whatever else they said
+				hud.toast(EventText.told(ev, world, defs), Palette.TEXT, 5.0, _telling_key(ev))
+			"tale_false", "herd_gone":   # 0.96: a tale found out (systems/tales.gd); 1.3: seen through as it was told
 				hud.toast(EventText.told(ev, world, defs), Palette.TEXT, 5.0)
 			"cast_awry":   # 0.50: paid for, nothing done (systems/strain.gd)
 				hud.toast("The %s goes awry: the land here is worn thin by magic." % EventText.spell_label(defs, String(ev.data.get("spell", ""))).to_lower(), Palette.DANGER, 5.0)
@@ -3287,7 +3332,7 @@ func _announce_events() -> void:
 					hud.toast("The %s follows you now: they keep at your heel and stand with you in a fight. Feed them each day." % String(defs.get_def("animals", String(ev.data.get("animal", ""))).get("label", "stray")).to_lower(), Palette.GOOD, 6.0)
 			"companion_left":
 				if ev.who.size() > 1 and int(ev.who[1]) == pc.id:
-					hud.toast("Unfed, the %s has gone their own way." % String(defs.get_def("animals", String(ev.data.get("animal", ""))).get("label", "stray")).to_lower(), Palette.DANGER, 5.0)
+					hud.toast(EventText.told(ev, world, defs) + " Feed it to win it back.", Palette.DANGER, 6.0)
 			"bought_animal":
 				var bk := String(ev.data.get("animal", ""))
 				if bool(defs.get_def("animals", bk).get("livestock", {}).get("unpenned", false)) if defs.has("animals", bk) else false:   # 0.98: a cat roams, no pen, and is "they"
@@ -3438,7 +3483,7 @@ func _mine(ev: Dictionary) -> bool:
 			return place != "" and place == home and not who.has(pc.id)
 		"passing_through", "settled", "joined", "theft_found", "poison_found":   # home, or where they stand
 			return who.has(pc.id) or _my_place(place)
-		"asked_share", "turned_out", "cat_came", "livestock_soured", "fell", "outbreak_over", "told_to_leave", "driven_out", "set_upon":   # the household's own
+		"asked_share", "turned_out", "cat_came", "livestock_soured", "fell", "outbreak_over", "told_to_leave", "asked_business", "driven_out", "set_upon":   # the household's own
 			return who.has(pc.id) or (place != "" and place == home and ev.kind != "caravan_dealt") or int(d.get("by", -1)) == pc.id
 		"paid_off", "paid_tribute", "plea_given", "took_in", "turned_away", "gift_came":
 			return who.has(pc.id) or place == "" or place == home
@@ -3484,8 +3529,13 @@ func _mine(ev: Dictionary) -> bool:
 			return f != null and Farming.concerns(world, pc, f)
 		"blossom_lost":   # 1.5: the trees at home
 			return String(d.get("place", "")) == Places.home_id(world, pc)
-		"born_animal", "strayed", "livestock_killed", "livestock_starved":   # the herd at home, or where they stand
+		"born_animal", "strayed", "livestock_killed", "livestock_starved", "slaughtered":   # the herd at home, or where they stand
 			return _my_place(place)
+		"door_broken":   # 1.6: the player's own roof
+			if int(d.get("gate", 0)) == 1:
+				return place == home
+			var under = world.dwelling_at(pc.pos) if pc.pos != null else null
+			return under != null and Vector2i(int(under.pos[0]), int(under.pos[1])) == Vector2i(int(d.get("x", -1)), int(d.get("y", -1)))
 		"restless_dead":   # the dead walking near, at home, or killing
 			return bool(d.get("risen", false)) or place == home or not d.get("killed", []).is_empty()
 		"planting_grew", "planting_died", "browser_came":   # 0.54: one the player planted, or one about home (0.94: a rabbit or deer come to eat one)
@@ -3581,7 +3631,7 @@ func _announce_livestock(ev: Dictionary) -> void:
 	var place := String(ev.data.get("place", ""))
 	if place == "" or (place != Places.home_id(world, pc) and not Places.area(world, place).has_point(pc.pos)):
 		return
-	hud.toast(EventText.told(ev, world, defs), Palette.GOOD if ev.kind == "born_animal" else Palette.DANGER, 5.0)
+	hud.toast(EventText.told(ev, world, defs), Palette.GOOD if ev.kind == "born_animal" else (Palette.TEXT if ev.kind == "slaughtered" else Palette.DANGER), 5.0)
 
 
 ## A crop ripening or failing (slice 4), for the fields at home or within sight.
@@ -3967,7 +4017,7 @@ func _new_land_done(r: Dictionary, to: String) -> void:
 		dirty = true
 		_save_now()
 	var home := Places.home_id(world, pc)
-	hud.toast("%s comes into %s%s." % [pc.name, Atlas.map_name(world.atlas, to), (", to %s" % Places.label(world, home)) if home != "" else ""], Palette.HEARTH, 6.0)
+	_welcome = ["%s comes into %s%s." % [pc.name, Atlas.map_name(world.atlas, to), (", to %s" % Places.label(world, home)) if home != "" else ""], Palette.HEARTH, 6.0]
 	_dream().offer()
 
 
@@ -4066,7 +4116,7 @@ func _new_character(place := "", made := {}) -> void:
 	dirty = true
 	_save_now()
 	_replace_world(world)
-	hud.toast("%s arrives at %s. %s" % [world.pc_entity().name, _line_name(), ("%s goes on without you." % old_name) if world.entities[world.lineage[-2].id].alive else ""], Palette.HEARTH, 6.0)
+	_welcome = ["%s arrives at %s. %s" % [world.pc_entity().name, _line_name(), ("%s goes on without you." % old_name) if world.entities[world.lineage[-2].id].alive else ""], Palette.HEARTH, 6.0]
 	_begin_pc = {}
 	_dream().offer()   # 0.84 (dream): "Dream first?" for the newcomer too
 
@@ -4739,24 +4789,47 @@ func _open_rest() -> void:
 	# 0.65 (phase 2): what each gives back, a green chip ([rest]+2, +14, to 100), about (a bed's comfort adds)
 	var per_h := float(defs.get_def("needs", rest_id).change.get("sleep_restores_per_hour", 0.0)) if rest_id != "" else 0.0
 	var have := float(pc.needs.get(rest_id, 100.0)) if rest_id != "" else 100.0
+	# 1.6 (sleep_when_wake; the designer: "Sleep until morning and sleep until rested always seem to give the
+	# same rest number"): the two long sleeps say when you'd wake, and the rest you'd have by then
+	var wake := Sleep.would_wake(world, defs, pc)
+	var wake_dawn := Sleep.would_wake(world, defs, pc, true)
 	for r in [["Relax for an hour", 60, {"type": "relax", "hours": 1.0}, "Sit quietly, awake: a little rest back, and a little better for it.", per_h * Needs.RELAX_SHARE],
 			["Nap for two hours", 120, {"type": "sleep", "hours": 2.0}, "A light sleep of a couple of hours: some rest back, though less than a night's.", per_h * 2.0 * Needs.NAP_SHARE],
-			["Sleep til rested", min_h * 60, {"type": "sleep"}, "At least %d hours: a night's sleep." % min_h, 100.0 - have],
+			["Sleep til rested", min_h * 60, {"type": "sleep"}, "At least %d hours: a night's sleep." % min_h, float(wake.rest) - have, wake],
 			# 1.3 (sleep_until_morning): an evening's sleep through to first light, offered while the
 			# morning is further off than a night's least and nearer than the longest
-			["Sleep until morning", 0, {"type": "sleep", "morning": true}, "Sleep through the night, and wake at first light.", 100.0 - have]]:
+			["Sleep until morning", 0, {"type": "sleep", "morning": true}, "Sleep through the night, and wake at first light.", float(wake_dawn.rest) - have, wake_dawn]]:
 		var cmd: Dictionary = r[2]
 		if bool(cmd.get("morning", false)):
 			var to_morning: float = float(Sleep.next_morning(defs, world.time) - world.time) / Clock.HOUR
 			if to_morning <= float(min_h) or to_morning > float(defs.config.person.max_sleep_hours):
 				continue
 		var gain := minf(float(r[4]), 100.0 - have)
-		sheet.compact({"icon": Pictures.stat("rest"), "words": String(r[0]), "enabled": why == "", "sub": why if why != "" else String(r[3]),
+		var row := {"icon": Pictures.stat("rest"), "words": String(r[0]), "enabled": why == "", "sub": why if why != "" else String(r[3]),
 				"chips": [{"id": "rest", "text": Rows.signed(float(roundi(gain))), "tone": "good"}] if gain >= 0.5 else [],
 				"act": func():
 					sheet.close()
-					_on_sleep(cmd)})
+					_on_sleep(cmd)}
+		if why == "" and r.size() > 5:
+			row["note"] = _wake_words(r[5])
+			row["note_colour"] = Palette.NOTE if String(r[5].why) in ["rested", "slept_long"] else Palette.WHY
+		sheet.compact(row)
 	sheet.fit()
+
+
+## 1.6 (sleep_when_wake): "You'd wake about 06:40", and what would wake you if it is not rest. To the nearest ten
+## minutes: the weather and the fire are read as they stand (Sleep.would_wake).
+func _wake_words(w: Dictionary) -> String:
+	var t := int(roundf(float(w.t) / 600.0)) * 600
+	var out := "You'd wake about %02d:%02d" % [Clock.hour(t), Clock.minute(t)]
+	match String(w.why):
+		"warmth":
+			return out + ", too cold"
+		"water":
+			return out + ", too thirsty"
+		"food":
+			return out + ", too hungry"
+	return out
 
 
 func _on_sleep(cmd := {"type": "sleep"}) -> void:
@@ -5113,7 +5186,8 @@ func _open_need(id: String) -> void:
 			if dw != "":
 				sheet.note(dw, Palette.DANGER if Needs.Drench.level(pc) >= Needs.Drench.DRENCHED_AT else Palette.HEARTH)
 		"from_bonds":
-			sheet.note("Comes from the people about you: living and working together, talk, feasts, and friends.")
+			var wanted: String = NeedCards.company_wanted(world, defs, pc, c)   # 1.6 (home_is_people): what would help
+			sheet.note(wanted if wanted != "" else "Comes from the people about you: living and working together, talk, feasts, and friends.")
 			# 1.5 (need_card_lines): what it settles towards, a line each, as the other needs' cards say it
 			sheet.lines(NeedCards.settles(Needs.belonging_goal(world, defs, pc, id, c), NeedCards.belonging(world, defs, pc, c)))
 			if Bent.fit_words(world, defs, pc) != "":   # 0.54: sharing the village's view, and the land about home
@@ -5610,7 +5684,7 @@ func _open_animal(who) -> void:
 		var regard := Social.opinion(world, who.id, pc.id)
 		var k = Companion.keeper(world, who)
 		if k == pc:
-			sheet.note("Your companion. They keep at your heel, go for whatever is fighting you, and sleep by you under your roof. %s" % ("Fed today." if int(who.ai.get("fed_day", -9)) >= Clock.day(world.time) - 1 else "Not fed today: each day without, they think less of you, and below %d they go their own way." % int(tame.leaves_below)), Palette.GOOD)
+			sheet.note("Your companion. They keep at your heel, go for whatever is fighting you, and sleep by you under your roof. %s" % ("Fed today." if int(who.ai.get("fed_day", -9)) >= Clock.day(world.time) - 1 else "Not fed today: %d days without, and they go off to find their own food, a stray again." % int(float(defs.get_def("animals", who.animal).food_need_hours) / 24.0 + float(Pets.spec(defs, String(who.animal)).get("leaves_after_days", 0)))), Palette.GOOD)
 			_name_row(who)   # 0.57
 			_pet_feed_row(who)   # 0.72: hungry, fed from the pack or the stores at home
 		else:
@@ -5637,7 +5711,6 @@ func _open_animal(who) -> void:
 		sheet.action("Hunt", _hunt_words(pc, d) + (" Asleep: creep up and your first blow lands before it stirs." if who.ai.has("asleep") else ""), true, func():
 			_attack(who_id, true)
 			sheet.close())
-	sheet.action("Leave it", "", true, func(): sheet.close())
 	sheet.fit()
 
 
@@ -5732,7 +5805,6 @@ func _open_kept_animal(who, pc) -> void:
 					_feral_product(who)], true, func():
 				_attack(who_id, true)
 				sheet.close())
-	sheet.action("Leave it", "", true, func(): sheet.close())
 	sheet.fit()
 
 
@@ -5822,7 +5894,6 @@ func _open_nest(nid: int) -> void:
 		sheet.action("Take the %ss back (%d)" % [egg, inside], warn, true, func():
 			_command({"type": "take", "item": item, "qty": inside, "at": nid})
 			_open_nest(nid))
-	sheet.action("Leave it", "", true, func(): sheet.close())
 	sheet.fit()
 
 
@@ -5848,7 +5919,7 @@ func _place_label(id: String) -> String:
 func _attack(target_id: int, hunt: bool) -> void:
 	var pc := world.pc_entity()
 	if defs.has("intents", "aggressive") and not pc.ai.has("card"):   # (0.75: a card in use is kept: it says how to fight)
-		_command({"type": "stance", "intent": "aggressive", "method": String(pc.stance.get("method", "melee"))})
+		_command({"type": "stance", "intent": "aggressive", "method": Combat.hunt_method(defs, pc) if hunt else String(pc.stance.get("method", "melee"))})   # (1.6: game is shot, with anything to shoot)
 	if _command({"type": "attack", "target": target_id}):
 		hud.toast("%s %s %s. Tap Fight to fight on." % [pc.name, "goes after" if hunt else "attacks", EventText.who_words(world, target_id)], Palette.TEXT, 3.0)
 
@@ -6099,9 +6170,23 @@ func _between_up() -> bool:
 
 ## 0.99 (apprentice): after the dream's offer (woken from, or "No, wake now"), and on a load that
 ## finds it unchosen: the apprenticeship card, when the player's character has one to choose.
+## 1.6.2 (npe_toast_off_buttons; the designer: "the first toast notification obscures the tutorial button"):
+## the newcomer's welcome is said here, once they are in the world, and waits behind what opens now.
+var _welcome := []   # [words, colour, seconds], until it is said
+
 func _after_dream() -> void:
 	if world == null or _in_dream() or _in_arena():
 		return
+	_after_dream_card()
+	if not _welcome.is_empty():
+		var was: bool = hud.news
+		hud.news = true
+		hud.toast(_welcome[0], _welcome[1], _welcome[2])
+		hud.news = was
+		_welcome = []
+
+
+func _after_dream_card() -> void:
 	var pc := world.pc_entity()
 	if pc == null or not Apprentice.due(pc):
 		_first_day()   # 1.3 (first_day): nothing to choose: straight to the first day's page
@@ -6650,14 +6735,14 @@ func _shelves_of(pc) -> Array:
 ## memos' keys (the whole pack and more, hashed) are looked at once a run, not at every question of every row.
 var _drawing_rows := false
 
-func _work_rows(opts: Array) -> void:
+func _work_rows(opts: Array, names := {}) -> void:   # (names: process id -> the words on its row, where its own say too much)
 	if opts.is_empty():
 		return
 	if row_memo and not _drawing_rows:
 		_memo("began", func(): return true)
 		_pmemo("began", func(): return true)
 		_drawing_rows = true
-		_work_rows(opts)
+		_work_rows(opts, names)
 		_drawing_rows = false
 		return
 	var pc := world.pc_entity()
@@ -6698,7 +6783,7 @@ func _work_rows(opts: Array) -> void:
 			sub += " " + String(gear.sentence)   # (0.65: the chips say it on the row; the card says it in words)
 		# 0.65 (playtest: "Cast, craft and build buttons carry all the info on the button itself"): one
 		# compact row, [picture] "Craft club" "1hr" [melee][damage]d8, its why (if any) under it.
-		var words: String = _row_words(String(d.label)) if _is_craft(pid) else String(d.label)   # (the spot's work keeps its words: "Tend the field")
+		var words: String = String(names[pid]) if names.has(pid) else _row_words(String(d.label)) if _is_craft(pid) else String(d.label)   # (the spot's work keeps its words: "Tend the field")
 		# 0.68 (playtest): the held card names every tool that speeds it, with a round's time in its hands
 		var pace := _pace_of(pc, d)
 		var tools_line: String = _pmemo("tools:%s:%s" % [pid, pace], func(): return ToolWords.tools_line(defs, pc, pid, float(d.labour_minutes) / pace, func(m): return _duration(int(m))))
@@ -7074,6 +7159,11 @@ func _need_treat_row(pc, who) -> void:
 		_open_need_you())
 
 
+## 1.6 (rumour_one_toast): what one person tells the player in a breath is one notification (Hud.toast joins a key's lines).
+static func _telling_key(ev: Dictionary) -> String:
+	return "told|%d|%d" % [int(ev.who[1]), int(ev.t)] if ev.who.size() > 1 else ""
+
+
 ## Marks on the map for those you could help (once a game hour): the sick and hurt only once you
 ## know some medicine, anyone else when you carry what would help.
 func _sight_marks() -> void:
@@ -7081,6 +7171,7 @@ func _sight_marks() -> void:
 	if hour == _sight_marked_at:
 		return
 	_sight_marked_at = hour
+	map_view.guard_marks = StandBy.defenders(world)   # 1.6 (defenders_wait_alive)
 	map_view.refresh_names()   # 0.64: names that changed since they were drawn (a stray taken in, a kitten grown)
 	var marks := {}
 	var pc := world.pc_entity()
@@ -7471,7 +7562,7 @@ func _magic_things(e) -> Array:
 	var lt: Dictionary = e.ai.get("light", {})
 	if String(lt.get("spell", "")) != "" and world.time < int(lt.get("until", 0)):
 		add.call(String(lt.spell), _left_badge(int(lt.until)), "%s · about %s" % [EventText.spell_label(defs, String(lt.spell)), _them(e)], "A cold light for %s more." % _duration(maxi(1, (int(lt.until) - world.time) / 60)))
-	if e.ai.has("undead") and defs.has("spells", "raise_thrall"):
+	if e.ai.has("undead") and not e.ai.has("restless") and defs.has("spells", "raise_thrall"):
 		add.call("raise_thrall", "", "Risen", "Raised from the dead by the hollow arts: it serves whoever raised it.")
 	for st in e.inventory:
 		var en = st.get("en")
@@ -7615,6 +7706,12 @@ func _open_craft() -> void:
 			_command({"type": "stop"})
 			sheet.close())
 	var opts := _options(pc).filter(func(o): return _is_craft(o[0]) and not _is_song(o[0]) and _knows_lore(pc, o[0]))   # (0.95: songs are Cast's)
+	# 1.6 (dyes_by_colour): the vat has a row a colour, each a page of what goes in.
+	var here: Array = _dye_colours(opts.map(func(o): return o[0]))
+	var any := not opts.is_empty()
+	opts = opts.filter(func(o): return Dyes.vat_colour(defs, String(o[0])) == "")
+	var known_here := here.filter(func(c): return Dyes.knows_colour(defs, pc, c))
+	var not_known := here.filter(func(c): return not Dyes.knows_colour(defs, pc, c))
 	# What can be started now first; the rest (with why not) after.
 	var ready := opts.filter(func(o): return o[1] == "")
 	var not_yet := opts.filter(func(o): return o[1] != "" and Knowledge.can_make(defs, pc, String(o[0])))
@@ -7638,17 +7735,30 @@ func _open_craft() -> void:
 		_work_rows(r_ready)
 		if not r_not.is_empty():
 			sheet.later_fold("Materials: Can't make yet (%d)" % r_not.size(), "not_yet:materials", true, func(): _work_rows(r_not))
+		if r_ready.is_empty():
+			sheet.drop_bare_heading()   # (its fold goes to the foot, and names itself)
 	ready = ready.filter(func(o): return not refine.call(o))
 	not_yet = not_yet.filter(func(o): return not refine.call(o))
+	if not known_here.is_empty():
+		sheet.heading("Dyeing")
+		for c in known_here:
+			_dye_row(c)
 	_by_skill(ready, not_yet, "Can't make yet", "not_yet")
 	# 1.5 (craft_cant_here; the designer, looking for the wall hanging, which was listed only beside a loom:
 	# "Wouldn't "Can't do here" be better"): what wants a loom, a forge, or a fire you aren't beside
 	var away := _craft_elsewhere(pc, opts)
-	if not away.is_empty():
-		sheet.later_fold("Can't do here (%d)" % away.size(), "craft:elsewhere", true, func():
+	var vats_away: Array = _dye_colours(away).filter(func(c): return not c in here)
+	away = away.filter(func(p): return Dyes.vat_colour(defs, String(p)) == "")
+	if not away.is_empty() or not vats_away.is_empty():
+		sheet.later_fold("Can't do here (%d)" % (away.size() + vats_away.size()), "craft:elsewhere", true, func():
+			for c in vats_away:
+				_dye_row(c)
 			_work_rows(away.map(func(p): return [p, Work.check(world, defs, pc, String(p)).why])))
-	if not unknown.is_empty():
-		sheet.later_fold("Don't know how yet (%d)" % unknown.size(), "craft:unknown", true, func(): _work_rows(unknown))
+	if not unknown.is_empty() or not not_known.is_empty():
+		sheet.later_fold("Don't know how yet (%d)" % (unknown.size() + not_known.size()), "craft:unknown", true, func():
+			for c in not_known:
+				_dye_row(c)
+			_work_rows(unknown))
 	sheet.cant_words = "Can't make yet"   # 1.5: short of paper is short of a material, as any craft is
 	var apart := _crafted_structure_rows()   # 0.99.1: a chest, made like a craft and set down like a building
 	apart += _take_apart_rows(_open_craft)   # 0.46
@@ -7656,8 +7766,76 @@ func _open_craft() -> void:
 	apart += _ink_plan_rows(pc, _open_craft)   # 0.83.3: plans in ink to read or write (were Here's); 1.5: a building's is read under Build, a spell's under Cast
 	sheet.cant_group(held, "Plans: Can't make yet", "not_yet:plans")
 	sheet.drop_bare_heading()   # ("Plans", when everything under it went there)
-	if opts.is_empty() and apart == 0:
+	if not any and apart == 0:
 		sheet.note("Nothing to make here. Some things want a fire, a drying rack, or a forge beside you.")
+	sheet.fit()
+
+
+## 1.6 (dyes_by_colour): the colours among some processes, in the vat's order.
+func _dye_colours(pids: Array) -> Array:
+	var out := []
+	for pid in pids:
+		var c: String = Dyes.vat_colour(defs, String(pid))
+		if c != "" and not c in out:
+			out.append(c)
+	return out
+
+
+## What a colour is made of, whatever it is put on: [[item, qty], ...] (what every dyeing in it takes).
+func _dye_takes(colour: String) -> Array:
+	var all: Array = Dyes.by_colour(defs)[colour]
+	return defs.get_def("processes", String(all[0])).inputs.filter(func(i): return all.all(func(p): return defs.get_def("processes", String(p)).inputs.any(func(j): return j.item == i.item)))
+
+
+## A colour's row: the dye plant and water it takes, green at hand and red when short, and the page of what
+## goes in. One you don't know says how it is learned.
+func _dye_row(colour: String) -> void:
+	var pc := world.pc_entity()
+	var all: Array = Dyes.by_colour(defs)[colour]
+	var known: bool = Dyes.knows_colour(defs, pc, colour)
+	var chips := []
+	for i in _dye_takes(colour):
+		var have := Inventory.count(pc.inventory, String(i.item))
+		if Work.home_store_beside(world, defs, pc) != null:
+			for sh in _shelves_of(pc):
+				have += Inventory.count(sh.storage, String(i.item))
+		chips.append(need_chip(String(i.item), int(i.qty), have))
+	var b: Button = sheet.compact({"icon": _process_icon(String(all[0])), "words": "Dye " + colour, "chips": chips if known else [], "enabled": known,
+			"find": " ".join(all.map(func(p): return String(defs.get_def("processes", String(p)).label))),
+			"sub": Knowledge.refusal(defs, pc, String(all[0])), "more": _dye_words(colour), "act": func(): _open_dye(colour)})
+	if known:
+		Sheet.style_nav(b)
+
+
+## "Dyes peasant clothes, wool tunics, ..., and felt boots blue."
+func _dye_words(colour: String) -> String:
+	var takes := _dye_takes(colour).map(func(i): return i.item)
+	var on := []
+	for p in Dyes.by_colour(defs)[colour]:
+		for i in defs.get_def("processes", String(p)).inputs:
+			if not i.item in takes:
+				on.append(defs.item_words(String(i.item), 2).to_lower().trim_prefix("sets of ").trim_prefix("pairs of "))
+	return "Dyes %s %s." % [Words.and_list(on), colour]
+
+
+## The vat's page for a colour: what goes in, each its own row.
+func _open_dye(colour: String) -> void:
+	_stop_time()
+	var pc := world.pc_entity()
+	sheet.open("Dye " + colour)
+	sheet.terse = true
+	sheet.back_to("Back", _open_craft)
+	sheet.note(_dye_words(colour), Palette.MUTED)
+	var takes := _dye_takes(colour).map(func(i): return i.item)
+	var names := {}
+	var rows := []
+	for p in Dyes.by_colour(defs)[colour]:
+		for i in defs.get_def("processes", String(p)).inputs:
+			if not i.item in takes:
+				names[p] = String(defs.get_def("items", String(i.item)).label)
+		rows.append([p, Work.check(world, defs, pc, String(p)).why])
+	_work_rows(rows.filter(func(r): return r[1] == ""), names)
+	_work_rows(rows.filter(func(r): return r[1] != ""), names)
 	sheet.fit()
 
 
@@ -8691,8 +8869,7 @@ func _open_talk(who, tab := "") -> void:
 	var kin := _kin_known(who_id)
 	var tabs := [{"id": "about", "word": "About", "icon": Pictures.stat("mood"), "act": func(): _open_talk(world.entities[who_id], "about")},
 			{"id": "ask", "word": "Ask", "icon": Pictures.stat("talk"), "act": func(): _open_talk(world.entities[who_id], "ask")},
-			{"id": "kindness", "word": "Kindness", "icon": Pictures.stat("help"), "act": func(): _open_talk(world.entities[who_id], "kindness"),
-				"why": "" if not gifts.is_empty() else "Nothing you carry that %s would take as a gift." % who.name},
+			{"id": "kindness", "word": "Kindness", "icon": Pictures.stat("help"), "act": func(): _open_talk(world.entities[who_id], "kindness")},
 			{"id": "family", "word": "Family", "icon": Pictures.stat("story"), "act": func(): _open_talk(world.entities[who_id], "family"),
 				"why": "" if kin else ("No kin that anyone here knows of: %s came alone, and has no partner or children yet." % who.name)}]
 	for t in tabs:   # (a tab gone grey since it was chosen, the last gift given: back to Ask)
@@ -8703,8 +8880,9 @@ func _open_talk(who, tab := "") -> void:
 		sheet.pack_down()   # (buttons by the hand; About and Family are for reading: from the top)
 	sheet.pin(true)
 	_talk_header(who, regard)
+	if _talk_tab == "kindness":
+		_kindness_ideas(who)
 	sheet.pin(false)
-	sheet.fit_tab_words = true   # ("Kindness" whole, four to a bar)
 	sheet.tab_bar(tabs, _talk_tab)
 	sheet.foot(true)
 	_talk_chat(who, near)
@@ -8741,6 +8919,37 @@ func _talk_note(who, regard: float) -> String:
 	return "%d%s.%s%s%s" % [age, (" · " + _folk_line(who)) if _folk_line(who) != "" else _people_words(who), heads, (" Your " + Words.and_list(ties) + ".") if not ties.is_empty() else "", "" if who.alive else " " + _opinion_words(regard) + "."]
 
 
+## 1.6 (one_portrait; the designer: "The picture of the character shows up twice, which is weird. ... the big one
+## should only show if you tap on the little one"): the large picture, and everything they are wearing, from a
+## tap on the small one that heads their sheet.
+func _open_looks(who_id: int) -> void:
+	var who = world.entities.get(who_id)
+	if who == null:
+		return
+	var tab := _talk_tab
+	sheet.open(who.name)
+	_portrait(who)
+	sheet.icon_groups(_gear_groups(who, false, Social.opinion(world, who.id, world.pc) >= KNOW_FRIEND))
+	sheet.back_to("Back to %s" % who.name, func(): _open_talk(world.entities[who_id], tab))
+	sheet.fit()
+
+
+## 1.6 (one_portrait): the small picture as a button: a thumb's width at least, the picture on nothing else.
+func _portrait_button(tr: TextureRect, who_id: int) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(maxf(48.0, tr.custom_minimum_size.x), maxf(48.0, tr.custom_minimum_size.y))
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.set_meta("portrait_button", true)
+	b.set_meta("icon_of", tr.texture)
+	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(tr)
+	b.pressed.connect(func(): _open_looks(who_id))
+	return b
+
+
 ## The header, on every tab: their portrait beside who they are and anything wrong with them (0.91: in
 ## red), then what they think of you (0.46's bar; 0.62: "Thinks of you: N").
 func _talk_header(who, regard: float) -> void:
@@ -8762,7 +8971,7 @@ func _talk_header(who, regard: float) -> void:
 		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tr.set_meta("portrait", true)
-		line.add_child(tr)
+		line.add_child(_portrait_button(tr, who.id) if who.kind == "person" else tr)   # 1.6 (one_portrait)
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 2)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -8776,6 +8985,21 @@ func _talk_header(who, regard: float) -> void:
 		doing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		doing.set_meta("talk_doing", true)
 		words.add_child(doing)
+		if map_view.guard_marks.has(who.id):   # 1.6 (defenders_wait_alive): why they are here, whatever they're at now
+			var why_here := HBoxContainer.new()
+			why_here.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var shield := TextureRect.new()
+			shield.texture = Pictures.stat("safety")
+			shield.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			shield.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			shield.custom_minimum_size = Vector2(18, 18)
+			shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			why_here.add_child(shield)
+			var post := UI.label("Here to defend %s" % _mid_place(String(map_view.guard_marks[who.id])), 13, Palette.TEXT)
+			post.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			post.set_meta("talk_guard", true)
+			why_here.add_child(post)
+			words.add_child(why_here)
 	words.add_child(note)
 	if _unwell_words(who) != "":   # 0.91 (the designer: an unwell NPC's sheet "says what's wrong near the top, in red")
 		var ill := UI.label(_unwell_words(who), 13, Palette.DANGER)
@@ -8790,10 +9014,18 @@ func _talk_header(who, regard: float) -> void:
 	var friends: bool = not Social.bonds_between(world, world.pc, who.id, "friend").is_empty()
 	var to_friend: String = "" if friends or regard >= Requests.FRIEND_OPINION else " · a friend at %d, if you ask" % int(Requests.FRIEND_OPINION)
 	sheet.balance("Regard", "%d" % roundi(regard), regard / 100.0, _opinion_words(regard) + to_friend,
-			"What %s thinks of you, from -100 to 100: %d, %s.%s Chats, favours, gifts, a hand with their work, and keeping your word raise it; a broken word, theft, and a cold shoulder lower it, and it fades when you don't see each other. The closer they are to you, the more of themselves they show." % [who.name, roundi(regard), _opinion_words(regard).to_lower(),
-			(" At %d they'd be a friend, if you ask." % int(Requests.FRIEND_OPINION)) if to_friend != "" else ""],
+			_regard_card(who, to_friend != ""),
 			_regard_colour(regard), [Requests.FRIEND_OPINION / 100.0, KNOW_CLOSE / 100.0],
 			"Thinks of you: %d" % roundi(regard))
+
+
+## 1.6 (regard_why; the designer: "In the talk screen you should be able to see why someone likes or dislikes
+## you"): what a hold (or a tap) on the number says: the two or three things that count for most, the biggest
+## first (sim/systems/regard.gd: read from what moves it, never guessed).
+func _regard_card(who, not_yet: bool) -> String:
+	var why: Array = RegardText.reasons(world, defs, who, world.pc_entity())
+	return "\n\n".join(PackedStringArray(why if not why.is_empty() else ["Nothing much has passed between you yet."])) \
+			+ ("\n\nAt %d you could ask them to be a friend." % int(Requests.FRIEND_OPINION) if not_yet else "")
 
 
 ## Chat (1.3, talk_chat_near_top: the everyday ask, first to hand), full width over the tabs on every tab:
@@ -8824,8 +9056,6 @@ func _talk_chat(who, near: bool) -> void:
 func _talk_about(who, regard: float, near: bool) -> void:
 	var pc := world.pc_entity()
 	var who_story: int = who.id
-	if who.kind == "person":
-		_portrait(who)   # 0.97 (npc_portrait; the designer: the large picture in their gear, as your own sheet has); 1.3: a small one heads every tab
 	var seen := []   # 0.31+: what you can tell of them, by how close you are; 0.39: as chips
 	for line in _insight(who, regard, false):
 		seen.append({"text": String(line[2]) if line.size() > 2 else String(line[0]), "colour": line[1], "title": who.name, "body": String(line[0])})
@@ -9036,7 +9266,7 @@ func _knows_rows(who) -> void:
 		if not Dark.is_art(defs, sp) or regard >= int(Dark.TEACH_OPINION):
 			spells.append(String(defs.get_def("spells", sp).label))
 	if not recipes.is_empty():
-		_knows_row("Recipes %s knows" % who.name, recipe_groups(recipes), recipes.map(func(id): return String(defs.get_def("processes", id).label)), takes, how, _tab_pic("recipes"))
+		_knows_row("Recipes %s knows" % who.name, recipe_groups(recipes), recipes.map(func(id): return _cap(Knowledge.label(defs, Knowledge.process_key(id))) if Knowledge.named(Knowledge.process_key(id)) else String(defs.get_def("processes", id).label)), takes, how, _tab_pic("recipes"))
 	if not plans.is_empty():
 		_knows_row("Buildings %s knows" % who.name, plans, plans.map(func(w): return _cap(w)), takes, how, _tab_pic("build"))
 	if not spells.is_empty():
@@ -9135,6 +9365,22 @@ func _talk_ask_icon(req: String, who) -> Texture2D:
 	return tex if tex != null else Sheet.verb_icon(req.replace("_", " "))
 
 
+## 1.6 (kindness_ideas; the designer: "The top of the kindness screen (since it's empty space) should give
+## suggestions on how to make this person like you more"): two or three lines to read under their name, the
+## most use first; nothing that would do nothing now (Regard.ideas). The gifts stay by the hand.
+func _kindness_ideas(who) -> void:
+	var pc := world.pc_entity()
+	var list: Array = RegardText.ideas(world, defs, pc, who, func(item: String, q: int): return _worn_or_held(pc, item, q))
+	sheet.heading("To be liked better")
+	for i in list:
+		var item: String = "firewood" if String(i.what) in ["firewood", "fuel"] else String(i.item)
+		sheet.note(String(i.text), Palette.TEXT, UI.icon(defs, item) if item != "" else Pictures.stat(IDEA_PICTURES.get(String(i.what), IDEA_PICTURES.get(String(i.k), "people"))))
+	if list.is_empty():
+		sheet.note("Nothing you could do for them today.", Palette.TEXT)
+
+const IDEA_PICTURES := {"chat": "talk", "food": "food", "water": "water", "treat": "heal", "asked": "people", "pledged": "people", "build": "tool", "harvest": "food", "fire": "warmth"}
+
+
 ## Kindness: the gifts you could give them, two to a line (0.62.1: once a page of their own), what you
 ## wear or hold folded over them (playtest: "put stuff I'm wearing in a collapsed group").
 func _talk_kindness(who, gifts: Array, near: bool) -> void:
@@ -9154,6 +9400,8 @@ func _talk_kindness(who, gifts: Array, near: bool) -> void:
 	for g in spare:
 		_gift_row(who_id, g, near)
 	sheet.end_grid()
+	if gifts.is_empty():
+		sheet.note("You carry nothing to give. Clothes, tools, weapons, and other things someone made are gifts.")
 
 
 ## One gift: the thing pictured, how many you have inside the button, and what it would mean to them.
@@ -9172,8 +9420,11 @@ func _gift_row(who_id: int, g: Array, near: bool) -> void:
 		g_sub = "%s %s" % [_cap(g_bare) + ".", g_sub]
 	var g_en: String = _en_id({"en": g[4]}) if g.size() > 4 and not g[4].is_empty() else ""   # 0.64: an enchanted one is its own row
 	var g_mark: String = _en_mark({"en": g[4]}) if g_en != "" else ""
-	var words := "Give %s%s" % [Quality.words(defs, item, g_q), g_mark]
-	sheet.compact({"icon": UI.icon(defs, item), "words": words, "text": "%s (you have %d)%s" % [words, int(g[1]), _held_mark(pc, item, g_q)],
+	var thing := "%s%s" % [Quality.words(defs, item, g_q), g_mark]
+	var words := "Give " + thing
+	# 1.6 (gift_words_fit; the designer: "all the buttons are 'A gift: it would mea...' let's make that text
+	# shorter so it shows on the half-length buttons"): the thing, and under it what it would mean, whole
+	sheet.compact({"icon": UI.icon(defs, item), "words": _cap(thing), "note": RegardText.gift_words(warmth) if near else "Walk over first", "note_colour": Palette.NOTE if near else Palette.WHY, "text": "%s (you have %d)%s" % [words, int(g[1]), _held_mark(pc, item, g_q)],
 			"chips": [{"id": "pack", "text": str(int(g[1]))}], "enabled": near, "sub": g_sub, "title": words, "act": func():
 				if _command({"type": "gift", "of": who_id, "item": item, "q": g_q, "en": g_en}):
 					hud.toast("%s takes the %s." % [who.name, Quality.words(defs, item, g_q)], Palette.GOOD, 3.0)
@@ -9400,6 +9651,10 @@ func _offer_teach_rows(who, near: bool) -> void:
 		var chips := [{"id": "time", "text": "%dh" % hours, "tone": ""}] if hours > 0 else []
 		if dark:
 			chips.append({"id": "esteem", "text": "−%d" % int(Tutor.DARK_SPURN), "tone": "bad"})
+		else:   # 1.6 (teaching_regard): what they'd think of you for it, by what it is worth to them and their village
+			var thanks := roundi(Gratitude.worth(world, defs, who, key))
+			if thanks > 0:
+				chips.append({"id": "esteem", "text": "+%d" % thanks, "tone": "good"})
 		if sub == "":
 			match String(o[3]):
 				"spell":
@@ -10187,8 +10442,11 @@ func _insight(e, regard: float, doing := true) -> Array:
 	if regard >= KNOW_FRIEND:
 		var goal := String(e.ai.get("goal", ""))
 		var next: String = map_view.GOAL_WORDS.get(goal, "") if not _goal_stale(e, goal) else ""
+		if goal == "round" and MapView.round_words(world, e) != "":
+			next = MapView.round_words(world, e)   # 1.6 (winter_food_by_trade)
 		if next != "":
-			out.append(["Meaning to: %s." % next.to_lower(), Palette.TEXT, "Next: %s" % next.to_lower()])
+			next = next.left(1).to_lower() + next.substr(1)
+			out.append(["Meaning to: %s." % next, Palette.TEXT, "Next: %s" % next])
 		var pressing := PackedStringArray()
 		for id in defs.ids("needs"):
 			var st := Needs.stage_of(defs, e, id)
@@ -10279,7 +10537,7 @@ func _cart_here(pc):
 		var b = Rafts.boat_of(world, pc)
 		return b if Oxcarts.is_cart(b) else null
 	for s in world.structures:
-		if Oxcarts.is_cart(s) and Fire.touches(defs, s, pc.pos) and Theft.owner(world, defs, s, pc) == "":
+		if Oxcarts.is_cart(s) and Oxcarts.beside(s, pc.pos) and Theft.owner(world, defs, s, pc) == "":
 			return s
 	return null
 
@@ -10366,7 +10624,6 @@ func _open_pack(again := false) -> void:
 		t["act"] = func():
 			_pack_tab = which
 			_open_pack()
-	sheet.fit_tab_words = true
 	sheet.tab_bar(tab_list, _pack_tab)
 	if mate != null:
 		_mate_rows(pc, mate, again)
@@ -10661,6 +10918,7 @@ func _cart_rows(pc, c, again: bool) -> void:
 	var stored := _pack_list(c.storage, "cart", again)
 	if stored.is_empty():
 		sheet.note("Nothing in it.", Palette.MUTED)
+	_take_all_row(c, "", c)   # 1.6 (cart_take_all)
 	for st in stored:
 		if bool(st.get("ghost", false)):
 			_none_left_row(st, "Take")
@@ -10811,8 +11069,8 @@ func _takeable(store, theirs: String) -> Array:
 	return carts + rest
 
 
-## The store tab's "Take all" row: [sack] Take all ×n. Nothing to take: no row.
-func _take_all_row(store, theirs: String) -> void:
+## The store tab's "Take all" row: [sack] Take all ×n. Nothing to take: no row. 1.6: the Cart tab's too (`cart`).
+func _take_all_row(store, theirs: String, cart = null) -> void:
 	var n := 0
 	for t in _takeable(store, theirs):
 		n += int(t[4])
@@ -10822,27 +11080,27 @@ func _take_all_row(store, theirs: String) -> void:
 	sheet.terse = true   # (its words are held for, never under it)
 	var b := sheet.compact({"icon": Pictures.stat("load"), "words": "Take all", "chips": [{"text": "×%d" % n}],
 			"sub": "Everything here%s into your pack, as much as you can carry." % (" that was kept for you" if theirs != "" else ""),
-			"act": func(): _take_everything()})
+			"act": func(): _take_everything(cart)})
 	b.set_meta("take_all", n)
 	sheet.terse = keep_terse
 
 
 ## Takes the lot through the take command, a stack at a time (the same limits as one Take: weight,
 ## a cart's carrying, what is yours); what doesn't fit stays, and the toast says so.
-func _take_everything() -> void:
+func _take_everything(cart = null) -> void:
 	var pc := world.pc_entity()
-	var store = _store_here(pc)
+	var store = cart if cart != null else _store_here(pc)
 	if store == null:
 		_open_pack(true)
 		return
-	var theirs := Theft.owner(world, defs, store, pc)
+	var theirs := Theft.owner(world, defs, store, pc) if cart == null else ""
 	var wanted := 0
 	var got := 0
 	for t in _takeable(store, theirs):
 		var item := String(t[0])
 		var before := Inventory.count(pc.inventory, item)
 		wanted += int(t[4])
-		var cmd := _store_cmd({"type": "take", "item": item, "qty": int(t[4]), "q": int(t[1]), "en": String(t[2]), "plan": String(t[3])})
+		var cmd := _store_cmd({"type": "take", "item": item, "qty": int(t[4]), "q": int(t[1]), "en": String(t[2]), "plan": String(t[3])}, cart)
 		if _apply(cmd) == "":
 			got += maxi(0, Inventory.count(pc.inventory, item) - before)
 	if got > 0:
@@ -11062,7 +11320,7 @@ func _open_equip_choice(item: String, q: int) -> void:
 	var in_hand_q := int(hand.get("q", 0))
 	var same_hand: bool = in_hand == item and in_hand_q == q
 	var hand_words := Quality.words(defs, in_hand, in_hand_q) if in_hand != "" else ""
-	var tool_sub := "for work" + ((" · the %s stays in hand" % hand_words) if in_hand != "" and not same_hand else "")
+	var tool_sub := ("the %s stays in hand" % hand_words) if in_hand != "" and not same_hand else ""
 	# 1.3 (axe_equip; the designer: "Clicked equip, but just got the "can't do" group which isn't super
 	# helpful. Maybe because I already have one equipped?"): a place already taken says so where it
 	# stands, rather than folding away; and a lesser or better one of the same kind may go in hand
@@ -11071,33 +11329,35 @@ func _open_equip_choice(item: String, q: int) -> void:
 		if String(st.item) == held:
 			tool_q = maxi(tool_q, Inventory.grade(st))
 	if held == item:
-		tool_sub = "your %s is your tool already: work takes the best one you carry" % Quality.words(defs, held, tool_q)
+		tool_sub = "your %s is your tool already" % Quality.words(defs, held, tool_q)
 	# 1.3.2 (equip_buttons_low; the designer: "the tool, in hand, back buttons should be at the bottom of the
 	# sheet where my hand is, not at the top"): to read, at the top: its picture and what it does, and what
 	# is in each place now; the buttons at the foot
 	var words: String = _item_words(item, q)
 	sheet.picture_words(UI.icon(defs, item), words.get_slice("\n", 0))
 	sheet.heading("What you have now")
-	sheet.note("Tool: %s." % (Quality.words(defs, held, tool_q) if held != "" else "nothing"), Palette.TEXT, UI.icon(defs, held) if held != "" else SlotArt.picture(defs, "tool"))
-	sheet.note("In hand: %s." % (hand_words if hand_words != "" else "nothing"), Palette.TEXT, UI.icon(defs, in_hand) if in_hand != "" else SlotArt.picture(defs, kind))
+	sheet.note("As a tool: %s." % (Quality.words(defs, held, tool_q) if held != "" else "nothing"), Palette.TEXT, UI.icon(defs, held) if held != "" else SlotArt.picture(defs, "tool"))
+	sheet.note("As a weapon: %s." % (hand_words if hand_words != "" else "nothing"), Palette.TEXT, UI.icon(defs, in_hand) if in_hand != "" else SlotArt.picture(defs, kind))
 	if words.contains("\n"):
 		sheet.heading("More about it")
 		sheet.note(words.substr(words.find("\n") + 1), Palette.TEXT)
 	sheet.foot(true)
-	var tb: Button = sheet.action("Tool", tool_sub, held != item, func():
+	# 1.6 (as_weapon_as_tool; the designer: "need better icons, and replace "in hand" with "as a weapon" and "as a
+	# tool" to match"): the pictures work and fighting have everywhere else, not an empty slot's outline
+	var tb: Button = sheet.action("As a tool", tool_sub, held != item, func():
 		if _command({"type": "equip_tool", "item": item}):
 			hud.toast("%s: your tool." % label, Palette.GOOD)
-		_open_pack(), "", SlotArt.picture(defs, "tool"))
+		_open_pack(), "", Pictures.stat("tool"))
 	if held == item and tb != null:
 		tb.set_meta("keep_greyed", true)
 	sheet.foot(true)   # (a greyed one goes in here, in its place, before the next)
-	var hand_sub := "to fight with" + ((" · in place of the %s" % hand_words) if in_hand != "" and not same_hand else "")
+	var hand_sub := ("in place of the %s" % hand_words) if in_hand != "" and not same_hand else ""
 	if same_hand:
 		hand_sub = "it's in your hand already"
-	var hb: Button = sheet.action("In hand", hand_sub, not same_hand, func():
+	var hb: Button = sheet.action("As a weapon", hand_sub, not same_hand, func():
 		if _command({"type": "wield", "item": item, "q": q}):
-			hud.toast("%s: in hand." % label, Palette.GOOD)
-		_open_pack(), "", SlotArt.picture(defs, kind))
+			hud.toast("%s: your weapon." % label, Palette.GOOD)
+		_open_pack(), "", Pictures.stat(kind))
 	if same_hand and hb != null:
 		hb.set_meta("keep_greyed", true)
 	sheet.foot(false)
@@ -11242,6 +11502,7 @@ func _kept_rows(place_id: String, here) -> void:
 	# chips under it, the most first
 	if place_id == "":
 		return
+	sheet.filter_box()   # 1.6 (kept_filter; the designer: "add a filter here too so I can check if we have" something)
 	var area := Places.area(world, place_id)
 	var rows: Array = Buildings.kept_where(world, defs, area)
 	for r in rows:
@@ -11249,7 +11510,7 @@ func _kept_rows(place_id: String, here) -> void:
 		if here != null and s == here:
 			continue
 		var label := String(defs.get_def("structures", s.type).label)
-		sheet.note("%s · %s" % [label, Places.bearing(area, Vector2i(int(s.pos[0]), int(s.pos[1])))], Palette.TEXT if not s.storage.is_empty() else Palette.MUTED, Pictures.of(defs, "structure:" + String(s.type)))
+		sheet.note_head("%s · %s" % [label, Places.bearing(area, Vector2i(int(s.pos[0]), int(s.pos[1])))], Palette.TEXT if not s.storage.is_empty() else Palette.MUTED, Pictures.of(defs, "structure:" + String(s.type)))
 		var by := {}
 		for st in s.storage:
 			by[String(st.item)] = int(by.get(String(st.item), 0)) + int(st.qty)
@@ -11260,6 +11521,7 @@ func _kept_rows(place_id: String, here) -> void:
 		else:
 			var held: Array = s.storage
 			sheet.chip_line(ids.map(func(id): return {"icon": UI.icon(defs, String(id)), "text": "×%d" % int(by[id]), "key": String(id),   # 1.5 (kept_icons_open)
+					"find": "%s %s" % [String(defs.get_def("items", String(id)).get("label", id)), label],
 					"act": func(): _kept_page(String(id), held, label)}))
 
 
@@ -11479,7 +11741,7 @@ func _where_words(d: Dictionary) -> String:
 	var req: Dictionary = d.get("requires", {})
 	var bits := PackedStringArray()
 	if req.has("station"):
-		bits.append({"fire": "at a lit fire", "drying": "at a drying rack", "forge": "at a lit forge", "field": "at a field", "pen": "at a pen"}.get(String(req.station), "at a %s" % String(req.station)) + ((" or a lit %s" % String(req.also_station)) if req.has("also_station") else ""))   # (1.3: charcoal at a smelter too)
+		bits.append({"fire": "at a lit fire", "drying": "at a drying rack", "forge": "at a lit forge", "field": "at a field", "pen": "at a pen"}.get(String(req.station), "at a %s" % String(req.station).replace("_", " ")) + ((" or a lit %s" % String(req.also_station)) if req.has("also_station") else ""))   # (1.3: charcoal at a smelter too)
 	if req.has("terrain_tag"):
 		bits.append({"water": "beside water", "forest": "in the woods", "meadow": "on a meadow", "berries": "by a berry thicket", "apples": "by an apple tree", "plums": "by a plum tree", "fruit": "by a fruit tree", "reeds": "by reeds", "rock": "by rock", "ore": "on an ore outcrop", "dig": "on open ground or rock"}.get(String(req.terrain_tag), "by %s" % String(req.terrain_tag)))
 	if req.has("wild_share"):   # 1.5 (fruit_trees)
@@ -11589,7 +11851,7 @@ func _item_lines(item: String, q := 0, en: Dictionary = {}) -> Array:
 		lines.append(["light", "As a light: %d tiles for %s%s." % [int(lt.get("radius", 0)), _duration(int(float(lt.get("hours", 0.0)) * 60.0)),
 				(", on a %s" % String(defs.get_def("items", String(lt.fuel)).get("label", "fuel")).to_lower()) if lt.has("fuel") else (", then it's spent" if bool(lt.get("consumed", false)) else "")]])
 	if float(d.get("carry_mult", 1.0)) > 1.0:
-		lines.append(["cart", ("As a cart: you carry %s times as much with it; a full one halves your pace." if float(d.get("load_slows", 1.0)) >= 0.5 else "On your back: you carry %s times as much with it; a full one slows you only a little.") % _num(float(d.carry_mult))])   # 1.2: the sumpter pack
+		lines.append(["cart", ("As a cart: you carry %s times as much with it; a full one halves your pace." if float(d.get("load_slows", 1.0)) >= 0.5 else ("On your back: you carry %s times as much with it; a full one slows you only a little." if float(d.load_slows) >= 0.2 else "On your back: you carry %s times as much with it; even a full one hardly slows you.")) % _num(float(d.carry_mult))])   # 1.2: the sumpter pack
 	var jobs := PackedStringArray()   # 0.43: what it opens up as a tool (processes that need it in the pack)
 	var quicker := PackedStringArray()   # 0.54.2: and what goes quicker with it held
 	var more := PackedStringArray()   # 1.1: and what brings in more with it held (a net's fish)
@@ -11802,8 +12064,8 @@ func _almanac_words(key: String) -> String:
 					if p.has("animal_work") and String(p.animal_work.animal) == id and String(p.animal_work.work) == "feed":
 						feed.append(_stack_list(p.inputs))
 				if bool(lv.get("self_feeds", false)):   # 0.64: the cat grazes nothing ("it grazes for itself in ."): it takes its own from the stores
-					lines.append("Eats: %s only, one at a time, taken from the stores at home by itself when it's hungry (what keeps least first). With none there it comes to you hungry; unfed for %d days it starves." % [
-							Livestock.food_words(defs, id), int(lv.get("starves_after_days", 0))])
+					lines.append("Eats: %s only, one at a time, taken from the stores at home by itself when it's hungry (what keeps least first). With none there it comes to you hungry; starving for %d days, it goes off to find its own, a stray again." % [
+							Livestock.food_words(defs, id), int(Pets.spec(defs, id).get("leaves_after_days", 0))])
 				else:
 					lines.append("Eats: it grazes for itself in %s. The rest of the year it eats %s a time from the stores at home, by itself when it's hungry; with none there for %d days it starves." % [
 							Work.list_words(lv.get("grazes", [])), Words.or_list(feed) if not feed.is_empty() else "what it can find", int(lv.get("starves_after_days", 0))])
@@ -11820,8 +12082,8 @@ func _almanac_words(key: String) -> String:
 					var lit: Array = lv.breeds.get("litter", [])
 					lines.append("Breeds in %s, up to a herd of %d%s." % [Work.list_words(lv.breeds.get("seasons", [])), int(lv.breeds.get("max_herd", 0)),
 							(", in litters of %d to %d" % [int(lit[0]), int(lit[1])]) if lit.size() >= 2 else ""])
-				if lv.has("cull"):
-					lines.append("Villagers keep %d to breed from and kill the rest in %s." % [int(lv.cull.keep), Work.list_words(lv.cull.seasons)])
+				if Lazy.l("res://sim/systems/cattle.gd").butchered(defs, id):   # 1.6 (cull_for_winter)
+					lines.append("As winter comes, villagers slaughter those their stores won't feed through it, down to a pair to breed from. They slaughter a starving one at any time: once it has starved, it leaves nothing.")
 				lines.append("A village that keeps more than one may part with one, bartered for on the trade sheet: worth about %d coin, more to a hungry place." % roundi(Trade.base_worth(defs, Trade.ANIMAL + id) / Trade.coin_worth(world, defs)))   # 0.50.3
 				if lv.has("feral"):   # 0.48
 					lines.append("Some have gone wild: small herds live out %s, far from any village, nobody's. Carry what it eats and one comes to you; tame it and it follows you home." % {"meadow": "on the far meadows", "forest": "at the edges of the far woods"}.get(String(lv.feral.terrain_tag), "on the land"))
@@ -12073,7 +12335,7 @@ func _god_card_on(b: Button, god: String) -> void:
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, tex.get_height() + 10.0)
 	for face in b.get_children():   # the words inside (Sheet.inside) start past the card, not a row icon's width
 		if face is VBoxContainer:
-			face.offset_left = 10 + tex.get_width() + 10
+			face.offset_left = UI.ICON_IN + tex.get_width() + 10
 
 func _god_header(god: String) -> void:
 	var gd: Dictionary = Gods.god(defs, god)
@@ -12335,6 +12597,8 @@ func _open_chores(place_id: String, tapped = null) -> void:
 	_repute_note(place_id)   # 0.59: what they've heard of you there
 	if Projects.heads(world, defs, world.pc_entity(), place_id):   # 1.0: the head sets the village's project
 		sheet.nav("Choose the village's project", "What everyone works at once the chores are done.", true, func(): _open_project(place_id))
+	elif Places.home_id(world, world.pc_entity()) == place_id and not Backing.off and world.place_ids.has(place_id) and not Places.is_group_home(place_id):   # 1.6: and anyone else living there has a say
+		sheet.nav("The village's project", "Say what you'd have everyone work at next.", true, func(): _open_backing(place_id))
 	if Villages.may_rename(world, world.pc_entity(), place_id):   # 0.51: your village's name is yours to give
 		var nm := _cap(Villages.name_of(world, place_id))
 		sheet.nav("Rename %s" % nm, "As its head, give the village a name of your own. Everyone will know it by that name.", true, func(): _open_rename(place_id))
@@ -12352,19 +12616,54 @@ func _open_project(place_id: String) -> void:
 	_stop_time()
 	sheet.open("Project · %s" % _cap(EventText._place(world, place_id)))
 	var pc := world.pc_entity()
-	var now := Projects.words(world, defs, place_id)
-	sheet.note(now if now != "" else "No project: once the chores are done, people rest or follow their own aims.", Palette.TEXT if now != "" else Palette.MUTED)
-	var choices := [["food", "Lay more food by", "Gather food to fill the stores further."],
-			["build", "Raise a new kind of building", "Something the village hasn't got yet."],
-			["plant", "Dig another field", "More ground to sow."],
-			["none", "No project", "People rest or follow their own aims."]]
+	var cur: Dictionary = Projects.of(world, place_id)
+	var how: Array = Undertakings.progress(world, defs, place_id, cur)   # 1.6 (trade_projects): its picture, and "14/40"
+	var pic := Undertakings.icon(cur) if cur.has("id") else String(cur.get("x", ""))
+	if cur.is_empty():
+		sheet.note("No project: once the chores are done, people rest or follow their own aims.", Palette.MUTED)
+	elif cur.has("id") and not how.is_empty():
+		sheet.note("%s  %d/%d" % [Undertakings.row_of(cur).words, how[0], how[1]], Palette.TEXT, Pictures.of(defs, pic))
+	else:
+		sheet.note(Projects.words(world, defs, place_id), Palette.TEXT, Pictures.of(defs, pic) if pic != "" else null)
+	var choices := []
+	for o in Undertakings.menu(world, defs, place_id, pc):
+		choices.append([o.k, o.words, _wanted_by(o), o.icon])
+	choices.append_array([["food", "Lay more food by", "Gather food to fill the stores further.", ""],
+			["build", "Raise a new kind of building", "Something the village hasn't got yet.", ""],
+			["plant", "Dig another field", "More ground to sow.", "field"],
+			["none", "No project", "People rest or follow their own aims.", ""]])
 	for c in choices:
 		var k: String = c[0]
-		var why := Projects.refusal(world, defs, pc, k)
+		if k == String(cur.get("id", "")):
+			continue
+		var why: String = Projects.refusal(world, defs, pc, k) if k in Projects.CHOOSE else ""   # (what the village is about is only offered when it can be begun)
 		sheet.action(String(c[1]), why if why != "" else String(c[2]), why == "", func():
 			if _command({"type": "set_project", "k": k}):
-				_open_project(place_id))
+				_open_project(place_id), "", Pictures.of(defs, String(c[3])) if String(c[3]) != "" else null)
 	sheet.back_to("Back", func(): _open_chores(place_id))   # 1.5 (sheet_layout)
+	sheet.fit()
+
+
+## 1.6 (projects_by_backing): what a project comes to, and how many of the village want it most.
+func _wanted_by(o: Dictionary) -> String:
+	return "%s. Wanted most by %d." % [o.how, o.behind] if int(o.get("behind", 0)) > 0 else "%s." % o.how
+
+
+## 1.6 (projects_by_backing, sim/systems/backing.gd): in a village somebody else heads, what you would have it
+## do next: you are one voice among them, and it begins once enough are behind it.
+func _open_backing(place_id: String) -> void:
+	_stop_time()
+	sheet.open("Project · %s" % _cap(EventText._place(world, place_id)))
+	var pc := world.pc_entity()
+	var now := Projects.words(world, defs, place_id)
+	sheet.note(now if now != "" else "No project yet. It begins once enough people want the same thing.", Palette.TEXT if now != "" else Palette.MUTED)
+	var mine := String(pc.ai.get(Backing.BACK, ""))
+	for o in Undertakings.menu(world, defs, place_id, Culture._head(world, defs, place_id)):
+		var k := String(o.k)
+		sheet.action(String(o.words), "You want this. " + _wanted_by(o) if k == mine else _wanted_by(o), true, func():
+			if _command({"type": "back_project", "k": "" if k == mine else k}):
+				_open_backing(place_id), "", Pictures.of(defs, String(o.icon)) if String(o.icon) != "" else null)
+	sheet.back_to("Back", func(): _open_chores(place_id))
 	sheet.fit()
 
 
@@ -12932,7 +13231,7 @@ func _open_news(which: String, asked := false) -> void:
 ## 1.5 (travel_time_shown): `home_id`, the player's village, for how long it is from there.
 func _price_book(it: Dictionary, head: String, src: String, home_id := "") -> void:
 	sheet.heading(head)
-	var way := WaysText.chips(world, defs, home_id, String(it.p)) if home_id != "" else {}
+	var way := WaysText.chips(world, defs, home_id, String(it.p)) if home_id != "" and Whereabouts.known(world, defs, String(it.p)) else {}   # 1.6: how far, once you know where
 	if not way.is_empty():
 		sheet.chip_line(way.chips)
 	var food := float(it.get("f", 10)) / 10.0
@@ -13011,7 +13310,7 @@ func _news_found(pc, mine: Array, kind: String) -> void:
 	for r in found:
 		var where := ""
 		if r.at != null:
-			where = NewsText.bearing(world, pc, r.at)
+			where = _way_to(r.at)
 			where = "" if where == "" else " · " + where
 		var row := _news_row({"k": "find_" + kind}, "%s, %s" % [String(r.name), String(r.what)], _cap(String(r.place)) + where, false)
 		row.set_meta("found", int(r.id))
@@ -13042,7 +13341,7 @@ func _teachers_more(pc) -> void:
 		for r in rows:
 			var where := ""
 			if r.at != null:
-				where = NewsText.bearing(world, pc, r.at)
+				where = _way_to(r.at)
 				where = "" if where == "" else " · " + where
 			var row := _news_row({"k": "find_teachers"}, "%s, %s" % [String(r.name), String(r.what)], _cap(String(r.place)) + where, false)
 			row.set_meta("found", int(r.id))
@@ -13096,7 +13395,7 @@ func _trade_rows(box: VBoxContainer, pc, text: String) -> void:
 		var cheapest := item != first
 		first = item
 		var who := "%s carries %d" % [String(r.name), int(r.qty)] if int(r.trader) >= 0 else "%d in their stores" % int(r.qty)
-		var where := NewsText.bearing(world, pc, r.at) if r.at != null else ""
+		var where := _way_to(r.at)
 		var row := _news_row({"k": "find_traders"}, "%s %s, %.1f coin each" % [_cap(String(defs.get_def("items", item).label)), String(r.where), float(r.price)],
 				who + ("" if where == "" else " · " + where), cheapest)
 		var pic := row.get_child(0) as TextureRect
@@ -13107,10 +13406,10 @@ func _trade_rows(box: VBoxContainer, pc, text: String) -> void:
 
 
 ## 0.82: the picture for a kind of news (`NewsText.words`'s kinds).
-const NEWS_ICONS := {"died": "grave", "fell_ill": "heal", "outbreak": "heal", "raided": "intent_aggressive", "band": "band", "far_band": "band",
+const NEWS_ICONS := {"died": "grave", "waylaid": "intent_aggressive", "fell_ill": "heal", "outbreak": "heal", "raided": "intent_aggressive", "band": "band", "far_band": "band",
 		"wolves": "intent_aggressive", "greedy": "intent_aggressive", "pursuers": "intent_flee", "livestock_killed": "hurt", "crop_failed": "food",
 		"born": "newcomer", "joined": "newcomer", "store_empty": "food", "trader": "pack", "far_hard": "food", "far_empty": "food", "far_abandoned": "realm",
-		"prices": "esteem", "tribute": "realm", "plea": "talk", "resents": "talk", "site": "range", "year": "time", "strained": "light", "restless": "grave", "ore": "tool",
+		"prices": "esteem", "tribute": "realm", "plea": "talk", "resents": "talk", "site": "range", "herd": "range", "way": "realm", "year": "time", "strained": "light", "restless": "grave", "ore": "tool",
 		"find_healers": "heal", "find_smiths": "tool", "find_teachers": "skills", "find_traders": "pack"}
 
 ## 0.82: one piece of news as a row: its picture, its words (hearth when it matters to you), and
@@ -13155,6 +13454,8 @@ func _open_recipes() -> void:
 	var order := ["By hand, anywhere", "At a lit fire", "At a drying rack", "At a lit forge", "With your animals", "Gathered"]
 	for pid in defs.listed("processes"):
 		var d: Dictionary = defs.get_def("processes", pid)
+		if d.has("known_as"):   # 1.6 (dyes_by_colour): nothing to learn of its own: a colour is one line, and a dyed garment is its garment
+			continue
 		if Farming.is_crop_work(d) or d.outputs.is_empty() and not d.has("animal_work") or not _knows_lore(pc, pid) or Livestock.is_feed(d):   # (0.79: what an animal eats is no recipe)
 			continue
 		var req: Dictionary = d.get("requires", {})
@@ -13180,7 +13481,12 @@ func _open_recipes() -> void:
 			if out_item != "":
 				sheet.next_info = func(): _item_page(out_item)
 			var known: bool = Knowledge.can_make(defs, pc, pid)   # 0.68: what you don't know yet is marked, and muted
-			sheet.row("%s\n%s%s" % [title, _recipe_line(d), "" if known else " · not known yet" + _known_to(who.get(Knowledge.process_key(String(pid)), []))], "", Callable(), (Palette.GOOD if have else Palette.TEXT) if known else Palette.MUTED, Callable(), UI.icon(defs, out_item) if out_item != "" else null)
+			var line := _recipe_line(d)
+			var hue: String = Dyes.vat_colour(defs, String(pid))
+			if hue != "":
+				title = "Dye " + hue
+				line = "%s\n%s" % [_dye_words(hue).get_slice(".", 0) + ".", line]
+			sheet.row("%s\n%s%s" % [title, line, "" if known else " · not known yet" + _known_to(who.get(Knowledge.process_key(String(pid)), []))], "", Callable(), (Palette.GOOD if have else Palette.TEXT) if known else Palette.MUTED, Callable(), UI.icon(defs, out_item) if out_item != "" else null)
 		sheet.end_fold()
 	var crops := defs.listed("crops")
 	if not crops.is_empty():
@@ -14819,8 +15125,10 @@ func _open_inspect(tile: Vector2i) -> void:
 	var path_here := Paths.at(world, tile)   # 0.53: a path is the ground's own layer, under whatever stands on it
 	if path_here != "":
 		var pd: Dictionary = defs.get_def("paths", path_here)
-		sheet.note("%s: walking on it takes %d%% of the time open ground does.%s" % [String(pd.label), roundi(float(pd.move_cost) * 100.0),
-				" Worn by feet: left alone, the grass takes it back." if pd.has("wear") else ""], Palette.TEXT, Pictures.of(defs, "path:" + path_here))
+		var worn_words := " Worn by feet: left alone, the grass takes it back." if pd.has("wear") else ""
+		if Paths.worn_smooth(world, defs, Paths.index(world, tile)) >= 2:
+			worn_words = " Worn smooth by many feet."   # 1.6 (stone_path_worn)
+		sheet.note("%s: walking on it takes %d%% of the time open ground does.%s" % [String(pd.label), roundi(float(pd.move_cost) * 100.0), worn_words], Palette.TEXT, Pictures.of(defs, "path:" + path_here))
 	var s = world.structure_at(tile)
 	if s == null:
 		s = Rafts.hull_over(world, defs, tile)   # 0.82: a longship's bow or stern finds the boat
@@ -14877,6 +15185,8 @@ func _open_inspect(tile: Vector2i) -> void:
 		ground.append("can't be walked on")
 	elif world.map.is_edge(tile):   # 1.3 (pit_slow): a pit's edge
 		ground.append("the pit's edge, slow going, climbing in and out")
+	elif world.map.slow_at(tile) > 1.0:   # 1.6: a trench
+		ground.append("slow going, down into the trench and out again")
 	elif float(t.get("move_cost", 1.0)) > 1.0:
 		ground.append("slow going")
 	for prop in t.get("properties", {}):
@@ -14890,6 +15200,8 @@ func _open_inspect(tile: Vector2i) -> void:
 		var d: Dictionary = defs.get_def("processes", pid)
 		var req: Dictionary = d.get("requires", {})
 		if d.kind != "gather" or not req.has("terrain_tag") or not req.terrain_tag in t.get("tags", []):
+			continue
+		if not Work.wild_here(req, String(pid), tile):   # 1.6: a wild fruit tree's fruit, on its own tile only
 			continue
 		var in_season: bool = not req.has("season") or Clock.season(world.time, defs.config.calendar) in req.season
 		var felled: bool = Work.bare(world, Work.standing_of(defs, pid), tile)   # 0.96: the trees felled, the game gone with them till they grow back
@@ -14933,10 +15245,25 @@ func _open_inspect(tile: Vector2i) -> void:
 	var game := Wildlife.words(world, defs, tile)   # 0.57: the rabbits and deer about (systems/wildlife.gd)
 	if game != "":
 		sheet.note(game, Palette.MUTED)
+	var marks: String = (Lazy.l("res://sim/systems/imprint.gd").words(world, defs, tile) + " " + Lazy.l("res://sim/systems/gone_wild.gd").words(world, defs, tile)).strip_edges()   # 1.6: game off dug ground and smoke, fish off muck, and turf
+	if marks != "":
+		sheet.note(marks, Palette.HEARTH)
 	sheet.fit()
 
 
 # --- offers (0.12) -------------------------------------------------------------------------
+
+## 1.6 (join_offer_told; the designer: "I'm also not sure what to do now"): one more for your band: on which trip and
+## where to, what to bring, and how you leave.
+const TRIP_BRING := {"trade": "goods to sell", "raid": "a weapon and armour", "patrol": "a weapon and armour", "hunt": "a bow or a spear", "fish": "a fishing rod",
+		"explore": "a weapon and a light", "tend": "medicine", "prospect": "a pickaxe", "quarry": "a pickaxe"}
+
+func _join_words(who) -> String:
+	var tr: Dictionary = Trip.state(Trip.band_of(world, world.pc_entity()))
+	var bring := String(TRIP_BRING.get(String(tr.get("k", "")), ""))
+	var left: int = maxi(1, Trip.SET_DAYS - (world.time - int(tr.get("set", world.time))) / Clock.DAY)
+	return "%s is coming on %s. Pack food%s, then Talk → Band: Set out. They'll wait %d day%s." % [who.name, Trip.yours_words(tr), (" and " + bring) if bring != "" else "", left, "" if left == 1 else "s"]
+
 
 ## Someone has come over with an offer: the sheet to answer it. Opens over nothing else;
 ## if a sheet is up, the status line keeps the offer until it lapses.
@@ -14947,7 +15274,7 @@ func _open_offer(from_talk := false) -> void:
 	_stop_time()
 	var o: Dictionary = pc.ai.offer
 	var from = world.entities.get(int(o.get("from", -1)))
-	sheet.open("%s has an offer" % (from.name if from != null else "Someone"))
+	sheet.open(("%s wants to come with you" if String(o.get("what", "")) == "join" else "%s has an offer") % (from.name if from != null else "Someone"))
 	sheet.centre_card()   # 0.93: centred, above the pad, its buttons deaf for a moment
 	sheet.note(Offers.words(world, defs, o), Palette.TEXT)
 	match String(o.get("what", "")):
@@ -14958,7 +15285,7 @@ func _open_offer(from_talk := false) -> void:
 		"help":
 			sheet.note("Accept, and they work on the plan for a few hours.")
 		"join":   # 0.67: one more for your band (sim/systems/trip.gd)
-			sheet.note("Accept, and they're of your band: they come to you, and go when you set out.")
+			sheet.note("You lead. Accept, and they come to you, and go when you tap Set out.")
 		"help_me":
 			sheet.note("Accept, and you've promised: go to the flag and %s within a day. Let it slide and they'll think less of you." % ("do the work there" if o.has("field") else "work on it, or bring what it lacks"))
 	var passed: String = Offers.stale(world, defs, o)
@@ -14979,7 +15306,7 @@ func _open_offer(from_talk := false) -> void:
 		var ok: bool = _command({"type": "answer", "accept": true})
 		sheet.close()
 		if ok and what == "join" and from != null:
-			hud.toast("%s joins your band." % from.name, Palette.GOOD, 4.0)   # 0.67
+			hud.toast(_join_words(from), Palette.GOOD, 10.0)   # 0.67
 		# 0.60 (playtest: "for tamsin's lesson, you need to tap the dpad once before the lesson
 		# starts"): a lesson or a hand that was agreed starts at once, as one asked for does (0.27).
 		if ok and what in ["teach", "help", "learn"]:
@@ -15142,8 +15469,12 @@ func _open_petition(from_talk := false) -> void:
 		sheet.open("Asking to live here · %s" % String(p.get("nm", from.name if from != null else "someone")))
 	elif String(p.get("kind", "")) == "trip_end":   # 1.2: the band's errand is done (sim/systems/trip_end.gd)
 		sheet.open("Your band · %s" % String(p.get("nm", from.name if from != null else "someone")))
+	elif String(p.get("kind", "")) == "guard":   # 1.6: a load to guard, for pay (sim/systems/escort.gd)
+		sheet.open("Guard a load · %s" % String(p.get("nm", "someone")))
+	elif String(p.get("kind", "")) == "waylay":   # 1.6: robbers on the road (sim/systems/waylay.gd)
+		sheet.open("Robbers · %s" % String(p.get("nm", "someone")))
 	elif Expel.owns(String(p.get("kind", ""))):   # 0.96: as head, whether a breaker goes (sim/systems/expel.gd)
-		sheet.open("%s's covenant" % _cap(String(p.get("far_name", "The village"))) if p.has("cov") else "Magic in %s" % String(p.get("far_name", "the village")))
+		sheet.open("%s's covenant" % _cap(String(p.get("far_name", "The village"))) if p.has("cov") else ("A stranger in %s" if p.has("pry") else "Magic in %s") % String(p.get("far_name", "the village")))
 	else:
 		sheet.open(("Asking for help · %s" if Asks.owns(String(p.get("kind", ""))) else "A petition · %s") % String(p.get("nm", from.name if from != null else "someone")))   # 0.50
 	sheet.centre_card()   # 0.93
@@ -15156,6 +15487,19 @@ func _open_petition(from_talk := false) -> void:
 		sheet.note(("It waits %s, at the top of Talk. " % Petitions.left_words(world, p)) + (lapse if lapse != "" else "Leave it unanswered and that is an answer too: a refusal."), Palette.MUTED)
 	for o in Petitions.options(world, defs, p):
 		var choice := String(o.id)
+		if o.has("pic"):   # 1.6 (a picture before words): the goods, the odds, and the hours as pictures and numbers
+			var chips := []
+			for item in o.get("items", {}):
+				chips.append({"icon": UI.icon(defs, String(item)), "text": str(int(o.items[item])), "tone": ""})
+			for c in o.get("chips", []):
+				chips.append({"id": c.id, "text": c.text, "tone": ""})
+			var terse := sheet.terse
+			sheet.terse = true
+			sheet.sure_compact({"icon": Pictures.stat(String(o.pic)), "words": String(o.label), "chips": chips, "sub": String(o.sub), "note": String(o.get("note", o.sub)), "enabled": bool(o.can), "act": func():
+				if _command({"type": "petition", "choice": choice}):
+					sheet.close()})
+			sheet.terse = terse
+			continue
 		sheet.sure_action(String(o.label), String(o.sub), bool(o.can), func():   # 0.69.1: a second tap decides it (Rows.sure_press)
 			if _command({"type": "petition", "choice": choice}):   # (a refusal of the command is toasted by _command)
 				sheet.close()
@@ -15168,6 +15512,19 @@ func _open_petition(from_talk := false) -> void:
 
 var _defend_picks := []   # who the player picked to send (view only, until sent)
 var _defend_call := -1
+
+
+## 1.6: who told somebody to leave, by name.
+func _who_told(ev: Dictionary) -> String:
+	var t = world.entities.get(int(ev.who[0])) if not ev.who.is_empty() else null
+	return String(t.name) if t != null else "The village"
+
+
+## 1.6: what came of being stopped on the road.
+func _waylaid_words(ev: Dictionary) -> String:
+	if not ev.data.get("taken", {}).is_empty():
+		return "%s took %s." % [_cap(String(ev.data.nm)), Trade.items_words(defs, ev.data.taken)]
+	return "You got away from %s." % String(ev.data.nm) if String(ev.data.how) == "ran" else "%s went off with nothing." % _cap(String(ev.data.nm))
 
 
 ## The call's card: who is attacked, by whom, how far, how many could go, the time left; Send
@@ -15408,8 +15765,39 @@ func _walk_chip(d: int, at := Vector2i(-1, -1)) -> Dictionary:
 	return {"id": "time", "text": "%dh%s" % [maxi(1, roundi(float(d) * 1.2 / per)), "" if way == "middle" else " " + way.replace("-", " ").capitalize()], "tone": ""}
 
 
-func _trip_walk(t: Dictionary) -> Dictionary:
-	return _walk_chip(int(t.d), Vector2i(int(t.get("x", -1)), int(t.get("y", -1))))
+func _trip_walk(t: Dictionary, k := "") -> Dictionary:
+	var at := Vector2i(int(t.get("x", -1)), int(t.get("y", -1)))
+	var pid := Trip.place_of({"k": k, "to": t.get("to", ""), "pl": t.get("pl", t.get("to", ""))}) if not t.has("far") else ""
+	return _walk_to_place(int(t.d), at, pid)
+
+
+## 1.6 (village_whereabouts): the walk to a village no nearer than what is known of where it is: seen, as it is; told of, about.
+func _walk_to_place(d: int, at: Vector2i, pid: String) -> Dictionary:
+	if pid != "":
+		var told := Whereabouts.spot(world, defs, pid, at)
+		if told != at and world.pc_entity().pos != null:
+			return _walk_chip(Combat.dist(world.pc_entity().pos, told), told)
+	return _walk_chip(d, at)
+
+
+## 1.6: the way to somebody or something in a village, for a row about it: "" while the player doesn't know where
+## that village is.
+func _way_to(at) -> String:
+	if at == null:
+		return ""
+	var pid := String(world.map.place_at(at).get("id", ""))
+	return NewsText.bearing(world, world.pc_entity(), at) if pid == "" or Whereabouts.known(world, defs, pid) else ""
+
+
+## 1.6: where a village is, for its own page.
+func _village_where(pid: String) -> String:
+	if not Whereabouts.known(world, defs, pid):
+		return "Nobody has told you."
+	var at := Whereabouts.spot(world, defs, pid)
+	var way := NewsText.bearing(world, world.pc_entity(), at)
+	if way == "close by":
+		return "close by"
+	return "%s%s" % [NewsText.way_to(world, defs, world.pc_entity(), at), "" if Whereabouts.seen(world, defs, pid) else ", from what you've been told"]
 
 
 ## Talk → Band: what you'll do (the trip setter), or your band's sheet.
@@ -15445,8 +15833,8 @@ func _open_band() -> void:
 			var n: int = Trip.targets(world, defs, pc, k).size()
 			var unit := "skill" if k == "seek" else "place"   # (0.96: a search for a teacher counts the skills to seek)
 			sheet.compact({"icon": _trip_icon(k), "words": String(TRIP_NAMES[k]), "chips": [{"id": "realm", "text": _count_words(n, unit), "tone": "", "title": "Skills" if k == "seek" else "Places", "body": "%d %s you could go for it." % [n, unit if n == 1 else unit + "s"]}],   # 0.68 (playtest: "what's the little number next to the dartboard icon?": it is how many places you could go) 0.84 (playtest: "Patrol is 1, something else was 14": the bare number again, so it says "14 places")
-					"enabled": n > 0, "why": "" if n > 0 else "Nowhere to go", "note": "" if n > 0 else "Nowhere to go", "note_colour": Palette.WHY,
-					"sub": String(TRIP_WHAT[k]) if n > 0 else "Nowhere to go for it.", "title": String(TRIP_NAMES[k]),
+					"enabled": n > 0, "why": "" if n > 0 else "Nowhere you know of", "note": "" if n > 0 else "Nowhere you know of", "note_colour": Palette.WHY,
+					"sub": String(TRIP_WHAT[k]) if n > 0 else "You know of nowhere to go for it.", "title": String(TRIP_NAMES[k]),
 					"act": func(): _open_trip_targets(kk)})
 		sheet.end_pairs()
 		sheet.fit()
@@ -15466,7 +15854,7 @@ func _open_trip_targets(k: String, moving := false) -> void:
 			var to0 := String(t.to)
 			var here: bool = to0 == String(tr0.get("to", ""))
 			var why0 := Trip.where_refusal(world, defs, pc, to0)
-			sheet.compact({"icon": _trip_icon(k), "words": _cap(String(t.nm)), "chips": [_trip_walk(t)] + ([{"text": "now", "tone": "good"}] if here else []),
+			sheet.compact({"icon": _trip_icon(k), "words": _cap(String(t.nm)), "chips": [_trip_walk(t, k)] + ([{"text": "now", "tone": "good"}] if here else []),
 					"enabled": here or why0 == "", "sub": "" if here else why0,
 					"act": func():
 						if here or _command({"type": "trip_where", "to": to0}):
@@ -15480,7 +15868,7 @@ func _open_trip_targets(k: String, moving := false) -> void:
 		return
 	for t in Trip.targets(world, defs, pc, k):
 		var to := String(t.to)
-		var chips := [_trip_walk(t)]
+		var chips := [_trip_walk(t, k)]
 		if t.has("n"):   # (0.84: who lives there or is in that band, said as people, not a bare number)
 			chips.append({"id": "people", "text": _count_words(int(t.n), "person", "people"), "tone": ""})
 		if t.has("days"):
@@ -15508,7 +15896,7 @@ func _seek_targets(pc) -> void:
 		var sub := why if why != "" else ("Heard of %s at %s." % [tch.name if tch != null else "a teacher", _cap(String(t.nm))] if heard
 				else "Nobody at home has heard of a teacher: asking at %s first." % _cap(String(t.nm)))
 		sheet.compact({"icon": Pictures.skill(defs, sk), "words": label,
-				"chips": [_trip_walk(t), {"id": "realm", "text": _cap(String(t.nm)), "tone": "good" if heard else ""}],
+				"chips": [_trip_walk(t, "seek"), {"id": "realm", "text": _cap(String(t.nm)), "tone": "good" if heard else ""}],
 				"enabled": why == "", "sub": sub, "title": label,
 				"act": func():
 					if _command({"type": "trip_set", "k": "seek", "to": sk}):
@@ -15560,7 +15948,7 @@ func _band_sheet(g) -> void:
 	var where: String = {"set": "Gathering", "out": "On the way", "there": "There", "abroad": "Beyond the gate"}.get(stage, stage)
 	# 0.91 (the designer: the top row "does nothing when tapped"): while the band gathers it changes
 	# where it is going; once out it opens the band's status (members, what each is doing, orders)
-	sheet.compact({"icon": _trip_icon(k), "words": head, "chips": [_walk_chip(d, at), {"id": "people", "text": "%d going" % going.size(), "tone": ""}],
+	sheet.compact({"icon": _trip_icon(k), "words": head, "chips": [_walk_to_place(d, at, Trip.place_of(tr)), {"id": "people", "text": "%d going" % going.size(), "tone": ""}],
 			"sub": ("%s · tap to go somewhere else" % where) if stage == "set" else ("%s · tap for the band's status" % where) if _leading_out(pc) else where, "title": head,
 			"enabled": stage == "set" or _leading_out(pc),
 			"act": func():
@@ -15599,6 +15987,8 @@ func _band_sheet(g) -> void:
 				if _command({"type": "trip_drop", "of": mid}):
 					_open_band(), "title": "Let %s go" % m.name, "body": "They stay home."}
 		sheet.compact(spec)
+	if stage == "set" and k == "trade":
+		_guard_rows()
 	if stage == "set":
 		var fs: Array = Trip.who_comes(world, defs, pc)
 		if (not fs.is_empty() or Trip.long_away(g)) and Trip.heads_home(world, defs, pc):   # (0.96: a search for a teacher leaves someone in charge even alone)
@@ -15645,6 +16035,22 @@ func _band_sheet(g) -> void:
 				if _command({"type": "trip_cancel"}):
 					hud.toast("Called off: they go home.", Palette.TEXT, 4.0)
 				sheet.close()})
+
+
+## 1.6 (sim/systems/escort.gd): guards the trading band could hire, their skill in a fight, what they ask, and how
+## many hours till they are here.
+func _guard_rows() -> void:
+	for o in Escort.for_hire(world, defs):
+		var id: int = o.m.id
+		var chips := [{"id": "melee", "text": "%.1f" % float(o.worth), "tone": ""}]
+		for w in o.pay:
+			chips.append({"icon": UI.icon(defs, String(w.item)), "text": str(int(w.qty)), "tone": ""})
+		chips.append({"id": "time", "text": "%dh" % maxi(1, ceili(float(o.come))), "tone": ""})
+		sheet.compact({"icon": Pictures.figure(world, defs, o.m), "words": "Hire %s" % o.m.name, "chips": chips, "enabled": not o.pay.is_empty(), "title": "Hire a guard",
+				"sub": "You haven't the coin or the food." if o.pay.is_empty() else "From %s. Half now, half when you're home." % Places.label(world, String(o.merc)),
+				"act": func():
+					if _command({"type": "hire_guard", "of": id}):
+						_open_band()})
 
 
 ## 0.92.1 (the designer: "kit for the player is offered, never automatic"; sim/systems/trip_kit.gd):
@@ -16408,6 +16814,10 @@ func _realm_villages(home: String) -> void:
 
 
 const NOTHING_HEARD := "Nothing heard"
+## 1.6: what a villager says to a stranger seen prying, by what they were seen at (Unease.WORTH).
+const ASKED_BUSINESS := {"study": "You've been staring at that building a good while. What do you want with it?",
+		"magic": "What are you working there? We don't know you.",
+		"store": "You've been standing by our stores a good while. What's your business here?"}
 
 func _village_known_row(pid: String) -> Dictionary:
 	var s: Dictionary = Known.summary(world, defs, pid)
@@ -16417,6 +16827,10 @@ func _village_known_row(pid: String) -> Dictionary:
 		chips.append({"id": "people", "text": str(int(k.n))})
 	if String(s.trouble) != "":
 		chips.append({"id": "hurt", "text": "!", "tone": "bad"})
+	if Whereabouts.known(world, defs, pid):   # 1.6 (village_whereabouts): which way it is and how far, once you know
+		var at := Whereabouts.spot(world, defs, pid)
+		var here: Vector2i = world.pc_entity().pos if world.pc_entity().pos != null else at
+		chips.append(_walk_chip(Combat.dist(here, at), at))
 	var sub := String(s.line)
 	if String(s.trouble) != "":
 		sub += "\n" + String(s.trouble) + "."
@@ -16452,10 +16866,10 @@ func _realm_borders(home: String, own: bool) -> void:
 		var pid := String(pl.id)
 		if Culture.people(world, pid).is_empty() and Culture.quarter_of(world, pid) == "":
 			continue
-		if (pid == home) != own:
+		if own and pid != home:
 			continue
-		ids.append(pid)
-	if ids.is_empty():
+		ids.append(pid)   # 1.6 (home_in_borders; the designer: "need to see my home village in the borders and draw part of realms elsewhere as well (makes it easier for me to compare)"): yours first among the others
+	if ids.is_empty() or (not own and ids == [home]):
 		return
 	ids.sort_custom(func(x, y): return (x == home and y != home) or ((x == home) == (y == home) and Culture.draw(world, x) > Culture.draw(world, y)))
 	sheet.heading("Border and draw" if own else "Borders and draw")
@@ -16480,7 +16894,7 @@ func _realm_borders(home: String, own: bool) -> void:
 		if st != "":
 			body += "
 " + st + "."
-		if pid == home:
+		if pid == home and own:
 			var raise: String = Culture.raise_words(world, pid)
 			sub += "
 To raise it: " + raise
@@ -16566,6 +16980,9 @@ func _open_roving(gid: int) -> void:
 		lines.append("Their camp is %s, %s." % [NewsText.bearing(world, pc, g.pos), NewsText.walk(world, defs, pc, g.pos)])
 	if int(g.ai.get("lean", 0)) > 0:
 		lines.append("They are going hungry.")
+	if bool(Groups.kind_of(defs, g).get("camp", false)) and "raid" in Groups.kind_of(defs, g).get("decisions", []) and Groups.leader_id(g) != world.pc:   # 1.6 (band_scouting)
+		var when: String = Scouts.about_when(Scouts.judged(world, defs, g))
+		lines.append(when if when != "" else "From near their camp you could judge how much food they have, and so when they'll go robbing.")
 	var w := int(g.ai.get("rb", {}).get("w", 0))
 	if w > 0:
 		lines.append("Their last fight went their way.")
@@ -16602,6 +17019,7 @@ func _open_village_known(pid: String) -> void:
 	sheet.open(String(s.name))
 	if bool(s.known):
 		sheet.note(String(s.last) + ".", Palette.MUTED)
+	sheet.note("Where: %s" % _village_where(pid), Palette.TEXT if Whereabouts.known(world, defs, pid) else Palette.MUTED)   # 1.6
 	for f in s.facts:
 		sheet.note("%s: %s" % [f[0], f[1]], Palette.TEXT if not String(f[1]).begins_with("Not heard") else Palette.MUTED)
 	var home := Places.home_id(world, world.pc_entity())
@@ -17026,7 +17444,8 @@ func _nature_rows(pc) -> void:
 		if r.held:
 			var td: Dictionary = load("res://sim/systems/traits.gd").def_of(defs, r.id)
 			held.append({"text": String(r.label), "colour": Palette.HEARTH, "title": String(r.label),
-					"body": "%s\n\nKnown for it: %s." % [PlainNotes.of(String(td.get("notes", ""))), Words.and_list(r.deeds) if not r.deeds.is_empty() else "what you have done"]})
+					"body": "%s\n\n%s" % [(PlainNotes.of(String(td.get("notes", ""))) + " " + String(td.get("you", ""))).strip_edges(), "You were always this way, and always will be." if r.chosen \
+							else "Known for it: %s." % (Words.and_list(r.deeds) if not r.deeds.is_empty() else "what you have done")]})
 	if not held.is_empty():
 		sheet.chips(held)
 	for r in rows:
@@ -17336,6 +17755,9 @@ func _request_more(req: String) -> String:
 		var rp := req.get_slice(":", 1)
 		if defs.has("processes", rp):
 			var rd: Dictionary = defs.get_def("processes", rp)
+			var hue: String = Dyes.vat_colour(defs, rp)
+			if hue != "":   # 1.6 (dyes_by_colour)
+				return "%s\n\nIt takes %s in a dye vat. Knowing it is yours for good." % [_dye_words(hue), Words.and_list(_dye_takes(hue).map(func(i): return defs.count_words(String(i.item), int(i.qty))))]
 			return "%s: %s.\n\nKnowing it is yours for good; how well you make it is your %s." % [String(rd.label), _recipe_line(rd), String(defs.get_def("skills", String(rd.get("skill", "crafting"))).get("label", "skill")).to_lower()]
 	if req.begins_with("teach_spell:"):
 		var sp := req.get_slice(":", 1)
@@ -17656,7 +18078,7 @@ func _skill_ahead(id: String, level: float) -> PackedStringArray:
 	var found := []
 	for pid in defs.listed("processes"):
 		var d: Dictionary = defs.get_def("processes", pid)
-		if d.get("skill", "") != id or d.outputs.is_empty():
+		if d.get("skill", "") != id or d.outputs.is_empty() or Quality.makes_piece(defs, d):   # (1.6, fewer_free_extras: a cloak or an axe is one at any level: skill makes it finer)
 			continue
 		var out: Dictionary = d.outputs[0]
 		var qty: float = float(out.qty)
@@ -17667,7 +18089,7 @@ func _skill_ahead(id: String, level: float) -> PackedStringArray:
 				else Work.level_for_effective(defs, (float(next_n) / qty - y0) / maxf(per, 0.00001))
 		if at > level and at <= top:
 			found.append([int(ceilf(at - 0.0001)), "%s: %d %s a round from level %d (about %s now)" % [d.label, next_n,
-					String(defs.get_def("items", out.item).label).to_lower(), int(ceilf(at - 0.0001)), _num(snappedf(now_n, 0.1))]])
+					defs.item_words(String(out.item), next_n).to_lower(), int(ceilf(at - 0.0001)), _num(snappedf(now_n, 0.1))]])
 	found.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and String(a[1]) < String(b[1])))
 	var lines := PackedStringArray()
 	for f in found.slice(0, 3):
@@ -17700,8 +18122,8 @@ func _skill_uses(id: String) -> String:
 	var bits := PackedStringArray()
 	for pid in defs.listed("processes"):
 		var d: Dictionary = defs.get_def("processes", pid)
-		if d.get("skill", "") == id and not Livestock.is_feed(d):   # (0.79: feeding is no work)
-			bits.append(String(d.label).to_lower())
+		if d.get("skill", "") == id and not Livestock.is_feed(d) and not d.has("known_as"):   # (0.79: feeding is no work; 1.6: a colour is said once)
+			bits.append("dye %s" % Dyes.vat_colour(defs, pid) if d.has("known_label") else String(d.label).to_lower())
 	for sid in defs.listed("structures"):
 		var d: Dictionary = defs.get_def("structures", sid)
 		if d.get("build", {}).get("skill", "") == id:
@@ -18325,12 +18747,11 @@ func _stall_rows(pc, back: Callable) -> int:
 		return 0
 	var nm := EventText._place(world, at)
 	sheet.heading("The market stall at %s" % nm)
-	if at == Places.home_id(world, pc):   # 1.5 (own_stall_says_how; the designer: "how do I do the thing where I leave things with them and they take a cut?")
-		sheet.note("Visitors come here to trade: tap one of them to deal. To have goods sold for you, leave them at another village's stall.", Palette.MUTED)
-		return 0
+	if at == Places.home_id(world, pc):   # 1.6 (own_stall_sells); 1.5 (own_stall_says_how; the designer: "how do I do the thing where I leave things with them and they take a cut?")
+		sheet.note("Deal with visitors yourself and all the coin is yours: tap one of them. What you leave here is offered to them as they go.", Palette.MUTED)
 	var md: int = Mercantile.days_to_market(world, defs, at)
 	if md == 0:
-		sheet.note("Market day: anyone here will trade with you, and for a little less.", Palette.HEARTH)
+		sheet.note("Market day: traders from other villages aim to be here today." if at == Places.home_id(world, pc) else "Market day: anyone here will trade with you, and for a little less.", Palette.HEARTH)
 	var keeper = Consign.keeper(world, defs, at)
 	if keeper == null:
 		sheet.note("Nobody keeps the stall.", Palette.MUTED)

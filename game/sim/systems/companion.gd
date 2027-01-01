@@ -6,8 +6,8 @@ extends RefCounted
 ## you; at `follows_at` it becomes your companion: a `companion` bond (animal -> person),
 ## kept for good while the bond lasts (`persistent`), at your heel, and in a fight it goes
 ## for whoever attacks you (Combat._call_allies). Each day it isn't fed its regard falls by
-## `drift_per_day`; below `leaves_below` it leaves (the bond ends, it is a stray again and
-## wanders off). Feeding it is the keeper's side of the bond: needs and bonds, nothing new.
+## `drift_per_day`; below `leaves_below`, or starving for its pet's `leaves_after_days` (1.6), it leaves
+## (the bond ends, it is a stray again and finds its own food). Feeding it is the keeper's side of the bond: needs and bonds, nothing new.
 
 const Lazy := preload("res://sim/core/lazy.gd")   # 0.32+: cached script lookups
 const Clock := preload("res://sim/core/clock.gd")
@@ -17,6 +17,7 @@ const Inventory := preload("res://sim/systems/inventory.gd")
 const TOSS_REACH := 4
 const FEED_REST := 2 * 3600
 const HEEL := 2
+const NONE := {}
 
 
 static func tames(defs, e) -> Dictionary:
@@ -28,6 +29,14 @@ static func tames(defs, e) -> Dictionary:
 ## 0.98: a companion is "they", a stray "it" (Pets.say, the same rule).
 static func _say(world, e, it: String, they: String) -> String:
 	return they if keeper(world, e) != null else it
+
+
+## 1.6 (dog_not_stray; the designer: "My dog is still listed as stray dog, it should just be dog now"): what
+## one nobody has named goes by: "Dog" while it is somebody's companion, "Stray dog" while it is nobody's.
+static func plain_name(defs, e, kept: bool) -> void:
+	var d: Dictionary = defs.get_def("animals", e.animal)
+	if d.has("stray_name") and not e.ai.has("named"):
+		e.name = String(d.label if kept else d.stray_name)
 
 
 ## The person this animal is the companion of, or null.
@@ -109,6 +118,7 @@ static func eat(world, defs, feeder, e, item: String) -> void:
 		e.ai.erase("fed_by")
 		Social.form(world, "companion", e.id, feeder.id)
 		e.persistent = true
+		plain_name(defs, e, true)
 		world.record("companion", [e.id, feeder.id], {"animal": e.animal}, true)
 
 
@@ -221,6 +231,7 @@ static func day(world, defs) -> void:
 		if t.is_empty() or not e.alive:
 			continue
 		_villagers(world, defs, e, ctx)
+		plain_name(defs, e, keeper(world, e) != null)   # (a world from before 1.6: a companion still called a stray)
 		if int(e.ai.get("fed_day", -1)) >= Clock.day(world.time) - 1:
 			continue
 		if e.ai.has("fed_by") and keeper(world, e) == null:   # 0.96: a stray fed but not yet following forgets its feeder as days go by unfed, and wanders off at nothing
@@ -234,12 +245,35 @@ static func day(world, defs) -> void:
 		for b in Social.bonds_of(world, e.id):
 			Social.shift(world, e.id, Social.other(b, e.id), -float(t.drift_per_day))
 		var k = keeper(world, e)
-		if k != null and Social.opinion(world, e.id, k.id) < float(t.leaves_below):
-			for b in Social.bonds_of(world, e.id, "companion"):
-				Social.end(world, b, "unfed")
-			e.persistent = false
-			e.born = world.time
-			world.record("companion_left", [e.id, k.id], {"animal": e.animal}, true)
+		if k != null and (starved_out(world, defs, e) or Social.opinion(world, e.id, k.id) < float(t.leaves_below)):
+			_leave(world, defs, e, k)
+
+
+## 1.6 (starving_pets_leave; the designer: "they should both just leave if they're starving and find their own food
+## and become strays again"): whether a companion has had nothing for its pet's `leaves_after_days` since its food
+## ran out. By the days since it was last fed, so the same near the player and far from them.
+static func starved_out(world, defs, e) -> bool:
+	var d: Dictionary = defs.get_def("animals", e.animal)
+	var days: float = float(d.get("pet", NONE).get("leaves_after_days", 0.0))
+	return days > 0.0 and e.ai.has("fed_day") and Clock.day(world.time) - int(e.ai.fed_day) >= float(d.food_need_hours) / 24.0 + days
+
+
+## It is nobody's again, a stray like one that has been fed (`persistent`, `fed_by`): it keeps about where it left
+## them, helps itself from a store with meat in it (Strays), and a meal or two brings it back, until it forgets them (`day`).
+## Driven by: its hunger. Over-optimised: a dog kept on a meal every fifth day is a dog soon gone.
+## Ties and cost: the fed stray's own rules, all of them; one comparison a companion a day.
+static func _leave(world, defs, e, k) -> void:
+	for b in Social.bonds_of(world, e.id, "companion"):
+		Social.end(world, b, "unfed")
+	for key in ["seek", "larder", "lap"]:
+		e.ai.erase(key)
+	e.persistent = true
+	e.born = world.time
+	e.ai["fed_by"] = k.id
+	if e.pos != null:
+		Lazy.l("res://sim/systems/strays.gd").fed(e, e.pos)
+	plain_name(defs, e, false)
+	world.record("companion_left", [e.id, k.id], {"animal": e.animal}, true)
 
 
 # --- villagers' dogs (1.1) -----------------------------------------------------------------------
@@ -247,25 +281,27 @@ static func day(world, defs) -> void:
 ## 1.1 (npc_tame_dogs; the designer, 2026-12-23: villagers befriend stray dogs as the player does,
 ## "if that needs to change put it in 1.1"): once a day, from `day`, for each animal with `tames`:
 ##  - **A stray** (no keeper) that the player isn't already winning over (`fed_by` the player): the
-##    village nearest it within STRAY_NEAR tiles of its border (not the player's own: that stray is
-##    the player's to befriend, as Livestock.claim_strays leaves the player's household theirs to
-##    tame), lived in, with something it eats in a store and SPARE_DAYS of food a head at home, feeds
-##    it with chance FEED_CHANCE a day: one of what it eats from that store (the ledger), through
+##    village nearest it within STRAY_NEAR tiles of its border, lived in, with something it eats in a
+##    store and SPARE_DAYS of food a head at home, feeds it (1.6, stray_at_home; the designer,
+##    2026-12-29: "Villagers in the player's village should be able to take in a stray too, if I
+##    haven't started feeding it myself": the player's own village as well, once the player has let a
+##    day go by without feeding it; every day while somebody there wants one, not by a roll of a
+##    chance): one of what it eats from that store (the ledger), through
 ##    `eat`, the very path a tossed meal takes, so its regard of the feeder rises by `per_feed` (x the
 ##    feeder's people's way with beasts), it keeps about the store it was fed from (Strays' patch), and
 ##    at `follows_at` it is the feeder's companion. The feeder is whoever of that village fed it
-##    before, else its best hand with animals. Days unfed between meals drift as for the player's.
+##    before, else the one shortest of Belonging that a pet would do some good, with no pet yet. Days unfed between meals drift as for the player's.
 ##  - **A villager's companion** not fed since yesterday (in the bubble it fetches its own from the
 ##    stores near its keeper, Pets._to_larder): its keeper's household feeds it from the stores at
 ##    home, so it stays; with nothing it eats there, it drifts and may leave, as the player's does.
 ## Cats are left alone (households take them in as livestock). Ties and cost: Companion.eat (regard,
 ## the companion bond, Strays' patch, the fed_stray and companion events), the stores and the ledger,
 ## Places.food_days; nothing a tick, and once a day only for an animal with `tames` (a stray dog is
-## rare and near the player): the villages weighed once a day while one is about, and the roll drawn
-## from world.rng only when a village could feed it, so a world without one runs as before.
+## rare and near the player): the villages weighed once a day while one is about.
+## Driven by (1.6): Belonging. Over-optimised: every lonely heart with a dog is another mouth on the stores.
 const STRAY_NEAR := 20        # tiles from a village's border to the stray
+const PLAYER_FIRST := 12 * Clock.HOUR   # 1.6: a stray by the player's village is the player's to feed this long
 const SPARE_DAYS := 4.0       # food a head at home a village keeps before it feeds a stray (Livestock.SPARE_FOOD_DAYS)
-const FEED_CHANCE := 0.5      # a day: a village near a stray feeds it
 
 static func _villagers(world, defs, e, ctx: Dictionary) -> void:
 	if e.pos == null:
@@ -280,12 +316,12 @@ static func _villagers(world, defs, e, ctx: Dictionary) -> void:
 		if not meal.is_empty():
 			_give(world, defs, k, e, meal)
 		return
-	if int(e.ai.get("fed_by", -1)) == world.pc:
-		return
+	if int(e.ai.get("fed_by", -1)) == world.pc and int(e.ai.get("fed_day", -1)) >= Clock.day(world.time) - 1:
+		return   # 1.6 (stray_at_home): the player's to win while they feed it; a day unfed, it's anybody's
 	var feeder = null
 	var meal := {}
 	var by = world.entities.get(int(e.ai.get("fed_by", -1)))
-	if by != null and by.alive and by.kind == "person":
+	if by != null and by.alive and by.kind == "person" and by.id != world.pc:
 		meal = _meal(world, defs, e, Places_().home_id(world, by))
 		feeder = by if not meal.is_empty() else null
 	if feeder == null:
@@ -293,8 +329,8 @@ static func _villagers(world, defs, e, ctx: Dictionary) -> void:
 		if place == "":
 			return
 		meal = _meal(world, defs, e, place)
-		feeder = _best_hand(world, defs, place)
-	if feeder == null or meal.is_empty() or world.rng.randf() >= FEED_CHANCE:
+		feeder = _wants_one(world, defs, place)
+	if feeder == null or meal.is_empty():
 		return
 	_give(world, defs, feeder, e, meal)
 
@@ -319,7 +355,7 @@ static func Places_():
 
 
 ## The village (map place id) nearest `e` within STRAY_NEAR of its border, lived in, not the player's
-## home, with SPARE_DAYS of food a head; "" if none. The villages lived in are found once a day (ctx).
+## home until it has been about PLAYER_FIRST, with SPARE_DAYS of food a head; "" if none. The villages lived in are found once a day (ctx).
 static func _village_near(world, defs, e, ctx: Dictionary) -> String:
 	var P = Places_()
 	if not ctx.has("lived"):
@@ -328,15 +364,17 @@ static func _village_near(world, defs, e, ctx: Dictionary) -> String:
 			var h: String = P.home_id(world, o)
 			if h != "" and o.kind == "person" and o.alive:
 				lived[h] = true
-		var pc = world.pc_entity()
-		lived.erase(P.home_id(world, pc) if pc != null else "")
 		ctx["lived"] = lived
+		var pc = world.pc_entity()
+		ctx["mine"] = P.home_id(world, pc) if pc != null else ""
 	var Livestock = Lazy.l("res://sim/systems/livestock.gd")
 	var best := ""
 	var best_d := STRAY_NEAR + 1
 	for place in world.map.places:
 		if not ctx.lived.has(place.id) or not world.place_ids.has(place.id):
 			continue
+		if place.id == ctx.mine and world.time - int(e.born) < PLAYER_FIRST:
+			continue   # 1.6 (stray_at_home): the player has the first go at it
 		var d: int = Livestock._dist_to(place.area, e.pos)
 		if d < best_d and float(P.food_days(world, defs, String(place.id), _per_day(defs)).days) >= SPARE_DAYS:
 			best = String(place.id)
@@ -361,14 +399,24 @@ static func _meal(world, defs, e, place: String) -> Dictionary:
 	return {}
 
 
-## The village's best hand with animals who could feed a stray (grown, settled, not the player).
-static func _best_hand(world, defs, place: String):
+## 1.6 (stray_at_home): who of the village takes a stray in: the one shortest of Belonging that a pet would do some
+## good (`per_pet` of the need), with none of their own (grown, settled, not the player); null when nobody wants one.
+static func _wants_one(world, defs, place: String):
 	var best = null
+	var need := ""
+	var full := 100.0
+	for id in defs.ids("needs"):
+		var ch: Dictionary = defs.get_def("needs", id).change
+		if String(ch.driver) == "from_bonds":
+			need = id
+			full = 100.0 - float(ch.get("per_pet", 0.0))
 	for o in Places_().members(world, place):
 		if o.id == world.pc or o.kind != "person" or not o.alive or o.in_break or o.ai.has("trader") or o.ai.has("undead") \
 				or not Lazy.l("res://sim/systems/trouble.gd")._grown(world, defs, o):
 			continue
-		if best == null or float(o.skills.get("animal_handling", 0.0)) > float(best.skills.get("animal_handling", 0.0)):
+		if float(o.needs.get(need, 100.0)) > full or companion_of(world, o) != null:
+			continue
+		if best == null or float(o.needs[need]) < float(best.needs[need]):
 			best = o
 	return best
 

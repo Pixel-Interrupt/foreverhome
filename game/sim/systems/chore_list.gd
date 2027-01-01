@@ -303,9 +303,10 @@ static func _animals_now(world, defs, place_id: String, area: Rect2i, out: Array
 		out.append({"id": "eggs", "text": "Set %s in the nest to hatch." % defs.count_words(String(eggs.item), int(eggs.qty)),
 				"pic": "item:" + String(eggs.item), "keys": ["eggs:" + place_id], "goals": ["tend_animals"], "tone": "now"})
 	var Cattle = Lazy.l("res://sim/systems/cattle.gd")   # 0.70: the autumn's killing
-	var ca = Cattle.cull_target(world, defs, place_id, L.owned(world, place_id))
+	var ca = Cattle.cull_target(world, defs, place_id, L.owned(world, place_id), someone)
 	if ca != null:
-		out.append({"id": "cull:" + String(ca.animal), "text": "Kill a %s for the winter: more than the %d kept to breed." % [L.label(defs, String(ca.animal)), int(L.block(defs, ca).cull.keep)],
+		var ck: String = L.label(defs, String(ca.animal))
+		out.append({"id": "cull:" + String(ca.animal), "text": ("Slaughter the starving %s, while there is meat on it." % ck) if ca.ai.has("starving_since") else ("Slaughter a %s: the stores won't feed them all through the winter." % ck),
 				"pic": "animal:" + String(ca.animal), "keys": ["cull:%s:%s" % [place_id, String(ca.animal)]], "goals": ["tend_animals"], "tone": "now"})
 
 

@@ -250,12 +250,14 @@ func _run() -> void:
 		await _frames(4)
 		check("a volunteer's offer says what they'd come on", m.sheet.visible and m.sheet._rows.find_children("*", "Label", true, false).any(func(l): return String(l.text).contains("hunt")), _title())
 		await _shot("volunteer")
+		check("and that it's yours, and where it goes", m.sheet._rows.find_children("*", "Label", true, false).any(func(l): return String(l.text).contains("your hunt (%s)" % String(Trip.state(g2).nm))), _title())
 		var acc = _button("Accept")
 		if acc == null:
 			acc = _button("Yes")
 		if acc != null:
 			acc.pressed.emit()
 			await _frames(4)
+			check("and what to do now is said", m.hud.history.any(func(h): return String(h.text).begins_with("Wynn is coming on your hunt") and String(h.text).contains("Set out")), m._join_words(keen))
 			check("accepted: they're of the band", Trip.band_of(w, keen) == g2, "%s" % Trip.band_of(w, keen))
 		m._command({"type": "trip_cancel"})
 	else:

@@ -102,7 +102,7 @@ func the_dream_is_its_own_world() -> String:
 	var d := _dream(real)
 	if _form(real) != before or real.rng.state != rng_before:
 		return "building the dream changed the real world"
-	if d.map_id != "dream_isle" or d.map.width != 36 or d.map.height != 30:
+	if d.map_id != "dream_isle" or d.map.width != 36 or d.map.height != 58:
 		return "the island is %s %dx%d" % [d.map_id, d.map.width, d.map.height]
 	if not d.map.gates.is_empty() or not (d.far.get("places", []) as Array).is_empty():
 		return "something lies beyond the water: gates %s, far %s" % [d.map.gates, d.far]
@@ -211,11 +211,14 @@ func the_steps_follow_the_acts() -> String:
 		return "eat: " + why
 	if not d.dreaming.seen.has("eat") or Dreaming.current(d).id != "walk":
 		return "eating wasn't seen, or the banner moved: %s" % [d.dreaming.seen]
+	var woke: Vector2i = pc.pos
+	pc.pos = Vector2i(22, 37)   # 1.6: beside the stream (nothing to drink in the pack)
 	why = _cmd(d, {"type": "satisfy", "need": "water"})
+	pc.pos = woke
 	if why != "" or not d.dreaming.seen.has("drink"):
 		return "drink: %s %s" % [why, d.dreaming.seen]
 	# walk
-	why = _cmd(d, {"type": "walk_to", "x": pc.pos.x + 5, "y": pc.pos.y})
+	why = _cmd(d, {"type": "walk_to", "x": pc.pos.x + 4, "y": pc.pos.y})
 	if why != "":
 		return "walk: " + why
 	Sim.run(d, defs, 30 * 60)
@@ -245,6 +248,8 @@ func the_steps_follow_the_acts() -> String:
 		return "the campfire wasn't seen (plans %s)" % [d.plans]
 	# 0.99 (npe_teach_basics): a need's card (the screen marks it: main._open_need); a chat, a favour,
 	# and something made are the second night's now (check_dream099)
+	for s in ["draw", "thatch", "sling", "rabbit", "cook", "meal", "hood", "village", "talk"]:   # 1.6: check_dream160's
+		Dreaming.mark(d, s)
 	if Dreaming.current(d).id != "need":
 		return "after the campfire the banner says %s" % Dreaming.current(d)
 	Dreaming.mark(d, "need")

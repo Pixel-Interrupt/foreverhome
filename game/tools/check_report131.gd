@@ -25,13 +25,15 @@ const DayLog := preload("res://view/day_log.gd")
 const SEED := 3
 const LIVE_HOURS := 30
 const SKIP_DAYS := 3
-const KINDS := ["n", "w", "a", "b", "c", "i", "?"]
+const Longing := preload("res://sim/systems/longing.gd")
+const KINDS := ["n", "w", "a", "b", "c", "i", "?", "o"]   # (1.6: "o", for themselves: systems/longing.gd)
 
 var defs: Defs
 var args := {}
 var repo := ""
 var on_world = null    # the run with reasons noted (scenarios after the first read it)
 var on_lines := []
+var on_seeking = null   # 1.6 (links_happen): who went after what they lacked, over the same run
 var whole_from := 0    # on_lines from here are whole skipped days (the first skipped day shares its date with the lived one's end)
 var off_world = null   # the run without: a scratch world the injected scenarios change by hand
 
@@ -45,9 +47,10 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var failed := 0
-	for name in ["noting_reasons_leaves_the_world_as_it_was", "every_choice_carries_a_reason", "a_met_need_or_want_is_named",
+	var only := String(args.get("only", ""))
+	for name in ([only] if only != "" else ["noting_reasons_leaves_the_world_as_it_was", "every_choice_carries_a_reason", "a_met_need_or_want_is_named",
 			"a_goal_that_gets_nowhere_is_named", "three_on_one_chore_is_a_pile_up", "far_days_are_summed_by_the_want_served",
-			"parity_lists_what_no_villager_did", "release_builds_note_nothing"]:
+			"parity_lists_what_no_villager_did", "the_short_are_watched", "release_builds_note_nothing"]):
 		var t0 := Time.get_ticks_msec()
 		var msg: String = call(name)
 		print(("PASS " if msg == "" else "FAIL ") + name + ("" if msg == "" else ": " + msg) + " (%.1f s)" % ((Time.get_ticks_msec() - t0) / 1000.0))
@@ -77,8 +80,11 @@ func _run(noted: bool) -> Array:
 	w._defs = defs
 	var dl := DayLog.new()
 	var lines := []
+	var seeking = null
 	if noted:
 		dl.tick(w, defs)
+		seeking = Gather.Seeking.new()
+		on_seeking = seeking
 	for h in LIVE_HOURS:
 		Sim.run(w, defs, Clock.HOUR)
 		var pc = w.pc_entity()
@@ -88,6 +94,7 @@ func _run(noted: bool) -> Array:
 			pc.health = 100.0
 		if noted:
 			lines.append_array(dl.tick(w, defs))
+			seeking.hour(w, defs)
 	w.pc_entity().action = null
 	Skip.begin(w, defs)
 	dl.weight_most = 24
@@ -340,12 +347,13 @@ func far_days_are_summed_by_the_want_served() -> String:
 		n += 1
 		var sum := 0.0
 		for k in l.fw:
-			if not String(k) in FAR_WANTS:
+			if not String(k) in FAR_WANTS and not (String(k).begins_with("own:") and not Longing.source(String(k).get_slice(":", 2)).is_empty()):
 				return "a far day's want of no known kind: %s" % k
 			sum += float(l.fw[k])
 			wants[k] = true
 		var people := maxi(1, int(l.get("n", 1)))
-		if i >= whole_from and sum > (per_day + 1.0) * people * maxi(1, int(l.get("s", 1))) + 0.5:
+		# (a garment or a meal begun with the day's last minutes is finished: up to a round of it over, each)
+		if i >= whole_from and sum > (per_day + 2.0) * people * maxi(1, int(l.get("s", 1))) + 0.5:
 			return "%s's day %d of %d people summed to %.1f work hours (at most %.0f a head): %s" % [l.p, l.d, people, sum, per_day, l.fw]
 	print("    %d village-days with a far day's summary; wants seen: %s" % [n, wants.keys()])
 	if n < DayLog.villages(w).size():
@@ -503,6 +511,34 @@ func _verdict(doc: Dictionary, exp: Dictionary) -> Dictionary:
 	if code != 0 or not v is Dictionary:
 		return {"error": "world_report.py: %d %s" % [code, out]}
 	return v
+
+
+## 1.6 (links_happen): people left dry and lonely, a lived day on: those who went short are counted, with what they did
+## about it, and the sums add up. (That counting leaves the world as it was: the first scenario's run has it on.)
+func the_short_are_watched() -> String:
+	var w := World.new()
+	w.found(defs, SEED, "2026-12-27T00:00:00Z", true, {})
+	w._defs = defs
+	var seeking := Gather.Seeking.new()
+	for h in 42:
+		if Clock.hour(w.time) == 9:   # (a morning)
+			for e in w.living_people():
+				if e.id != w.pc:
+					e.needs["water"] = 20.0
+					e.needs["belonging"] = 10.0
+					e._stages.clear()
+		Sim.run(w, defs, Clock.HOUR)
+		seeking.hour(w, defs)
+	var got: Dictionary = seeking.result()
+	print("   ", got)
+	for k in got.by:
+		var r: Dictionary = got.by[k]
+		if r.went > r.short or r.had > r.went or r.had_idle > r.short - r.went or (r.went > 0) != (not r.how.is_empty()):
+			return "%s doesn't add up: %s" % [k, r]
+	var dry: Dictionary = got.by.get("water.empty_after_hours", {})
+	if dry.is_empty() or int(dry.went) == 0:
+		return "nobody dry went for water: %s" % [got]
+	return "" if got.by.keys().any(func(k): return String(k).begins_with("belonging.")) else "the lonely weren't counted: %s" % [got]
 
 
 func release_builds_note_nothing() -> String:

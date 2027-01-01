@@ -27,6 +27,7 @@ const Clock := preload("res://sim/core/clock.gd")
 const Social := preload("res://sim/systems/social.gd")
 const Aims := preload("res://sim/systems/aims.gd")
 
+const LONGING := "res://sim/systems/longing.gd"
 const ACHIEVED_MOOD := 10.0
 const ACHIEVED_HOURS := 24.0 * 10.0
 const ADMIRED := 3.0            # what those who think well of them think more, on hearing of it
@@ -98,7 +99,8 @@ static func progress(world, defs, e, g: Dictionary) -> float:
 		"skills_at":   # 0.76: `count` skills at `level` or more
 			var n3 := 0
 			for sk3 in e.skills:
-				if float(e.skills[sk3]) >= float(d.level):
+				# (1.6: not those split from another skill, or a master builder of an old world would be master of three)
+				if float(e.skills[sk3]) >= float(d.level) and Lazy.l("res://sim/systems/skill_split.gd").EVERYONES.get(String(sk3), []).is_empty():
 					n3 += 1
 			return clampf(float(n3) / count, 0.0, 1.0)
 		"spells_of":   # 0.76: `count` of the goal's spells known
@@ -293,6 +295,7 @@ static func day(world, defs) -> void:
 			g = goal_of(e)
 			p = progress(world, defs, e, g) if not g.is_empty() else 0.0
 		Aims.daily(world, defs, e, g, p)   # 0.76: the universe conspires
+		Lazy.l(LONGING).fade(e)   # 1.6: the hours lately at what they live for
 
 
 static func _draw(world, defs, e) -> void:
@@ -343,7 +346,7 @@ static func target(world, defs, e, c: Dictionary) -> float:
 	var done: Array = e.ai.get("achieved", [])
 	if not done.is_empty() and world.time - int(done[-1].get("t", -9999999999)) < int(float(c.achieved_days) * Clock.DAY):
 		return clampf(float(c.base) + float(c.achieved), 0.0, 100.0)
-	return clampf(float(c.base) + float(c.per_progress) * progress(world, defs, e, goal_of(e)), 0.0, 100.0)
+	return clampf(float(c.base) + float(c.per_progress) * progress(world, defs, e, goal_of(e)) + float(Lazy.l(LONGING).eased(e, c, "p")), 0.0, 100.0)   # (1.6: and the work itself, lately)
 
 
 ## 0.93: a master-a-craft aim (kind skill_level) held in a way of fighting (NOT_CRAFTS) becomes the

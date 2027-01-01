@@ -41,12 +41,16 @@ const KEY := "sell"
 const LOAD_ROUNDS := 6       # rounds' goods carried to market in one walk
 const EDGE := 1.1            # making to sell wins at this x the land's best
 const FLOOR_DAYS := 2.0      # ...while home holds this many days of food a head
+const SHELF_FOOD := 0.25   # 1.6: of the slots a home's stores share, those left free for food by what people make for themselves
+const SHELF_CLEAR := 0.5
 const STOCK_MOST := 12       # ...and fewer than this of what it makes wait at home unsold
 const WANT_FLOOR := 0.5      # a buyer wants a thing it values at this x its plain worth or more
 const SKILLS_FROM := 1.0     # a craft weighed only by someone with this much of its skill
+const BUYER_HOURS := 120     # what a neighbour would give for a thing (`own_work`) is asked again this often: about as often as a craft in hand is weighed against the others (Longing.WEIGH_DAYS)
 const DEPTH := 2             # crafts down the chain an input the stores lack is followed (iron <- smelted <- charcoal burned)
 const NONE := {}
 const NO_LIST := []
+const AT_HAND := {"fed": true, "fetch": 0.0, "gathered": {}}
 
 ## Tools only (never read by the simulation): hours made to sell by home id; census tools read and clear it.
 static var tally = null
@@ -118,37 +122,61 @@ static func food_price(world, defs, pid: String, who) -> float:
 ## The nearest market within Rounds.FAR_REACH of `from` (not `home_id`) that wants `item` and has food to
 ## spare: {id, d, who, fp, w} or {}.
 static func buyer(world, defs, home_id: String, from: Vector2, item: String, n := 1) -> Dictionary:
-	var R = Lazy.l("res://sim/systems/rounds.gd")
 	var Trade = Lazy.l("res://sim/systems/trade.gd")
-	var best: Dictionary = NONE
-	var bd := INF
-	for m in _markets(world, defs):
-		if String(m.id) == home_id or m.get("lone", false):
-			continue
-		var d: float = Lazy.l("res://sim/systems/ways.gd").between(world, home_id, String(m.id)) if world.place_ids.has(home_id) else (m.mid as Vector2).distance_to(from)   # 1.5: by the way there is
-		if d > R.FAR_REACH or d >= bd or float(m.days) - float(m.keep) < R.SPARE_LEAST:
-			continue
+	for row in _near(world, defs, home_id, from):   # (1.6, speed: the nearest asked first, and no further once one wants it)
+		var d: float = row[0]
+		var m: Dictionary = row[2]
 		var folk: Array = Places.members(world, String(m.id))
 		if folk.is_empty():
 			continue
 		if makes_it(world, defs, String(m.id), folk, item):
 			continue   # 1.2: nobody buys what they make themselves (found by the census: every village made stone axes and clubs to sell, a glut nobody needed)
-		var w: float = Trade.value(world, defs, folk[0], item)
+		var w: float = _home_worth(world, defs, String(m.id), folk[0], item)   # (1.6, speed: these three once a village an hour, not once a household asking)
 		if w < WANT_FLOOR * Trade.base_worth(defs, item):
 			continue
-		var fp := food_price(world, defs, String(m.id), folk[0])
+		var kept := _hour(world, String(m.id))
+		if not kept.has("food price"):
+			kept["food price"] = food_price(world, defs, String(m.id), folk[0])
+		var fp: float = kept["food price"]
 		if fp <= 0.0:
 			continue
 		if n > 1:   # 1.2: a load's worth unit by unit (Pricing.lot: the held rule, the glut), as the barter will price it (found by the census: torches at a weapon's worth each, made by the hundred)
 			w = float(Lazy.l("res://sim/systems/pricing.gd").lot(world, defs, folk[0], item, n, true, NO_LIST).sum) / n
-		best = {"id": String(m.id), "d": d, "who": folk[0], "fp": fp, "w": w}
-		bd = d
-	return best
+		return {"id": String(m.id), "d": d, "who": folk[0], "fp": fp, "w": w}
+	return NONE
+
+
+## The markets within Rounds.FAR_REACH of a home (or of `from`, for nobody's) with food to spare, nearest
+## first, [how far, its place in the list, the market]. A home's kept for the hour.
+static func _near(world, defs, home_id: String, from: Vector2) -> Array:
+	var placed: bool = world.place_ids.has(home_id)
+	var memo: Dictionary = _hour(world, home_id) if placed else {}
+	if memo.has("near"):
+		return memo.near
+	var R = Lazy.l("res://sim/systems/rounds.gd")
+	var out := []
+	for m in _markets(world, defs):
+		if String(m.id) == home_id or m.get("lone", false) or float(m.days) - float(m.keep) < R.SPARE_LEAST:
+			continue
+		var d: float = Lazy.l("res://sim/systems/ways.gd").between(world, home_id, String(m.id)) if placed else (m.mid as Vector2).distance_to(from)   # 1.5: by the way there is
+		if d <= R.FAR_REACH:
+			out.append([d, out.size(), m])
+	out.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	memo["near"] = out
+	return out
 
 
 ## 1.2: whether someone of `pid` (its people `folk`) could make `item` at home: a recipe of it they
 ## know, their skill for it, its station there (Textiles.can_do).
 static func makes_it(world, defs, pid: String, folk: Array, item: String) -> bool:
+	var memo := _hour(world, pid)
+	var k := "makes " + item
+	if not memo.has(k):
+		memo[k] = _makes_it(world, defs, pid, folk, item)
+	return memo[k]
+
+
+static func _makes_it(world, defs, pid: String, folk: Array, item: String) -> bool:
 	var T = Lazy.l("res://sim/systems/textiles.gd")
 	var home: Rect2i = Places.area(world, pid)
 	for cp in Lazy.l("res://sim/systems/knowledge.gd").makers(defs, item):
@@ -176,24 +204,17 @@ static func best_for(world, defs, e, home: Rect2i, hid: String, supply = null) -
 	var best: Dictionary = NONE
 	var br := 0.0
 	var seen := {}
+	var sub := {}
 	for pid in crafts(defs):
 		var d: Dictionary = defs.get_def("processes", pid)
 		if float(e.skills.get(String(d.get("skill", "")), 0.0)) < SKILLS_FROM:
 			continue
-		var fed := true
-		var fetch := 0.0   # 1.2: hours coming by the inputs the stores lack (`source`: the land about home, or ore smelted to iron)
-		var gathered := {}
-		for i in d.inputs:
-			var short: int = int(i.qty) - int(have.get(String(i.item), 0))
-			if short <= 0:
-				continue
-			var src: Array = source(world, defs, e, String(i.item), have, supply, home) if supply != null else NO_LIST
-			if src.is_empty():
-				fed = false
-				break
-			fetch += float(short) * float(src[0])
-			gathered[String(i.item)] = true
-		if not fed or not T.can_do(world, defs, e, pid, home):
+		if not T.can_do(world, defs, e, pid, home):   # (1.6, speed: the cheap question first)
+			continue
+		var got := _to_hand(world, defs, e, d, have, supply, home, sub)
+		var fetch: float = got.fetch
+		var gathered: Dictionary = got.gathered
+		if not got.fed:
 			continue
 		var food := 0.0
 		var to := ""
@@ -222,12 +243,293 @@ static func best_for(world, defs, e, home: Rect2i, hid: String, supply = null) -
 	return best
 
 
+## Whether a round of `d` can be fed from the stores' `have`, or what they lack come by (`source`, with a
+## `supply`): {fed, fetch (hours that takes), gathered (those items)}. 1.2: hours coming by the inputs the
+## stores lack (the land about home, or ore smelted to iron).
+static func _to_hand(world, defs, e, d: Dictionary, have: Dictionary, supply, home: Rect2i, seen := {}) -> Dictionary:
+	if d.inputs.all(func(i): return int(have.get(i.item, 0)) >= int(i.qty)):
+		return AT_HAND
+	var out := {"fed": true, "fetch": 0.0, "gathered": {}}
+	for i in d.inputs:
+		var short: int = int(i.qty) - int(have.get(String(i.item), 0))
+		if short <= 0:
+			continue
+		var src: Array = source(world, defs, e, String(i.item), have, supply, home, DEPTH, seen) if supply != null else NO_LIST
+		if src.is_empty():
+			out.fed = false
+			break
+		out.fetch += float(short) * float(src[0])
+		out.gathered[String(i.item)] = true
+	return out
+
+
+## 1.6 (enough_then_craft, systems/longing.gd): the best thing `e` could make for its own sake by a craft
+## of one of `skills`: {p, w, h (hours a round, what it lacks come by too), skill}, or {}. Worth is what the
+## nearest village that wants it would give for it (`buyer`), or home's own use of it when that is more,
+## less and less for each that waits at home unsold (none at STOCK_MOST: nobody makes a hundred axes),
+## and for the shelf it takes as the stores fill (`shelf`), over what its materials are worth to home. The most worth for the time, or with `finest` the piece
+## worth most, whatever time it takes. `c`: what Longing._look saw.
+static func own_work(world, defs, e, c: Dictionary, skills: Array, finest: bool) -> Dictionary:
+	var best: Dictionary = NONE
+	var br := 0.0
+	var most: float = c.get("most", INF)
+	var but: Dictionary = c.get("not_now", NONE)
+	for sk in skills:
+		for w in _own_ways(world, defs, e, c, sk):
+			if float(w.h) > most or but.has(w.p):
+				continue
+			var r: float = w.w if finest else float(w.w) / maxf(w.h, 0.1)
+			if r > br or (r == br and r > 0.0 and int(w.i) < int(best.i)):   # (alike: the data's order)
+				br = r
+				best = w
+	return best
+
+
+## Every round of `skill` that `e` could make now and is worth more than it is made of, {p, w, h, skill, i}; worked
+## out once for a look (`c.ways`), and only for the skills asked after.
+static func _own_ways(world, defs, e, c: Dictionary, skill: String) -> Array:
+	if not c.has("ways"):
+		c["ways"] = {}
+		c["from"] = {}
+		c["sub"] = {}
+	if c.ways.has(skill):
+		return c.ways[skill]
+	var T = Lazy.l("res://sim/systems/textiles.gd")
+	var have: Dictionary = c.have
+	var from: Dictionary = c.from   # what the stores lack -> how it is come by (`source`)
+	var out := []
+	c.ways[skill] = out
+	var goods := _hour(world, c.hid)
+	for row in _own_crafts(defs).get(skill, NO_LIST):   # (the cheap questions first: this is asked for everyone, every day)
+		if (row[3] and not c.fire) or (row[2] != "" and int(have.get(row[2], 0)) <= 0):
+			continue
+		var pid: String = row[0]
+		if goods.has("+" + pid) and float(goods["+" + pid][0]) <= 0.0:
+			continue
+		if not c.can.has(pid):
+			c.can[pid] = T.can_do(world, defs, e, pid, c.home)
+		if not c.can[pid]:
+			continue
+		var fetch := 0.0
+		var fed := true
+		for i in row[4].inputs:
+			var short: int = int(i.qty) - int(have.get(i.item, 0))
+			if short <= 0:
+				continue
+			if not from.has(i.item):
+				from[i.item] = source(world, defs, e, String(i.item), have, c.supply, c.home, DEPTH, c.sub)
+			if from[i.item].is_empty():
+				fed = false
+				break
+			fetch += float(short) * float(from[i.item][0])
+		if not fed:
+			continue
+		if not goods.has("+" + pid):
+			goods["+" + pid] = _goods_worth(world, defs, c, row[4])
+		var g: Array = goods["+" + pid]
+		if float(g[0]) <= 0.0:
+			continue
+		var worth: float = g[0]
+		for k in row[4].inputs.size():
+			if int(have.get(row[4].inputs[k].item, 0)) >= int(row[4].inputs[k].qty):   # (what is gathered for it costs only the time)
+				worth -= g[1][k]
+		if worth > 0.0:
+			out.append({"p": pid, "w": worth, "h": T.round_hours(world, defs, e, pid) + fetch, "skill": skill, "i": row[1]})
+	return out
+
+
+## What a round's goods are worth to a home now, and what each input is: [worth, [input's worth]]. The same
+## for all who live there, so worked out once an hour.
+static func _goods_worth(world, defs, c: Dictionary, d: Dictionary) -> Array:
+	var Trade = Lazy.l("res://sim/systems/trade.gd")
+	var folk: Array = Places.members(world, c.hid)
+	var worth := 0.0
+	for o in d.outputs:
+		var room := _room(Trade, defs, c, String(o.item), folk.size())
+		if room > 0.0:
+			room *= shelf(world, defs, c.home, c.hid, String(o.item))
+		if room > 0.0:
+			worth += float(o.qty) * room * _worth_of(world, defs, c.hid, folk[0], String(o.item))
+	if worth <= 0.0:
+		return [0.0, NO_LIST]   # (nobody asks what it is made of)
+	return [worth, d.inputs.map(func(i): return float(i.qty) * _home_worth(world, defs, c.hid, folk[0], String(i.item), BUYER_HOURS))]
+
+
+## How much of its worth one more `item` has, for those that wait at home already (`waiting`, of the stores
+## counted once): all of it with none, none at STOCK_MOST.
+static func _room(Trade, defs, c: Dictionary, item: String, heads: int) -> float:
+	var n: int = int(c.home_has.get(item, 0)) - (maxi(1, heads) if Trade.is_kept_thing(defs, item) else 0)
+	return clampf(1.0 - float(n) / float(STOCK_MOST), 0.0, 1.0)
+
+
+## 1.6: how much of its worth one more `item` keeps for the shelf it takes: none while less than SHELF_FOOD of
+## the slots food shares with it are free, all of it from SHELF_CLEAR. All of it too where it adds to a pile
+## of its own, or has a craft's store to go in. (Found by the census: a village of three with two huts filled
+## them with a cloak, an axe, and a pot of each kind, and the day's fish was left on the bank: hungry villages
+## and emptied ones, twice 1.5's.)
+static func shelf(world, defs, home: Rect2i, hid: String, item: String) -> float:
+	var kept: bool = Lazy.l("res://sim/systems/trade.gd").is_kept_thing(defs, item)   # (each grade of it a slot of its own)
+	for s in Places._store_list(world, defs, home):
+		if Places.general(defs, s):
+			if not kept and Inventory.count(s.storage, item) > 0:
+				return 1.0
+		elif Places.keeps_item(defs, s, item) and Places.room_for(defs, s, item):
+			return 1.0
+	var memo := _hour(world, hid)
+	if not memo.has("shelf"):
+		var free := 0
+		var slots := 0
+		for s in Places._store_list(world, defs, home):
+			if Places.general(defs, s):
+				var n: int = int(defs.get_def("structures", s.type).storage.slots)
+				slots += n
+				free += maxi(0, n - s.storage.size())
+		memo["shelf"] = clampf((float(free) / maxf(1.0, slots) - SHELF_FOOD) / (SHELF_CLEAR - SHELF_FOOD), 0.0, 1.0)
+	return memo.shelf
+
+
+static var _own_defs = null
+static var _own := {}
+
+## The crafts `own_work` may weigh, {skill: [[process, its place in the data, tool, whether it burns wood, its data]]},
+## worked out once: made of something, and never of a crop's seed or the herd's fodder.
+static func _own_crafts(defs) -> Dictionary:
+	if is_same(_own_defs, defs):
+		return _own
+	_own_defs = defs
+	_own = {}
+	var n := 0
+	var HC = Lazy.l("res://sim/systems/home_crafts.gd")
+	var Tailoring = Lazy.l("res://sim/systems/tailoring.gd")
+	var reserved: Dictionary = Tailoring._reserved(defs)
+	for pid in crafts(defs):
+		var d: Dictionary = defs.get_def("processes", pid)
+		if d.has("sung") or d.inputs.is_empty() or d.inputs.any(func(i): return Tailoring._touches(defs, String(i.item), reserved, 0)):
+			continue
+		var sk := String(d.get("skill", ""))
+		if not _own.has(sk):
+			_own[sk] = []
+		_own[sk].append([String(pid), n, String(d.get("requires", NONE).get("tool", "")), _wants_fire(defs, d, HC), d])
+		n += 1
+	return _own
+
+
+## Whether a craft burns wood or charcoal: its inputs, or the station it is worked at.
+static func _wants_fire(defs, d: Dictionary, HC) -> bool:
+	if HC._burns_inputs(defs, String(d.id)):
+		return true
+	var st := String(d.get("requires", NONE).get("station", ""))
+	return st == Smithing.STATION
+
+
+## What an `item` is worth to whoever would give most for it: a buyer in reach, or home (`who`, its first
+## member). Kept a home an item for the game hour, and let go of on a save (`forget`), as the wants are.
+static func _worth_of(world, defs, hid: String, who, item: String) -> float:
+	var memo := _hour(world, hid, BUYER_HOURS)
+	if not memo.has(item):
+		memo[item] = _nearest_worth(world, defs, hid, item)
+	return maxf(memo[item], _home_worth(world, defs, hid, who, item, BUYER_HOURS))
+
+
+## What one `item` is worth at the nearest village in reach that wants it (`buyer`'s test of wanting), 0 with none.
+static func _nearest_worth(world, defs, hid: String, item: String) -> float:
+	var R = Lazy.l("res://sim/systems/rounds.gd")
+	var near := _hour(world, hid, BUYER_HOURS)
+	if not near.has("="):   # the villages in reach with food to spare, nearest first
+		var rows := []
+		for m in _markets(world, defs):
+			if String(m.id) == hid or m.get("lone", false) or float(m.days) - float(m.keep) < R.SPARE_LEAST:
+				continue
+			var d: float = Lazy.l("res://sim/systems/ways.gd").between(world, hid, String(m.id))
+			if d <= R.FAR_REACH:
+				rows.append([d, String(m.id)])
+		rows.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+		near["="] = rows
+	for row in near["="]:
+		var theirs := _hour(world, String(row[1]), BUYER_HOURS)
+		var k := "?" + item
+		if not theirs.has(k):
+			var folk: Array = Places.members(world, String(row[1]))
+			var w := 0.0
+			if not folk.is_empty() and not makes_it(world, defs, String(row[1]), folk, item):
+				w = float(Lazy.l("res://sim/systems/trade.gd").value(world, defs, folk[0], item))
+			theirs[k] = w if w >= WANT_FLOOR * Lazy.l("res://sim/systems/trade.gd").base_worth(defs, item) else 0.0
+		if float(theirs[k]) > 0.0:
+			return theirs[k]
+	return 0.0
+
+
+## What one `item` is worth at home, asked again `every` hours (the glut at home is `_room`'s, and always fresh).
+static func _home_worth(world, defs, hid: String, who, item: String, every := 1) -> float:
+	var memo := _hour(world, hid, every)
+	var k := "=" + item
+	if not memo.has(k):
+		memo[k] = float(Lazy.l("res://sim/systems/trade.gd").value(world, defs, who, item))
+	return memo[k]
+
+
+static var _hours := {}
+
+## What was worked out for a home, kept `every` hours.
+static func _hour(world, hid: String, every := 1) -> Dictionary:
+	var hour: int = world.time / (Clock.HOUR * every)
+	var key := "%d|%s|%d" % [world.get_instance_id(), hid, every]
+	var got = _hours.get(key)
+	if got == null or int(got[0]) != hour:
+		if _hours.size() > 256:
+			_hours.clear()
+		got = [hour, {}]
+		_hours[key] = got
+	return got[1]
+
+
+static func forget(world) -> void:
+	var me := "%d|" % world.get_instance_id()
+	for k in _hours.keys():
+		if String(k).begins_with(me):
+			_hours.erase(k)
+
+
+## 1.6: what `e` does now toward a round of `pid`: [the process, whether it is a gathering]: the craft
+## itself when all it takes is to hand, else the same for the first thing it lacks (`source`, one step
+## at a time), or [] when that can't be had.
+static func step_toward(world, defs, e, pid: String, have: Dictionary, supply, home: Rect2i, depth := DEPTH) -> Array:
+	var T = Lazy.l("res://sim/systems/textiles.gd")
+	for i in defs.get_def("processes", pid).inputs:
+		var item := String(i.item)
+		if int(have.get(item, 0)) >= int(i.qty):
+			continue
+		var src: Array = source(world, defs, e, item, have, supply, home, depth) if supply != null else NO_LIST
+		if src.is_empty():
+			return NO_LIST
+		if String(src[1]) != "":
+			return step_toward(world, defs, e, String(src[1]), have, supply, home, depth - 1)
+		var best := ""
+		var bh := INF
+		for gpid in _gatherers(defs, item):
+			var gd: Dictionary = defs.get_def("processes", gpid)
+			var h := float(gd.labour_minutes) / float(_out_qty(gd, item))
+			if h < bh and supply.has(gpid) and Smithing._in_season(world, defs, gpid) and _tool_to_hand(defs, e, gd, have):
+				best = String(gpid)
+				bh = h
+		return [best, true] if best != "" else NO_LIST
+	return [pid, false] if T.can_do(world, defs, e, pid, home) else NO_LIST
+
+
 ## 1.2 (sell_to_eat; the designer: "lots of extraction of stone, ore, etc, then lots of smithing"): how `e`
 ## comes by one more `item` the stores lack, and the hours it takes: from the land about home (a
 ## gathering the day's `supply` holds, in season, its tool carried or in the stores: ore with a
 ## pickaxe), or, one step down, by a craft of their own whose inputs the stores hold or the land
 ## gives (ore and charcoal smelted to iron). [hours a unit, the craft or ""], or [] (not to be had).
-static func source(world, defs, e, item: String, have: Dictionary, supply, home: Rect2i, depth := DEPTH) -> Array:
+## `seen` (1.6, speed): what was answered already of the same stores, for whoever asks after many things at once.
+static func source(world, defs, e, item: String, have: Dictionary, supply, home: Rect2i, depth := DEPTH, seen := {}) -> Array:
+	var k := [item, depth]
+	if not seen.has(k):
+		seen[k] = _source(world, defs, e, item, have, supply, home, depth, seen)
+	return seen[k]
+
+
+static func _source(world, defs, e, item: String, have: Dictionary, supply, home: Rect2i, depth: int, seen: Dictionary) -> Array:
 	var best: Array = NO_LIST
 	for gpid in _gatherers(defs, item):
 		var gd: Dictionary = defs.get_def("processes", gpid)
@@ -247,7 +549,7 @@ static func source(world, defs, e, item: String, have: Dictionary, supply, home:
 		for i in cd.inputs:
 			var short: int = int(i.qty) - int(have.get(String(i.item), 0))
 			if short > 0:
-				var sub := source(world, defs, e, String(i.item), have, supply, home, depth - 1)
+				var sub := source(world, defs, e, String(i.item), have, supply, home, depth - 1, seen)
 				if sub.is_empty():
 					h = INF
 					break
@@ -383,10 +685,27 @@ static func member_day(world, defs, d, hours: float) -> float:
 	var pid := choice(world, defs, e, d.home, d.ctx.get("foods", NO_LIST), d.supply)
 	if pid == "":
 		return 0.0
+	var used := make(world, defs, d, pid, hours)
+	if tally != null and used > 0.0:
+		var hid := Places.home_id(world, e)
+		tally[hid] = float(tally.get(hid, 0.0)) + used
+	return used
+
+
+## Rounds of the craft `pid` by `d`'s member for up to `hours`, what they lack made or gathered first,
+## the goods into the stores, until enough of them wait there. The hours used. (1.6: also what someone
+## makes for its own sake, systems/longing.gd.)
+static func make(world, defs, d, pid: String, hours: float, most := STOCK_MOST) -> float:
+	var e = d.e
 	var Smithing = Lazy.l("res://sim/systems/smithing.gd")
 	var pd: Dictionary = defs.get_def("processes", pid)
 	var used := 0.0
+	var had := {}
+	for i in pd.inputs:
+		had[String(i.item)] = Inventory.count(e.inventory, String(i.item))
 	while used < hours:
+		if not _past_the_herd(world, defs, d, pd):
+			break
 		var before := {}
 		for o in pd.outputs:
 			before[String(o.item)] = Inventory.count(e.inventory, String(o.item))
@@ -412,12 +731,32 @@ static func member_day(world, defs, d, hours: float) -> float:
 			break
 		if Inventory.count(e.inventory, String(pd.outputs[0].item)) == int(before[String(pd.outputs[0].item)]) and u < 0.01:
 			break
-		if waiting(world, defs, d.home, String(pd.outputs[0].item), Places.members(world, Places.home_id(world, e)).size()) >= STOCK_MOST:
+		if waiting(world, defs, d.home, String(pd.outputs[0].item), Places.members(world, Places.home_id(world, e)).size()) >= most:
 			break
-	if tally != null and used > 0.0:
-		var hid := Places.home_id(world, e)
-		tally[hid] = float(tally.get(hid, 0.0)) + used
+	_put_back(world, defs, d, had)
 	return used
+
+
+## 1.6: what was taken up for a round there was no time to finish goes back where others can come by it (one of the
+## village carried the ore and the charcoal of an iron project about for days, and the smith had none to smelt).
+static func _put_back(world, defs, d, had: Dictionary) -> void:
+	for item in had:
+		var n: int = Inventory.count(d.e.inventory, item) - int(had[item])
+		if n <= 0:
+			continue
+		var into = Places.store_for(world, defs, d.e, d.home, item)
+		if into == null and Places.room_for(defs, d.store, item):
+			into = d.store
+		if into != null:
+			Inventory.move(d.e.inventory, into.storage, item, n, Inventory.BEST)
+
+
+## 1.6: whether a round of `pd` leaves the herd the grain kept back for its winter (Livestock.herd_keep):
+## counted afresh each round, as an afternoon's cooking could take the lot.
+static func _past_the_herd(world, defs, d, pd: Dictionary) -> bool:
+	var keep: Dictionary = Lazy.l("res://sim/systems/livestock.gd").herd_keep(world, defs, Places.home_id(world, d.e))
+	return keep.is_empty() or pd.inputs.all(func(i): return not keep.has(String(i.item)) \
+			or Inventory.count(d.e.inventory, String(i.item)) + Places.count_at(world, defs, d.home, String(i.item)) - int(keep[String(i.item)]) >= int(i.qty))
 
 
 ## 1.5 (smelter_iron): `have` less what the household's buildings wait for (Smithing.kept_for_plans).

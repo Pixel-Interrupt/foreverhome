@@ -1,5 +1,5 @@
 """1.5: fruit trees: wild grafts, grafts of one's own, a tree that bears once a year, late frost on the
-blossom, orchards in rows, and an orchard at a new world's farming villages (game/tools/check_fruit150.gd)."""
+blossom, orchards in rows, wild trees that bear too (1.6), and an orchard at a new world's farming villages (game/tools/check_fruit150.gd)."""
 from conftest import godot, tool
 
 

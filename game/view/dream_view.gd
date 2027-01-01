@@ -34,7 +34,7 @@ const AimText := preload("res://view/aim_text.gd")
 const ApprenticeCard := preload("res://view/apprentice_card.gd")
 
 const NIGHT_WORDS := {
-	"shore": "You dream of a quiet isle.",
+	"shore": "You dream of a quiet isle. You are alone, in the woods.",
 	"hearth": "You dream of a village by the sea.",
 	"vision": "You dream of the wide world.",
 }
@@ -80,7 +80,7 @@ func offer() -> void:
 	m._stop_time()
 	m.sheet.open("Dream first?")
 	m.sheet.half()   # 1.5 (sheet_two_sizes)
-	m.sheet.note("Before you wake in the world, three short dreams, a night each: a quiet isle where you learn to look after yourself, a village of kind folk, and a vision of the wide world. Nothing there can hurt you.", Palette.TEXT)
+	m.sheet.note("Before you wake in the world, three short dreams, a night each: a quiet isle where you learn to look after yourself and find other people, a village of kind folk, and a vision of the wide world. Nothing there can hurt you.", Palette.TEXT)
 	m.sheet.note("Only your apprenticeship, chosen after the first night, comes back with you. Wake up whenever you like.", Palette.MUTED)
 	m.sheet.action("Dream first", "Needs, people, your skills, and a vision", true, func():
 		m.sheet.close()
@@ -221,7 +221,7 @@ func _night_over() -> void:
 	if night == "shore":
 		m.sheet.open(Dreaming.passes_words(m.world, m.defs))   # 1.3 (dream_time_words): by the hour
 		m.sheet.half()
-		m.sheet.note("You've walked, gathered, eaten, drunk, seen what your needs are, built a fire and tended it, and slept. The isle fades.", Palette.TEXT)   # 1.3 (and_more_oxford)
+		m.sheet.note("You've gathered, drawn water, built a fire, hunted, and eaten what you caught. You've found people, and slept among them. The isle fades.", Palette.TEXT)   # 1.3 (and_more_oxford)
 		m.sheet.note("Before the next dream: what were you apprenticed in?", Palette.MUTED)
 		m.sheet.back_to("Go on", func():
 			m.sheet.close()
@@ -230,7 +230,7 @@ func _night_over() -> void:
 	elif night == "hearth":
 		m.sheet.open(Dreaming.passes_words(m.world, m.defs))
 		m.sheet.half()
-		m.sheet.note("You've talked, done a good turn, answered someone, had a lesson, chosen what you live for, and tried what you know. The village fades.", Palette.TEXT)
+		m.sheet.note("You've done a good turn, answered someone, had a lesson, chosen what you live for, and tried what you know. The village fades.", Palette.TEXT)
 		m.sheet.note("One more dream, only to watch: what the wide world holds.", Palette.MUTED)
 		m.sheet.back_to("Go on", func():
 			m.sheet.close()

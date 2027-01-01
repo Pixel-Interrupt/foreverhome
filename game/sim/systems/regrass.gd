@@ -68,6 +68,7 @@ static func grass_empty(world, defs) -> Array:
 				if k != null:
 					Paths.set_kind(world, defs, p, "")
 					did = true
+				world.trodden.erase(i)
 				if world.footfall.has(i):
 					world.footfall.erase(i)
 				if from_i >= 0 and m.cells[i] == from_i:

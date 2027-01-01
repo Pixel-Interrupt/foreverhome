@@ -25,6 +25,12 @@ extends RefCounted
 ## The catch: MEAT raw meat (a knife dresses it, Work.dressed), and a rabbit pelt by the collector's
 ## skill (hunt_small_game's `finds`).
 ##
+## 1.6 (hides_about): an ordinary hunter's rabbit gives a pelt now and then (hunt_small_game's find).
+## Villages set hardly any snares for want of a pole and a rope in store, which nobody fetched for the
+## purpose. A household short of hides and pelts (`short_of_hides`: for a belt, a purse, a cart) has its
+## hunter cut the pole and the reeds on the round, from the land about home and drawn on it, for a line
+## of LINE_EACH; longer ones still wait on what the stores hold.
+##
 ## Villagers (parity; needs and intents: the household's food): a household with someone practised
 ## at hunting (LINE_LEVEL) keeps a line of LINE_EACH snares a hunter, LINE_MOST at most (`_lines`,
 ## the same day pass, before the day's catch: they check it in the morning). The line's catches go
@@ -40,9 +46,11 @@ extends RefCounted
 ## rabbit pays one dictionary read per tile of its 3x3 while any snare stands; nothing a tick.
 
 const Lazy := preload("res://sim/core/lazy.gd")
+const Why := preload("res://sim/core/why.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
 const Land := preload("res://sim/systems/land.gd")
+const GRAVES := "res://sim/systems/graves.gd"
 
 const TYPE := "snare_trap"        # the structure
 const ITEM := "snare"             # the item set
@@ -61,8 +69,10 @@ const STEP_ROUND := 0.08     # ...onto one of the eight round it
 const FOX_DAY := 0.25        # a catch lying since an earlier day: a fox takes it, each day's chance
 const SPOIL_DAYS := 3        # ...and it has spoiled this many days on
 const BREAK_MULT := 2.5      # a catch tears the snare: the item's breaks_in_use x this (0.04: one in ten)
-const LINE_LEVEL := 1.0      # villagers: someone of the household this practised at hunting keeps a line
+const LINE_LEVEL := 2.0      # villagers: someone of the household this practised at hunting keeps a line (1.6: it was 1, which everyone has now)
 const LINE_EACH := 2         # snares a hunter
+const LOOK_AGAIN := 4        # 1.6: days before a household that found no place worth a trap looks round for one again
+const NO_PLACE := "no_snare" # ...on its place's `ai`, by the trap's type: the day until which it doesn't
 const LINE_MOST := 4         # ...a household at most
 const LINE_REACH := 12       # tiles round home's area its snares are set within
 const LINE_GAP := 2          # tiles between a household's snares at least (their 3x3s apart)
@@ -127,6 +137,7 @@ const TRAPS_MOST := 2          # ...a household at most (likewise)
 const CHECK_MINUTES := {"snare_trap": 20.0, "fish_trap": 25.0}
 const PAYS_FULL_DAYS := 10.0
 const HUNGRY_BAR := 0.5
+const PELTS_PID := "stitch_pelts"   # 1.6 (hides_about): what a household keeps of hides, and how many pelts make one
 const TAKE_UP := 0.6
 const MOST_EACH := {"snare_trap": 4, "fish_trap": 2}
 const MOST := {"snare_trap": 8, "fish_trap": 4}
@@ -371,6 +382,8 @@ static func refusal(world, defs, e, kind: String, t := TYPE) -> String:
 					return "There's no free water beside you to set it in."
 			elif world.structure_at(e.pos) != null:
 				return "Something stands here already: set it on open ground beside."
+			else:   # 1.6: as for anything built there
+				return Lazy.l(GRAVES).ground_refusal(world, Rect2i(e.pos, Vector2i.ONE))
 		"collect":
 			if beside(world, e, "collect", t) == null:
 				return "No fish trap of yours beside you." if fish else "No snare of yours beside you."
@@ -482,7 +495,7 @@ static func take_catch(world, defs, e, s: Dictionary, into: Array) -> Dictionary
 static func _catch(world, defs, s: Dictionary, salt_day: int) -> void:
 	var p := pos_of(s)
 	var k: Dictionary = kind_of(s) if is_trap(s) else KINDS[TYPE]
-	Land.draw(world, defs, String(k.pid), Land.cell_of(world, defs, p), 1.0)   # (Wildlife.drawn: the rabbits there fewer; 1.1: the fish, for a fish trap)
+	Land.draw(world, defs, String(k.pid), Land.cell_of(world, defs, p), 1.0, String(s.get("owner", "")), int(s.get("by", -1)))   # (Wildlife.drawn: the rabbits there fewer; 1.1: the fish, for a fish trap)
 	var br := float(defs.get_def("items", String(k.item)).get("breaks_in_use", 0.0)) * BREAK_MULT
 	if br > 0.0 and _roll(world, int(s.id), salt_day, SALT_BREAK) < br:
 		s["sprung"] = "broke"
@@ -540,7 +553,7 @@ static func stepped(world, defs, e) -> void:
 			if _roll(world, int(s.id) * 31 + int(e.id), world.time / 60, SALT_STEP) >= chance:
 				continue
 			_catch(world, defs, s, world.time / 60)
-			Lazy.l("res://sim/systems/wildlife.gd").killed(world, defs, e)   # one fewer where it was taken
+			Lazy.l("res://sim/systems/wildlife.gd").killed(world, defs, e, String(s.get("owner", "")), int(s.get("by", -1)))   # one fewer where it was taken
 			world.record("snare_caught", [], {"x": int(s.pos[0]), "y": int(s.pos[1]), "by": int(s.get("by", -1)), "owner": String(s.get("owner", "")), "broke": state(s) == "broke"})
 			# The beast is the snare's now: it goes at the hour's purge (Animals.purge, SNARED), not in
 			# the middle of the turn that moved it; till then it lies still in the snare.
@@ -587,8 +600,10 @@ static func _lines(world, defs) -> void:
 		var keeper = hunters[0] if not hunters.is_empty() else null
 		var store = _store(world, defs, keeper, area, h)
 		var changed := _see_to_players(world, defs, players.get(h, NO_LIST), keeper, area, store)
+		# 1.6 (villagers_do_more): in the bubble they go round it themselves today, and what is left tomorrow is seen to here
+		var walks: bool = Lazy.l("res://sim/systems/doings.gd").walks_line(world, keeper, line)
 		var bars := {}
-		for s in line.duplicate():
+		for s in (NO_LIST if walks else line.duplicate()):
 			var st := state(s)
 			if st == "set" and season_ok and keeper != null:
 				var t0 := String(s.type)
@@ -605,6 +620,7 @@ static func _lines(world, defs) -> void:
 				line.erase(s)
 				changed = true
 				_bump("taken_up", 1, t0)
+				_did(world, keeper, "collect_", t0)
 				continue
 			if keeper == null or store == null:
 				continue   # (nobody to see to it: it lies as it is)
@@ -613,8 +629,11 @@ static func _lines(world, defs) -> void:
 				_put_by(world, defs, keeper, area, store)
 				_bump("collected", 1, String(s.type))
 				_bump("meat", int(got.get(MEAT_ITEM, 0)) + int(got.get("raw_fish", 0)), String(s.type))
+			if st != "broke" and season_ok:
+				_did(world, keeper, "reset_", String(s.type))
 			if st == "broke" or not season_ok:
 				if st != "broke":
+					_did(world, keeper, "collect_", String(s.type))
 					var item := String(kind_of(s).item)   # (1.1: a fish trap goes back as a fish trap)
 					var into = _taker(world, defs, keeper, area, store, item)   # (0.96: a store that takes a snare: never a root cellar)
 					if into == null:
@@ -671,6 +690,16 @@ static func bar(world, defs, h: String, t := TYPE) -> float:
 	return float(CHECK_MINUTES.get(t, 20.0)) * gather_rate(world, defs) * m
 
 
+## 1.6 (hides_about): whether household `h` has fewer hides in its stores, four pelts to a hide, than a
+## household keeps by it (the pelts' stitching, HomeCrafts).
+static func short_of_hides(world, defs, area: Rect2i) -> bool:
+	var d: Dictionary = defs.get_def("processes", PELTS_PID) if defs.has("processes", PELTS_PID) else NONE
+	if d.is_empty():
+		return false
+	var stock: Array = Lazy.l("res://sim/systems/places.gd").stock(world, defs, area)
+	return Inventory.count(stock, String(d.outputs[0].item)) + Inventory.count(stock, String(d.inputs[0].item)) / int(d.inputs[0].qty) < int(d.get("villagers_keep", 0))
+
+
 ## One more trap of type `t` for household `h`'s line, if it has fewer than `want` of them: a site
 ## first, then one from the stores or a hunter's pack, or made there and then.
 static func _make_up(world, defs, h: String, hunters: Array, keeper, area: Rect2i, store, line: Array, t: String, want: int) -> void:
@@ -679,19 +708,33 @@ static func _make_up(world, defs, h: String, hunters: Array, keeper, area: Rect2
 		return
 	if t == FISH and int(Lazy.l("res://sim/systems/tools.gd")._supply(world, defs, h).get(String(KINDS[FISH].pid), 0)) <= 0:
 		return   # (no fish about home: no bank to search for)
-	if not _snare_to_hand(world, defs, hunters, area, t):
+	var cut: bool = t == TYPE and mine.size() < LINE_EACH and short_of_hides(world, defs, area)   # 1.6 (hides_about)
+	var pe = world.entities.get(int(world.place_ids.get(h, -1)))
+	var today: int = Clock.day(world.time)
+	if pe != null and today < int(pe.ai.get(NO_PLACE, NONE).get(t, 0)):
+		return   # (1.6: twelve tiles about home looked over by every household every morning, and most to no end)
+	if not _snare_to_hand(world, defs, hunters, area, t, cut):
 		return   # 0.99.1 (Broadwold's catch-up: ten households with nothing to make one of searched for a site every day, ~300 ms on a Pi): asked first, as nothing comes of the site without one
 	var site := _site(world, defs, h, area, mine, t)
-	if site.x < 0:
-		return
-	if worth(world, defs, water_spot(world, site, true) if t == FISH else site, t) < bar(world, defs, h, t):
+	if site.x < 0 or worth(world, defs, water_spot(world, site, true) if t == FISH else site, t) < bar(world, defs, h, t):
+		if pe != null:
+			if not pe.ai.has(NO_PLACE):
+				pe.ai[NO_PLACE] = {}
+			pe.ai[NO_PLACE][t] = today + LOOK_AGAIN
 		return   # 1.3 (villager_efficiency): the best free site wouldn't repay its checking
-	if not _snare_for(world, defs, hunters, area, store, t):
+	if not _snare_for(world, defs, hunters, area, store, t, h if cut else ""):
 		return
 	if t == FISH:
 		site = water_spot(world, site, true)   # 1.3: into the water off the bank, where boats still get past
 	_raise(world, defs, site, int(keeper.id), h, t)
 	_bump("set", 1, t)
+	_did(world, keeper, "set_", t)
+
+
+## 1.6: the morning's round records no events: the world report's word of what was done (core/why.gd).
+static func _did(world, keeper, what: String, t: String) -> void:
+	if Why.on:
+		Why.by(world, keeper, what + ("fish_trap" if t == FISH else "snare"))
 
 
 ## 1.0.1 (playtest: "do villagers clear my snares as chores? it would be nice if they did"): the
@@ -770,7 +813,8 @@ static func _store(world, defs, keeper, area: Rect2i, hid: String):
 ## then from a pole and a rope (or three bundles of reeds twisted into one) from the stores, as the
 ## player makes one. True if there is one to set (taken out of the ledger with what made it).
 ## Whether `_snare_for` would find or make one (the same tests, nothing taken).
-static func _snare_to_hand(world, defs, hunters: Array, area: Rect2i, t := TYPE) -> bool:
+## 1.6: `cut`, what of it isn't in the stores can be cut about home.
+static func _snare_to_hand(world, defs, hunters: Array, area: Rect2i, t := TYPE, cut := false) -> bool:
 	var item := String(KINDS.get(t, KINDS[TYPE]).item)
 	var stores: Array = Lazy.l("res://sim/systems/places.gd").stores(world, defs, area)
 	for st in stores:
@@ -779,10 +823,13 @@ static func _snare_to_hand(world, defs, hunters: Array, area: Rect2i, t := TYPE)
 	for o in hunters:
 		if Inventory.count(o.inventory, item) > 0:
 			return true
-	return _holding(stores, POLE, int(KINDS.get(t, KINDS[TYPE]).poles)) != null and (_holding(stores, ROPE, 1) != null or _holding(stores, REEDS, REEDS_A_ROPE) != null)
+	var Supply = Lazy.l("res://sim/systems/supply.gd")
+	return (_holding(stores, POLE, int(KINDS.get(t, KINDS[TYPE]).poles)) != null or (cut and not Supply.sources(world, defs, area, POLE).is_empty())) \
+			and (_holding(stores, ROPE, 1) != null or _holding(stores, REEDS, REEDS_A_ROPE) != null or (cut and not Supply.sources(world, defs, area, REEDS).is_empty()))
 
 
-static func _snare_for(world, defs, hunters: Array, area: Rect2i, store, t := TYPE) -> bool:
+## 1.6 (hides_about): `cut_for`, the household whose hunter cuts what the stores lack ("": nobody does).
+static func _snare_for(world, defs, hunters: Array, area: Rect2i, store, t := TYPE, cut_for := "") -> bool:
 	var Places = Lazy.l("res://sim/systems/places.gd")
 	var item := String(KINDS.get(t, KINDS[TYPE]).item)
 	var poles := int(KINDS.get(t, KINDS[TYPE]).poles)   # (1.1: a fish trap takes two)
@@ -798,20 +845,23 @@ static func _snare_for(world, defs, hunters: Array, area: Rect2i, store, t := TY
 			world.ledger_change(item, -1)
 			return true
 	var pole = _holding(stores, POLE, poles)
-	if pole == null:
-		return false
 	var rope = _holding(stores, ROPE, 1)
 	var reeds = null if rope != null else _holding(stores, REEDS, REEDS_A_ROPE)
-	if rope == null and reeds == null:
+	if (pole == null or (rope == null and reeds == null)) and (cut_for == "" or not _snare_to_hand(world, defs, hunters, area, t, true)):
 		return false
-	Inventory.take(pole.storage, POLE, poles)
-	world.ledger_change(POLE, -poles)
+	if pole != null:
+		Inventory.take(pole.storage, POLE, poles)
+		world.ledger_change(POLE, -poles)
+	else:
+		_cut(world, defs, cut_for, area, POLE, poles)
 	if rope != null:
 		Inventory.take(rope.storage, ROPE, 1)
 		world.ledger_change(ROPE, -1)
-	else:
+	elif reeds != null:
 		Inventory.take(reeds.storage, REEDS, REEDS_A_ROPE)
 		world.ledger_change(REEDS, -REEDS_A_ROPE)
+	else:
+		_cut(world, defs, cut_for, area, REEDS, REEDS_A_ROPE)
 	_bump("made", 1, t)
 	return true
 
@@ -852,7 +902,7 @@ static func _site(world, defs, hid: String, area: Rect2i, line: Array, t := TYPE
 			if not game.has(cell):
 				game[cell] = game_at(world, defs, p, t)
 			var v: float = ground(world, p, t) * float(game[cell]) * (1.0 + 0.2 * _roll(world, p.y * 4096 + p.x, d, SALT_SITE))
-			if v > best_v + 1e-9:
+			if v > best_v + 1e-9 and (t == FISH or Lazy.l(GRAVES).ground_in(world, Rect2i(p, Vector2i.ONE)) == ""):   # 1.6: never on ground kept for the dead, or marked out for them (one there stopped a finished move)
 				best_v = v
 				best = p
 	return best
@@ -892,3 +942,12 @@ static func words(world, defs, s: Dictionary, place_name := "") -> String:
 	elif place_name != "":
 		whose = "%s's" % place_name
 	return "%s%s" % [what, (" (%s)" % whose) if whose != "" else ""]
+
+
+## 1.6 (hides_about): `n` of `item` cut on the round and used there and then: the land about home gives
+## it, as any gathering of it does (Land.draw_abstract).
+static func _cut(world, defs, h: String, area: Rect2i, item: String, n: int) -> void:
+	var pid := String(Lazy.l("res://sim/systems/supply.gd").sources(world, defs, area, item)[0])
+	for o in defs.get_def("processes", pid).outputs:
+		if String(o.item) == item:
+			Land.draw_abstract(world, defs, h, pid, float(n) / float(o.qty))

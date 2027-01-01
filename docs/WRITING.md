@@ -11,6 +11,9 @@ designer's own edits in Text Review (2026-12-22). Help pages may go deeper; ever
 The player learns the mechanics by playing. The words set the scene and point the way; they are
 not a manual.
 
+**If a picture and a number can say it, there are no words** (designer, 2026-12-31: "a picture speaks
+a thousand words. If we can use an icon and a number instead of words, do that").
+
 ## Cut
 
 1. **Numbers in brackets, and comparisons by number.** "(12 against a wool cloak's 11)", "(it keeps

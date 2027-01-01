@@ -106,7 +106,8 @@ static func stale(world, defs, p: Dictionary) -> String:
 
 const WHY := {"food": "there's too little to eat at home", "bed": "there's no bed for them at home", "fire": "the hearth at home is cold",
 		"people": "they'd rather be among your people", "comfort": "they want more than home gives them", "view": "your people think as they do",
-		"homesick": "they can't settle where they are", "faith": "your people follow their god", "hollow": "the land about their home is going grey"}
+		"homesick": "they can't settle where they are", "faith": "your people follow their god", "hollow": "the land about their home is going grey",
+		"company": "they're lonely where they are", "asked": "one of your people asked them to"}
 
 
 static func words(world, _defs, p: Dictionary) -> String:

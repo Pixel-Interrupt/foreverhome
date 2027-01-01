@@ -731,9 +731,7 @@ static func _pay_dues(world, defs, to: String, from: String, want: int) -> Dicti
 	for row in plan:
 		var item := String(row[1])
 		var got := Inventory.take(row[0].storage, item, int(row[2]))
-		var into = Places.store_for(world, defs, null, area, item)
-		if into == null:
-			into = Places.fullest_store(world, defs, area)
+		var into = Places.lay_in(world, defs, null, area, item)
 		if into == null:
 			Inventory.give(row[0].storage, item, got)   # (nowhere to put it: left where it was)
 			continue
@@ -1005,7 +1003,7 @@ static func _due(world, defs, p: Dictionary, now := false) -> void:
 
 
 ## Goods into the protector's stores: the first that takes them with room, else the first that takes
-## them, else the first store, else its head's pack (a move: the ledger unchanged).
+## them, else a pile beside them (1.6: Places.lay_in), else its head's pack (a move: the ledger unchanged).
 static func _into_stores(world, defs, a: String, item: String, got: Dictionary) -> void:
 	if got.is_empty() or int(got.get("qty", 0)) <= 0:
 		return
@@ -1014,12 +1012,9 @@ static func _into_stores(world, defs, a: String, item: String, got: Dictionary) 
 		if Places.room_for(defs, st, item):
 			Inventory.give(st.storage, item, got)
 			return
-	for st in stores:
-		if Places.accepts(defs, st, item):
-			Inventory.give(st.storage, item, got)
-			return
-	if not stores.is_empty():
-		Inventory.give(stores[0].storage, item, got)
+	var into = Places.lay_in(world, defs, null, Places.area(world, a), item)
+	if into != null:
+		Inventory.give(into.storage, item, got)
 		return
 	var h = head_of(world, defs, a)
 	if h != null:

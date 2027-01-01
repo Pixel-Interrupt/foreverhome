@@ -9,7 +9,7 @@ const Words := preload("res://sim/core/words.gd")   # 0.93: lists take the seria
 ## Its day: in a grazing season it feeds itself wherever it stands (food 100); otherwise
 ## its food drains at 100 / food_need_hours an hour, at or below HUNGRY_BELOW it is hungry
 ## (gives nothing, wants its feed process's inputs: hay for a goat, barley for a hen), and
-## after starves_after_days at nothing it dies. A fed animal gives its product once a day
+## after starves_after_days at nothing it dies (a pet walks off instead: `leaves_starving`). A fed animal gives its product once a day
 ## to whoever does its "yield" process within reach. In spring two fed goats may have a kid.
 ## Penned (standing on a pen tile) it wanders the pen and never strays; loose, it walks into
 ## its place's pen when one is near, follows someone of its place while away from home,
@@ -894,7 +894,7 @@ static func herd_spot(world, defs, place_id: String, from: Vector2i, kind := "")
 # --- the animal's time: a minute in the bubble, an hour away, a day in the day step ---------
 
 ## Its food over `seconds`: full in a grazing season; else draining (unless the caller
-## drained it already) and, at nothing for starves_after_days, death. Returns alive.
+## drained it already) and, at nothing for starves_after days, death, or for a pet its leaving. Returns whether it is still there, alive.
 static func _live(world, defs, e, seconds: int, drained: bool) -> bool:
 	var ld := block(defs, e)
 	if e.ai.has("grown_at") and not young(world, e):   # 0.38 playtest: grown up
@@ -922,8 +922,11 @@ static func _live(world, defs, e, seconds: int, drained: bool) -> bool:
 		return true
 	if not e.ai.has("starving_since"):
 		e.ai["starving_since"] = world.time
-	elif world.time - int(e.ai.starving_since) >= float(ld.get("starves_after_days", 4.0)) * Clock.DAY:
-		_starve(world, defs, e)
+	elif world.time - int(e.ai.starving_since) >= starves_after(defs, e) * Clock.DAY:
+		if leaves_starving(defs, e):
+			_stray(world, defs, e, true)   # 1.6 (starving_pets_leave): a cat fends for itself, a stray again
+		else:
+			_starve(world, defs, e)
 		return false
 	return true
 
@@ -958,6 +961,19 @@ static func _feed_itself(world, defs, e) -> void:
 				var pc = world.pc_entity()
 				Why.done(fpid, pc == null or int(world.place_ids.get(Places.home_id(world, pc), -1)) != int(e.owner))
 			return
+
+
+## 1.6 (starving_pets_leave; the designer: "they should both just leave if they're starving and find their own food
+## and become strays again"): whether a starving one of its kind walks off (a pet: a cat here, a dog in
+## Companion.day), and the days at no food before it does, or dies.
+static func leaves_starving(defs, e) -> bool:
+	return defs.get_def("animals", e.animal).get("pet", NONE).has("leaves_after_days")
+
+
+static func starves_after(defs, e) -> float:
+	if leaves_starving(defs, e):
+		return float(defs.get_def("animals", e.animal).pet.leaves_after_days)
+	return float(block(defs, e).get("starves_after_days", 4.0))
 
 
 static func _starve(world, _defs, e) -> void:
@@ -1144,8 +1160,10 @@ static func day_change(world, defs) -> void:
 					and not (a.ai.has("hitched") and Lazy.l(OXCARTS).keep(world, a))   # 1.5 (harnessed_strays): one in the shafts isn't loose, wherever its cart stands
 			if loose and bool(block(defs, a).get("unpenned", false)) and not hungry(a):
 				loose = false
+			if loose and Lazy.l("res://sim/systems/feral.gd").kept_company(world, String(place.id), a):
+				loose = false   # 1.6 (stray_walks_off): not from beside its keeper
 			if loose and world.rng.randf() < STRAY_CHANCE:
-				_stray(world, a)
+				_stray(world, defs, a)
 				herd.erase(a)
 		Lazy.l("res://sim/systems/pens.gd").crowd(world, defs, String(place.id))   # 0.57: a pen over its room, its grass shared out
 		_births(world, defs, place, herd)
@@ -1158,13 +1176,21 @@ static func day_change(world, defs) -> void:
 	pt = Prof.lap("livestock claim_strays", pt)
 
 
-static func _stray(world, e) -> void:
+## 1.6 (stray_walks_off): it walks off and is nobody's, and can be tamed again (Feral.wander_off). Which way it
+## went is told, and where a herd of it was last known is on the land map, for its own household (HerdTales).
+static func _stray(world, defs, e, unfed := false) -> void:   # (`unfed`: starving, off to find its own food)
 	var place := place_of(world, e)
 	var data := {"animal": e.animal, "place": place}
+	if unfed:
+		data["unfed"] = 1
 	if e.ai.has("named"):
-		data["nm"] = String(e.name)   # 0.64: gone from the world after this, so the story keeps its name
+		data["nm"] = String(e.name)
+	var from: Vector2i = e.pos
+	var to: Vector2i = Lazy.l("res://sim/systems/feral.gd").wander_off(world, defs, e, place)
+	data["way"] = Places.bearing(Rect2i(from, Vector2i.ONE), to)
 	world.record("strayed", [e.id], data, _is_home(world, place))
-	Animals.remove(world, e)
+	if _is_home(world, place):
+		Lazy.l("res://sim/systems/herd_tales.gd").strayed(world, defs, e)
 
 
 ## Two fed animals of a kind that breeds, in season, under max_herd: a chance of one more.
@@ -1292,14 +1318,9 @@ static func day(world, defs, place: Dictionary, members: Array, store, live := {
 			var nest = structure(world, int(job.nest))
 			if nest != null:
 				_set_from(world, defs, handler, nest, String(job.item), int(job.qty), [handler.inventory, store.storage] + feed_sources(world, defs, home).filter(func(x): return not is_same(x, store.storage)))   # 0.58: the cellar's eggs too
-	if handler != null:   # 0.70 (systems/cattle.gd): the herd culled past what is kept
-		var seen := {}
-		while true:
-			var ca = Cattle.cull_target(world, defs, String(place.id), herd.filter(func(x): return x.alive and not seen.has(x.animal)))
-			if ca == null:
-				break
-			seen[ca.animal] = true
-			Cattle.cull_away(world, defs, handler, ca, home)
+	var hand = _best_handler(members.filter(func(m): return m.id != world.pc))
+	if hand != null:   # 0.70, 1.6 (systems/cattle.gd): what won't get through the winter, and what is starving
+		Cattle.cull_day(world, defs, hand, String(place.id), herd, home)
 	if live.is_empty():
 		_births(world, defs, place, owned(world, place.id))
 
@@ -1642,14 +1663,14 @@ static func check(world, defs, e, pid: String, d: Dictionary) -> String:
 			var product: Dictionary = block(defs, ready[0]).get("product", NONE)
 			var added: float = float(defs.get_def("items", String(product.item)).get("weight", 0.0)) * ceili(int(product.qty) * ready.size() * Work.yield_mult_for(defs, e, String(d.get("skill", ""))))
 			if Inventory.weight(defs, e.inventory) + added > Inventory.carry_limit(defs, e) + 1e-6 and not Work.spills(world, defs, e):   # (0.72.1: under way, the rest goes on a pile)
-				return "%s's pack is too full. Store or use something first." % e.name
+				return Work.no_room(e)
 		"slaughter":
 			var a = target if target != null else Combat._nearest(e, herd)
 			var added := 0.0
 			for s in defs.get_def("animals", a.animal).get("drops", NO_LIST):
 				added += float(defs.get_def("items", s.item).get("weight", 0.0)) * int(s.qty)
 			if Inventory.weight(defs, e.inventory) + added > Inventory.carry_limit(defs, e) + 1e-6 and not Work.spills(world, defs, e):   # (0.72.1: under way, the rest goes on a pile)
-				return "%s's pack is too full. Store or use something first." % e.name
+				return Work.no_room(e)
 	return ""
 
 
@@ -1723,7 +1744,12 @@ static func slaughter(world, defs, e, a) -> Dictionary:
 		world.ledger_change(s.item, n)
 		got[s.item] = n
 	var place := place_of(world, a)
-	world.record("slaughtered", [e.id, a.id], {"animal": a.animal, "drops": got, "place": place}, e.id == world.pc)
+	var data := {"animal": a.animal, "drops": got, "place": place}
+	if a.ai.has("starving_since"):
+		data["starving"] = 1   # 1.6 (cull_for_winter): told so
+	elif e.id != world.pc:
+		data["winter"] = 1   # (a villager's killing is only ever these two: Cattle.cull_target)
+	world.record("slaughtered", [e.id, a.id], data, e.id == world.pc)
 	if place != "":
 		Cattle.culled(world, place, String(a.animal))   # 0.70: one of a kind killed today is the day's cull
 	Combat.leave_combat(world, a)
@@ -1807,7 +1833,7 @@ static func next_job(world, defs, e, home: Rect2i, store, board = null, only := 
 		var ykey := "yield:%s:%s" % [place, a.animal]
 		if pid != "" and (only == "" or only == "yield:" + a.animal) and not Claims.full(b, ykey, float(defs.get_def("processes", pid).labour_minutes) / 60.0):
 			return {"kind": "yield", "pid": pid, "animal": a.id, "score": SCORE_YIELD, "claim": ykey}
-	if only == "" or only.begins_with("cull"):   # 0.70: the autumn's killing (never at the player's home: Cattle.cull_target)
+	if only == "" or only.begins_with("cull"):   # 0.70, 1.6: the winter's killing
 		var cj := Cattle.cull_job(world, defs, e, free, place)
 		if not cj.is_empty():
 			var ckey0 := "cull:%s:%s" % [place, String(world.entities[int(cj.animal)].animal)]
@@ -2134,7 +2160,7 @@ static func tame_chance(world, defs, e, a, lured: bool) -> float:
 		c += TAME_LURE + TAME_LURE_HUNGRY * clampf(1.0 - float(a.needs.get("food", 100.0)) / 100.0, 0.0, 1.0)
 	c += Lazy.l("res://sim/systems/magic.gd").calm_tame_bonus(world, a)   # 0.42: a Calm on it goes before
 	var Feral = Lazy.l("res://sim/systems/feral.gd")
-	if Feral.is_feral(a):
+	if Feral.is_feral(a) and not a.ai.has("strayed"):   # (1.6: one that strayed knows people)
 		c -= Feral.TAME_WARY   # 0.48: gone wild, it is warier than a stray from a pen
 	return clampf(c, TAME_MIN, TAME_MAX)
 
@@ -2954,8 +2980,8 @@ static func state_words(world, defs, e) -> String:
 		var wants: String = (" It eats %s from the stores at home." % foods) if foods != "" else ""
 		if e.ai.has("starving_since"):
 			var days: int = (world.time - int(e.ai.starving_since)) / Clock.DAY
-			bits.append("Starving: %s without feed, dead in %d more.%s" % [("a day" if days == 1 else "%d days" % days) if days > 0 else "not a day yet",
-					maxi(0, int(ld.get("starves_after_days", 0)) - days), wants])
+			bits.append("Starving: %s without feed, %s in %d more.%s" % [("a day" if days == 1 else "%d days" % days) if days > 0 else "not a day yet",
+					"off to find its own food" if leaves_starving(defs, e) else "dead", maxi(0, int(starves_after(defs, e)) - days), wants])
 		else:
 			bits.append("Hungry.%s" % wants)
 	else:

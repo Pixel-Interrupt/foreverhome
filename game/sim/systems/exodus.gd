@@ -989,7 +989,7 @@ static func _open_spot(world, defs, area: Rect2i, type: String, keep: Rect2i) ->
 			for dy in int(fp[1]):
 				for dx in int(fp[0]):
 					var p := Vector2i(x + dx, y + dy)
-					if ok and (not world.map.walkable(p) or world.structure_at(p) != null or Building.plan_at(world, defs, p) != null):
+					if ok and (not world.map.walkable(p) or world.map.terrain_at(p) == "path" or world.structure_at(p) != null or Building.plan_at(world, defs, p) != null):
 						ok = false
 			if ok:
 				best = Vector2i(x, y)

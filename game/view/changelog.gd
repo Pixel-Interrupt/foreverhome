@@ -9,6 +9,14 @@ extends RefCounted
 ## tools/check_patch_notes.gd holds the bullets to plain words (no version tags, no provenance).
 
 const RELEASES := [
+	{"version": "1.6", "name": "Sword and Purse", "date": "2027-01-01", "bullets": [
+		"More bandits, and they watch the roads and weigh up what you carry. Hire guards for a caravan from any village with fighters to spare, or hire yourself out as one. Spy out when a band means to attack. Villages dig trenches in front of their walls, and those that know stone build in stone.",
+		"Fed and safe, people go after what they want. A smith goes to the forge, a lonely village holds a feast, and somebody in love goes to live with them. Your village takes up the project most people push for, and you can push for one too. The keeper of your own market stall sells what you leave there.",
+		"The land comes to look like the village on it. Woods close in round singers, digging browns the ground and fouls the water, and game keeps away from smoke and scars. Loose animals walk off and can be found again, and wild fruit trees bear in summer and autumn.",
+		"The dead come back as who they were, with unfinished business. Take too much game from a sour land, and the game comes back too.",
+		"Forestry, Mining, and Fishing are skills of their own, and everyone can gather and hunt. Learn a colour and you can dye any garment of wool or linen, from a cloak to felt boots. Make a pikau pack, a small one of rabbit pelts. The dream starts in the woods, with a first hunt.",
+		"You find your way to a village once you've been there or been told where it is. The map shows a rumour's kind by its colour, Talk says why somebody likes or dislikes you, and Kindness suggests what would help. Take all empties an oxcart, your caravan ends when it arrives, and a new character chooses their own nature.",
+	]},
 	{"version": "1.5", "name": "Ox and Furrow", "date": "2026-12-30", "bullets": [
 		"Build an oxcart, hitch a cow to it, and drive a heavy load along the roads. Woods, rock, and water stop a cart, so roads and bridges bring trade: villages build bridges, drive carts and animals to market, and pass goods on from one village to the next. News, under Prices, says how long the way is to each village on foot and by oxcart.",
 		"Farmers save good and fine seed for bigger harvests. A field sown with the same crop year after year breeds a blight that knows it. Plant fruit trees and orchards, and villages plant in their own way. A pen shows whether its pasture can feed the animals on it.",

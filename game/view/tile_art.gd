@@ -178,9 +178,12 @@ const WILD_BLOCK := 3
 
 ## 1.5 (fruit_trees): a wild fruit tree among the woods is seen in blossom, in spring, when its graft is to
 ## be had: at its own tile (Orchard.wild_at), over the wood's floor. By the gathering, the look's layers.
+## 1.6 (wild_fruit_bears): and in fruit, until it is picked.
 const WILD_TREES := {
 	"take_wild_apple_graft": [FLOOR, "apple_blossom"],
 	"take_wild_plum_graft": [FLOOR, "plum_blossom"],
+	"pick_wild_apples": [FLOOR, "apple"],
+	"pick_wild_plums": [FLOOR, "plum"],
 }
 
 static func wild_tree(pid: String, season: String) -> ImageTexture:
@@ -275,6 +278,9 @@ const STRUCTURES := {
 	# 1.5 (wall_end_caps): the posts a wall ends in, or stands along it; the map draws them in their turn, far to near (map_view `_over_walls`)
 	"palisade_post": {"size": [1, 1], "rise": 1, "snow": "tops", "all": [["draw", O, "post_wood"]]},
 	"stone_turret": {"size": [1, 1], "rise": 1, "snow": "tops", "all": [["draw", O, "post_stone"]]},
+	# 1.6 (systems/trench.gd): a ditch, its earth thrown up along both lips, a little water in the bottom; flat to the ground
+	"trench": {"size": [3, 1], "all": [["draw", O, "trench_ew"]]},
+	"trench_ns": {"size": [1, 3], "all": [["draw", O, "trench_ns"]]},
 	"palisade": {"size": [3, 1], "rise": 1, "snow": "tops",
 		"all": [["draw", Vector2i(0, 7), "stake"], ["draw", Vector2i(6, 8), "stake"], ["draw", Vector2i(12, 7), "stake"], ["draw", Vector2i(18, 8), "stake"], ["draw", Vector2i(24, 7), "stake"], ["draw", Vector2i(30, 8), "stake"], ["draw", Vector2i(36, 7), "stake"], ["draw", Vector2i(42, 8), "stake"]]},
 	"palisade_ns": {"size": [1, 3], "rise": 1, "snow": "tops",
@@ -1039,6 +1045,72 @@ const DRAWN := {
 		"ofsoooooooooosfo",
 		"ffssssssssssssff",
 		"oooooooooooooooo"]},
+	"trench_ew": {"pal": {"o": "2a1d13", "d": "35261a", "m": "4d3826", "e": "7a5b3c", "l": "987650", "w": "5f7078"}, "rows": [
+		"................................................",
+		"...e..............e.....................e.......",
+		".....ll.el.e.lelle.lllee.ell.ll.el.llll.leel....",
+		"..llleeleeleleeeeeleeeeeeeeeeeeeeeeeeeeeeeee.l..",
+		".leeeooeooeoeoooooeoooooeoooeooeooeooooeoooolee.",
+		"leoooddoddododddddodddddodddoddoddoddddoddddeoee",
+		"leodddddddddddddddddddddddddddddddddddddddddooel",
+		"eeoddddddmdmdmddmmddddmmddmmdmmdmddmmdmdmmdddoel",
+		"leodmmddmmmmmmmmmmdmmddmmmdddddmmdmmddmmdmmmdoee",
+		"leomdddddwwwwdmmmwwdddmwwmmmmmmmmwwmdddmmdddmoel",
+		"eeommmmmmmmddmmdmmdmmdddmmmmmmmmmdmmmmddmdmmmoee",
+		".ememmmdmdmmdmmdmmdmmmmmdmdmmmmmmmmmmmmmdmmmlme.",
+		"..e.lemmmmmememmemmeemmememmmmelemmemlmmmmmm.l..",
+		"......lllee.e.le.ll..le.l.elee...le.e.eeleee....",
+		"..e...e..e......................................",
+		"................................................"]},
+	"trench_ns": {"pal": {"o": "2a1d13", "d": "35261a", "m": "4d3826", "e": "7a5b3c", "l": "987650", "w": "5f7078"}, "rows": [
+		".....eleele.....",
+		"....eeeeeeee....",
+		"...leooooooml...",
+		"...leoddmdme....",
+		"..leodddddmmml..",
+		"..eeodddmmmmme..",
+		"...eeoddmdmmme..",
+		"..eeoddmdmmmml..",
+		"...eeoddwwddme..",
+		"..leodddmmmdme..",
+		"..leodddmmmdme..",
+		"..leodddmdddml..",
+		"...eeodddmmme...",
+		"..eeodddmmdme...",
+		".e.leoddmmmme.e.",
+		"...eeoddmmmmmle.",
+		"..leoddmdmmmme..",
+		"...leodddmmmme..",
+		"...leoddmddml...",
+		"...leoddmmmdme..",
+		".eeeoddmwwdmml..",
+		"...leoddddmmme..",
+		"..leoddmmdmml...",
+		"..leoddmmmmdmle.",
+		"..leodddmmdmme..",
+		"..leoddmmmdme.e.",
+		"...leoddmmmdml..",
+		"..eeodddmmmdme..",
+		"..eeoddmmmddml..",
+		"...eeoddwwmdme..",
+		"..eeoddmmmmmml..",
+		"...leoddmmddme..",
+		"..leoddddmmdme..",
+		"..leoddmwwdmme..",
+		"..eeoddmmdddml..",
+		"..leodddmmmmme..",
+		"...leodddddmml..",
+		"...eeoddwwdml...",
+		"..leoddmmmdml...",
+		"...eeoddmdmmme..",
+		"..leoddddmmmme..",
+		"...leoddmddmml..",
+		"...eeoddmmmmml..",
+		"..eeoddddmdme...",
+		"...eeoddmmmml...",
+		"...leoddmmdml...",
+		"....lemmmmme....",
+		".....leeeel....."]},
 	"stake": {"pal": {"o": "1e140c", "W": "6e5338", "w": "4e3a28", "d": "33251a", "L": "a48a5a", "l": "7a6440",
 			"e": "4a3622", "E": "6b5238"}, "rows": [
 		"...oo...",
@@ -3727,10 +3799,11 @@ static func path_sheet(defs, kind: String) -> Image:
 		while variant(x, 0) % 4 != v:
 			x += 1
 		spots.append(Vector2i(x, 0))
+	spots[variant(1, 3) % 4] = Vector2i(1, 3)   # 1.6: (a stone path's flags go by the spot: the sheet is all of one, where it can be)
 	var at := {Vector2i(0, 0): 9, Vector2i(1, 0): 1, Vector2i(2, 0): 3, Vector2i(0, 1): 8, Vector2i(2, 1): 2, Vector2i(0, 2): 12, Vector2i(1, 2): 4,
 			Vector2i(2, 2): 6, Vector2i(0, 3): 128, Vector2i(1, 3): 16, Vector2i(2, 3): 64, Vector2i(3, 3): 32}
 	for c: Vector2i in at:
-		out.blit_rect(source_image(path_tile(defs, kind, spots[0], at[c])), Rect2i(0, 0, TILE, TILE), c * TILE)
+		out.blit_rect(source_image(path_tile(defs, kind, Vector2i(1, 3), at[c])), Rect2i(0, 0, TILE, TILE), c * TILE)
 	for v in 4:
 		out.blit_rect(source_image(path_tile(defs, kind, spots[v], 0)), Rect2i(0, 0, TILE, TILE), SHEET_MIDS[v] * TILE)
 	return out
@@ -3762,18 +3835,24 @@ static func _path_from(sheet: Image, forest: bool, v: int, mask: int) -> Image:
 ## 0.54.2: `solid` (N 1, E 2, S 4, W 8) names the sides where solid earth (a road, an earth path)
 ## meets a see-through (trodden) path: it firms up toward them over half a tile, so the desire
 ## line runs out of the road instead of stopping short at a line.
-static func path_tile(defs, kind: String, p: Vector2i, mask: int, season := "summer", solid := 0) -> ImageTexture:
+## 1.6 (stone_path_worn): `wear` (Paths.worn_smooth) is how smooth feet have worn a stone path, 0 to 3.
+static func path_tile(defs, kind: String, p: Vector2i, mask: int, season := "summer", solid := 0, wear := 0) -> ImageTexture:
 	if not has_sheets():
 		return null
 	var look := path_look(defs, kind)
 	if Assets.has("path:" + kind):   # 1.4: an artist's
 		var vm := variant(p.x, p.y) % 4
-		var mk := "made path %s %d %d %s" % [kind, vm, mask, season]
+		var mk := "made path %s %d %d %s %d" % [kind, vm, mask, season, wear]
 		if not _cache.has(mk):
-			_cache[mk] = _kept(seasonal(_path_from(Assets.image("path:" + kind), bool(look.get("forest", false)), vm, mask), season))
+			var made := _path_from(Assets.image("path:" + kind), bool(look.get("forest", false)), vm, mask)
+			if wear > 0:   # (theirs, worn: less colour in it, and less told apart)
+				made.adjust_bcs(1.0 - 0.03 * wear, 1.0 - 0.12 * wear, 1.0 - 0.25 * wear)
+			_cache[mk] = _kept(seasonal(made, season))
 		return _cache[mk]
 	if bool(look.get("forest", false)):
 		return _forest_path(look, p, mask, season)
+	if String(look.blob) == "stone":
+		return _flag_path(p, mask, season, solid, wear)
 	var mids: Array = look.mid
 	var v: int = variant(p.x, p.y) % mids.size()
 	var a: float = float(look.get("alpha", 1.0))
@@ -3783,27 +3862,7 @@ static func path_tile(defs, kind: String, p: Vector2i, mask: int, season := "sum
 	if _cache.has(key):
 		return _cache[key]
 	var b: Dictionary = BLOBS[look.blob]
-	var body := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
-	var mid: Vector2i = mids[v]
-	var s: Vector2i = b.slice
-	var sheet := _sheet(LAND)
-	for q in 4:   # each quarter from the piece with the right edge there (as _terrain_image)
-		var right := q % 2 == 1
-		var low := q >= 2
-		var side := (mask & (2 if right else 8)) != 0
-		var up := (mask & (4 if low else 1)) != 0
-		var diag: bool = (mask & int([128, 16, 64, 32][q])) != 0
-		var from: Vector2i = mid
-		if side and up:
-			from = s + Vector2i(2 if right else 0, 2 if low else 0)
-		elif side:
-			from = s + Vector2i(2 if right else 0, 1)
-		elif up:
-			from = s + Vector2i(1, 2 if low else 0)
-		elif diag:
-			from = b[["nw", "ne", "sw", "se"][q]]
-		var qo := Vector2i(8 if right else 0, 8 if low else 0)
-		body.blit_rect(sheet, Rect2i(from * PITCH + qo, Vector2i(8, 8)), qo)
+	var body := _path_body(b, mids[v], mask)
 	# The blob's pieces carry the ground they were drawn on (grass) outside their rounded edge:
 	# keyed out, so the tile's own ground (a forest floor, a meadow) shows there instead.
 	var under := _cut(LAND, b.under)
@@ -3832,6 +3891,299 @@ static func path_tile(defs, kind: String, p: Vector2i, mask: int, season := "sum
 	var tex := _kept(seasonal(body, season))
 	_cache[key] = tex
 	return tex
+
+
+## A path tile's four quarters, each from the blob's piece with the right edge there (as _terrain_image).
+static func _path_body(b: Dictionary, mid: Vector2i, mask: int) -> Image:
+	var body := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	var s: Vector2i = b.slice
+	var sheet := _sheet(LAND)
+	for q in 4:
+		var right := q % 2 == 1
+		var low := q >= 2
+		var side := (mask & (2 if right else 8)) != 0
+		var up := (mask & (4 if low else 1)) != 0
+		var diag: bool = (mask & int([128, 16, 64, 32][q])) != 0
+		var from: Vector2i = mid
+		if side and up:
+			from = s + Vector2i(2 if right else 0, 2 if low else 0)
+		elif side:
+			from = s + Vector2i(2 if right else 0, 1)
+		elif up:
+			from = s + Vector2i(1, 2 if low else 0)
+		elif diag:
+			from = b[["nw", "ne", "sw", "se"][q]]
+		var qo := Vector2i(8 if right else 0, 8 if low else 0)
+		body.blit_rect(sheet, Rect2i(from * PITCH + qo, Vector2i(8, 8)), qo)
+	return body
+
+
+## 1.6 (stone_path_varied; the designer: "most ground tiles have some randomness, but stone path is the same
+## tile endlessly"; stone_path_worn: "as if it's worn"): a stone path is flags of many shapes and shades, laid
+## across its tiles (no seam between two), the same again only every FLAGS tiles; and by how far feet have
+## worn it (`wear` 0..3) from rough, with moss in the joints, to grey and smooth. Its edge is the blob's, as it
+## was. The flags are cut once a spot of the pattern, a wear, and a season, the edge once a mask, and a tile
+## laid together from the two by the engine.
+const FLAGS := 6                 # tiles before the pattern comes round
+const FLAG_W := 8                # pixels a flag is across, about, and
+const FLAG_H := 6                # ...high
+const FLAG_NEW := Color(0.67, 0.71, 0.70)
+const FLAG_WORN := Color(0.60, 0.61, 0.62)
+const MOSS := Color(0.47, 0.58, 0.40)
+
+static func _flag_path(p: Vector2i, mask: int, season: String, solid: int, wear: int) -> ImageTexture:
+	var at := Vector2i(posmod(p.x, FLAGS), posmod(p.y, FLAGS))
+	var key := "flags %d %d %d %s %d %d" % [at.x, at.y, mask, season, solid, wear]
+	if not _cache.has(key):
+		var edge: Array = _flag_edge(mask, solid, season)
+		var img: Image = edge[0].duplicate()
+		img.blit_rect_mask(_flags(at, wear, season), edge[1], Rect2i(0, 0, TILE, TILE), Vector2i.ZERO)
+		_cache[key] = _kept(img)
+	return _cache[key]
+
+
+## The edge a mask gives, and where within it the flags go: [picture, mask].
+static func _flag_edge(mask: int, solid: int, season: String) -> Array:
+	var key := "flag edge %d %d %s" % [mask, solid, season]
+	if _cache.has(key):
+		return _cache[key]
+	var b: Dictionary = BLOBS.stone
+	var body := _path_body(b, S0, mask)
+	var under := _cut(LAND, b.under)
+	var clear := PackedByteArray()
+	clear.resize(TILE * TILE)
+	for y in TILE:
+		for x in TILE:
+			var c: Color = body.get_pixel(x, y)
+			var g: Color = under.get_pixel(x, y)
+			if c.a < 0.5 or absf(c.r - g.r) + absf(c.g - g.g) + absf(c.b - g.b) < 0.06:
+				body.set_pixel(x, y, Color(0, 0, 0, 0))
+				clear[y * TILE + x] = 1
+			elif y == 0 and solid & 1 or x == TILE - 1 and solid & 2 or y == TILE - 1 and solid & 4 or x == 0 and solid & 8:
+				body.set_pixel(x, y, Color(c.r * KERB, c.g * KERB, c.b * KERB, c.a))   # its kerb where it meets earth
+				clear[y * TILE + x] = 2
+	var inner := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	for y in TILE:
+		for x in TILE:
+			if clear[y * TILE + x] != 0:
+				continue
+			var rim := false
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q := Vector2i(x, y) + d
+				if q.x < 0 or q.y < 0 or q.x >= TILE or q.y >= TILE:
+					rim = rim or (q.y < 0 and mask & 1) or (q.x >= TILE and mask & 2) or (q.y >= TILE and mask & 4) or (q.x < 0 and mask & 8)
+				elif q / 8 == Vector2i(x, y) / 8:   # (by quarters, as an artist's sheet is put together)
+					rim = rim or clear[q.y * TILE + q.x] == 1
+			if not rim:
+				inner.set_pixel(x, y, Color.WHITE)
+	_cache[key] = [seasonal(body, season), inner]
+	return _cache[key]
+
+
+## One spot of the flags' pattern.
+static func _flags(at: Vector2i, wear: int, season: String) -> Image:
+	var key := "flag spot %d %d %d %s" % [at.x, at.y, wear, season]
+	if _cache.has(key):
+		return _cache[key]
+	var lie: PackedInt32Array = _flag_lie(at)
+	var k := float(wear) / 3.0
+	var ground := FLAG_NEW.lerp(FLAG_WORN, k)
+	var joint := lerpf(0.80, 0.93, k)
+	var shade := lerpf(0.11, 0.05, k)
+	var lit := lerpf(0.05, 0.02, k)
+	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	for y in TILE:
+		for x in TILE:
+			var n: int = lie[y * TILE + x]
+			var who := n >> 2
+			var f := 1.0 + (_h2(who, 3, 61) - 0.5) * 2.0 * shade
+			var c := ground
+			match n & 3:
+				0:
+					f = joint
+					if wear < 2 and _h2(at.x * TILE + x, at.y * TILE + y, 62) > (0.80 if wear == 0 else 0.93):
+						c = MOSS
+						f = 1.0
+				2:
+					f += lit
+				_:
+					if wear == 0 and _h2(at.x * TILE + x, at.y * TILE + y, 63) > 0.93:
+						f -= 0.06   # a chip
+			img.set_pixel(x, y, Color(c.r * f, c.g * f, c.b * f))
+	_cache[key] = seasonal(img, season)
+	return _cache[key]
+
+
+## One spot of the flags not painted yet this season, painted while the screen has nothing to do, so a paved
+## village coming into sight has them ready. False when all are.
+static func warm_flags(season: String) -> bool:
+	if _flags_warm == season or not has_sheets():
+		return false
+	for wear in 4:
+		for i in FLAGS * FLAGS:
+			var at := Vector2i(i % FLAGS, i / FLAGS)
+			if not _cache.has("flag spot %d %d %d %s" % [at.x, at.y, wear, season]):
+				_flags(at, wear, season)
+				return true
+	_flags_warm = season
+	return false
+
+static var _flags_warm := ""
+
+
+## Each pixel's flag (x 4) and what of it: 0 the joint round it, 1 its face, 2 its lit edge.
+static func _flag_lie(at: Vector2i) -> PackedInt32Array:
+	var key := "flag lie %d %d" % [at.x, at.y]
+	if _cache.has(key):
+		return _cache[key]
+	var out := PackedInt32Array()
+	out.resize(TILE * TILE)
+	var cols := FLAGS * TILE / FLAG_W
+	var rows := FLAGS * TILE / FLAG_H
+	var o := at * TILE
+	for y in TILE:
+		var gy := (o.y + y) / FLAG_H
+		for x in TILE:
+			var gx := (o.x + x) / FLAG_W
+			var best := 1e9
+			var next := 1e9
+			var who := 0
+			var from := Vector2.ZERO
+			for j in range(gy - 1, gy + 2):
+				var row := posmod(j, rows)
+				for i in range(gx - 1, gx + 2):
+					var id := row * cols + posmod(i, cols)
+					var dx: float = o.x + x - (i + 0.5 * (row & 1) + 0.15 + 0.6 * _h2(id, 1, 64)) * FLAG_W
+					var dy: float = (o.y + y - (j + 0.25 + 0.5 * _h2(id, 2, 65)) * FLAG_H) * 1.25
+					var d := sqrt(dx * dx + dy * dy)
+					if d < best:
+						next = best
+						best = d
+						who = id
+						from = Vector2(dx, dy)
+					elif d < next:
+						next = d
+			var part := 1
+			if next - best < 1.0:
+				part = 0
+			elif next - best < 2.3 and from.x + from.y < 0.0:
+				part = 2
+			out[y * TILE + x] = who * 4 + part
+	_cache[key] = out
+	return out
+
+
+## 1.6 (soot_and_noise): the soot a working smelter leaves on the ground, one stain for a building `size` tiles
+## big, `reach` tiles out from it all round: blackest at its walls, thin and speckled at the edge. (In 2 x 2 clumps.)
+static func soot_stain(size: Vector2i, reach: int) -> ImageTexture:
+	var key := "soot %s %d" % [size, reach]
+	if not _cache.has(key):
+		var half := TILE / 2
+		var w := (size.x + 2 * reach) * half
+		var h := (size.y + 2 * reach) * half
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var rx := float(reach * half)
+		for y in h:
+			for x in w:
+				var dx := maxf(0.0, maxf(rx - x, x - (w - 1 - rx)))
+				var dy := maxf(0.0, maxf(rx - y, y - (h - 1 - rx)))
+				var near := 1.0 - sqrt(dx * dx + dy * dy) / rx + 0.35 * (_smooth(x, y, 6.0, 71) - 0.5)
+				if near <= 0.0:
+					continue
+				var a := 0.62 * near
+				var speck := _h2(x, y, 72)
+				if speck > 0.93:
+					a += 0.2   # a cinder
+				elif speck < 0.25 * (1.0 - near):
+					a = 0.0
+				img.set_pixel(x, y, Color(0.12, 0.10, 0.10, clampf(a, 0.0, 0.72)))
+		_cache[key] = ImageTexture.create_from_image(img)
+	return _cache[key]
+
+
+## 1.6 (land_shows_kind): grass kept short by beasts, over the ground's own; `bare` 0 to 3, how much of it is
+## eaten down to the earth. The patches run on from tile to tile, and come round every FLAGS tiles.
+static func turf_tile(p: Vector2i, bare: int, season := "summer") -> ImageTexture:
+	var at := Vector2i(posmod(p.x, FLAGS), posmod(p.y, FLAGS))
+	var key := "turf %d %d %d %s" % [at.x, at.y, bare, season]
+	if not _cache.has(key):
+		var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+		var dirt := _cut(LAND, D0)
+		for y in TILE:
+			for x in TILE:
+				var gx := at.x * TILE + x
+				var gy := at.y * TILE + y
+				var h := _h2(gx, gy, 73)
+				var c := Color(0.60, 0.72, 0.36, 0.45)
+				if h > 0.90:
+					c = Color(0.70, 0.78, 0.44, 0.75)   # a cropped tuft
+				elif h < 0.05:
+					c = Color(0.45, 0.58, 0.28, 0.6)
+				if bare > 0:
+					var e := _round_noise(gx, gy, 12, 74) * 0.7 + _round_noise(gx, gy, 6, 75) * 0.3 + (h - 0.5) * 0.08
+					if e > 0.74 - 0.11 * bare:
+						c = dirt.get_pixel(x, y)
+						c.a = 0.92
+				img.set_pixel(x, y, c)
+		_cache[key] = _kept(seasonal(img, season))
+	return _cache[key]
+
+
+## 1.6 (land_shows_kind): what has come up by itself, two or three stalks to a tile, over the ground's own:
+## stem, leaf, and flower [lit, itself], and how tall it stands. `v` 0 to 3 sets where on the tile.
+const WILD_LOOKS := {
+	"woundwort": {"stem": "4f7a3a", "leaf": "6a9a4a", "flower": ["d79ad0", "a45fa8"], "tall": 6},
+	"woad": {"stem": "5b7f3e", "leaf": "7fa650", "flower": ["ffe96a", "e0bd2e"], "tall": 7},
+	"weld": {"stem": "6f8a3c", "leaf": "8aa64a", "flower": ["e9ee9a", "bcc65a"], "tall": 8},
+	"madder": {"stem": "3f6a34", "leaf": "5a8a44", "flower": ["c8503c", "8a2c2a"], "tall": 4},
+	"field": {"stem": "5b8a40", "leaf": "7cae54", "flower": ["ffffff", "e2574a"], "tall": 4},
+	"glow": {"stem": "e4e9dc", "leaf": "9fb8b4", "flower": ["b4fff0", "46b8bc", "2a7f8c"], "tall": 3},
+}
+
+static func wild_tile(kind: String, v: int, season := "summer") -> ImageTexture:
+	var key := "wild %s %d %s" % [kind, v, season]
+	if not _cache.has(key):
+		var look: Dictionary = WILD_LOOKS[kind]
+		var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+		for k in 2 + v % 2:
+			var x := 2 + int(_h2(v * 7 + k, 3, 81) * (TILE - 5))
+			var foot := TILE - 2 - int(_h2(k, v * 5 + 1, 82) * (TILE - 4 - int(look.tall)))
+			var tall: int = int(look.tall) - int(_h2(k, v, 83) * 2.0)
+			for i in tall:
+				img.set_pixel(x, foot - i, Color(String(look.stem)))
+			if kind == "glow":   # a cap, and its light on the ground
+				var cap := foot - tall + 1
+				for q in [[-1, -2, 0], [0, -2, 0], [1, -2, 1], [-2, -1, 1], [-1, -1, 0], [0, -1, 1], [1, -1, 1], [2, -1, 2], [-2, 0, 2], [-1, 0, 2], [1, 0, 2], [2, 0, 2]]:
+					img.set_pixel(clampi(x + q[0], 0, TILE - 1), maxi(0, cap + q[1]), Color(String(look.flower[q[2]])))
+				for dx in [-2, -1, 1, 2]:
+					img.set_pixel(clampi(x + dx, 0, TILE - 1), foot, Color(String(look.flower[0]), 0.4))
+				continue
+			img.set_pixel(x - 1, foot - 1, Color(String(look.leaf)))
+			img.set_pixel(x + 1, foot - (2 if tall > 3 else 1), Color(String(look.leaf)))
+			var top := foot - tall
+			if kind == "field":
+				img.set_pixel(x, top, Color(String(look.flower[(v + k) % 2])))
+				img.set_pixel(x + 1, top, Color(String(look.flower[(v + k) % 2])).darkened(0.12))
+				continue
+			for i in maxi(2, tall / 2 + 1):   # (a head of small flowers, a pixel at its tip and three across below)
+				img.set_pixel(x, top + i, Color(String(look.flower[i % 2])))
+				if i > 0:
+					img.set_pixel(x - 1, top + i, Color(String(look.flower[(i + 1) % 2])))
+					img.set_pixel(x + 1, top + i, Color(String(look.flower[1])))
+		_cache[key] = _kept(seasonal(img, season))
+	return _cache[key]
+
+
+## _smooth's noise, in lumps `size` pixels across (a divisor of the pattern), the same again every FLAGS tiles.
+static func _round_noise(x: int, y: int, size: int, salt: int) -> float:
+	var n := FLAGS * TILE / size
+	var i := x / size
+	var j := y / size
+	var u := smoothstep(0.0, 1.0, float(x % size) / size)
+	var v := smoothstep(0.0, 1.0, float(y % size) / size)
+	var i1 := (i + 1) % n
+	var j1 := (j + 1) % n
+	return lerpf(lerpf(_h2(i, j, salt), _h2(i1, j, salt), u), lerpf(_h2(i, j1, salt), _h2(i1, j1, salt), u), v)
 
 
 ## 0.95: a forest path's tile: the forest floor, whole (it hides the ground under it), with a narrow

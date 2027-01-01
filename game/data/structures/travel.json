@@ -24,9 +24,9 @@
       "build": { "inputs": [ { "item": "poles", "qty": 10 }, { "item": "hide", "qty": 3 }, { "item": "rope", "qty": 2 } ], "labour_hours": 4, "skill": "construction" },
       "raft": { "move_cost": 0.9, "reach": 1, "steers": true } },
     { "id": "oxcart", "label": "Oxcart",
-      "notes": "A covered wagon of poles on four wheels, lashed with reeds and pulled by a grown cow. Hitch her, climb up, and drive it over open ground, slowly, or along a road at a walk. It holds five handcarts' worth. Woods, rock, water, and fords stop it; a bridge or a road lets it through. She eats grass where she stands, or hay from the cart, and gives no milk on a day she pulls.",
+      "notes": "A covered wagon of poles on four wheels, lashed with reeds, harnessed with hide, and pulled by a grown cow. Hitch her, climb up, and drive it over open ground, slowly, or along a road at a walk. It holds five handcarts' worth. Woods, rock, water, and fords stop it; a bridge or a road lets it through. She eats grass where she stands, or hay from the cart, and gives no milk on a day she pulls.",
       "footprint": [1, 1],
-      "build": { "inputs": [ { "item": "poles", "qty": 18 }, { "item": "thatch", "qty": 12 } ], "labour_hours": 12, "skill": "construction" },
+      "build": { "inputs": [ { "item": "poles", "qty": 18 }, { "item": "thatch", "qty": 12 }, { "item": "hide", "qty": 2 } ], "labour_hours": 12, "skill": "construction" },
       "storage": { "slots": 12, "spoilage_mult": 1.0 },
       "raft": { "move_cost": 1.0, "reach": 1, "crew": 2, "draws": "cow", "carries": 600 } }
   ]

@@ -6,6 +6,9 @@
       "carry_mult": 4, "icon": "FH_handcart" },
     { "id": "sumpter_pack", "label": "Sumpter pack", "tags": ["cart"], "weight": 4, "stack": 1,
       "notes": "Poles lashed into a frame with hide stretched over it, worn on the back for the road: twice what a back carries, and only a little slower when full. Set down for a fight, like a handcart.",
-      "carry_mult": 2, "load_slows": 0.25, "icon": "FH_sumpter_pack" }
+      "carry_mult": 2, "load_slows": 0.25, "icon": "FH_sumpter_pack", "look": {"layer": "back", "shape": "pack", "colour": "#b58a5a", "trim": "#6b4523"} },
+    { "id": "pikau", "label": "Pikau pack", "tags": ["cart"], "weight": 1, "stack": 1,
+      "notes": "A small pack of rabbit fur that carries half as much again as your back alone. Pikau is te reo Māori: to carry on the back, and the pack itself. Set down for a fight, like a handcart.",
+      "carry_mult": 1.5, "load_slows": 0.1, "icon": "FH_pikau", "look": {"layer": "back", "shape": "pack", "colour": "#8a7a66", "trim": "#c9bba6"} }
   ]
 }

@@ -8,6 +8,9 @@ extends PanelContainer
 ## stretched with linear filtering). Places, dwellings and people show where seen. Ruins and
 ## sites once seen are marked (a stone square; faded once picked over), and a site heard of
 ## in the news but not yet seen is a "?" where it is said to be; a tap on it says what the rumour is (1.5).
+## 1.6 (rumour_colours): each kind of rumour has a colour and a frame of its own (RUMOUR: a ruin's square,
+## as a found one is marked, an ore's diamond likewise, a herd's round one), and a legend over the map
+## names those there are now.
 ##
 ## 0.67 (sim/systems/flags.gd; the designer: "long-press the minimap to place a flag with a short
 ## note, like 'Left raft here'... tap to read or delete"): a hold on the map (LONG_MS, still within
@@ -23,6 +26,8 @@ const UI := preload("res://view/ui_theme.gd")
 const Explore := preload("res://sim/systems/explore.gd")
 const Ruins := preload("res://sim/systems/ruins.gd")
 const Tales := preload("res://sim/systems/tales.gd")   # 0.96: tall tales on the map
+const HerdTales := preload("res://sim/systems/herd_tales.gd")   # 1.6: word of feral herds
+const Whereabouts := preload("res://sim/systems/whereabouts.gd")   # 1.6: where the villages are said to be
 const NewsText := preload("res://view/news_text.gd")   # 1.5: a rumour told
 const Flags := preload("res://sim/systems/flags.gd")   # 0.67
 const FlagMarks := preload("res://view/flag_marks.gd")
@@ -40,8 +45,21 @@ const LONG_MS := 450        # 0.67: a hold this long places a flag (UI.LONG_MS, 
 const HOLD_SLOP := 12.0     # ...without moving more than this (px)
 const FLAG_H := 10.0        # a pennant's height on the minimap (px)
 const SITE_NAMES_ZOOM := 2.0   # 0.72.1: zoomed in this far, the ruins found are named (where a name fits)
+const RUMOUR_R := 7.0          # a question mark, from its middle to its edge: it keeps its size
 const RUMOUR_HIT := 16.0       # ...and this near a question mark, what the rumour is
 const SITE_HIT := 9.0          # ...and a tap this near a ruin's square says what it is (px)
+
+## 1.6 (rumour_colours; the designer: "different coloured question marks for different types of rumour and a
+## legend above the map?"): a kind of rumour: its colour, its frame, and its word.
+const RUMOUR := {
+	"site": [Color("2c4c8a"), "square", "Ruins"],
+	"ore": [Color("9c3a12"), "diamond", "Ore"],
+	"herd": [Color("7a2468"), "round", "Herds"],
+	"way": [Color("107860"), "house", "Villages"],   # (village_whereabouts; a blue green, told from the rust by an eye without red)
+}
+const RUMOUR_FILL := Color("f7ecd0")   # the paper inside a frame, so the mark reads on any ground
+const TOLD_ALPHA := 0.75
+const LEGEND_H := 18.0                 # the legend's row, there or not, so the map never moves (px, at the usual type)
 
 const FOG := Color("ead6a6")   # unknown land is blank parchment (0.92: OldMap.PAPER, the sheet's own)
 const SITE := Color("8b8a84")
@@ -84,6 +102,8 @@ var _world_words: Label
 var world_title: Label             # 0.92: "World map", in a hand
 var _explored_words: Label         # 0.92: how much of this region is explored (the title is the region's)
 var _land := ""                   # 0.79: the title's name for this map ("": none, a world of one map)
+var legend: HBoxContainer          # 1.6: the kinds of rumour marked now
+var _legend_of := []               # ...as it was last made
 var _explored := -1               # the explored share last worked out (percent)
 var _tex_map := ""                # 0.79: the map the picture was made from
 var _fog_s := ""           # the explored map the fog was made from
@@ -170,6 +190,10 @@ func build(p_world, p_defs) -> void:
 		var zb := UI.button(pair[0], pair[1])
 		zb.custom_minimum_size = Vector2(44, 0)
 		top.add_child(zb)
+	legend = HBoxContainer.new()   # 1.6 (rumour_colours)
+	legend.add_theme_constant_override("separation", 5)
+	legend.custom_minimum_size = Vector2(0, UI.px(LEGEND_H))
+	box.add_child(legend)
 	_view = Control.new()
 	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_view.clip_contents = true   # 0.59: zoomed in, the picture runs past the frame
@@ -690,9 +714,75 @@ func rumours() -> Array:
 	for site in Explore.heard_unseen(world, defs):
 		var c := Explore.centre(defs, site)
 		out.append({"k": "site", "s": String(site.type), "x": c.x, "y": c.y})
+	for r in HerdTales.unseen(world):   # 1.6
+		out.append({"k": "herd", "s": String(r[3]), "n": int(r[4]), "t": int(r[5]), "x": int(r[1]), "y": int(r[2])})
+	for r in Whereabouts.unseen(world, defs):   # 1.6
+		out.append({"k": "way", "p": String(r.p), "t": int(r.t), "x": int(r.x), "y": int(r.y)})
 	for r in Tales.unseen(world):
 		out.append({"k": String(r[2]), "s": String(r[4]) if r.size() > 4 else "", "x": int(r[0]), "y": int(r[1])})
 	return out
+
+
+## 1.6 (rumour_colours): the kinds of rumour marked now, in the legend's order.
+func rumour_kinds() -> Array:
+	var there := {}
+	for r in rumours():
+		there[r.k] = true
+	return RUMOUR.keys().filter(func(k): return there.has(k))
+
+
+## The legend made again when the kinds marked have changed (looked at as often as the fog).
+func _refresh_legend() -> void:
+	var now := rumour_kinds()
+	if now == _legend_of:
+		return
+	_legend_of = now
+	for c in legend.get_children():
+		legend.remove_child(c)
+		c.queue_free()
+	if now.is_empty():
+		return
+	legend.add_child(_legend_word("Rumours:", Palette.MUTED))
+	for k in now:
+		var mark := Control.new()
+		mark.custom_minimum_size = Vector2(UI.px(LEGEND_H), UI.px(LEGEND_H))
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.draw.connect(func(): rumour_mark(mark, mark.size * 0.5, 7.0, k))
+		legend.add_child(mark)
+		legend.add_child(_legend_word(String(RUMOUR[k][2]), OldMap.INK))
+
+
+func _legend_word(words: String, colour: Color) -> Label:
+	var l := UI.label(words, 12, colour)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size_flags_vertical = Control.SIZE_FILL
+	return l
+
+
+## A rumour's question mark on `ci`, in its kind's colour and frame, `r` from its middle to its edge.
+static func rumour_mark(ci: CanvasItem, c: Vector2, r: float, kind: String) -> void:
+	var how: Array = RUMOUR.get(kind, RUMOUR.site)
+	var col: Color = how[0]
+	if how[1] == "round":
+		ci.draw_circle(c, r, RUMOUR_FILL)
+		ci.draw_arc(c, r, 0.0, TAU, 24, col, 1.8, true)
+	elif how[1] == "house":   # (a gable end)
+		var h := PackedVector2Array([c + Vector2(-r, r), c + Vector2(-r, -r * 0.45), c + Vector2(0.0, -r * 1.35), c + Vector2(r, -r * 0.45), c + Vector2(r, r), c + Vector2(-r, r)])
+		ci.draw_colored_polygon(h.slice(0, 5), RUMOUR_FILL)
+		ci.draw_polyline(h, col, 1.8, true)
+	else:
+		var turn := PI * 0.25 if how[1] == "square" else 0.0
+		var reach := r * 1.2
+		var pts := PackedVector2Array()
+		for i in 5:
+			pts.append(c + Vector2.from_angle(turn + TAU * 0.25 * i) * reach)
+		ci.draw_colored_polygon(pts.slice(0, 4), RUMOUR_FILL)
+		ci.draw_polyline(pts, col, 1.8, true)
+	var f := UI.font(600)
+	var fs := UI.px(11)
+	var qw := f.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	ci.draw_string(f, c + Vector2(-qw * 0.5, fs * 0.35), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 ## The question mark under `at` (view coordinates), the nearest; {} for none.
@@ -726,6 +816,16 @@ static func site_words(p_defs, site, whole := false) -> String:
 	return "%s (%d left)" % [label, left]
 
 
+## 1.6 (village_whereabouts; the designer: "What you've suggested sounds good": "a faint name with a ? in about
+## the right place until you've seen it"): the villages told of and not yet seen, each name above its mark; one that
+## would run into another name is left out until zoomed in.
+func told_names(taken: Array) -> Array:
+	var items := []
+	for r in Whereabouts.unseen(world, defs):
+		items.append({"area": Rect2i(int(r.x), int(r.y) - ceili(9.0 / scale_px()), 1, 1), "label": Places.label(world, String(r.p))})
+	return place_names(items, scale_px(), _view.size, UI.font(600), UI.px(10), origin(), taken, false)
+
+
 ## The ruins' names where each fits, after the places' (`taken`: the places' boxes), once zoomed
 ## in to SITE_NAMES_ZOOM; one that would run into another name is left unnamed. As place_names.
 func site_names(taken: Array) -> Array:
@@ -748,6 +848,7 @@ func asked_flags() -> Array:
 ## what the player said yes to (Flags.asked) looked at again, as often (opened, and four times a second).
 func refresh_fog() -> void:
 	_refresh_built()   # 0.91.1: what has been built since, painted on
+	_refresh_legend()
 	_asked = Flags.asked(world, defs)
 	_bands = Trip093.flags(world)
 	var b: PackedByteArray = Explore.grid(world, defs)
@@ -984,21 +1085,8 @@ func _draw_marks() -> void:
 		_marks.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -3.5), c + Vector2(3.5, 0), c + Vector2(0, 3.5), c + Vector2(-3.5, 0)]), Palette.OUTLINE)
 		_marks.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2.3), c + Vector2(2.3, 0), c + Vector2(0, 2.3), c + Vector2(-2.3, 0)]), ORE)
 		_marks.draw_rect(Rect2(c + Vector2(-1.0, -1.5), Vector2(1, 1)), ORE_HI)
-	for site in Explore.heard_unseen(world, defs):   # ...and heard of, not yet found
-		var c := (Vector2(Explore.centre(defs, site)) - o) * s
-		var r := 7.0 + sin(_t * 3.0)
-		_marks.draw_arc(c, r, 0.0, TAU, 20, Palette.HEARTH, 1.5)
-		var qw := f.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		_marks.draw_string_outline(f, c + Vector2(-qw * 0.5, fs * 0.35), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Palette.PANEL)
-		_marks.draw_string(f, c + Vector2(-qw * 0.5, fs * 0.35), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Palette.HEARTH)
-	for r in Tales.unseen(world):   # 0.96: tales heard (ore, and sites that may not be there), the same mark
-		var c := (Vector2(int(r[0]), int(r[1])) + Vector2(0.5, 0.5) - o) * s
-		var rr := 7.0 + sin(_t * 3.0)
-		var col: Color = ORE if String(r[2]) == "ore" else Palette.HEARTH
-		_marks.draw_arc(c, rr, 0.0, TAU, 20, col, 1.5)
-		var qw := f.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		_marks.draw_string_outline(f, c + Vector2(-qw * 0.5, fs * 0.35), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Palette.PANEL)
-		_marks.draw_string(f, c + Vector2(-qw * 0.5, fs * 0.35), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	for r in rumours():   # ...and heard of, not yet found (0.96: a tale's the same; 1.6: in its kind's colour)
+		rumour_mark(_marks, (Vector2(int(r.x) + 0.5, int(r.y) + 0.5) - o) * s, RUMOUR_R, String(r.k))   # (1.6, rumours_keep_still: they no longer swell and shrink: there are too many)
 	var pcx = world.pc_entity()
 	if pcx != null:   # 0.76: a hidden cache you know of (from a map) that nobody has opened: a red cross
 		var all: Array = Maps.caches(world, defs)
@@ -1020,6 +1108,9 @@ func _draw_marks() -> void:
 	for nm in place_names(world.map.places.filter(func(p): return Explore.seen_in(b, world.map, p.area.position + p.area.size / 2)), s, size, f, fs, o, taken):   # 0.40: a place not yet seen isn't on the map
 		_marks.draw_string_outline(f, nm[1], nm[0], HORIZONTAL_ALIGNMENT_LEFT, -1, nm[2], 4, Palette.OUTLINE)
 		_marks.draw_string(f, nm[1], nm[0], HORIZONTAL_ALIGNMENT_LEFT, -1, nm[2], Palette.ON_MAP)
+	for nm in told_names(taken):   # 1.6: a village told of, by its question mark: a faint name
+		_marks.draw_string_outline(f, nm[1], nm[0], HORIZONTAL_ALIGNMENT_LEFT, -1, nm[2], 3, Color(Palette.OUTLINE, 0.5))
+		_marks.draw_string(f, nm[1], nm[0], HORIZONTAL_ALIGNMENT_LEFT, -1, nm[2], Color(Palette.ON_MAP, TOLD_ALPHA))
 	for nm in site_names(taken):   # 0.72.1: zoomed in, the ruins found, named where they fit
 		_marks.draw_string_outline(f, nm[1], nm[0], HORIZONTAL_ALIGNMENT_LEFT, -1, nm[2], 3, Palette.OUTLINE)
 		_marks.draw_string(f, nm[1], nm[0], HORIZONTAL_ALIGNMENT_LEFT, -1, nm[2], SITE_NAME)

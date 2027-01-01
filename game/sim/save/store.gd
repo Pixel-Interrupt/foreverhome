@@ -533,6 +533,9 @@ static func atlas_from(d: Dictionary) -> Dictionary:
 	var a: Dictionary = Entity._whole(d.duplicate(true))
 	for k in ["format", "save_seq", "saved_at_utc"]:
 		a.erase(k)
+	if a.has("arrivals"):   # 1.6 (cowhide_gone): someone on their way between lands with a cowhide has three hides
+		Lazy.l("res://sim/systems/cattle.gd").retire_cowhide(a.arrivals)
+		Lazy.l("res://sim/systems/dyes.gd").retire_cloth({"arrivals": a.arrivals})   # (1.6, dye_the_garment: and dyed cloth)
 	return a
 
 

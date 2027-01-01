@@ -23,6 +23,10 @@ extends RefCounted
 ## band's camp) and LIVED_MARGIN round it: the worked ground of the living stays theirs. Stumps
 ## grow back by themselves (the felling's regrowth), and ground grubbed out is grass to this.
 ##
+## 1.6 (land_shows_kind; systems/imprint.gd): the woods come faster to a land much sung over, between the
+## huts of its village too (clear of every building, field, pen, path, and way); slower to dug-out and
+## smoked-over ground; and never into turf the beasts keep short.
+##
 ## The ground changes as worked ground does (Map.set_terrain, kept in the homestead entity's
 ## `ai.worked`, Work.reapply_worked on load), so a reload goes on identically; the young bushes are
 ## structures like any planting. Live (Night's day jobs), in the day step and the skip (Chronicle.day)
@@ -144,6 +148,8 @@ static func _in_any(rects: Array, p: Vector2i) -> bool:
 static func day(world, defs) -> void:
 	Lazy.l("res://sim/systems/spoil.gd").day(world, defs)   # 1.2 (ground_wreck): spoil heals and strains, villages dig
 	Lazy.l("res://sim/systems/seams.gd").day(world, defs)   # 1.2 (new_seams): a season's roll for a new seam of ore or silver
+	var Imprint = Lazy.l("res://sim/systems/imprint.gd")   # 1.6 (land_shows_kind): what's sung, dug, smelted, and grazed there
+	Imprint.day(world, defs)
 	if not ready(world, defs):
 		return
 	var m = world.map
@@ -187,10 +193,25 @@ static func day(world, defs) -> void:
 	var wooded := _wooded
 	var thicket := _thicket
 	var paths: Dictionary = world.paths
-	for sq in squares_on(n, today):
+	var visits := squares_on(n, today).map(func(q): return [q, "", 0.0])
+	for pl in world.map.places:   # 1.6: a sung land's squares have turns of their own, oftener, the lived-in ground too
+		var sg: float = Imprint.sung(world, String(pl.id))
+		if sg > 0.05:
+			var sv: Array = Imprint.sung_square(world, String(pl.id), cs, cols, today)
+			visits.append([int(sv[0]), String(pl.id), sg * Imprint.SUNG_RATE * float(sv[1]) / float(yd)])
+	var scars: Dictionary = Imprint.scars(world, defs)
+	for vis in visits:
+		var sq: int = vis[0]
+		var singer: String = vis[1]
+		var steps: float = vis[2]   # (of a sung square: the steps a tile with three woods by it takes a visit)
+		var keep := {}
+		var own := Rect2i()
+		if singer != "":
+			own = Lazy.l("res://sim/systems/places.gd").area(world, singer).grow(LIVED_MARGIN)
+		var slow: float = 1.0 - Imprint.BROWN * float(scars.get((sq / cols) * Land.STRIDE + sq % cols, 0.0)) if not scars.is_empty() else 1.0
 		var box := Rect2i((sq % cols) * cs, (sq / cols) * cs, cs, cs).intersection(Rect2i(0, 0, w, h))
 		var near_lived := lived.filter(func(r): return (r as Rect2i).intersects(box))
-		if near_lived.any(func(r): return (r as Rect2i).encloses(box)):
+		if singer == "" and near_lived.any(func(r): return (r as Rect2i).encloses(box)):
 			continue
 		var near_dead := dead.filter(func(r): return (r as Rect2i).intersects(box))
 		for y in range(box.position.y, box.end.y):
@@ -218,23 +239,36 @@ static func day(world, defs) -> void:
 				if (k == 1 or k == 2) and n8 == 0 and near_dead.is_empty():
 					continue   # (open ground with no woods by it: most of it, nothing to do)
 				var p := Vector2i(x, y)
-				if not near_lived.is_empty() and _in_any(near_lived, p):
-					continue
+				var among := false   # 1.6: in the sung village itself
+				if not near_lived.is_empty():
+					if singer != "" and own.has_point(p):
+						among = true
+						if near_lived.any(func(r): return r != own and (r as Rect2i).has_point(p)):
+							continue
+					elif _in_any(near_lived, p):
+						continue
 				var laid = paths.get(i) if not paths.is_empty() else null
 				if laid != null:   # a path: only a deserted village's laid earth (or forest) path goes under
 					if not near_dead.is_empty() and pc_.laid.has(String(laid)) and defs.get_def("paths", String(laid)).lay.inputs.is_empty() \
-							and _in_any(near_dead, p) and roll(world, i, today, 5) < p_laid:
+							and _in_any(near_dead, p) and roll(world, i, today, 5) < p_laid * slow:
 						unlaid.append(p)
 					continue
 				if k == 0 or world.path_plans.has(i) or world.structure_at(p) != null or plan_tiles.has(p):
 					continue
 				if k == 3:   # a deserted village's earth
-					if not near_dead.is_empty() and _in_any(near_dead, p) and roll(world, i, today, 4) < p_yard:
+					if not near_dead.is_empty() and _in_any(near_dead, p) and roll(world, i, today, 4) < p_yard * slow:
 						changes.append([p, BACK_TO])
 					continue
 				if n8 == 0:
 					continue
 				var more := minf(2.0, float(n8) / float(WOODS_AT))
+				if singer != "":
+					var takes: bool = (n8 >= WOODS_AT or opp) if k == 1 else (n8 >= WOODS_AT and n4 >= 1)
+					if takes and roll(world, i, today, 6) < (1.0 - exp(-steps * more)) * slow and Salt.share_at(world, p) <= 0.0 \
+							and int(world.footfall.get(i, 0)) < int(pc_.fade) and (not among or Imprint.leaves(world, defs, singer, p, keep)) \
+							and Imprint.turf_at(world, defs, p) < 0.0:
+						changes.append([p, FLOOR if k == 1 else WOODS])
+					continue
 				if k == 1:
 					if th4 > 0 and not winter and roll(world, i, today, 3) < p_bush:
 						if Salt.share_at(world, p) > 0.0:
@@ -244,15 +278,18 @@ static func day(world, defs) -> void:
 						if wild_n + bushes.size() < WILD_MOST:
 							bushes.append(p)
 							continue
-					if (n8 >= WOODS_AT or opp) and roll(world, i, today, 1) < p_floor * more and Salt.share_at(world, p) <= 0.0:
+					if (n8 >= WOODS_AT or opp) and roll(world, i, today, 1) < p_floor * more * slow and Salt.share_at(world, p) <= 0.0 and Imprint.turf_at(world, defs, p) < 0.0:
 						changes.append([p, FLOOR])
 				elif k == 2:
-					if n8 >= WOODS_AT and n4 >= 1 and roll(world, i, today, 2) < p_wood * more and Salt.share_at(world, p) <= 0.0:
+					if n8 >= WOODS_AT and n4 >= 1 and roll(world, i, today, 2) < p_wood * more * slow and Salt.share_at(world, p) <= 0.0 and Imprint.turf_at(world, defs, p) < 0.0:
 						changes.append([p, WOODS])
 	for p in unlaid:
 		Paths.set_kind(world, defs, p, "")
 		world.footfall.erase(Paths.index(world, p))
+		world.trodden.erase(Paths.index(world, p))
 	_change(world, defs, changes)
+	if not winter:   # 1.6 (land_shows_kind): and along the edges of the fields people keep
+		bushes.append_array(Lazy.l("res://sim/systems/gone_wild.gd").hedges(world, defs, today, WILD_MOST - (wild_count(world) if wild_n < 0 else wild_n) - bushes.size()))
 	if not bushes.is_empty() and defs.has("structures", BUSH):
 		for p in bushes:
 			var s: Dictionary = world.add_structure(defs, BUSH, p, 0.0, false)

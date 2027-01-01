@@ -432,7 +432,7 @@ static func npc_dig(world, defs, pid: String, home: Rect2i, folk: Array) -> bool
 	if not world.depleted.has(DIG):
 		world.depleted[DIG] = {}
 	world.depleted[DIG][best] = world.time + int(float(d.depletes_source.regrows_after_days) * Clock.DAY)
-	Work.grow_skill(defs, digger, "smithing", float(d.labour_minutes) / 60.0)
+	Work.grow_skill(defs, digger, String(d.skill), float(d.labour_minutes) / 60.0)
 	world.record("made", [digger.id], Work.made_data(DIG, {ORE: n}, {}, ""))
 	return true
 

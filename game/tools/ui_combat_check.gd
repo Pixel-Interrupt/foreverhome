@@ -137,7 +137,7 @@ func _process(_delta: float) -> bool:
 			m._on_map_tapped(wolf.pos)
 			check("tapping the wolf opens its sheet", m.sheet.visible and m.sheet._title.text == "Wolf", m.sheet._title.text)
 			var text := _sheet_text()
-			check("the sheet says what it is and offers Attack and Leave it", "Hostile" in text and "Attack" in text and "Leave it" in text, text)
+			check("the sheet says what it is and offers Attack", "Hostile" in text and "Attack" in text and not "Leave it" in text, text)
 			check("Attack starts the fight, aggressive", _press("Attack") and int(pc.combat.get("target", -1)) == wolf.id and pc.stance.intent == "aggressive", "%s %s" % [pc.combat, pc.stance])
 			check("starting the fight closes the sheet", not m.sheet.visible)
 		7:

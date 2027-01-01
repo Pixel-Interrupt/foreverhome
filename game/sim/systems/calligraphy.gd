@@ -166,6 +166,8 @@ static func kind_of(key: String) -> String:
 
 
 static func id_of(key: String) -> String:
+	if key.begins_with("process:") and K() != null:
+		key = K().normal(key)   # 1.6 (dyes_by_colour): writing of one of the old dye recipes is of its colour
 	return key.substr(key.find(":") + 1) if key.contains(":") else ""
 
 
@@ -236,6 +238,8 @@ static func thing_words(defs, key: String) -> String:
 		"structure":
 			return String(defs.get_def("structures", id_of(key)).get("label", id_of(key))).to_lower()
 		"process":
+			if K() != null:
+				return K().label(defs, key)
 			var d: Dictionary = defs.get_def("processes", id_of(key))
 			var outs: Array = d.get("outputs", NO_LIST)
 			if not outs.is_empty():
@@ -258,7 +262,13 @@ static func written(defs, key: String) -> String:
 			return "a map of " + t
 		SPELL:
 			return "a scroll of " + t
+	if kind_of(key) == "process" and K() != null and K().named(key):   # 1.6: "a plan of blue dye"
+		return "a plan of " + t
 	return "a plan of %s %s" % ["an" if t.left(1) in ["a", "e", "i", "o", "u"] else "a", t]
+
+
+static func _a(key: String, t: String) -> String:
+	return t if K() != null and K().named(key) else "a " + t
 
 
 ## "Plan: stone bridge" (one or many: "Plans: stone bridge").
@@ -490,7 +500,7 @@ static func refusal(world, defs, e, key: String) -> String:
 	elif not key in learnable(defs):
 		return "Everyone knows how to make that: there's nothing to write down."
 	elif not knows(world, defs, e, key):
-		return "You don't know how to make a %s yourself." % thing_words(defs, key)
+		return "You don't know how to make %s yourself." % _a(key, thing_words(defs, key))
 	if Inventory.count(e.inventory, PAPER) < 1 and Inventory.count(e.inventory, INK) < 1:
 		return "You need a sheet of paper and an ink pot."
 	if Inventory.count(e.inventory, PAPER) < 1:
@@ -610,7 +620,7 @@ static func read(world, defs, e, key: String) -> String:
 		if knows(world, defs, e, key):
 			return "That map shows nothing you haven't seen."
 	elif knows(world, defs, e, key):
-		return "You know how to make a %s already." % thing_words(defs, key)
+		return "You know how to make %s already." % _a(key, thing_words(defs, key))
 	for src in _sources(world, defs, e):
 		if Inventory.count_plan(src, item_for(key), key) > 0:
 			return read_from(world, defs, e, key, src)

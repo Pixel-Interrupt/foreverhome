@@ -13,6 +13,7 @@ const Lazy := preload("res://sim/core/lazy.gd")   # 0.64: the enchantments' word
 const Gods := preload("res://sim/systems/gods.gd")   # 0.81: the gods' names
 const Magic := preload("res://sim/systems/magic.gd")   # 0.82: a spell's growth in words
 const Covenant := preload("res://sim/systems/covenant.gd")   # 0.84: a village's covenant in words
+const Expel := preload("res://sim/systems/expel.gd")   # 1.6: what a stranger was seen at, in words
 
 
 
@@ -260,10 +261,18 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 					_place(world, ev.data.get("to", "")), _items_and(defs, ev.data.get("got", {}))]
 		"project_set":  # 1.0: a village's head turns it to a project (sim/systems/projects.gd)
 			var px := String(ev.data.get("x", ""))
+			var own: Dictionary = Lazy.l("res://sim/systems/undertakings.gd").row(px)   # 1.6: one of the village's own trade
+			if not own.is_empty():
+				return "%s turned %s to a project: %s." % [a, _place(world, ev.data.get("place", "")), String(own.words).left(1).to_lower() + String(own.words).substr(1)]
 			var pwork: String = {"food": "laying more food by", "plant": "digging another field", "wealth": "building up its wealth",
 					"build": "raising a %s" % String(defs.get_def("structures", px).get("label", "new building")).to_lower(),
 					"seek": "sending someone to learn %s" % _skill(defs, px)}.get(String(ev.data.get("k", "")), "a new task")
 			return "%s turned %s to %s." % [a, _place(world, ev.data.get("place", "")), pwork]
+		"project_done":  # 1.6 (systems/undertakings.gd)
+			var dx := String(ev.data.get("x", ""))
+			var did: Dictionary = Lazy.l("res://sim/systems/undertakings.gd").row(dx)
+			return "%s finished its project: %s." % [_cap(_place(world, ev.data.get("place", ""))), String(did.words).left(1).to_lower() + String(did.words).substr(1) if not did.is_empty() \
+					else {"food": "more food laid by", "plant": "another field", "wealth": "a trip to bring home wealth", "build": "a %s" % String(defs.get_def("structures", dx).get("label", "new building")).to_lower()}.get(String(ev.data.get("k", "")), "a craft learned")]
 		"alms":  # 0.24: one village sends food to another
 			return "%s sent food to %s, which was going short: %s." % [_cap(_place(world, ev.data.get("from", ""))), _place(world, ev.data.get("to", "")), _items(defs, ev.data.get("items", {}))]
 		"let_in":  # 0.49: "Could I stay the night?", and yes (systems/doors.gd)
@@ -329,8 +338,17 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 					"won: %s heads it now" % a if bool(ev.data.get("won", false)) else "lost"]
 		"duel_begun":  # 0.84
 			return "%s and %s fought for the headship of %s, to the death." % [a, _name(world, who[1]) if who.size() > 1 else "its head", _place(world, ev.data.get("place", ""))]
+		"asked_business":  # 1.6 (sim/systems/unease.gd): a stranger seen prying, asked what they want
+			return "%s asked %s their business at %s: they had been seen %s." % [a, _name(world, who[1]) if who.size() > 1 else "a stranger", _place(world, ev.data.get("place", "")),
+					String(Expel.PRY_WORDS.get(String(ev.data.get("why", "")), "prying"))]
+		"camp_warned":  # 1.6 (sim/systems/scouts.gd)
+			return "%s saw %s watching their camp, and warned them off." % [a, _name(world, who[1])]
+		"camp_set_on":
+			return "%s set on %s for watching their camp." % [a, _name(world, who[1])]
 		"told_to_leave":  # 0.54
 			var tl := _name(world, who[1]) if who.size() > 1 else "someone"
+			if ev.data.has("pry"):   # 1.6
+				return "%s told %s to leave %s: people there are uneasy about them." % [a, tl, _place(world, ev.data.get("place", ""))]
 			if ev.data.has("hd"):   # 0.96: the head sent them away (sim/systems/expel.gd)
 				if ev.data.has("disliked"):   # 0.97: most of the village thought ill of them
 					return "%s, who heads %s, told %s to leave it: most there think ill of them." % [a, _place(world, ev.data.get("place", "")), tl]
@@ -403,9 +421,12 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 					"comfort": "they wanted more than home gave them", "turned_out": "turned out of their old home for idling",
 					"view": "people there think as they do", "driven_out": "driven out of their old home for casting",
 					"homesick": "they couldn't settle, and were homesick", "faith": "nobody at home followed their god, and many there do",
-					"hollow": "the land about home was going grey, and they wanted none of it"}.get(String(ev.data.get("why", "")), "life looked better there")   # (0.39: comfort; 0.50: turned out; 0.54: view, driven out)
+					"hollow": "the land about home was going grey, and they wanted none of it",
+					"company": "they were lonely at home, and have people they like there"}.get(String(ev.data.get("why", "")), "life looked better there")   # (0.39: comfort; 0.50: turned out; 0.54: view, driven out)
 			if ev.data.has("with"):
 				why = "they went with %s, their partner" % _name(world, int(ev.data.with))   # 1.5
+			elif ev.data.has("by"):
+				why = "%s asked them to come and live there" % _name(world, int(ev.data.by))   # 1.6
 			return "%s left %s for %s: %s." % [a, _place(world, ev.data.get("from", "")), _place(world, ev.data.get("to", "")), why]
 		"worshipped":  # 0.60: the day of prayer kept together (systems/worship.gd)
 			var names := PackedStringArray()
@@ -619,9 +640,12 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			if String(ev.data.get("what", "")) == "ore":
 				return "No ore here after all: the rumour was only a tale."
 			return "No sign of %s here: the rumour was only a tale." % String(ev.data.get("what", "an old ruin"))
+		"herd_gone":   # 1.6 (sim/systems/herd_tales.gd): the ground a herd was told of on, seen, and no beast in sight
+			var fb: String = load("res://sim/systems/livestock.gd").plural(defs, String(ev.data.get("animal", "")))
+			return ("Fresh tracks: the feral %s are close by." if int(ev.data.get("near", 0)) == 1 else "No sign of the feral %s here: they've moved on.") % fb
 		"tale_seen_through":   # 1.3 (social_information; sim/systems/tales.gd): a false tale, seen through as it was told
 			var tw := Vector2i(int(ev.data.get("x", -1)), int(ev.data.get("y", -1)))
-			var twhere: String = load("res://view/news_text.gd").bearing(world, world.pc_entity(), tw)
+			var twhere: String = load("res://view/news_text.gd").way_to(world, defs, world.pc_entity(), tw)
 			var tof := ("ore" if String(ev.data.get("what", "")) == "ore" else String(ev.data.get("what", "an old ruin"))) + ((", " + twhere + ",") if twhere != "" and twhere != "close by" else (" close by" if twhere == "close by" else ""))
 			if who.size() > 1:
 				return "What %s says of %s doesn't ring true." % [_name(world, who[1]), tof]
@@ -724,7 +748,7 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 		"companion":
 			return "The %s follows %s now." % [String(defs.get_def("animals", String(ev.data.get("animal", "dog"))).get("label", "stray")).to_lower(), _name(world, who[1]) if who.size() > 1 else "someone"]
 		"companion_left":
-			return "The %s, unfed, went their own way." % String(defs.get_def("animals", String(ev.data.get("animal", "dog"))).get("label", "stray")).to_lower()
+			return "Unfed, %s has gone off to find food, a stray again." % _beast(world, defs, ev, _who_at(ev, 0), "the")
 		"taught":   # 0.31: a lesson between villagers
 			if ev.data.has("key") or ev.data.has("plan"):   # 0.37: a plan; 0.68: or a recipe
 				var Kn = load("res://sim/systems/knowledge.gd")
@@ -815,6 +839,9 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 		"heard":  # 0.38: news someone told the player (sim/systems/news.gd)
 			var NT = load("res://view/news_text.gd")
 			return "%s: %s" % [_name(world, who[1]) if who.size() > 1 else "Word", NT.words(world, defs, ev.data, world.entities.get(int(who[0])) if not who.is_empty() else null)]
+		"went_to_see":  # 1.6 (sim/systems/company.gd): a call on somebody who lives elsewhere
+			var gave: Dictionary = ev.data.get("brought", {})
+			return "%s went to see %s%s." % [a, _name(world, who[1]) if who.size() > 1 else "a friend", "" if gave.is_empty() else ", and brought %s" % _items(defs, gave)]
 		"sought_teacher":  # 0.41: someone out to learn a spell, talking with the caster
 			return "%s went to see %s, hoping to learn a spell." % [a, _name(world, who[1]) if who.size() > 1 else "a caster"]
 		"stance_changed":  # 0.41: someone fights differently now (asked by who[1])
@@ -857,6 +884,29 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			if int(ev.data.get("band", 0)) > 1:  # a band's raid (slice 6): the leader's name stands for all of them
 				return "%s, %d strong, raided the store at %s and took %s." % [_cap(_place(world, ev.data.get("place", ""))), int(ev.data.band), _place(world, ev.data.get("from", "")), _items(defs, ev.data.get("taken", {}))]
 			return "%s of %s raided the store at %s and took %s." % [a, _place(world, ev.data.get("place", "")), _place(world, ev.data.get("from", "")), _items(defs, ev.data.get("taken", {}))]
+		"hired_guards":   # 1.6 (sim/systems/escort.gd)
+			var hired := []
+			for i in range(1, who.size()):
+				hired.append(_name(world, who[i]))
+			return "%s hired %s of %s to guard a load to %s." % [_cap(_place(world, ev.data.get("from", ""))), _and_words(hired), _place(world, ev.data.get("place", "")), _place(world, ev.data.get("to", ""))]
+		"guard_paid":
+			if int(ev.data.get("half", 0)) == 1:
+				return "%s gave %s %s, half the pay for guarding a load to %s." % [_cap(_name(world, who[1])), a, _items(defs, ev.data.get("items", {})), _place(world, ev.data.get("to", ""))]
+			return "%s got the load home, and paid %s the rest: %s." % [_cap(_name(world, who[1])), a, _items(defs, ev.data.get("items", {}))]
+		"guard_left":
+			return "%s %s." % [_cap(a), ("left %s's load on the road" if int(ev.data.get("came", 0)) == 1 else "never came, and %s's load went without a guard") % _name(world, who[1])]
+		"guards_unpaid":
+			return "%s couldn't pay %s the rest of what was promised for guarding a load: %s." % [_cap(_place(world, ev.data.get("place", ""))), a, _items(defs, ev.data.get("items", {}))]
+		"waylaid":   # 1.6 (sim/systems/waylay.gd)
+			var b := _name(world, who[1]) if who.size() > 1 else "someone"
+			var got := _items(defs, ev.data.get("taken", {}))
+			var band := String(ev.data.get("nm", "A band"))
+			var at := _place(world, ev.data.get("near", ""))
+			if bool(ev.data.get("dead", 0)):
+				return "%s stopped %s on the road near %s. %s fought and was killed." % [_cap(band), b, at, b]
+			if ev.data.get("taken", {}).is_empty():
+				return "%s stopped %s on the road near %s. %s %s with everything." % [_cap(band), b, at, b, "outran them, and got away" if String(ev.data.get("how", "")) == "ran" else "fought them off, and went on"]
+			return "%s robbed %s on the road near %s and took %s." % [_cap(band), b, at, got]
 		# Groups and leaders (slice 6). A group is an entity: its name is in the data too, for when it's long gone.
 		"far_band":  # 0.19: hunger drove several out of a far place together
 			if String(ev.data.get("why", "")) == "greed":   # 1.5 (sim/systems/outlaws.gd)
@@ -1721,16 +1771,39 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			return "%s's %s came to nothing: %s" % [a, spell_label(defs, String(ev.data.get("spell", ""))).to_lower(), String(ev.data.get("why", ""))]
 		"restless_dead":
 			var place := _place(world, ev.data.get("place", ""))
+			var game: Dictionary = ev.data.get("game", {})
+			var who_rose := "The dead"
+			if not game.is_empty():   # 1.6 (dead_game)
+				var kinds := game.keys().map(func(k): return _beasts(defs, String(k)))
+				who_rose = ("The dead, and %s, " if int(ev.data.get("dead", 0)) > 0 else "Dead %s ") % _and_words(kinds)
+				who_rose = who_rose.strip_edges()
 			if bool(ev.data.get("risen", false)):
-				return "The dead rose from their graves at %s in the night." % place
+				if game.is_empty():
+					return "The dead rose from their graves at %s in the night." % place
+				return "%s rose against %s in the night." % [who_rose, place]
+			var bits := []
 			var killed: Array = ev.data.get("killed", [])
 			var hurt: Array = ev.data.get("hurt", [])
-			var bits := PackedStringArray()
+			var scared: Array = ev.data.get("scared", [])
 			for id in killed:
 				bits.append("%s was killed" % _name(world, id))
 			for id in hurt:
 				bits.append("%s was hurt" % _name(world, id))
-			return "The dead walked at %s in the night: %s." % [place, ", ".join(bits)]
+			if bits.is_empty():
+				if scared.is_empty():
+					return "%s walked at %s in the night, and got to nobody." % [who_rose, place]
+				return "%s walked at %s in the night, and stood at %s's door." % [who_rose, place, _name(world, scared[0])]
+			return "%s walked at %s in the night: %s." % [who_rose, place, _and_words(bits)]
+		"dead_at_door":   # 1.6 (systems/restless.gd)
+			var beast := String(ev.data.get("beast", ""))
+			var inside := _and_words(who.slice(1).map(func(id): return _name(world, id)))
+			if bool(ev.data.get("loved", false)):
+				return "%s stood at the door of %s in the night." % [a, inside if inside != "" else "an empty house"]
+			return "%s beat at the door of %s." % ["Dead %s" % _beasts(defs, beast) if beast != "" else a, inside if inside != "" else "an empty house"]
+		"door_broken":
+			return "The %s gave way, and the dead are inside." % ("gate" if int(ev.data.get("gate", 0)) == 1 else "door")
+		"restless_felled":
+			return "%s put %s back in the ground for good." % [a, _name(world, int(who[1])) if who.size() > 1 else "one of the dead"]
 		"blighted":   # 0.50
 			var bj := int(ev.data.get("strain", 0))
 			return "Blight got into a field of %s%s%s." % [_crop(defs, ev.data), " from another near it" if bool(ev.data.get("spread", false)) else "",
@@ -1762,6 +1835,15 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 		"clutch_failed":
 			return "None of the eggs in %s's nest hatched." % _place(world, ev.data.get("place", ""))
 		"strayed":
+			if ev.data.has("way"):   # 1.6 (stray_walks_off): gone off, not gone
+				var off: String = "" if String(ev.data.way) == "middle" else " " + String(ev.data.way)
+				var again: String = " Tame it again to bring it home." if String(ev.data.get("place", "")) == Places.home_id(world, world.pc_entity()) else ""
+				var whose := _place(world, ev.data.get("place", ""))
+				if ev.data.has("unfed"):   # 1.6 (starving_pets_leave)
+					return "Unfed, %s has gone off%s to find food, a stray again.%s" % [String(ev.data.nm) if String(ev.data.get("nm", "")) != "" else "%s's %s" % [whose, _animal(defs, ev.data)], off, again]
+				if String(ev.data.get("nm", "")) != "":
+					return "%s, %s's %s, has strayed%s.%s" % [String(ev.data.nm), whose, _animal(defs, ev.data), off, again]
+				return "A %s of %s's has strayed%s.%s" % [_animal(defs, ev.data), whose, off, again]
 			if String(ev.data.get("nm", "")) != "":   # 0.64: one with a name of its own
 				return "%s, %s's %s, strayed and was lost." % [String(ev.data.nm), _place(world, ev.data.get("place", "")), _animal(defs, ev.data)]
 			return "A %s of %s's strayed and was lost." % [_animal(defs, ev.data), _place(world, ev.data.get("place", ""))]
@@ -1781,7 +1863,8 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			return "%s buried a dead %s." % [a, _animal(defs, ev.data)]
 		"slaughtered":
 			var drops := _drops(defs, ev.data.get("drops", {}))
-			return "%s slaughtered a %s%s." % [a, _animal(defs, ev.data), (": " + drops) if drops != "" else ""]
+			var why := " the stores wouldn't feed through the winter" if ev.data.has("winter") else ""   # 1.6 (cull_for_winter)
+			return "%s slaughtered a %s%s%s%s." % [a, "starving " if ev.data.has("starving") else "", _animal(defs, ev.data), why, (": " + drops) if drops != "" else ""]
 		"fed_animal":
 			return "%s fed %s." % [a, _beast(world, defs, ev, _who_at(ev, 1))]   # (0.64: by its name, if it has one)
 		"pet_called":   # 0.72 (sim/systems/pets.gd): a starving pet at its keeper
@@ -2472,6 +2555,11 @@ static func stage_label(defs, need: String, stage: String) -> String:
 		if st.id == stage:
 			return st.get("label", stage)
 	return stage.replace("_", " ")
+
+
+## "rabbits", "deer", "wild boars".
+static func _beasts(defs, kind: String) -> String:
+	return load("res://sim/systems/livestock.gd").plural(defs, kind)
 
 
 ## What a death was "of", from the need's died_of ("thirst"), else its label.

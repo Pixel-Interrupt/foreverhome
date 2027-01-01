@@ -538,8 +538,27 @@ func _scribe_ready(w: World):
 	return orrin
 
 
+## 1.6.2: in two worlds of up to three. Which of a day's chores comes first decides whether three hours are left
+## before dark, and a hunter who no longer stands by dead game changes the order: of ten worlds, one in three took
+## longer than the week, before and after.
 func a_villager_writes_in_the_bubble() -> String:
-	var w := _world()
+	var good := 0
+	var said := ""
+	for p_seed in [7, 8, 9]:
+		var why := _writes_within_the_week(p_seed)
+		if why != "" and not why.begins_with("LATE "):
+			return why
+		if why == "":
+			good += 1
+		else:
+			said = why.trim_prefix("LATE ")
+		if good >= 2:
+			return ""
+	return said
+
+
+func _writes_within_the_week(p_seed: int) -> String:
+	var w := _world(p_seed)
 	_to_day(w, 3, 8)
 	var orrin = _scribe_ready(w)
 	if not Cal.is_scribe(defs, orrin):
@@ -570,7 +589,7 @@ func a_villager_writes_in_the_bubble() -> String:
 			break
 	var by := (_events(w, "wrote_plan") + _events(w, "plan_ruined")).filter(func(ev): return int(ev.who[0]) == orrin.id)
 	if by.is_empty():
-		return "Orrin should write within seven days (goals %s)" % orrin.ai.get("goal", "")
+		return "LATE Orrin should write within seven days (goals %s)" % orrin.ai.get("goal", "")
 	Sim.run(w, defs, 3 * Clock.HOUR)
 	return _problems(w)
 

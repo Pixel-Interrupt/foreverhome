@@ -1190,7 +1190,7 @@ static func found_days(t: int, cal: Dictionary) -> float:
 	return float(lean_days(t, cal))
 
 
-const SUMMER_SHARE := 0.6     # 0.84 (folk): Priorities.WINTER_SHARE.summer
+const SUMMER_SHARE := 0.6     # 0.84 (folk): of a winter's food a village founded in summer is given
 const FOUND_STAND := 8        # 0.84 (folk): days of eating a household keeps whatever the season
 
 

@@ -514,7 +514,7 @@ func title_and_step_on_the_sheet() -> void:
 		if gid == "forge":
 			m.sheet._scroll.ensure_control_visible(c)
 			await _shot("step_chip")
-	check("the asked words", AimText.step_words(m.defs, "forge", pc) == "Work stone and iron: Step 1 of 3", AimText.step_words(m.defs, "forge", pc))
+	check("the asked words", AimText.step_words(m.defs, "forge", pc) == "Live by the forge: Step 1 of 3", AimText.step_words(m.defs, "forge", pc))
 	pc.ai["achieved"] = [{"id": "forge", "t": w.time, "skill": "smithing"}]
 	pc.ai.erase("aim")
 	m._open_character()

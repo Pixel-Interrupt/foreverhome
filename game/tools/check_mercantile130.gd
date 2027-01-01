@@ -63,7 +63,7 @@ func _initialize() -> void:
 			"a_carry_buys_cheap_and_sells_dear", "a_food_carry_takes_a_glut_to_the_hungry", "a_carry_is_chosen_by_margin_and_bent", "prices_tab_shows_the_gap",
 			"deals_make_partners", "partners_fade_and_a_raid_ends_it", "partners_go_first_and_tell_all",
 			"the_warehouse_is_the_stone_storehouse_raised", "leave_to_sell_the_keeper_sells_and_keeps_a_share",
-			"writings_and_fine_things_sell_too", "coin_and_goods_are_collected_apart",
+			"your_own_stall_sells_too", "writings_and_fine_things_sell_too", "coin_and_goods_are_collected_apart",
 			"a_carrier_leaves_and_collects_the_same_way", "a_reload_keeps_it_all", "off_switches_it_all_off"]:
 		if only.size() > 0 and not name in only:
 			continue
@@ -773,6 +773,87 @@ func leave_to_sell_the_keeper_sells_and_keeps_a_share() -> String:
 	if why != "":
 		return why
 	print("  %d cloaks sold for the player: %d coin owed, the village kept the rest of its takings (its coin %+d); share %.2f, %.2f from a friend" % [sold, owed, kept, s0, s1])
+	return ""
+
+
+## 1.6 (own_stall_sells): goods left at the player's own village's stall are sold to a carrier and to a far trader as
+## they turn to go, never while they wait for the player; the keeper has their share, into the stores at home.
+func your_own_stall_sells_too() -> String:
+	for far in [false, true]:
+		var w := _world()
+		var pc = w.pc_entity()
+		var home := Places.home_id(w, pc)
+		var s := _stall_in(w, home)
+		if s.is_empty():
+			return "room for a stall at home"
+		pc.pos = _beside(w, s)
+		var what := CLOAK
+		if not far:   # (a carrier buys what they value above the asking: the first such thing that keeps)
+			var them = Places.members(w, a)[0]
+			what = ""
+			for id in defs.ids("items"):
+				var d: Dictionary = defs.get_def("items", id)
+				if d.has("spoilage") or "coin" in d.get("tags", []) or float(d.get("weight", 1.0)) > 3.0 or Trade.base_worth(defs, id) < 8.0 or String(id).begins_with("written"):
+					continue
+				var vu: Array = load("res://sim/systems/pricing.gd").lot(w, defs, them, id, 3, true, [[]]).units
+				if float(vu[2]) > Trade.base_worth(defs, id) * 1.6:
+					what = id
+					break
+			if what == "":
+				return "a carrier who wants nothing"
+		Inventory.add(pc.inventory, what, 3)
+		w.ledger_change(what, 3)
+		var why := Commands.apply(w, defs, {"type": "leave_to_sell", "item": what, "qty": 3})
+		if Consign.keeper(w, defs, home) == null:
+			return "nobody but the player at home"
+		if why != "":
+			return "left at home: %s" % why
+		var e
+		if far:
+			var ps: Array = w.far.places.filter(func(x): return CLOAK in defs.config.far.kinds[x.kind].wants and int(x.people) > 0)
+			if ps.is_empty():
+				print("  (no far place wants cloaks here)")
+				continue
+			w.far.trader = {}
+			Far._arrive(w, defs, ps[0])
+			e = Far.trader(w)
+			if e == null or not home in e.ai.trader.stops:
+				return "a far trader calls at home: %s" % [e.ai.trader.stops if e != null else null]
+			e.ai.trader.at = (e.ai.trader.stops as Array).find(home)
+			e.ai.trader.stage = "going"
+			Far._reach(w, defs, e)
+		else:
+			e = Places.members(w, a)[0]
+			e.ai["round"] = {"from": a, "to": home, "x": pc.pos.x, "y": pc.pos.y, "stage": "out", "kit": {}, "why": "sell", "until": w.time + 5 * Clock.DAY, "since": w.time}
+			Rounds._reach(w, defs, e)
+		Inventory.add(e.inventory, "coin", 200)
+		w.ledger_change("coin", 200)
+		if Consign.owed_to(w, home, pc.id) != 0 or int(Consign.left_of(w, home, pc.id).get(what, 0)) != 3:
+			return "bought at the stall before the player had their say"
+		var purse := _count(w, home, "coin")
+		if far:
+			w.time = int(e.ai.trader.until)
+			Far._move_on(w, defs, e)
+		else:
+			if String(e.ai.round.stage) != "staying":
+				return "a carrier waits at home: %s" % [e.ai.round]
+			w.time = int(e.ai.round.leave)
+			Rounds._done_staying(w, defs, e)
+		var sold := 3 - int(Consign.left_of(w, home, pc.id).get(what, 0))
+		var owed := Consign.owed_to(w, home, pc.id)
+		if sold <= 0 or owed <= 0:
+			return "%s bought nothing: %s" % ["a far trader" if far else "a carrier", w.events.slice(-3)]
+		var took := _count(w, home, "coin") - purse
+		if took < 0 or took > owed:
+			return "the keeper's share is %d of %d" % [took, took + owed]
+		var why2 := _invariants(w)
+		if why2 != "":
+			return why2
+		var c0 := Inventory.count(pc.inventory, "coin")
+		why = Commands.apply(w, defs, {"type": "collect_sales", "what": "coin"})
+		if why != "" or Inventory.count(pc.inventory, "coin") != c0 + owed:
+			return "collected at home: %s" % why
+		print("  %s bought %d %s at home's stall: %d coin to the player, %d to the stores" % ["a far trader" if far else "a carrier", sold, what, owed, took])
 	return ""
 
 

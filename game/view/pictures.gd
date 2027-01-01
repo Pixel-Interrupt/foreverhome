@@ -177,6 +177,7 @@ static func stat(id: String) -> Texture2D:
 const SKILL_PICTURES := {"foraging": "item:berries", "cooking": "item:pottage", "construction": "item:poles",
 		"crafting": "stat:tool", "hunting": "item:rabbit_pelt", "melee": "stat:melee", "ranged": "stat:ranged",
 		"social": "stat:belonging", "medicine": "stat:heal", "magic": "spell:glimmer", "smithing": "item:iron",
+		"forestry": "item:firewood", "mining": "item:stone", "fishing": "item:raw_fish",
 		"calligraphy": "item:ink", "farming": "item:barley", "animal_handling": "item:milk"}
 
 static func skill(defs, id: String) -> Texture2D:
@@ -193,7 +194,7 @@ static func skill(defs, id: String) -> Texture2D:
 ## out). A road not listed (new data) shows nothing of its own: ui_small150_check's `every_purpose_has_its_picture`.
 const PURPOSES := {"master_craft": "skill", "partner": "stat:belonging", "friends": "stat:band", "family": "family",
 		"build": "item:hammer", "magic": "spell:glimmer", "land": "item:barley", "trade": "item:coin", "warrior": "crossed",
-		"forge": "item:iron", "hunt": "animal:deer", "care": "stat:heal", "no_magic": "barred", "faith": "god", "explore": "item:written_map"}
+		"forge": "item:iron", "hunt": "animal:deer", "mine": "item:pickaxe", "woods": "item:axe", "water": "item:raw_fish", "gather": "item:berries", "care": "stat:heal", "no_magic": "barred", "faith": "god", "explore": "item:written_map"}
 static var _made := {}
 
 ## `sk`: the skill a craft's purpose is in; `e`: whose it is (which way they came to a step two roads

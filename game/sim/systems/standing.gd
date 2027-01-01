@@ -80,13 +80,14 @@ static func esteem(world, e, c: Dictionary) -> Dictionary:
 		best = maxf(best, float(e.skills[sk]))
 	var mastery: float = minf(float(c.mastery_max), best * float(c.per_level))
 	var dress: float = Lazy.l("res://sim/systems/finery.gd").esteem_part(world._defs, e, c)   # 1.5: finery; 1.3: dyed clothes worn (systems/dyes.gd)
-	return {"target": clampf(float(c.base) + regard + admirers + mastery + dress, 0.0, 100.0), "regard": regard, "admirers": int(row[2]), "mastery": mastery, "avg": avg, "dress": dress}
+	var work: float = Lazy.l("res://sim/systems/longing.gd").eased(e, c, "e")   # 1.6: things made lately
+	return {"target": clampf(float(c.base) + regard + admirers + mastery + dress + work, 0.0, 100.0), "work": work, "regard": regard, "admirers": int(row[2]), "mastery": mastery, "avg": avg, "dress": dress}
 
 
 static var _facts_at := [-1, -1]
 static var _facts := {}
 static var _standing_at := []   # 0.57: [world, structures_gen, structures' number] the areas' standing parts were listed at
-static var _standing := {}      # home -> [area, its burning kinds, best security, best watch]
+static var _standing := {}      # home -> [area, its burning kinds, best security, best watch, its lights, its ring of walls]
 
 static func _place_facts(world, defs, home: String) -> Array:
 	if _facts_at[0] != world.get_instance_id() or _facts_at[1] != world.time:
@@ -117,7 +118,7 @@ static func _place_facts(world, defs, home: String) -> Array:
 				fires.append(s)
 			security = maxf(security, float(d.get("properties", {}).get("security", 0.0)))
 			watch = maxf(watch, float(d.get("effects", {}).get("watch", 0.0)))   # 0.40: a watchtower
-		st = [area, fires, security, watch, lights]
+		st = [area, fires, security, watch, lights, float(Lazy.l("res://sim/systems/wary.gd").ring(world, defs, home))]
 		_standing[home] = st
 	var lit := false
 	for s in st[1]:
@@ -128,7 +129,7 @@ static func _place_facts(world, defs, home: String) -> Array:
 	for s in st[4]:
 		if float(s.get("fuel", 0.0)) > 0.0:
 			lights += 1
-	_facts[home] = [lit, float(st[2]), float(st[3]), lights]
+	_facts[home] = [lit, float(st[2]), float(st[3]), lights, float(st[5])]
 	return _facts[home]
 
 
@@ -148,6 +149,11 @@ static func safety(world, defs, e, c: Dictionary) -> Dictionary:
 			parts["fire"] = float(c.fire)
 		if security > 0.0:
 			parts["walls"] = minf(float(c.security_max), security * float(c.security_per_point))
+		if float(at[4]) > 0.0 and float(c.get("ring", 0.0)) > 0.0:
+			parts["ring"] = float(c.ring) * float(at[4])   # 1.6 (walls_when_unsafe): how much of the way in is walled (systems/wary.gd)
+		var fear: float = Lazy.l("res://sim/systems/wary.gd").fear(world, home, c)
+		if fear > 0.0:
+			parts["fear"] = -fear   # 1.6: trouble that came to their own, not forgotten yet
 		if float(at[2]) > 0.0:
 			parts["watch"] = float(at[2])   # 0.40: someone keeps watch (systems/buildings.gd)
 		# 0.87 (the orphaned-mechanics audit: light lit nothing the sim could see): at night, lit
@@ -166,6 +172,10 @@ static func safety(world, defs, e, c: Dictionary) -> Dictionary:
 				break
 	if world.time < int(e.ai.get("threat_until", 0)) and float(c.get("word", 0.0)) > 0.0:   # 0.38: word of trouble near home (News.threat_near)
 		parts["word"] = -float(c.word)
+	if e.tier == 1 and e.ai.has("unease"):   # 1.6: a stranger about whose business nobody can explain (systems/unease.gd)
+		var odd: float = Lazy.l("res://sim/systems/unease.gd").on_mind(world, e)
+		if odd > 0.0:
+			parts["stranger"] = -odd
 	var t := 0.0
 	for k in parts:
 		t += float(parts[k])

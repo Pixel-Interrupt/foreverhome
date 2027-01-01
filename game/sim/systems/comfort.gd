@@ -424,13 +424,22 @@ static func due(world, defs, e, any_hour := false) -> bool:
 	var home_id := Places.home_id(world, e)
 	if home_id == "" or Places.is_group_home(home_id) or not world.place_ids.has(home_id):
 		return false
-	return household_due(world, defs, home_id)
+	return household_due(world, defs, home_id) or calls_for_company(world, defs, e, home_id)
+
+
+## 1.6 (feast_for_company, systems/company.gd): whether `e` calls one because home is short of company.
+static func calls_for_company(world, defs, e, home_id: String) -> bool:
+	return not feasted_lately(world, home_id) and Lazy.l("res://sim/systems/company.gd").calls_feast(world, defs, e, home_id)
+
+
+static func feasted_lately(world, home_id: String) -> bool:
+	var last := last_feast(world, home_id)
+	return last >= 0 and world.time - last < AI_EVERY_DAYS * Clock.DAY
 
 
 ## The household's part of `due`, worked out once a game hour per home.
 static func household_due(world, defs, home_id: String) -> bool:
-	var last := last_feast(world, home_id)
-	if last >= 0 and world.time - last < AI_EVERY_DAYS * Clock.DAY:
+	if feasted_lately(world, home_id):
 		return false
 	var hour: int = world.time / Clock.HOUR
 	var key := "%d|%s|%d" % [world.get_instance_id(), home_id, hour]
@@ -458,8 +467,14 @@ static func _household_due(world, defs, home_id: String) -> bool:
 		if float(p.needs.get(nid, 100.0)) <= below:
 			wanted = true
 			break
-	if not wanted:
+	return wanted and could_hold(world, defs, home_id, people)
+
+
+## Whether a home could hold one: a hearth, plenty of food, of kinds enough, and the season's well put by.
+static func could_hold(world, defs, home_id: String, people: Array) -> bool:
+	if people.size() < FEAST_MIN_GUESTS:
 		return false
+	var Priorities = Lazy.l("res://sim/systems/priorities.gd")
 	var home := Places.area(world, home_id)
 	if hearth(world, defs, home, home.get_center()) == null:
 		return false
@@ -511,12 +526,12 @@ static func day_step(world, defs, place: Dictionary, members: Array) -> void:
 		return
 	if Clock.day(world.time) % DAY_STEP_EVERY != 0:
 		return   # (speed: weighed every few days in a skip; a feast's timing needn't be finer)
-	var last := last_feast(world, String(place.id))
-	if last >= 0 and world.time - last < AI_EVERY_DAYS * Clock.DAY:
+	if feasted_lately(world, String(place.id)):
 		return   # (the cheap tests first: most days end here)
 	var nid := need_id(defs)
 	var stages: Array = defs.get_def("needs", nid).get("stages", []) if nid != "" else []
-	if stages.is_empty() or not members.any(func(m): return float(m.needs.get(nid, 100.0)) <= float(stages[0].at_or_below) - AI_WANTED_MARGIN):
+	var Company = Lazy.l("res://sim/systems/company.gd")
+	if stages.is_empty() or (not members.any(func(m): return float(m.needs.get(nid, 100.0)) <= float(stages[0].at_or_below) - AI_WANTED_MARGIN) and not Company.low_home(members)):
 		return
 	var host = null
 	for m in members:
@@ -527,4 +542,6 @@ static func day_step(world, defs, place: Dictionary, members: Array) -> void:
 		return
 	var at := members.filter(func(m): return m.alive and not m.ai.has("trader") and not m.ai.has("undead"))
 	if at.size() >= FEAST_MIN_GUESTS:
+		if not household_due(world, defs, String(place.id)):
+			Company.feasted_for(world, host)
 		hold(world, defs, host, at)

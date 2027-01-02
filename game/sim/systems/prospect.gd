@@ -371,24 +371,14 @@ static func found(world, defs, l, home: String, tale: Vector2i, at: Vector2i) ->
 
 ## A false tale, found out: dropped from the village's people (the player's by Tales._found_out).
 static func nothing(world, defs, l, home: String, tale: Vector2i) -> void:
-	var folk: Array = Places.members(world, home) if home != "" and world.place_ids.has(home) else []
+	var folk: Array = Places.members(world, home).duplicate() if home != "" and world.place_ids.has(home) else []
 	if l != null and not l in folk:
 		folk.append(l)
-	for m in folk:
-		if m.id == world.pc:
-			Lazy.l(TALES)._found_out(world, defs, m, [tale.x, tale.y, "ore", 1, ""])
-			_drop_noted(world, tale)
-			continue
-		var news: Array = m.ai.get("news", NO_LIST)
-		if news.any(func(it): return _is_tale(it) and int(it.x) == tale.x and int(it.y) == tale.y):
-			m.ai["news"] = news.filter(func(it): return not (_is_tale(it) and int(it.x) == tale.x and int(it.y) == tale.y))
+	Lazy.l(TALES).looked_into(world, defs, folk, tale, "ore")
 
 
 static func _drop_noted(world, tale: Vector2i) -> void:
-	var home = world.entities.get(world.homestead)
-	if home == null or not home.ai.has(Lazy.l(TALES).KEY):
-		return
-	home.ai[Lazy.l(TALES).KEY] = home.ai[Lazy.l(TALES).KEY].filter(func(r): return not (int(r[0]) == tale.x and int(r[1]) == tale.y and String(r[2]) == "ore"))
+	Lazy.l(TALES).drop_noted(world, tale, "ore")
 
 
 # --- by the numbers --------------------------------------------------------------------------------

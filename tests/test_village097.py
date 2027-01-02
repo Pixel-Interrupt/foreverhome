@@ -33,3 +33,12 @@ def test_village097():
         os.environ.update(env)
     assert code == 0 and "ALL PASS" in out, out
     assert out.count("PASS ") >= 9, out
+
+
+def test_the_game_is_a_village_simulator():
+    """1.7 (the designer: "we need to rebrand as a medieval village simulator, nothing left of homesteading"):
+    what the game says it is, in the README and in What's new."""
+    readme = (ROOT / "README.md").read_text()
+    assert "medieval village simulator" in readme
+    for f in ["README.md", "docs/STYLE.md", ".env.example", "game/view/changelog.gd", "game/view/help.gd", "game/view/title_screen.gd", "game/view/credits_screen.gd"]:
+        assert "homestead" not in (ROOT / f).read_text().lower(), f

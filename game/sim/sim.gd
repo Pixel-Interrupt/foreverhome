@@ -521,6 +521,8 @@ static func _phase(world, defs, st: Step) -> void:
 				if profiling: st.pt = _lap("night", st.pt)
 			else:
 				Night.old_minute(world, defs)
+			if Clock.hour(world.time) == 7:   # (Rounds.SET_HOUR)
+				Lazy.l("res://sim/systems/rounds.gd").minute(world, defs)   # 1.7: a village's carrier sets out, each at its minute
 			Lazy.l("res://sim/systems/ways.gd").minute(world, defs)   # 1.5: one way between two villages measured, in the small hours
 			if profiling: st.pt = _lap("ways", st.pt)
 		2:
@@ -626,7 +628,7 @@ static func _phase(world, defs, st: Step) -> void:
 			if profiling: st.pt = _lap("hour story", st.pt)
 		16:
 			Lazy.l("res://sim/systems/pacts.gd").hour(world, defs)  # 0.69: pacts: tithes due and carried, revolts, heads' thoughts
-			Lazy.l("res://sim/systems/rounds.gd").hour(world, defs)  # 0.85: villages' own traders set out; late rounds settled
+			Lazy.l("res://sim/systems/rounds.gd").hour(world, defs, true)  # 0.85: villages' own traders set out; late rounds settled
 			if profiling: st.pt = _lap("hour pacts", st.pt)
 		17:
 			Lazy.l("res://sim/systems/strain.gd").hour(world, defs)  # 0.50: the restless dead go back into the ground at dawn

@@ -29,7 +29,7 @@ func _initialize() -> void:
 		return
 	var only := OS.get_cmdline_user_args()
 	var failed := 0
-	for name in ["a_line_grows_while_it_pays", "hunted_out_ground_takes_them_up", "hunger_lowers_the_bar"]:
+	for name in ["a_line_grows_while_it_pays", "a_set_snare_stays_set", "hunger_lowers_the_bar"]:
 		if not only.is_empty() and not name in only:
 			continue
 		var msg: String = call(name)
@@ -83,7 +83,9 @@ func a_line_grows_while_it_pays() -> String:
 	return ""
 
 
-func hunted_out_ground_takes_them_up() -> String:
+## 1.7 (what_not_to_simulate; the designer: "do all seven along with my three"): where it was set, it stays, however
+## poor the ground has got; no more are set there.
+func a_set_snare_stays_set() -> String:
 	var w := _world()
 	for i in 3:
 		Snares._lines(w, defs)
@@ -96,20 +98,21 @@ func hunted_out_ground_takes_them_up() -> String:
 	var cell: int = Land.cell_of(w, defs, p)
 	var bar: float = Snares.bar(w, defs, HID, Snares.TYPE)
 	var n := 0
-	while Snares.worth(w, defs, p, Snares.TYPE) >= bar * Snares.TAKE_UP * 0.9 and n < 400:
+	while Snares.worth(w, defs, p, Snares.TYPE) >= bar * 0.5 and n < 400:
 		Land.draw(w, defs, Snares.PID, cell, 5.0)
 		n += 1
 	var thin := Snares.worth(w, defs, p, Snares.TYPE)
 	print("   hunted out: worth %.2f a day against a bar of %.2f (after %d draws)" % [thin, bar, n])
-	if thin >= bar * Snares.TAKE_UP:
+	if thin >= bar * 0.6:
 		return "couldn't hunt the ground out"
-	var store = Places.stores(w, defs, Places.area(w, HID))[0]
-	var held := Places.count_at(w, defs, Places.area(w, HID), "snare")
-	Snares._lines(w, defs)
-	if s0 in w.structures:
-		return "a snare on hunted-out ground stays set"
-	if Places.count_at(w, defs, Places.area(w, HID), "snare") < held:
-		return "taken up, but not into the store"
+	for i in 4:
+		Snares._lines(w, defs)
+		w.time += Clock.DAY
+	if not s0 in w.structures:
+		return "a snare on hunted-out ground was taken up again"
+	for s in _line(w):
+		if not s in line and Land.cell_of(w, defs, Snares.pos_of(s)) == cell:
+			return "another was set on the hunted-out ground"
 	return ""
 
 

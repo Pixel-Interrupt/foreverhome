@@ -649,7 +649,7 @@ static func report(world, defs, lines: Array, chains: Chains, source: Dictionary
 	out.merge({"v": 1, "seed": int(world.world_seed), "day": Clock.day(world.time), "year_days": Clock.year_days(defs.config.calendar),
 			"villages": villages, "lines": all, "chains": chains.result(), "markets": markets(world, defs),
 			"invariants": {"count": probs.size(), "first": first, "ms": snappedf(inv_ms, 0.1)},
-			"parity": parity(world, defs, lines), "links": links(world, defs)})
+			"parity": parity(world, defs, lines), "links": links(world, defs), "metric_words": DayLog.METRIC_WORDS})
 	if seeking != null and seeking.days > 0:
 		out["seeking"] = seeking.result()
 	return out

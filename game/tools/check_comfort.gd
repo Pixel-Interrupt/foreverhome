@@ -458,7 +458,7 @@ func away_and_in_the_day_step() -> String:
 		var b := d.events.size()
 		Chronicle.day(d, defs)
 		n += d.events.slice(b).filter(func(ev): return String(ev.kind) == "feast" and String(ev.data.place) == "homestead").size()
-	if n < 2 or n > 4:   # (0.50: a sickness through the house or a lean season may put one off)
+	if n < 2 or n > 5:   # (0.50: a sickness through the house or a lean season may put one off; 1.7.1: whoever came since holds their own, and the village's own are counted here too)
 		return "sixty days, a feast about every %d days: %d" % [Comfort.AI_EVERY_DAYS, n]
 	return _clean(d)   # (still skipping: as the invariants are checked in a skip)
 

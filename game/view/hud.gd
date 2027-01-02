@@ -448,6 +448,7 @@ func build(insets: Vector2) -> void:
 	realm_button = UI.button("Realm", func(): realm_pressed.emit())
 	# 0.91 (the designer: "'Pack' is renamed 'Pack & Storage' everywhere the player sees it")
 	_pack_button = UI.button("Pack & Storage", func(): pack_pressed.emit())
+	tutor["pack"] = _pack_button   # 1.7 (npe_hood_worn)
 	for p in [[realm_button, "realm"], [_pack_button, "pack"]]:
 		var b: Button = p[0]
 		b.size_flags_vertical = Control.SIZE_EXPAND_FILL

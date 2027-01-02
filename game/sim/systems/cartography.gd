@@ -14,9 +14,9 @@ extends RefCounted
 ##    caches it marks into it and uses the map up; nothing ever takes one off: posted maps can't be
 ##    taken down, only added to. Only the village's own people post on its tower.
 ##  - **Shared sight**: everyone who lives there knows what the tower shows (a villager's squares,
-##    `ai.seen16`, merged at the posting and once a day for whoever came since: `day`). The player
-##    reads it beside the tower (command `read_tower {structure}`: Maps.read_into, the tower's maps
-##    left as they are), at any village's tower.
+##    `ai.seen16`, merged at the posting and once a day for whoever came since: `day`), the player
+##    too (1.7). At another village's tower the player reads it beside it (command `read_tower
+##    {structure}`: Maps.read_into, the tower's maps left as they are).
 ##  - **The cartographer** (`cartographer`): of a household with a watchtower at home, the one best
 ##    placed to map: an explorer (Maps.explorer) or someone with calligraphy, weighted by it (an
 ##    explorer EXPLORER_WEIGHT times over, x (1 + their effective calligraphy)). Never the player
@@ -126,6 +126,50 @@ static func map_adds(world, s, key: String) -> Array:
 	return [adds(world, s, m.bits), c]
 
 
+# --- 1.7: what a village does with its tower's maps (tower_maps_used) ------------------------------------
+# The designer: "is there any advantage in me posting maps to watchtowers? do the villagers benefit from the extra
+# map awareness in any way?" (and "Yes" to this). Everybody of a village knows what its tower shows:
+#  - its foragers, snarers, fishers, and woodcutters go to good ground it shows past their own reach, when what is
+#    at hand is worked poor or there is none (Land.tower_ground in sight, Land.tower_zone by the day);
+#  - its traders know the way to the villages it shows: out to Rounds.FAR_REACH, not only the next ones (Rounds.target);
+#  - its grown people know those villages by name and way, and tell others (Whereabouts.neighbours), its bands too.
+# Driven by: the want that sends them out (food, fuel, stuffs, goods); the walk is weighed as any walk is.
+# Over-optimised: ground everybody knows of is soon picked thin, further and further out, and whoever is on a long
+# walk isn't at home.
+# Ties and cost: Maps' squares, the land's memory of what is taken, Ways. One look at the tower a village, kept until
+# something is built, a day goes by, or a map is posted; nothing by the minute, nothing saved.
+
+static var _tower_key := []
+static var _towers := {}    # place id -> its tower or null
+static var _shown := {}     # place id -> {key, bits, places, stamp}
+
+## What the tower of `pid` shows: {key, bits, places: {village id: true}, stamp}, or {} with no tower or no map on it.
+static func shown(world, defs, pid: String) -> Dictionary:
+	if defs == null or pid == "" or not world.place_ids.has(pid):
+		return NONE
+	var k := [world.get_instance_id(), world.structures_gen, world.structures.size(), Clock.day(world.time)]
+	if k != _tower_key:
+		_tower_key = k
+		_towers = {}
+		_shown = {}
+	if not _towers.has(pid):
+		_towers[pid] = tower_at(world, defs, Places.area(world, pid))
+	var key := posted(_towers[pid])
+	if key == "":
+		return NONE
+	var got: Dictionary = _shown.get(pid, NONE)
+	if got.is_empty() or String(got.key) != key:
+		var bits := _bits(world, key)
+		var there := {}
+		for p in world.map.places:
+			var id := String(p.id)
+			if id != pid and not Places.is_group_home(id) and _maps().has_bit(bits, _maps().square_of(world.map, Places.area(world, id).get_center())):
+				there[id] = true
+		got = {"key": key, "bits": bits, "places": there, "stamp": hash(key)}
+		_shown[pid] = got
+	return got
+
+
 # --- posting and reading ------------------------------------------------------------------------
 
 ## "" if `e` could post a map on `s` now, else why not. `key` "" asks about any map they carry.
@@ -196,7 +240,7 @@ static func post(world, defs, e, s, key := "") -> int:
 		k += ":c" + ".".join(cs.map(func(i): return str(i)))
 	s[KEY] = k
 	world.record("posted_map", [e.id], {"structure": int(s.id), "place": hid, "squares": n})
-	share(world, defs, s)
+	share(world, defs, s, e)
 	return n
 
 
@@ -210,8 +254,10 @@ static func post_map(world, defs, e, s) -> String:
 
 
 ## The tower's maps into everyone who lives in its village (a villager's squares; the caches it marks
-## found). The player reads it by hand (`read_tower`). How many were told something new.
-static func share(world, defs, s) -> int:
+## found). 1.7 (tower_map_toast; the designer: "fill it in straight away"): the player too, when they live there
+## (`tower_known`, for the toast: who posted it, if it was just now); at another village's tower they read it by hand
+## (`read_tower`). How many were told something new.
+static func share(world, defs, s, by = null) -> int:
 	var key := posted(s)
 	var hid := village_of(world, defs, s)
 	if key == "" or hid == "":
@@ -223,6 +269,11 @@ static func share(world, defs, s) -> int:
 	var n := 0
 	var tb: PackedByteArray = m.bits
 	for o in Places.members(world, hid):
+		if o.id == world.pc and o.alive and not M.adds_nothing(world, defs, o, key):
+			var told: Array = M.fresh(world, defs, o, key)
+			M.read_into(world, defs, o, key, false)
+			world.record("tower_known", [o.id] + ([by.id] if by != null else []), {"place": hid, "squares": int(told[0]), "caches": int(told[1])})
+			n += 1
 		if o.id == world.pc or not o.alive or o.kind != "person":
 			continue
 		var have: PackedByteArray = M.own_bits(world, o)
@@ -235,6 +286,7 @@ static func share(world, defs, s) -> int:
 		if changed:
 			o.ai["seen16"] = have.hex_encode()
 			n += 1
+		Lazy.l("res://sim/systems/tales.gd").forget_disproved(world, defs, o)   # 1.7 (maps_stop_rumours)
 		var got: Array = M.found_by(o)
 		for i in m.caches:
 			if not int(i) in got:

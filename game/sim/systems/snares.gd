@@ -125,8 +125,8 @@ const TRAPS_MOST := 2          # ...a household at most (likewise)
 ## land's game, times the catch's nutrition); its checking costs CHECK_MINUTES a day, priced at what
 ## those minutes would gather instead (`gather_rate`: the richest food gathering in season, at the
 ## year's abundance). Short of food the bar comes down (`bar`: HUNGRY_BAR of it with none at home,
-## all of it from PAYS_FULL_DAYS a head), so a hungry household sets more; on hunted-out ground a
-## trap's worth falls, and one set that is worth under TAKE_UP of the bar is taken up into the store.
+## all of it from PAYS_FULL_DAYS a head), so a hungry household sets more. (1.7: one set stays set till the
+## season's end; until then each was weighed again every night, a fifth of a second of the phone's.)
 ## One more a day where the best free site pays, to MOST_EACH a hunter and MOST a household (a
 ## ceiling for the land's sake, seldom reached: the game thins under a dense line first).
 ## Driven by: hunger, and the hours an hour's gathering would cost instead: more traps while they feed the
@@ -138,7 +138,6 @@ const CHECK_MINUTES := {"snare_trap": 20.0, "fish_trap": 25.0}
 const PAYS_FULL_DAYS := 10.0
 const HUNGRY_BAR := 0.5
 const PELTS_PID := "stitch_pelts"   # 1.6 (hides_about): what a household keeps of hides, and how many pelts make one
-const TAKE_UP := 0.6
 const MOST_EACH := {"snare_trap": 4, "fish_trap": 2}
 const MOST := {"snare_trap": 8, "fish_trap": 4}
 const KINDS := {
@@ -513,8 +512,15 @@ static func _catch(world, defs, s: Dictionary, salt_day: int) -> void:
 static func day(world, defs) -> void:
 	if not defs.has("structures", TYPE):
 		return
-	var d: int = Clock.day(world.time)
 	_lines(world, defs)   # (the villagers see to theirs first thing: a fox has only what is left out)
+	catches(world, defs)
+
+
+## ...and what the foxes and the snares took, once every home has been round its line.
+static func catches(world, defs) -> void:
+	if not defs.has("structures", TYPE):
+		return
+	var d: int = Clock.day(world.time)
 	var list := all(world, "")
 	for s in list:
 		if not holds(s):
@@ -569,7 +575,8 @@ static func stepped(world, defs, e) -> void:
 
 ## Each household's line, checked in the morning: catches into the home's store, sprung ones set
 ## again, broken ones gone, the line made up to its length (`_line_of`) one new snare a day.
-static func _lines(world, defs) -> void:
+## `only`: that home's alone (1.7: the night sees to a home a minute, Night.BY_PLACE).
+static func _lines(world, defs, only := "") -> void:
 	var Places = Lazy.l("res://sim/systems/places.gd")
 	var by_owner := {}
 	var players := {}   # 1.0.1: the player's own, by household: sprung ones near home seen to too
@@ -590,7 +597,7 @@ static func _lines(world, defs) -> void:
 	homes.sort()
 	for hid in homes:
 		var h := String(hid)
-		if h == "" or Places.is_group_home(h):
+		if h == "" or Places.is_group_home(h) or (only != "" and h != only):
 			continue
 		var hunters := _hunters(world, defs, by_home.get(h, NO_LIST))
 		var line: Array = by_owner.get(h, NO_LIST)
@@ -602,26 +609,10 @@ static func _lines(world, defs) -> void:
 		var changed := _see_to_players(world, defs, players.get(h, NO_LIST), keeper, area, store)
 		# 1.6 (villagers_do_more): in the bubble they go round it themselves today, and what is left tomorrow is seen to here
 		var walks: bool = Lazy.l("res://sim/systems/doings.gd").walks_line(world, keeper, line)
-		var bars := {}
 		for s in (NO_LIST if walks else line.duplicate()):
 			var st := state(s)
-			if st == "set" and season_ok and keeper != null:
-				var t0 := String(s.type)
-				if not bars.has(t0):
-					bars[t0] = bar(world, defs, h, t0)
-				if store == null or worth(world, defs, pos_of(s), t0) >= float(bars[t0]) * TAKE_UP:
-					continue
-				var into0 = _taker(world, defs, keeper, area, store, String(kind_of(s).item))   # 1.3 (villager_efficiency): no longer worth its checking: taken up
-				if into0 == null:
-					continue
-				Inventory.add(into0.storage, String(kind_of(s).item), 1)
-				world.ledger_change(String(kind_of(s).item), 1)
-				world.structures.erase(s)
-				line.erase(s)
-				changed = true
-				_bump("taken_up", 1, t0)
-				_did(world, keeper, "collect_", t0)
-				continue
+			if st == "set" and season_ok:
+				continue   # (1.7: set, it stays where it is: each was weighed again every night)
 			if keeper == null or store == null:
 				continue   # (nobody to see to it: it lies as it is)
 			var got := take_catch(world, defs, keeper, s, NO_HAND)
@@ -706,13 +697,13 @@ static func _make_up(world, defs, h: String, hunters: Array, keeper, area: Rect2
 	var mine := line.filter(func(s): return String(s.type) == t)
 	if mine.size() >= want:
 		return
-	if t == FISH and int(Lazy.l("res://sim/systems/tools.gd")._supply(world, defs, h).get(String(KINDS[FISH].pid), 0)) <= 0:
-		return   # (no fish about home: no bank to search for)
 	var cut: bool = t == TYPE and mine.size() < LINE_EACH and short_of_hides(world, defs, area)   # 1.6 (hides_about)
 	var pe = world.entities.get(int(world.place_ids.get(h, -1)))
 	var today: int = Clock.day(world.time)
 	if pe != null and today < int(pe.ai.get(NO_PLACE, NONE).get(t, 0)):
 		return   # (1.6: twelve tiles about home looked over by every household every morning, and most to no end)
+	if t == FISH and int(Lazy.l("res://sim/systems/tools.gd")._supply(world, defs, h).get(String(KINDS[FISH].pid), 0)) <= 0:
+		return   # (no fish about home: no bank to search for)
 	if not _snare_to_hand(world, defs, hunters, area, t, cut):
 		return   # 0.99.1 (Broadwold's catch-up: ten households with nothing to make one of searched for a site every day, ~300 ms on a Pi): asked first, as nothing comes of the site without one
 	var site := _site(world, defs, h, area, mine, t)

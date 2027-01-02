@@ -105,6 +105,7 @@ const FLAME := Color("ffb440")
 const FLAME_TIP := Color("ffe08a")
 const DAWN_FROM := 0.78              # the share of the night after which the sky pales
 const STAR_COUNT := 60
+const MOON_STEPS := 4.0              # steps the moon takes to a cell
 const WHEEL := 1.1                   # radians the stars turn over the night
 
 
@@ -163,10 +164,12 @@ static func draw(ci, view: Vector2, t: float, p: float, cell := CELL, scene := {
 	if god != "" and GodArt.STARS.has(god):
 		_constellation(ci, view, t, prog, cell, god, god_glow)
 	# The moon rises in the east (right), crosses high, and sets in the west (left).
-	var m := clampf(p * 1.1, 0.0, 1.0) if where != "pray" else 0.08   # (a prayer: the moon low in the east, clear of the god's stars)
+	# 1.7 (moon_scene_hang): its whole way in the whole of the picture (it was down at ten elevenths of it, and
+	# stood there to the end), a quarter of a cell at a time (a whole one was a step every third of a second).
+	var m := p if where != "pray" else 0.08   # (a prayer: the moon low in the east, clear of the god's stars)
 	var mx := lerpf(view.x * 0.92, view.x * 0.06, m)
 	var my := horizon - sin(m * PI) * (horizon - view.y * 0.1) - cell * 2.0
-	var mc := (Vector2(mx, my) / cell).floor() * cell
+	var mc := (Vector2(mx, my) / cell * MOON_STEPS).floor() * cell / MOON_STEPS
 	var moon_a := (1.0 - dawn * 0.6) * (0.35 if falling != "" else 1.0)
 	for dy in range(-2, 3):
 		for dx in range(-2, 3):

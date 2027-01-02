@@ -81,7 +81,7 @@ static func all(defs) -> Array:
 			out[-1]["note"] = WINTER_BUILDING_NOTE
 	for stage: String in FIELD_STAGES:
 		var key: String = "" if stage == "bare" else stage
-		_drawn(out, "field:" + stage, "Field", "Field, " + stage, [LAND], func(): return TileArt.field({"footprint": [1, 1]}, key).get_image())
+		_drawn(out, "field:" + stage, "Field", "Field, " + stage, [LAND, OURS], func(): return TileArt.field({"footprint": [1, 1]}, key).get_image())
 	for id: String in defs.ids("animals"):
 		var d: Dictionary = defs.get_def("animals", id)
 		if TileArt.ANIMALS.has(id):
@@ -99,7 +99,7 @@ static func all(defs) -> Array:
 		seen[lid] = true
 		var look := TileArt._look(t)
 		for v in mini(TileArt.VARIANTS, look.v.size()):
-			_drawn(out, "terrain:%s:%d" % [lid, v], "Ground", "%s, %d" % [t.label, v + 1], _tile_parts(look.v[v]), func(): return TileArt._terrain_image(look, v, 0))
+			_drawn(out, "terrain:%s:%d" % [lid, v], "Ground", "%s, %d" % [t.label, v + 1], _ground_parts(look, v), func(): return TileArt._terrain_image(look, v, 0))
 	seen.clear()
 	for id: String in defs.ids("terrain"):
 		var t: Dictionary = defs.get_def("terrain", id)
@@ -109,10 +109,10 @@ static func all(defs) -> Array:
 		seen[lid] = true
 		var look := TileArt._look(t)
 		for v in mini(TileArt.VARIANTS, look.v.size()):
-			_drawn(out, "winter:%s:%d" % [lid, v], "Ground in winter", "%s in winter, %d" % [t.label, v + 1], _snowed(_tile_parts(look.v[v])), func(): return winter_tile(defs, id, v))
+			_drawn(out, "winter:%s:%d" % [lid, v], "Ground in winter", "%s in winter, %d" % [t.label, v + 1], _snowed(_ground_parts(look, v)), func(): return winter_tile(defs, id, v))
 			out[-1]["note"] = WINTER_GROUND_NOTE
 	for id: String in defs.ids("paths"):
-		_drawn(out, "path:" + id, "Path", defs.get_def("paths", id).label, [LAND], func(): return TileArt.path_sheet(defs, id))
+		_drawn(out, "path:" + id, "Path", defs.get_def("paths", id).label, [LAND, OURS], func(): return TileArt.path_sheet(defs, id))
 		out[-1]["note"] = FOREST_NOTE if bool(TileArt.path_look(defs, id).get("forest", false)) else PATH_NOTE
 	for g: String in GodArt.DISC:
 		_drawn(out, "god:" + g, "God", g, [OURS], func(): return GodArt.card(g).get_image())
@@ -196,6 +196,12 @@ static func _structure_parts(d: Dictionary) -> Array:
 	var sheet := list.any(func(p): return not p[0] is String)
 	var ours := list.any(func(p): return p[0] is String)
 	return ([LAND] if sheet else []) + ([OURS] if ours or not sheet else [])
+
+
+## Whose a ground's tile is: its layers', and (1.7) ours too where we draw on the earth (`TileArt._earth`).
+static func _ground_parts(look: Dictionary, v: int) -> Array:
+	var parts := _tile_parts(look.v[v])
+	return parts + [OURS] if String(look.get("blob", "")) == "dirt" and not OURS in parts else parts
 
 
 static func _tile_parts(layers: Array) -> Array:

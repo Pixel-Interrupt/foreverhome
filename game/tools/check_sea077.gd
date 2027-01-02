@@ -48,7 +48,7 @@ func _initialize() -> void:
 	for name in ["each_boat_is_built", "a_crew_aboard_and_no_more", "a_hold_aboard", "a_heading_follows_the_water",
 			"the_branch_nearest_the_heading", "a_coracle_holds_a_heading_and_a_raft_doesnt", "a_fork_it_cant_choose", "under_a_bridge", "over_a_ford", "stopped_at_the_maps_edge",
 			"the_pad_takes_the_helm_back", "saved_and_loaded_mid_voyage", "a_band_builds_a_longship", "a_band_raids_by_longship_and_lands",
-			"a_band_raids_by_water_away", "the_band_comes_aboard_and_steps_off", "a_band_bigger_than_the_boat", "only_the_band_and_only_awake",
+			"a_band_raids_by_water_away", "the_band_comes_aboard_and_steps_off", "riders_get_off_by_themselves", "a_band_bigger_than_the_boat", "only_the_band_and_only_awake",
 			"on_the_playtest_world"]:
 		if only != "" and name != only:
 			continue
@@ -922,6 +922,66 @@ func _ashore_with_band(ats: Array) -> Dictionary:
 		if not _dry(w, e.pos) and w.structure_at(e.pos) == null:
 			return {"why": "(%s's tile %s is dry ground)" % [e.name, e.pos]}
 	return {"w": w, "pc": pc, "o": o, "bank": bank, "band": band, "why": ""}
+
+
+## 1.7 (riders_get_off): with the band done with, they get off by themselves at the bank and not before; asked aboard, they
+## ride a while; hungry, they eat from the hold as they go, and with nothing for it, get off.
+func riders_get_off_by_themselves() -> String:
+	var got := _ashore_with_band([Vector2i(-1, 0), Vector2i(-3, 1)])
+	if got.why != "":
+		return got.why
+	var w: World = got.w
+	var pc = got.pc
+	var band: Array = got.band
+	if Commands.apply(w, defs, {"type": "board"}) != "":
+		return "board"
+	var bank: Vector2i = pc.pos
+	var lake := []
+	for dy in range(-1, 2):
+		for dx in range(4, 7):
+			lake.append(got.o + Vector2i(dx, dy))
+	_carve(w, lake)
+	pc.pos = got.o + Vector2i(5, 0)   # out on the water, a tile of it all round
+	Rafts.moved(w, defs, pc, bank)
+	if Rafts.leave_spot(w, defs, pc).x >= 0:
+		return "(open water with no bank beside it)"
+	# hungry, with food in the hold: they eat, and ride on
+	band[0].needs["food"] = 20.0
+	band[0].inventory = []
+	_give(w, pc.ai.raft.storage, "pottage", 2)
+	var loaves: int = Inventory.count(pc.ai.raft.storage, "pottage")
+	Sim.run(w, defs, 3 * Clock.MINUTE)
+	if float(band[0].needs.food) < 30.0 or Inventory.count(pc.ai.raft.storage, "pottage") >= loaves:
+		return "a hungry rider eats from the hold (food %.0f, %d of %d portions)" % [float(band[0].needs.food), Inventory.count(pc.ai.raft.storage, "pottage"), loaves]
+	# the band over: they want off, and can't here
+	var Sally = load("res://sim/systems/sally.gd")
+	if pc.ai.has("sally"):
+		Sally.end(w, defs, pc, "recalled")
+	for e in band:
+		e.ai.erase("follow")
+	var Groups = load("res://sim/systems/groups.gd")
+	var g = Groups.group_of(w, pc)
+	if g != null:
+		for e in band:
+			Groups._unbind(w, e, g)
+	Sim.run(w, defs, 5 * Clock.MINUTE)
+	for e in band:
+		if not Rafts.aboard(e):
+			return "nobody gets off in the middle of the water"
+	var was: Vector2i = pc.pos
+	pc.pos = bank
+	Rafts.moved(w, defs, pc, was)
+	Sim.run(w, defs, 2 * Clock.MINUTE)
+	for e in band:
+		if Rafts.aboard(e):
+			return "%s should get off at the bank by themselves" % e.name
+		if w.map.has_tag(e.pos, "water"):
+			return "%s got off into the water" % e.name
+	if not w.events.any(func(x): return String(x.kind) == "left_raft" and int(x.data.get("own", 0)) == 1 and int(x.data.get("from", -1)) == pc.id):
+		return "and the player is told"
+	if not Rafts.at_helm(pc):
+		return "the player stays at the helm"
+	return _problems(w)
 
 
 func the_band_comes_aboard_and_steps_off() -> String:

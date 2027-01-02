@@ -26,7 +26,7 @@ const Escort := preload("res://sim/systems/escort.gd")
 
 const UTC := "2026-12-31T00:00:00Z"
 const NAMES := ["a_quiet_road_goes_unguarded", "heard_ill_of_they_hire", "good_fighters_of_any_village", "who_wants_for_nothing_stays", "half_stay_at_home", "paid_half_and_half",
-	"unpaid_they_mind", "along_and_home_again", "one_side_in_a_fight", "a_save_on_the_road", "a_skip_ends_it",
+	"paid_in_kind", "unpaid_they_mind", "along_and_home_again", "one_side_in_a_fight", "a_save_on_the_road", "a_skip_ends_it",
 	"you_hire_them", "you_are_asked", "you_walk_off"]
 
 var defs
@@ -221,14 +221,62 @@ func paid_half_and_half() -> String:
 	return "" if bad.is_empty() else str(bad.slice(0, 3))
 
 
+## 1.7 (guard_paid_in_kind): what was promised all eaten, its worth in coin; no coin either, in other goods.
+func paid_in_kind() -> String:
+	var T = Escort.Lazy.l("res://sim/systems/trade.gd")
+	for how in ["coin", "goods"]:
+		var t := _there()
+		if _go(t) < 1:
+			return "nobody hired"
+		var w = t.w
+		var m = Escort.of(w, t.c, true)[0]
+		var area := Places.area(w, t.from)
+		m.ai.escort.owed = {"pottage": 4}
+		Places.take_at(w, defs, area, "pottage", 9999)
+		for st in [t.c.inventory]:
+			Inventory.take(st, "pottage", 9999)
+		if how == "goods":
+			Places.take_at(w, defs, area, "coin", 9999)
+			Inventory.take(t.c.inventory, "coin", 9999)
+		else:
+			_give(w, Places.fullest_store(w, defs, area).storage, "coin", 40)
+		_give(w, Places.fullest_store(w, defs, area).storage, "linen", 12)
+		var was := Social.opinion(w, m.id, t.c.id)
+		var off: Array = Array(Invariants.check(w, defs))   # (what this check itself took out of the stores)
+		Rounds._home(w, defs, t.c)
+		var ev := {}
+		for x in w.events:
+			if String(x.kind) == "guards_unpaid":
+				return "%s: left unpaid: %s" % [how, x]
+			if String(x.kind) == "guards_paid_kind":
+				ev = x
+		if ev.is_empty():
+			return "%s: never told" % how
+		print("  ", EventText.told(ev, w, defs))
+		if (how == "coin") != ev.data.items.has("coin"):
+			return "%s: paid %s" % [how, ev.data.items]
+		var worth := 0.0
+		for item in ev.data.items:
+			worth += T.base_worth(defs, item) * int(ev.data.items[item])
+		var due: float = 4.0 * T.base_worth(defs, "pottage")
+		if absf(worth - due) > 0.5 * due + 0.5:
+			return "%s: worth %.1f for %.1f: %s" % [how, worth, due, ev.data.items]
+		if Social.opinion(w, m.id, t.c.id) < was:
+			return "%s: paid, and thinks the worse of them" % how
+		var bad: Array = Array(Invariants.check(w, defs)).filter(func(b): return not b in off)
+		if not bad.is_empty():
+			return str(bad.slice(0, 3))
+	return ""
+
+
 func unpaid_they_mind() -> String:
 	var t := _there()
 	if _go(t) < 1:
 		return "nobody hired"
 	var m = Escort.of(t.w, t.c, true)[0]
 	var was := Social.opinion(t.w, m.id, t.c.id)
-	for item in m.ai.escort.owed:
-		Places.take_at(t.w, defs, Places.area(t.w, t.from), item, 9999)
+	for st in Places.stock_from(t.w, defs, Places.area(t.w, t.from)).duplicate():   # (1.7: nothing at all to pay with)
+		Places.take_at(t.w, defs, Places.area(t.w, t.from), String(st.item), 9999)
 	Rounds._home(t.w, defs, t.c)
 	if Social.opinion(t.w, m.id, t.c.id) >= was:
 		return "unpaid, and no worse thought of"

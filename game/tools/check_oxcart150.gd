@@ -11,7 +11,7 @@ const Movement2 := preload("res://sim/systems/movement.gd")
 const Animals2 := preload("res://sim/systems/animals.gd")
 const Sim2 := preload("res://sim/sim.gd")
 
-const CART_NAMES := ["hitched_boarded_and_driven", "what_stops_it", "a_road_is_quicker", "the_hold_bears_so_much_and_slows_it",
+const CART_NAMES := ["hitched_boarded_and_driven", "a_rider_gets_off_on_their_own", "what_stops_it", "a_road_is_quicker", "the_hold_bears_so_much_and_slows_it",
 		"no_milk_on_a_day_she_pulls", "she_eats_what_the_cart_carries", "she_eats_on_the_move", "dealt_out_of_at_market", "it_saves_and_loads", "somebody_elses_is_stolen",
 		"one_in_the_shafts_is_never_loose", "one_lost_from_the_shafts_comes_back", "a_store_by_the_cart_is_the_store", "anywhere_beside_the_cart_as_drawn_is_beside_it", "a_stall_sells_out_of_the_cart"]
 
@@ -123,6 +123,45 @@ func hitched_boarded_and_driven() -> String:
 		return "unhitched (%s), she isn't on a rope: %s" % [why, y.cow.ai]
 	var bad := Invariants.check(w, defs)
 	return "" if bad.is_empty() else "\n".join(bad)
+
+
+## 1.7 (riders_get_off): one of the household asked up rides along a good while, then steps down by themselves beside it.
+func a_rider_gets_off_on_their_own() -> String:
+	var y := _yard()
+	var w: World = y.w
+	var id := int(y.cart.id)
+	var mate = null
+	for e in w.living_people():
+		if e.id != y.pc.id and e.kind == "person" and Places.home_id(w, e) == Places.home_id(w, y.pc):
+			mate = e
+	if mate == null:
+		return "(a housemate)"
+	Commands.apply(w, defs, {"type": "hitch", "cart": id})
+	if Commands.apply(w, defs, {"type": "board", "raft": id}) != "":
+		return "boarding"
+	mate.pos = y.pc.pos + Vector2i(0, 1)
+	mate.tier = 1
+	mate.action = null
+	load("res://sim/systems/social.gd").shift(w, mate.id, y.pc.id, 50.0)
+	var why: String = Commands.apply(w, defs, {"type": "take_aboard", "of": mate.id})
+	if why != "":
+		return "asked up: " + why
+	for h in 2:
+		for k in ["food", "water", "rest"]:
+			mate.needs[k] = 90.0
+			y.pc.needs[k] = 90.0
+		Sim2.run(w, defs, 3600)
+	if not Rafts2.aboard(mate):
+		return "asked up, they should ride along a while"
+	w.time += Rafts2.RIDE_ALONG
+	for k in ["food", "water", "rest"]:
+		mate.needs[k] = 90.0
+	Sim2.run(w, defs, 120)
+	if Rafts2.aboard(mate) or mate.ai.has("rides"):
+		return "long enough on it, and still aboard"
+	if mate.pos == y.pc.pos or not w.map.walkable(mate.pos):
+		return "down at %s, the cart at %s" % [mate.pos, y.pc.pos]
+	return "" if Rafts2.at_helm(y.pc) else "the driver drives on"
 
 
 func what_stops_it() -> String:

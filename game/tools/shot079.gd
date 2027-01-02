@@ -44,7 +44,7 @@ func _process(_delta: float) -> bool:
 		fx._t = float(ats[k])
 		fx._lt = float(ats[k]) * 0.5
 		fx.queue_redraw()
-		for c in ["_haze", "_over", "_glow"]:
+		for c in ["_haze", "_over", "_glow", "_fires"]:
 			if fx.get(c) != null:
 				fx.get(c).queue_redraw()
 	wait += 1

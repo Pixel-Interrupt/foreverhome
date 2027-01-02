@@ -385,7 +385,7 @@ func _need_you() -> void:
 	check("4: and no + over their name on the map", not m.map_view.need_marks.has(sick.id), "%s" % [m.map_view.need_marks])
 	m.sheet.close()
 	# with medicine they are yours to treat: listed, counted, marked
-	pc.skills["medicine"] = 3.0
+	pc.skills["medicine"] = 5.0
 	m._open_need_you()
 	await _frames(3)
 	t = _all_text(m.sheet)

@@ -110,7 +110,7 @@ func _injury() -> String:
 
 
 func _treat(w: World, healer, patient) -> String:
-	healer.skills["medicine"] = maxf(2.0, float(healer.skills.get("medicine", 0.0)))
+	healer.skills["medicine"] = maxf(5.0, float(healer.skills.get("medicine", 0.0)))
 	patient.pos = healer.pos + Vector2i(1, 0) if healer.pos != null else patient.pos
 	var inj := _injury()
 	var err := Injuries.inflict(w, defs, patient, inj)

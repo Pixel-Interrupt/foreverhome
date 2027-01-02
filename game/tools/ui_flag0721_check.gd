@@ -283,7 +283,7 @@ func _run() -> void:
 			asker = o
 			break
 	Disease.fall_ill(w, defs, sick, "fever")
-	pc.skills["medicine"] = 3.0
+	pc.skills["medicine"] = 5.0
 	var p := {"kind": Asks.KIND, "need": "sick", "from": asker.id, "nm": asker.name, "who": sick.id, "place": Places.home_id(w, sick), "what": "fever", "deadly": 0, "hours": Asks.HOURS_HEAL}
 	check("they ask the player's help", Petitions.arrive(w, defs, p))
 	m._open_petition()

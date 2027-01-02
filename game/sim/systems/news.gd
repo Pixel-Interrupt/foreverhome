@@ -150,8 +150,8 @@ static func learn(world, e, it: Dictionary, by := -1) -> bool:
 			return Lazy.l("res://sim/systems/whereabouts.gd").learned(world, e, String(it.p))
 		Lazy.l("res://sim/systems/whereabouts.gd").heard(world, it)
 	if int(it.get("f", 0)) == 1 and (String(it.k) == "site" or String(it.k) == "ore") and not knows(e, key(it)) \
-			and Lazy.l("res://sim/systems/tales.gd").sees_through(world, world._defs, e, it, by):
-		return false   # 1.3 (social_information): a false tale seen through is not taken in (tales.gd)
+			and (Lazy.l("res://sim/systems/tales.gd").disproved(world, world._defs, e, it) or Lazy.l("res://sim/systems/tales.gd").sees_through(world, world._defs, e, it, by)):
+		return false   # 1.7 (maps_stop_rumours): they know that ground, and it isn't there   # 1.3 (social_information): a false tale seen through is not taken in (tales.gd)
 	if e.id == world.pc:   # 0.72: the household remembers the gist of what it hears of other villages (Menu → Realm)
 		Lazy.l("res://sim/systems/known.gd").heard(world, it)
 		if String(it.k) == "herd":   # 1.6: marked on the land map (herd_tales.gd)
@@ -197,6 +197,8 @@ static func learn(world, e, it: Dictionary, by := -1) -> bool:
 		Lazy.l("res://sim/systems/waylay.gd").heard(world, e, it)   # 1.6: their village knows the road is dangerous
 	if String(it.k) == "repute":   # 0.59: hearing of someone sets a stranger's regard (repute.gd)
 		Repute.heard(world, e, kept[0], true)
+	if String(it.k) == "trip" and String(it.get("s", "")) == "nothing" and int(it.get("x", -1)) >= 0:   # 1.7: somebody looked, and it wasn't there
+		Lazy.l("res://sim/systems/tales.gd").looked_into(world, world._defs, [e], Vector2i(int(it.x), int(it.y)), "ore" if String(it.get("o", "")) == "prospect" else "site", false)
 	if e.id == world.pc and by >= 0:
 		_heard(world, e, kept[0], by)
 	return true
@@ -652,7 +654,7 @@ static func _from_event(world, defs, ev: Dictionary) -> void:
 					"n": int(d.get("n", 0)), "o": String(d.get("k", "")), "wn": String(d.get("nm", ""))}
 			if String(d.get("sk", "")) != "":
 				tit["sk"] = String(d.sk)   # 0.96: what was sought
-			if String(d.get("k", "")) == "prospect":   # 0.96: the tale's spot, so word of nothing found there stops others going (systems/prospect.gd)
+			if String(d.get("k", "")) == "prospect" or String(d.get("outcome", "")) == "nothing":   # 0.96: the tale's spot, so word of nothing found there stops others going (systems/prospect.gd; 1.7: or a ruin's)
 				tit["x"] = int(d.get("x", -1))
 				tit["y"] = int(d.get("y", -1))
 			_witnessed(world, tit, tl.pos, SEE_WITHIN)
@@ -679,7 +681,7 @@ static func _from_event(world, defs, ev: Dictionary) -> void:
 			var v = world.entities.get(int(who[1])) if who.size() > 1 else null
 			var at := Vector2i(int(d.get("x", -1)), int(d.get("y", -1)))
 			var it := {"k": "waylaid", "p": String(d.get("near", "")), "t": t, "a": v.id if v != null else -1, "nm": v.name if v != null else "", "s": String(d.get("how", "")),
-					"o": String(d.get("nm", "")), "n": 1 if not d.get("taken", NONE).is_empty() else 0, "x": at.x, "y": at.y, "c": int(d.get("n", 2))}
+					"o": String(d.get("nm", "")), "n": 1 if not d.get("taken", NONE).is_empty() or d.has("beasts") else 0, "x": at.x, "y": at.y, "c": int(d.get("n", 2))}
 			for i in range(1, who.size()):
 				learn(world, world.entities.get(int(who[i])), it)
 			for e in world.living_people():

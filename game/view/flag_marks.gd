@@ -91,7 +91,7 @@ static func arrow(ci: CanvasItem, tip: Vector2, dir: Vector2, l: float) -> void:
 	_poly(ci, tri, CLOTH)
 	tri.append(tip)
 	ci.draw_polyline(tri, EDGE, maxf(1.0, l * 0.14))
-	pennant(ci, back - dir * l * 0.35 + Vector2(0.0, l * 0.55), l * 1.2)
+	pennant(ci, back - dir * l * (0.35 + 0.45 * maxf(0.0, -dir.y)) + Vector2(0.0, l * 0.55), l * 1.2)   # (1.7: further back for one pointing up, whose pennant stood through it)
 
 
 ## 0.93: where a band is headed (Trip.flags), on the land map: a two-tailed pennant in its errand's

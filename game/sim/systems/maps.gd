@@ -197,6 +197,16 @@ static func seen(world, defs, e, p: Vector2i) -> bool:
 	return has_bit(own_bits(world, e), square_of(world.map, p))
 
 
+## 1.7 (maps_stop_rumours): villagers have been to `p`: the square is one they have seen.
+static func been(world, people: Array, p: Vector2i) -> void:
+	for e in people:
+		if e.id == world.pc or e.kind != "person" or not e.alive:
+			continue
+		var b := own_bits(world, e)
+		if set_bit(b, square_of(world.map, p)):
+			e.ai["seen16"] = b.hex_encode()
+
+
 ## The villages (map places, not bands' camps) other than `e`'s home: [place, ...].
 static func villages(world, e) -> Array:
 	var Places = Lazy.l("res://sim/systems/places.gd")
@@ -562,7 +572,7 @@ static func adds_nothing(world, defs, e, key: String) -> bool:
 
 ## Reading a map: its squares into `e`'s (the player's explored map, cell by cell), its caches
 ## found. The squares newly seen.
-static func read_into(world, defs, e, key: String) -> int:
+static func read_into(world, defs, e, key: String, told := true) -> int:   # (1.7: `told` false, told as something else: Cartography.share)
 	var m := parse(key)
 	if m.is_empty() or int(m.w) != sq_w(world.map) or int(m.h) != sq_h(world.map):
 		return 0
@@ -596,7 +606,8 @@ static func read_into(world, defs, e, key: String) -> int:
 			e.ai["seen16"] = have.hex_encode()
 	for i in m.caches:
 		find(world, defs, e, int(i), true)
-	world.record("read_map", [e.id], {"squares": n, "caches": m.caches.size()})
+	if told:
+		world.record("read_map", [e.id], {"squares": n, "caches": m.caches.size()})
 	return n
 
 
@@ -660,6 +671,7 @@ static func day(world, defs, e) -> void:
 			find(world, defs, e, i)
 			open_cairn(world, defs, e, i)   # 0.95: walked up to and opened, as the player does (the process's own end)
 	e.ai["seen16"] = b.hex_encode()
+	Lazy.l("res://sim/systems/tales.gd").forget_disproved(world, defs, e)   # 1.7
 	if home.size == Vector2i.ZERO:
 		return
 	var C = Lazy.l("res://sim/systems/calligraphy.gd")

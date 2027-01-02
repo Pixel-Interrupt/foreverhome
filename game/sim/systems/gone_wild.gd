@@ -151,7 +151,7 @@ static func glow(world, defs, p: Vector2i) -> float:
 
 # --- the edges of the fields -----------------------------------------------------------------------------
 
-## A field a village a day (Wilding.day): where a bush has come up along its edge: [Vector2i, ...], `room` at most.
+## A field a village a week (Wilding.day): where a bush has come up along its edge: [Vector2i, ...], `room` at most.
 static func hedges(world, defs, today: int, room: int) -> Array:
 	var out := []
 	if room <= 0:
@@ -159,7 +159,10 @@ static func hedges(world, defs, today: int, room: int) -> Array:
 	var Farming = Lazy.l("res://sim/systems/farming.gd")
 	var W = Lazy.l(WILDING)
 	var yd := Clock.year_days(defs.config.calendar)
-	for pl in world.map.places:
+	for k in world.map.places.size():
+		if (today + k) % int(W.CREEP_DAYS) != 0:
+			continue   # 1.7: once a week (Wilding.CREEP_DAYS)
+		var pl: Dictionary = world.map.places[k]
 		var pid := String(pl.id)
 		if not world.place_ids.has(pid) or Places.members(world, pid).is_empty():
 			continue
@@ -169,10 +172,10 @@ static func hedges(world, defs, today: int, room: int) -> Array:
 				fields.append(s)
 		if fields.is_empty():
 			continue
-		var f: Dictionary = fields[today % fields.size()]
+		var f: Dictionary = fields[((today + k) / int(W.CREEP_DAYS)) % fields.size()]
 		var fp: Array = defs.get_def("structures", String(f.type)).footprint
 		var r := Rect2i(int(f.pos[0]), int(f.pos[1]), int(fp[0]), int(fp[1]))
-		var chance: float = W.per_visit(HEDGE_YEAR, float(fields.size()), yd)
+		var chance: float = W.per_visit(HEDGE_YEAR, float(fields.size() * int(W.CREEP_DAYS)), yd)
 		var keep := {}
 		for y in range(r.position.y - 1, r.end.y + 1):
 			for x in range(r.position.x - 1, r.end.x + 1):

@@ -40,7 +40,7 @@ const UTC := "2026-12-31T00:00:00Z"
 
 const SCENARIOS := [
 	"every_way_of_life_has_projects_of_its_own", "a_mining_village_digs_ore_not_a_field", "nothing_begun_that_cant_be_finished", "growing_rich_ends_when_they_are_home", "nothing_out_of_its_season", "a_hungry_village_works_at_food",
-	"what_it_is_short_of_counts", "they_work_at_it_in_the_bubble", "the_day_step_works_at_it_and_ends_it", "a_project_that_stalls_is_let_go",
+	"what_it_is_short_of_counts", "they_work_at_it_in_the_bubble", "the_day_step_works_at_it_and_ends_it", "a_project_that_stalls_is_let_go", "nobody_begins_what_none_can_finish",
 	"the_player_chooses_from_the_same_list", "a_project_goes_on_after_a_reload",
 	"a_plank_gate_is_raised_to_stone", "the_faithful_raise_a_temple", "a_spell_is_cast_for_a_hurt", "a_store_about_to_turn_is_kept",
 	"a_housemate_walks_over_to_mend", "the_hunter_walks_the_snares",
@@ -476,6 +476,44 @@ func a_project_that_stalls_is_let_go() -> String:
 	return "" if _score(w, pid, "ore") == 0.0 else "let go, and taken up again the same day"
 
 
+## 1.7 (back_to_targets): with cloaks in the stores and no woad, the woad is gathered only where somebody could do the dyeing:
+## a vat standing, and one who knows how. Whoever gathers needn't be the one who dyes.
+func nobody_begins_what_none_can_finish() -> String:
+	var w := _world()
+	var pid := _miners(w)
+	_put(w, pid, "wool_cloak", 4)
+	_put(w, pid, "water", 20)
+	_fresh(w)
+	var folk := Undertakings._hands(w, pid)
+	for m in folk:
+		m.skills["crafting"] = 1.0
+		m.ai.erase("recipes")
+	var toward := func() -> Array:
+		_fresh(w)
+		var c := Undertakings.look(w, defs, folk[0], pid)
+		c["supply"] = {"gather_woad": 20}
+		return Undertakings.step(w, defs, folk[0], ["dye_wool_cloak_blue"], c)
+	if not toward.call().is_empty():
+		return "no vat and no dyer, and they'd gather %s" % [toward.call()]
+	var area := Places.area(w, pid)
+	var put := false
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			if not put and Building.placement_problem(w, defs, "dye_vat", Vector2i(x, y)) == "":
+				w.add_structure(defs, "dye_vat", Vector2i(x, y))
+				put = true
+	if not put:
+		return "no room for a vat"
+	if not toward.call().is_empty():
+		return "a vat and no dyer, and they'd gather"
+	var K = load("res://sim/systems/knowledge.gd")
+	folk[1].skills["crafting"] = 5.0
+	K.can_make(defs, folk[1], "dye_wool_cloak_blue")   # (a colour is known for every garment at once: by its one name)
+	folk[1].ai[K.RECIPES] = [String(K._by.get("dye_wool_cloak_blue", "dye_wool_cloak_blue"))]
+	var got: Array = toward.call()
+	return "" if not got.is_empty() and String(got[0]) == "gather_woad" else "somebody there can dye, and the woad isn't gathered: %s (knows %s)" % [got, K.can_make(defs, folk[1], "dye_wool_cloak_blue")]
+
+
 func the_player_chooses_from_the_same_list() -> String:
 	var w := _world()
 	var pc = w.pc_entity()
@@ -567,6 +605,8 @@ func a_plank_gate_is_raised_to_stone() -> String:
 	var days := 0
 	while days < 60 and not w.structures.any(func(s): return String(s.type) == "stone_gate" and home.has_point(Vector2i(int(s.pos[0]), int(s.pos[1])))):
 		folk[-1].needs["safety"] = 20.0
+		for need in [["stone", 60], ["poles", 20]]:   # (1.7.1: kept to hand: a contented village fills up, and its newcomers' houses had the stone first)
+			_put(w, pid, need[0], maxi(0, int(need[1]) - Places.count_at(w, defs, home, need[0])))
 		_days(w, 1)
 		days += 1
 	print("    %s: a stone gate after %d days, by %s's want" % [pid, days, folk[-1].name])

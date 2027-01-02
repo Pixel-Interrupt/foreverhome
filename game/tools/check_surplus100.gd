@@ -30,7 +30,7 @@ var defs
 var failed := 0
 var playtest := ""
 
-const SCENARIOS := ["enough_tapers_food_work", "cheese_goes_on_regardless", "a_village_pays_for_a_lesson_it_lacks", "a_station_or_a_better_house_is_planned",
+const SCENARIOS := ["enough_tapers_food_work", "cheese_goes_on_regardless", "a_village_pays_for_a_lesson_it_lacks", "you_pay_for_a_lesson_that_takes_its_time", "a_station_or_a_better_house_is_planned",
 		"the_surplus_is_traded_for_what_is_lacked", "the_designers_world"]
 const UTC := "2026-01-01T00:00:00Z"
 
@@ -336,6 +336,58 @@ func a_village_pays_for_a_lesson_it_lacks() -> String:
 		return "the seeker should have walked to the teacher, not been settled at the end of their time"
 	print("  (had %.1f hours later, beside the teacher)" % [float(int(had[0].t) - t1) / Clock.HOUR])
 	return _problems(w2)
+
+
+## 1.7 (paid_lesson_takes_time, paid_lesson_says): the player pays; nothing is learned on the spot; the teacher teaches them
+## for two hours beside them, which count as four; then it says what it came to. And no second one while it lasts.
+func you_pay_for_a_lesson_that_takes_its_time() -> String:
+	var w := _world()
+	var pc = w.pc_entity()
+	pc.skills.erase("medicine")
+	pc.learning.erase("medicine")
+	pc.ai["solo_off"] = true
+	var t = null
+	for o in w.living_people():
+		if o.id != pc.id and o.kind == "person" and o.tier == 1 and o.pos != null and not o.ai.has("commit") and not o.ai.has("undead"):
+			t = o
+			break
+	if t == null:
+		return "nobody in sight"
+	t.skills["medicine"] = 30.0
+	for id in t.needs:
+		t.needs[id] = 100.0
+	t.action = null
+	w.time = w.time - w.time % Clock.DAY + 10 * Clock.HOUR
+	t.pos = Places.free_beside(w, Rect2i(pc.pos, Vector2i.ONE), pc.pos)
+	_give(w, pc.inventory, "coin", 20)
+	var had := Inventory.count(pc.inventory, "coin")
+	var Commands = load("res://sim/core/commands.gd")
+	var ask := {"type": "ask", "of": t.id, "request": "pay_teach:medicine"}
+	var why: String = Commands.apply(w, defs, ask)
+	if why != "":
+		return "paid for a lesson: %s" % why
+	var paid := had - Inventory.count(pc.inventory, "coin")
+	var said := String(w.events[-1].data.get("text", ""))
+	if paid <= 0 or not str(paid) in said or not "2 hours" in said:
+		return "it says what was paid and how long it takes (%d coin): %s" % [paid, said]
+	if float(pc.learning.get("medicine", 0.0)) > 0.0:
+		return "nothing is learned on the spot: %s" % [pc.learning]
+	if Commands.apply(w, defs, ask) == "":
+		return "no second lesson while this one lasts"
+	Sim.run(w, defs, Clock.HOUR)
+	var half := float(pc.learning.get("medicine", 0.0))
+	if half < 1.0 or half > 2.6:
+		return "an hour in, about two of the four: %.2f" % half
+	Sim.run(w, defs, 2 * Clock.HOUR)
+	var whole := float(pc.learning.get("medicine", 0.0))
+	var over := w.events.filter(func(ev): return ev.kind == "paid_lesson_over")
+	if over.size() != 1:
+		return "it ends, once: %d" % over.size()
+	var came: String = EventText.lesson_came_to(defs, over[0].data)
+	print("  (%s / %.1f hours after one, %.1f at the end / %s)" % [said, half, whole, came])
+	if whole < 3.0 or whole > 5.5 or not "of 20 hours" in came:
+		return "about four hours learned, and it says so: %.2f, %s" % [whole, came]
+	return _problems(w)
 
 
 # --- 3. building up ---------------------------------------------------------------------------------

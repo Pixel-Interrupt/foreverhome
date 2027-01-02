@@ -92,10 +92,11 @@ static func check(world, defs, e, pid: String) -> Dictionary:
 					else "Needs %s close by." % _tag_words(defs, req.terrain_tag))
 			return out
 		if d.get("wrecks", false):   # 1.2 (ground_wreck, systems/spoil.gd): never a path, a plan, a grave, or under a building
-			var sw: String = Lazy.l("res://sim/systems/spoil.gd").refusal(world, defs, out.source)
-			if sw != "":
-				out.why = sw
+			var site: Array = Lazy.l("res://sim/systems/spoil.gd").site(world, defs, e, AROUND, String(req.terrain_tag))   # 1.7.1 (dig_worn_path)
+			if String(site[1]) != "":
+				out.why = site[1]
 				return out
+			out.source = site[0]
 		if d.get("breaks_ford", false):   # 0.72.1: a ford tile beside them before the one underfoot (systems/fords.gd)
 			var fs: Dictionary = Lazy.l("res://sim/systems/fords.gd").source(world, defs, e)
 			if String(fs.why) != "":
@@ -718,6 +719,8 @@ static func tick(world, defs, e, seconds: int) -> void:
 		return
 	Tools.take_up(defs, e, defs.get_def("processes", a.process))   # 0.54.2: (put away mid-round: taken up again)
 	_complete(world, defs, e, a.process, c.source, batch_units(world, defs, e, defs.get_def("processes", a.process)))   # 0.83.3: a batch, what there is to hand
+	if not world.dreaming.is_empty():
+		Lazy.l("res://sim/systems/dreaming.gd").worked(world, defs, e, String(a.process))   # 1.7 (npe_steps_wait): the tutorial dream's step is a work finished
 	if c.get("fyre", false):
 		Lazy.l(MAGIC).fyre_cooked(world, defs, e)   # 0.90: cooked on witchfyre: its warmth
 	a.done += 1
@@ -1130,7 +1133,8 @@ static func work_out(world, defs, p: Vector2i, to_terrain := "") -> void:
 	var was_walkable: bool = world.map.walkable(p)
 	world.map.set_terrain(p, to)
 	Pathing.patch_tiles(world.map, [p], old_key)   # 0.55: in place, not a new grid for the map
-	Lazy.l("res://sim/systems/ways.gd").touch(world, [p])   # 1.5: the ways between villages by here are measured again
+	if was_walkable != world.map.walkable(p):
+		Lazy.l("res://sim/systems/ways.gd").touch(world, [p])   # 1.5: the ways between villages by here are measured again (1.7: only where the ground opens or shuts)
 	if was_walkable and not world.map.walkable(p):   # 0.72.1 (a ford broken up): nobody left standing in the water
 		Lazy.l("res://sim/systems/fords.gd").step_off(world, p, defs)
 	var home = world.entities.get(world.homestead)

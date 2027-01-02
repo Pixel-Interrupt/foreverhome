@@ -109,11 +109,12 @@ const World := preload("res://sim/state/world.gd")
 ## Re-recorded: 1.6: finished clothes are dyed, not cloth; an oxcart is reached from all along it ("fresh_loop")
 ## Re-recorded: 1.6: a starving cat or dog goes off, a stray again ("fresh_loop")
 ## Re-recorded: 1.6: paths wear in the night, a pack is no cart, and an out forge is lit in one trip ("fresh_loop")
+## Re-recorded: 1.7: healers and the sick on the road, robbers and animals, days out with a band, maps on the tower, what a project needs, and the pack's food ("fresh_loop")
 const DIGESTS := {   # (re-recorded for 0.47 after deliberate fixes: waking opens the bubble, a fight that only holds ends, a first spell can be worked out; and wear and ruin. Re-recorded for 0.48 wild048: feral herds on load and at founding, rabbits, boar and more deer, a cap a side, the herd fed from every store at home)
 	"playtest_loop": "988566a6e2c79cfe11fcc0027d48fdd694e2cb947ef73e0db3a60d64e41c8521",
 	"playtest_brackenford": "f33871bb59d8ac24b1cb4a52df2cd1a593b86c0a49d9ff2d60af9d749fa35336",
 	"playtest_reloaded": "11744885f38aeafa635afda27c54999edee7c860a651c630afb985185b9eed00",
-	"fresh_loop": "5950e18c1fd8cc8ec6d8ff4b50cef6790a82cfcd5fdca3334386e78cfe5909bc",
+	"fresh_loop": "4bca86769d1c9a02d6c68a7a69e9b70b4aab2ede42b11eaea6b350af56b588bd",
 	"playtest_night": "aa5444fb2c31828531d35a2858e9e9f29f9ecc7dd910f8a986fcc57415ebb59f",
 }
 

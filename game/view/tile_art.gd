@@ -3854,15 +3854,38 @@ static func path_tile(defs, kind: String, p: Vector2i, mask: int, season := "sum
 	if String(look.blob) == "stone":
 		return _flag_path(p, mask, season, solid, wear)
 	var mids: Array = look.mid
-	var v: int = variant(p.x, p.y) % mids.size()
+	# 1.7: its edge tiles are spots of the pattern too, as a stone path's are (no atlas of the land's to keep
+	# small). The seasons but winter leave bare earth as it is, so there the body is made once, its season on
+	# it, and a spot only lays its own few pixels over that. Under snow (or greyed) it is four variants.
+	var plain := season in ["spring", "summer", "autumn"]
+	var v := earth_variant(p, 0 if plain else 1)
 	var a: float = float(look.get("alpha", 1.0))
 	if a >= 1.0 and String(look.blob) == "dirt":
 		solid = 0   # (an earth path is the road's own earth: one tile whatever meets it)
+	var mid: Vector2i = mids[v % mids.size()]
 	var key := "path %s %d %d %s %d" % [kind, v, mask, season, solid]
 	if _cache.has(key):
 		return _cache[key]
-	var b: Dictionary = BLOBS[look.blob]
-	var body := _path_body(b, mids[v], mask)
+	if plain:
+		var bare := "path body %s %s %d %s %d" % [kind, mid, mask, season, solid]
+		if not _cache.has(bare):
+			_cache[bare] = seasonal(_path_bare(String(look.blob), mid, mask, a, solid), season)
+		var img: Image = (_cache[bare] as Image).duplicate()
+		_earth(img, v)
+		_cache[key] = _kept(img)
+		return _cache[key]
+	var body := _path_bare(String(look.blob), mid, mask, a, solid)
+	_earth(body, v)
+	var tex := _kept(seasonal(body, season))
+	_cache[key] = tex
+	return tex
+
+
+## A path's tile in summer, before its spot of the pattern: cut out, and as see-through as its kind is (`a`),
+## firmer toward its `solid` sides.
+static func _path_bare(blob: String, mid: Vector2i, mask: int, a: float, solid: int) -> Image:
+	var b: Dictionary = BLOBS[blob]
+	var body := _path_body(b, mid, mask)
 	# The blob's pieces carry the ground they were drawn on (grass) outside their rounded edge:
 	# keyed out, so the tile's own ground (a forest floor, a meadow) shows there instead.
 	var under := _cut(LAND, b.under)
@@ -3888,9 +3911,86 @@ static func path_tile(defs, kind: String, p: Vector2i, mask: int, season := "sum
 				body.set_pixel(x, y, Color(c.r, c.g, c.b, c.a * k))
 			elif solid != 0 and (y == 0 and solid & 1 or x == TILE - 1 and solid & 2 or y == TILE - 1 and solid & 4 or x == 0 and solid & 8):
 				body.set_pixel(x, y, Color(c.r * KERB, c.g * KERB, c.b * KERB, c.a))   # a laid path's kerb where it meets earth
-	var tex := _kept(seasonal(body, season))
-	_cache[key] = tex
-	return tex
+	return body
+
+
+## 1.7 (assets_in_that_look; the designer, of the cobbled paths: "looks great too. Feel free to continue that
+## theme"): trodden earth, a little different from tile to tile, as the cobbles are: pebbles, an old paving
+## stone or two half sunk in it, a few blades of grass, and specks where it is trodden darker or dried paler.
+## Its variants past the sheet's own are spots of a pattern that comes round only every FLAGS tiles, like the
+## cobbles'; the land's own tiles with an edge have the four any bank has (so its atlas stays small). Roads,
+## village ground, and earth and trodden paths all take it from here, so they still run together. What each
+## variant has on it is worked out once, and then only those pixels are touched.
+static func _earth(img: Image, v: int) -> void:
+	for d in _earth_lie(v):
+		var c := img.get_pixel(d[0], d[1])
+		if c.a < 0.5 or c.r < c.b * 1.3 or c.r < c.g * 1.1 or c.r < 0.6:   # (the bank's line, and the grass beyond it)
+			continue
+		var to: Color = d[2]
+		if int(d[3]) == 0 and to.r < 0.9 and c.r < 0.66:
+			continue   # (a shadow on a grain dark already would be a roof ridge's brown: tools/check_roof084.gd)
+		img.set_pixel(d[0], d[1], Color(c.r * to.r, c.g * to.g, c.b * to.b, c.a) if int(d[3]) == 0 else Color(to, c.a))
+
+
+## The variant of earth at `p`: a spot of the pattern in the open, one of four at an edge.
+static func earth_variant(p: Vector2i, mask: int) -> int:
+	return variant(p.x, p.y) & 3 if mask != 0 else VARIANTS + posmod(p.y, FLAGS) * FLAGS + posmod(p.x, FLAGS)
+
+
+## Whether a terrain's open ground is drawn by that pattern: our own earth, and not an artist's.
+static func _patterned(t: Dictionary) -> bool:
+	var look := _look(t)
+	return String(look.get("blob", "")) == "dirt" and not look.has("made") and made_run("winter:" + look_id(t)) == 0
+
+
+const EARTH_STONE := Color("a39480")
+
+## [[x, y, colour, 1 as it is or 0 a tint], ...] for variant `v`.
+static func _earth_lie(v: int) -> Array:
+	var key := "earth lie %d" % v
+	if _cache.has(key):
+		return _cache[key]
+	var at := {}
+	var open := v >= VARIANTS
+	if open:   # patches, specked and not solid, so one that ends at a tile with an edge has no line down it
+		var o := Vector2i((v - VARIANTS) % FLAGS, (v - VARIANTS) / FLAGS) * TILE
+		var n := 0.0
+		for i in 96:   # (six to a block of four by four, whose lie is asked once)
+			var block := Vector2i(i / 6 % 4, i / 24) * 4
+			if i % 6 == 0:
+				n = _round_noise(o.x + block.x, o.y + block.y, 12, 71)
+			if n > 0.38 and n < 0.64:
+				continue
+			var at_r := _h2(o.x + block.x + i % 6, o.y + block.y, 70) * 16.0
+			at[block + Vector2i(int(at_r) % 4, int(at_r) / 4)] = [Color(0.945, 0.94, 0.935) if n <= 0.38 else Color(1.045, 1.045, 1.04), 0]
+	for i in 2 + int(_h2(v, 1, 72) * 4.0):   # pebbles, each with its shade
+		var p := Vector2i(1 + int(_h2(i, v, 73) * 14.0), 1 + int(_h2(i, v, 74) * 13.0))
+		at[p] = [Color(1.12, 1.13, 1.16), 0]
+		at[p + Vector2i(0, 1)] = [Color(0.84, 0.82, 0.80), 0]
+	if open and _h2(v, 2, 75) < 0.42 or v == 1 or v == 2:   # old paving, half sunk: one stone, or two or three together
+		var q: Vector2i = Vector2i(1 + int(_h2(v, 3, 76) * 8.0), 1 + int(_h2(v, 4, 76) * 8.0)) if open else [Vector2i(9, 5), Vector2i(4, 8)][v - 1]
+		for i in (1 + int(_h2(v, 5, 76) * 3.0) if open else v):
+			var size := Vector2i(2 + int(_h2(v, 6 + i, 77) * 3.0), 2 + int(_h2(v, 9 + i, 77) * 2.0))
+			var r := Rect2i(q + [Vector2i(0, 0), Vector2i(4, 1), Vector2i(1, 4)][i], size)
+			var tone := 1.01 + 0.02 * _h2(v, i, 78)   # (kept between a stone ridge's two greys: tools/check_roof084.gd)
+			for y in size.y:
+				for x in size.x:
+					if size.x > 2 and (x == 0 or x == size.x - 1) and y == (i + v) % 2 * (size.y - 1):
+						continue   # (its corners rounded, above or below)
+					var c := EARTH_STONE * (tone + (0.04 if y == 0 else 0.0))
+					at[r.position + Vector2i(x, y)] = [Color(c.r, c.g, c.b), 1]
+			for x in size.x:
+				at[Vector2i(r.position.x + x, r.end.y)] = [Color(0.83, 0.81, 0.79), 0]
+	elif open and _h2(v, 2, 75) > 0.84 or v == 3:   # a few blades of grass
+		var o := Vector2i(2 + int(_h2(v, 3, 79) * 10.0), 3 + int(_h2(v, 4, 79) * 10.0))
+		for b in [[0, 0], [1, 1], [2, 0], [1, -1]]:
+			at[o + Vector2i(b[0], b[1])] = [Color("93a04a") if int(b[1]) < 1 else Color("7a8a3c"), 1]
+	var out := []
+	for p: Vector2i in at:
+		if p.x < TILE and p.y < TILE:
+			out.append([p.x, p.y, at[p][0], at[p][1]])
+	_cache[key] = out
+	return out
 
 
 ## A path tile's four quarters, each from the blob's piece with the right edge there (as _terrain_image).
@@ -4245,6 +4345,8 @@ static func joined_tile(defs, map, p: Vector2i, mask: int, season := "summer") -
 	var v := variant(p.x, p.y)
 	if mask != 0:
 		v &= 3   # (as `plan` picks a banked tile's variant)
+	elif _patterned(defs.get_def("terrain", map.terrain_ids[t])):
+		v = earth_variant(p, 0)   # 1.7
 	var key := "joined %d %d %d %s" % [t, v, mask, season]
 	if not _cache.has(key):
 		_cache[key] = _kept(seasonal(_terrain_image(look, v, mask), season))
@@ -4291,7 +4393,7 @@ static func path_picture(defs, kind: String) -> ImageTexture:
 ## game's version, the data's fingerprint, the season and what's out of season, the atlas's
 ## banked tiles and this file's ART_VERSION; a later start loads it instead. Bump ART_VERSION
 ## when a change here alters how the land is drawn without a version or data change.
-const ART_VERSION := 8   # 0.43: autumn trees without their blue-green; 3 (0.54.2): ore veined; 4 (1.3): spoil drawn as pits; 5 (1.3): pits scarred, on rubble; 6 (1.3): rubble and pits show under snow; 7 (1.3.2): dead reeds, and pits in winter
+const ART_VERSION := 12   # 0.43: autumn trees without their blue-green; 3 (0.54.2): ore veined; 4 (1.3): spoil drawn as pits; 5 (1.3): pits scarred, on rubble; 6 (1.3): rubble and pits show under snow; 7 (1.3.2): dead reeds, and pits in winter; 12 (1.7): earth varied
 
 
 static func dress(ts: TileSet, defs, out_of_season: Array, season := "summer", cache_dir := "") -> void:
@@ -5410,6 +5512,8 @@ static func _terrain_image(look: Dictionary, v: int, mask: int) -> Image:
 				from = b[["nw", "ne", "sw", "se"][q]]
 			var qo := Vector2i(8 if right else 0, 8 if low else 0)
 			body.blit_rect(sheet, Rect2i(from * PITCH + qo, Vector2i(8, 8)), qo)
+		if String(look.blob) == "dirt":
+			_earth(body, v)   # 1.7
 		img.blend_rect(body, Rect2i(0, 0, TILE, TILE), Vector2i.ZERO)
 		first = 1
 	for i in range(first, layers.size()):
@@ -5540,9 +5644,11 @@ static func plan_coords(defs, map) -> Dictionary:
 	var ids: Array = defs.ids("terrain")
 	var families: Array = BLOBS.keys()
 	var fam := PackedInt32Array()
+	var patterned := PackedByteArray()   # 1.7: the kinds whose open tiles are spots of the earth's pattern
 	for i in ids.size():
 		var look := _look(defs.get_def("terrain", ids[i]))
 		fam.append(families.find(look.blob) if look.has("blob") else -1)
+		patterned.append(int(_patterned(defs.get_def("terrain", ids[i]))))
 	var w: int = map.width
 	var h: int = map.height
 	var cells = map.cells
@@ -5562,8 +5668,8 @@ static func plan_coords(defs, map) -> Dictionary:
 			var f := fam[t]
 			if f >= 0:
 				var m := _mask(cells, fam, w, h, x, y, f)
-				if m != 0:
-					v &= 3
+				if m != 0 or patterned[t] == 1:
+					v = v & 3 if m != 0 else VARIANTS + y % FLAGS * FLAGS + x % FLAGS   # (`earth_variant`, written out)
 					var key := (t << 16) | (v << 8) | m
 					if not banked.has(key):
 						banked[key] = extra.size()
@@ -5611,9 +5717,11 @@ static func replan_cells(pl: Dictionary, defs, map, cells: Array) -> bool:
 	var ids: Array = defs.ids("terrain")
 	var families: Array = BLOBS.keys()
 	var fam := PackedInt32Array()
+	var patterned := PackedByteArray()   # 1.7: the kinds whose open tiles are spots of the earth's pattern
 	for i in ids.size():
 		var look := _look(defs.get_def("terrain", ids[i]))
 		fam.append(families.find(look.blob) if look.has("blob") else -1)
+		patterned.append(int(_patterned(defs.get_def("terrain", ids[i]))))
 	var extra: Array = pl.tile_set.get_meta("extra", [])
 	var n := ids.size()
 	var w: int = map.width
@@ -5627,8 +5735,8 @@ static func replan_cells(pl: Dictionary, defs, map, cells: Array) -> bool:
 		var c := v | (t << 16)
 		if fam[t] >= 0:
 			var m := _mask(map.cells, fam, w, map.height, p.x, p.y, fam[t])
-			if m != 0:
-				v &= 3
+			if m != 0 or patterned[t] == 1:
+				v = v & 3 if m != 0 else earth_variant(p, 0)
 				var k := -1
 				for i in extra.size():
 					if int(extra[i][0]) == t and int(extra[i][1]) == v and int(extra[i][2]) == m:
@@ -5879,6 +5987,56 @@ static func structure(def: Dictionary, lit := true) -> ImageTexture:
 		tex = _gen_structure(def, lit)
 	_cache[key] = tex
 	return tex
+
+
+## 1.7 (assets_in_that_look): the part of a structure's picture that is its fire's own light (a hut's window
+## panes, the forge's fire, the flames of a campfire): what is bright in its lit picture and not so in its
+## picture with the fire out. {tex: that part alone, spots: [[its middle, how wide], ...] a window or a fire
+## each, in pixels from the picture's top left}; {} for a kind that looks the same lit and out. Made once a kind.
+static func fire_light(def: Dictionary) -> Dictionary:
+	var key := "fire light " + String(def.get("id", ""))
+	if _cache.has(key):
+		return _cache[key]
+	_cache[key] = {}
+	var a := _fire_image(def, true)
+	var b := _fire_image(def, false)
+	if a == null or b == null or a.get_size() != b.get_size():
+		return {}
+	var img := Image.create(a.get_width(), a.get_height(), false, Image.FORMAT_RGBA8)
+	var cols := {}   # column -> [pixels, the sum of their rows]
+	for y in a.get_height():
+		for x in a.get_width():
+			var c := a.get_pixel(x, y)
+			if c.a > 0.5 and c.r > 0.6 and c.r - c.b > 0.45 and c != b.get_pixel(x, y):
+				img.set_pixel(x, y, c)
+				var k: Array = cols.get(x, [0, 0])
+				cols[x] = [int(k[0]) + 1, int(k[1]) + y]
+	var spots := []
+	var from := -1
+	var last := -1
+	var sum := [0, 0]
+	for x in range(0, a.get_width() + 8):
+		if cols.has(x):
+			if from < 0:
+				from = x
+			last = x
+			sum = [int(sum[0]) + int(cols[x][0]), int(sum[1]) + int(cols[x][1])]
+		elif from >= 0 and x - last > 6:
+			spots.append([Vector2((from + last + 1) * 0.5, float(sum[1]) / float(sum[0]) + 0.5), last - from + 1])
+			from = -1
+			sum = [0, 0]
+	if not spots.is_empty():
+		_cache[key] = {"tex": ImageTexture.create_from_image(img), "spots": spots}
+	return _cache[key]
+
+
+## `structure`'s picture as an image, without asking the screen for it back.
+static func _fire_image(def: Dictionary, lit: bool) -> Image:
+	var made := _made_structure(def, "" if lit else "unlit")
+	if made != null:
+		return made
+	var r := _structure_look(def)
+	return look_image(r, lit, true) if not r.is_empty() else structure(def, lit).get_image()
 
 
 ## A look of the table (STRUCTURES, FORGE_LOOKS) composed as an image, its fire lit or out
@@ -6260,22 +6418,28 @@ static func pen(def: Dictionary, open: Array) -> ImageTexture:
 ## pier there). Seen from the south and a little above, as the huts are: an east-west
 ## bridge shows its south face (the beam and posts into the water; the arch and its
 ## shadow), a north-south one its parapets and the shade it throws east on the water.
-static func bridge(def: Dictionary, axis: String, lo := false, hi := false) -> ImageTexture:
+## 1.7 (assets_in_that_look): and by where it is (`at`) one of BRIDGES, its planks' or flags' tones in another
+## order, one weathered grey or with a knot in it, so a long one isn't the same section over and over.
+const BRIDGES := 4
+
+static func bridge(def: Dictionary, axis: String, lo := false, hi := false, at := Vector2i.ZERO) -> ImageTexture:
 	var look := String(STRUCTURES.get(def.get("id", ""), {}).get("bridge", "stone" if float(def.get("bridge", {}).get("move_cost", 1.0)) < 1.0 else "timber"))
-	var key := "bridge %s %s %s %s" % [look, axis, lo, hi]
+	var v := posmod(at.x + 2 * at.y if axis == "x" else at.y + 2 * at.x, BRIDGES)
+	var key := "bridge %s %s %s %s %d" % [look, axis, lo, hi, v]
 	if _cache.has(key):
 		return _cache[key]
-	var img := _bridge_image(look, axis, lo, hi)
+	var img := _bridge_image(look, axis, lo, hi, v)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[key] = tex
 	return tex
 
 
 const BRIDGE_WOOD := ["e0ab79", "d29d6c", "c58f5c", "bd8958", "b88453"]   # the huts' timber
+const BRIDGE_OLD := Color("b3a088")
 const BRIDGE_STONE := ["c4c4bd", "b8b8b1", "a3a39c", "96968f"]             # the stone house's grey
 
 
-static func _bridge_image(look: String, axis: String, lo: bool, hi: bool) -> Image:
+static func _bridge_image(look: String, axis: String, lo: bool, hi: bool, v := 0) -> Image:
 	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
 	var line := Color("3d2a1a") if look == "timber" else Color("4a4843")
 	var px := func(x: int, y: int, c: Color) -> void:
@@ -6289,7 +6453,10 @@ static func _bridge_image(look: String, axis: String, lo: bool, hi: bool) -> Ima
 		var rail_lo := Color("9a6a40")
 		var beam := Color("8d6640")
 		var plank_at := func(i: int) -> Color:   # planks of a few tones, as laid
-			return Color(BRIDGE_WOOD[(i * 7 + 3) % BRIDGE_WOOD.size()])
+			if v > 0 and i == [0, 3, 1, 4][v]:
+				return BRIDGE_OLD   # (1.7: one gone grey)
+			return Color(BRIDGE_WOOD[(i * 7 + 3 + v * 2) % BRIDGE_WOOD.size()])
+		var knot: Vector2i = [Vector2i(10, 6), Vector2i(4, 5), Vector2i(13, 7), Vector2i(7, 4)][v]   # (along the way, across it from the deck's edge)
 		if axis == "x":
 			# The deck (rows 3-10): planks laid across the way, a gap every third pixel.
 			for y in range(3, 11):
@@ -6301,6 +6468,8 @@ static func _bridge_image(look: String, axis: String, lo: bool, hi: bool) -> Ima
 						c = c.darkened(0.25)   # in the north rail's shade
 					elif y == 10:
 						c = c.darkened(0.1)
+					elif Vector2i(x, y - 1) == knot:
+						c = c.darkened(0.3)
 					px.call(x, y, c)
 			# The south face: the edge beam, its line, the shade it throws on the water.
 			for x in TILE:
@@ -6339,6 +6508,8 @@ static func _bridge_image(look: String, axis: String, lo: bool, hi: bool) -> Ima
 						c = gap
 					elif x == 3:
 						c = c.darkened(0.2)   # under the west rail's lee
+					elif Vector2i(y, x - 2) == knot:
+						c = c.darkened(0.3)
 					px.call(x, y, c)
 				px.call(1, y, rail)
 				px.call(2, y, rail_lo)
@@ -6359,9 +6530,11 @@ static func _bridge_image(look: String, axis: String, lo: bool, hi: bool) -> Ima
 		return img
 	# stone: flagged deck, parapets of blocks, an arch below
 	var flag := func(x: int, y: int) -> Color:
-		var c := Color(BRIDGE_STONE[(x / 4 + (y / 3) * 3) % BRIDGE_STONE.size()])
+		var c := Color(BRIDGE_STONE[(x / 4 + (y / 3) * 3 + v * (1 + (y / 3) % 2)) % BRIDGE_STONE.size()])
 		if (y % 3 == 2) or ((x + (y / 3) * 2) % 4 == 3):
 			c = c.darkened(0.18)   # the joints
+			if _h2(x + v * 16, y, 85) > 0.86:
+				c = MOSS   # (1.7: moss in them, as in a stone path's)
 		return c
 	var cap := Color("d7d6cf")
 	var face := Color("a3a39c")
@@ -6425,9 +6598,14 @@ static func _bridge_image(look: String, axis: String, lo: bool, hi: bool) -> Ima
 ## A field, the size of its footprint: turned soil with rounded corners (the ground shows
 ## round it), furrowed, and its crop by stage (Farming.stage): "" bare; "sprouting" small
 ## shoots; "growing" green plants; "ripe" the same gone gold; "failed" blackened.
-static func field(def: Dictionary, stage: String) -> ImageTexture:
+## 1.7 (assets_in_that_look): no two side by side alike: by where it stands (`at`, its corner's tile) it is one of
+## FIELDS, its clods, its furrows' wandering, and each plant's shade, lean, and place a little its own.
+const FIELDS := 4
+
+static func field(def: Dictionary, stage: String, at := Vector2i.ZERO) -> ImageTexture:
 	var fp: Array = def.footprint
-	var key := "field %s %s" % [fp, stage]
+	var v := posmod(floori(float(at.x) / float(fp[0])) + 2 * floori(float(at.y) / float(fp[1])), FIELDS)
+	var key := "field %s %s %d" % [fp, stage, v]
 	if _cache.has(key):
 		return _cache[key]
 	var made := Assets.image("field:" + (stage if stage != "" else "bare"))   # 1.4: an artist's, a tile square, set over the whole of it
@@ -6457,18 +6635,37 @@ static func field(def: Dictionary, stage: String) -> ImageTexture:
 				img.blit_rect(sheet, Rect2i((s + Vector2i(px, py)) * PITCH + qo, Vector2i(8, 8)), Vector2i(tx, ty) * TILE + qo)
 	for y in range(4, th * TILE - 2, 4):   # furrows
 		for x in range(1, tw * TILE - 1):
-			var c := img.get_pixel(x, y)
+			var fy := y + (1 if _smooth(x + v * 41, y, 7.0, 81) > 0.62 else 0)   # (wandering a pixel)
+			var c := img.get_pixel(x, fy)
 			if c.a > 0.0:
-				img.set_pixel(x, y, c.darkened(0.14))
+				img.set_pixel(x, fy, c.darkened(0.14))
+	for i in 9 * tw * th:   # clods, a lit one and its shade
+		var p := Vector2i(2 + int(_h2(i, v, 82) * (tw * TILE - 5)), 2 + int(_h2(i, v, 83) * (th * TILE - 5)))
+		var c := img.get_pixelv(p)
+		if c.a > 0.0 and img.get_pixelv(p + Vector2i(1, 1)).a > 0.0:
+			img.set_pixelv(p, c.lightened(0.13))
+			img.set_pixelv(p + Vector2i(1, 0), img.get_pixelv(p + Vector2i(1, 0)).lightened(0.07))
+			img.set_pixelv(p + Vector2i(0, 1), img.get_pixelv(p + Vector2i(0, 1)).darkened(0.16))
 	if FIELD.has(stage):
 		var st: Dictionary = FIELD[stage]
-		var plant := _swapped(LAND, st.plant, st.get("swap", {}))
+		if not _cache.has("plants " + stage):   # as it is, a shade darker, a shade lighter, and each leaning the other way
+			_cache["plants " + stage] = []
+			for shade: float in [1.0, 0.9, 1.07]:
+				var plant := _swapped(LAND, st.plant, st.get("swap", {})).duplicate() as Image
+				plant.adjust_bcs(shade, 1.0, 1.0)
+				_cache["plants " + stage].append(plant)
+				plant = plant.duplicate()
+				plant.flip_x()
+				_cache["plants " + stage].append(plant)
+		var plants: Array = _cache["plants " + stage]
 		var gap: int = FIELD.gap
 		var row := 0
 		for y in range(0, th * TILE - gap + 1, gap):
 			for x in range(2 if row % 2 == 0 else -2, tw * TILE - gap + 1, gap):
 				if x >= 0:
-					img.blend_rect(plant, Rect2i(0, 0, TILE, TILE), Vector2i(x - 4, y - 8))
+					var n := int(_h2(x + v * 64, y, 84) * 60.0)
+					var off := Vector2i((n / 6) % 3 - 1, (n / 18) % 2)
+					img.blend_rect(plants[n % 6], Rect2i(0, 0, TILE, TILE), Vector2i(x - 4, y - 8) + off)
 			row += 1
 	var tex := ImageTexture.create_from_image(img)
 	_cache[key] = tex

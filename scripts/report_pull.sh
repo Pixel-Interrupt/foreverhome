@@ -25,3 +25,6 @@ nice -n 10 timeout "${TIMEOUT:-900}" "$GODOT" --headless --path "$ROOT/game" --s
 [ -s "$dir/report.json" ] || { echo "the report tool wrote nothing" >&2; exit 1; }
 python3 "$ROOT/scripts/world_report.py" "$dir/report.json" --out "$dir/report.md"
 cat "$dir/report.md"
+if [ -n "${REPORT_DROP:-}" ] && [ -f "$ROOT/scripts/report_drop.py" ]; then   # (the private report browser's folder)
+    python3 "$ROOT/scripts/report_drop.py" "$dir" --kind phone --batch "${REPORT_BATCH:-phone pulls}" --note "${REPORT_NOTE:-}"
+fi

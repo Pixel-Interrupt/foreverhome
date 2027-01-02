@@ -47,7 +47,7 @@ func _process(_delta: float) -> bool:
 					w.entities[id].ai["offered_at"] = w.time   # (no offers over the sheets)
 			var tamsin = _who(w, "Tamsin")
 			Disease.fall_ill(w, m.defs, tamsin, "fever")
-			pc.skills["medicine"] = 3.0
+			pc.skills["medicine"] = 6.0   # (1.7: a fever wants a practised healer)
 			m._open_need_you()
 			var t := _sheet_text()
 			check("Need you opens and names the sick housemate", m.sheet.visible and "Tamsin" in t and "fever" in t, t.substr(0, 300))

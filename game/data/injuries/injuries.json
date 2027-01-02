@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "injuries": [
-    { "id": "broken_arm", "label": "Broken arm", "effects": { "capacity": 0.7, "attribute": { "dexterity": -2 } },
+    { "id": "broken_arm", "label": "Broken arm", "medicine": 5, "effects": { "capacity": 0.7, "attribute": { "dexterity": -2 } },
       "treat_within_hours": 12, "heals_after_days": 0,
       "notes": "Set within half a day and it mends; left, it knits badly and stays. Slower at everything, clumsier." },
-    { "id": "limp", "label": "Limp", "effects": { "walk": 0.7 }, "treat_within_hours": 24, "heals_after_days": 0,
+    { "id": "limp", "label": "Limp", "medicine": 5, "effects": { "walk": 0.7 }, "treat_within_hours": 24, "heals_after_days": 0,
       "notes": "A torn leg. Treated within a day it heals; otherwise a limp for life." },
     { "id": "lost_eye", "label": "Lost eye", "effects": { "ranged": 0.5 }, "treat_within_hours": 0, "heals_after_days": 0,
       "notes": "No treatment brings it back (treat_within_hours 0). Halves the reach of ranged weapons." },

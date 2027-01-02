@@ -317,9 +317,9 @@ func only_the_ways_near_by_are_marked() -> String:
 	print("  a stone laid marks %d of %d ways, in %.2f ms" % [n, all, us / 1000.0])
 	if n == 0 or n >= all:
 		return "marked %d of %d" % [n, all]
-	w.time += (Ways2.STALE_DAYS + 1) * Clock.DAY
-	if Ways2.wanted(w).size() != all or Ways2.wanted(w, false).size() != n:
-		return "three weeks on, %d wanted live and %d in a skip" % [Ways2.wanted(w).size(), Ways2.wanted(w, false).size()]
+	w.time += 60 * Clock.DAY   # 1.7 (what_not_to_simulate): nothing laid, nothing measured again, however long it has been
+	if Ways2.wanted(w).size() != n:
+		return "a season on, %d wanted" % Ways2.wanted(w).size()
 	return ""
 
 
@@ -346,12 +346,12 @@ func a_skip_measures_a_little_a_day() -> String:
 			return "%d ways never measured, and still %d after a day" % [before, left.call()]
 	_all(w)
 	Paths.set_kind(w, defs, Ways2.foot_route(w.map, Ways2._spot(w, defs, a), Ways2._spot(w, defs, b))[30], "stone_path")
-	var due: int = Ways2.wanted(w, false).size()
+	var due: int = Ways2.wanted(w).size()
 	var t := Time.get_ticks_usec()
 	for d in Ways2.SKIP_EVERY:
 		w.time += Clock.DAY
 		Ways2.day_step(w, defs)
 	print("  %.1f ms a skipped day" % ((Time.get_ticks_usec() - t) / 1000.0 / Ways2.SKIP_EVERY))
-	if Ways2.wanted(w, false).size() != due - 1:
-		return "%d days measured %d of the marked" % [Ways2.SKIP_EVERY, due - Ways2.wanted(w, false).size()]
+	if Ways2.wanted(w).size() != due - 1:
+		return "%d days measured %d of the marked" % [Ways2.SKIP_EVERY, due - Ways2.wanted(w).size()]
 	return ""

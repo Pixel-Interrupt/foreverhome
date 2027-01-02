@@ -118,10 +118,12 @@ const KINDS := {
 	"injuries": {
 		"id": "id", "label": "string", "?notes": "text",
 		"effects": "injury_effects", "treat_within_hours": "number:0..", "heals_after_days": "number:0..",
+		"?medicine": "int:1..",               # 1.7 (healers_go_to): the Medicine it takes to treat (default 1)
 	},
 	"diseases": {
 		"id": "id", "label": "string", "?notes": "text",
 		"contagious": "bool", "immune_after": "bool", "treat_within_days": "number:0..",
+		"?medicine": "int:1..",               # 1.7 (healers_go_to): the Medicine it takes to treat (default 1)
 		"catch": {"base_per_day": "number:0..1", "cold_per_day": "number:0..1", "hungry_per_day": "number:0..1", "contact_per_day": "number:0..1",
 			"?spark_per_day": "number:0..1",   # 0.50 (systems/contagion.gd): a person's daily chance of a first case, x how crowded their home and roof are
 			"?outside_per_meeting": "number:0..1",   # 0.50: a first case's chance from each meeting with someone from beyond (a trader, a traveller, a band)
@@ -370,6 +372,7 @@ const KINDS := {
 		"?searches": "int:1..",              # 0.34 ruins (systems/ruins.gd): how many searches before it's picked over
 		"?glows": "colour",                  # 0.95 (view only): a soft light of this colour plays about it at night, a shimmer by day, while it holds something (a cairn: systems/maps.gd)
 		"?finds": ["@ruin_find"],            # ...and what a search may turn up, by weight
+		"?natural": "bool",                  # 1.7 (explore_tabs): a site nobody raised (a cave): a tab of its own where a band could explore
 		"?told_as": "string",                # 0.40 sites (systems/explore.gd): how rumour names it ("an old mill by the stream")
 		"?sight": "int:1..",                 # 0.40: tiles the player sees from beside it (a tower's top)
 		"?tent": {"item": "ref:items", "pitch_minutes": "number:>0", "strike_minutes": "number:>0"},   # 0.62 (systems/tents.gd): pitched from that carried item where its owner stands, struck back into it; its pitcher's to sleep in (Doors)
@@ -1373,6 +1376,9 @@ const CONFIG := {
 		"attend_lean": "number:0..",         # the chance to come: this x one's own lean to the theme (0..2)...
 		"attend_village": "number:0..",      # ...+ this x the village's worship effect
 		"attend_most": "number:0..1",
+		"?god_pull": "number:0..1",          # 1.7: a god's follower is called too, and the call is a goal of this much...
+		"?god_pull_favour": "number:0..1",   # ...+ this x their favour (0..1)
+		"?day_work": "number:0..1",          # where no hour is lived: they come when it pulls harder than this
 		"open_air": "number:0..",            # a gathering with no house of prayer is worth this much
 		"alone": "number:0..",               # a prayer alone at a house of prayer
 		"company": "number:>0",              # others present at which company counts half

@@ -1316,7 +1316,8 @@ static func pay(world, defs, e, spell: String, target_id: int, payer = null) -> 
 ## "" if `e` could cast the spell on `target` (themselves, or someone within its range) now,
 ## else why not. A combat spell is refused here: it is thrown in a fight. An art is never
 ## cast. With a `payer` (dark magic), they must be someone the caster can draw on (Dark).
-static func can_cast(world, defs, e, spell: String, target, payer = null) -> String:
+## `beside` (1.7, healers_go_to): the two are known to be together, out of sight or with a wall between: how far and in which tier isn't asked.
+static func can_cast(world, defs, e, spell: String, target, payer = null, beside := false) -> String:
 	if not defs.has("spells", spell):
 		return "unknown spell \"%s\"" % spell
 	var d: Dictionary = defs.get_def("spells", spell)
@@ -1352,7 +1353,7 @@ static func can_cast(world, defs, e, spell: String, target, payer = null) -> Str
 	if target != e:
 		if range_of(defs, e, spell) <= 0:
 			return "%s works only on the caster." % label
-		if e.pos == null or target.pos == null or _dist(e.pos, target.pos) > range_of(defs, e, spell) or target.tier != 1:
+		if not beside and (e.pos == null or target.pos == null or _dist(e.pos, target.pos) > range_of(defs, e, spell) or target.tier != 1):
 			return "Go up to %s first." % target.name
 		if not target.alive:
 			return "%s is dead." % target.name
@@ -1421,8 +1422,8 @@ static var went_awry := false
 
 ## The `cast` command for utility spells: pays (the payer, if dark), then does the effect.
 ## "" or why not.
-static func cast(world, defs, e, spell: String, target, payer = null) -> String:
-	var why := can_cast(world, defs, e, spell, target, payer)
+static func cast(world, defs, e, spell: String, target, payer = null, beside := false) -> String:
+	var why := can_cast(world, defs, e, spell, target, payer, beside)
 	if why != "":
 		return why
 	var d: Dictionary = defs.get_def("spells", spell)

@@ -2,7 +2,7 @@
 # Build the APK (arm64-v8a) into build/foreverhome.apk, signed with Foreverhome's own key.
 #
 # The key matters more than usual: Android only installs an update signed with the same
-# key, and a different key means uninstalling, which deletes the homestead (unless it is
+# key, and a different key means uninstalling, which deletes the world (unless it is
 # restored from an export). So this refuses to build without the key, and checks the
 # result was signed with it. Paths and password come from .env (see .env.example).
 #

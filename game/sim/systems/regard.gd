@@ -351,7 +351,7 @@ static func ideas(world, defs, pc, who, skip := Callable()) -> Array:
 		out.append({"k": "asked", "v": A.WARM_YES + A.WARM_KEPT, "have": true})
 	if int(pc.ai.get("pledge", NONE).get("for", -1)) == who.id:
 		out.append({"k": "pledged", "v": A.WARM_KEPT, "have": true})
-	if abroad and float(pc.skills.get("medicine", 0.0)) >= 1.0 and (not Lazy.l("res://sim/systems/injuries.gd").treatable(world, defs, who).is_empty()
+	if abroad and float(pc.skills.get("medicine", 0.0)) >= 1.0 and (not Lazy.l("res://sim/systems/injuries.gd").treatable_by(world, defs, pc, who).is_empty()
 			or not Lazy.l("res://sim/systems/disease.gd").treatable_by(world, defs, pc, who).is_empty()):
 		out.append({"k": "treat", "v": Lazy.l("res://sim/systems/injuries.gd").THANKS_PATIENT, "have": true})
 	for f in K.favours(world, defs, pc, who):

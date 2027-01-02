@@ -73,7 +73,7 @@ static var _gradable := {}
 static var _gradable_defs = null
 
 
-## Whether an item carries a grade: a weapon, slotted clothing or a tool, and not something
+## Whether an item carries a grade: a weapon, slotted clothing, a tool, or a shield (1.7: whatever has a `block`), and not something
 ## a light burns away (a torch is spent like food is eaten).
 static func gradable(defs, item: String) -> bool:
 	if _gradable_defs != defs:
@@ -81,7 +81,7 @@ static func gradable(defs, item: String) -> bool:
 		_gradable = {}
 	if not _gradable.has(item):
 		var d: Dictionary = defs.get_def("items", item)
-		var yes: bool = d.has("weapon") or String(d.get("slot", "")) != "" or "tool" in d.get("tags", []) or d.has("remedy")   # 0.46: a remedy, good or fine, works better (Remedies.potency)
+		var yes: bool = d.has("weapon") or String(d.get("slot", "")) != "" or "tool" in d.get("tags", []) or d.has("remedy") or int(d.get("block", 0)) > 0   # 1.7 (fine_shields): and whatever blocks, a shield (Arms.block_of); 0.46: a remedy, good or fine, works better (Remedies.potency)
 		if yes and d.has("light") and bool(d.light.get("consumed", true)) and String(d.light.get("fuel", "")) == "":
 			yes = false
 		if int(d.get("pouch", 0)) > 0:   # 0.68: a coin pouch holds what it holds, plain (its slot is no warmth)
@@ -370,16 +370,20 @@ static func gives(defs, item: String, q := 0) -> String:
 		per.append("+%d damage" % DAMAGE_PER_GRADE)
 	if String(d.get("slot", "")) != "":
 		per.append("+%d warmth" % int(INSULATION_PER_GRADE))
+	if int(d.get("block", 0)) > 0:   # 1.7
+		per.append("more shots stopped, and for a fine one +1 armour")
 	if d.has("remedy"):   # 0.46
 		per.append("works %d%% better" % roundi(Lazy.l("res://sim/systems/remedies.gd").GRADE_POTENCY * 100.0))
 	per.append("worth %d%% more in trade and as a gift" % roundi(WORTH_PER_GRADE * 100.0))
-	var out := "Made plain, good or fine, by the maker's skill and only when nothing ails them. Each grade: %s." % ", ".join(per)
+	var out := "Made plain, good, or fine, by the maker's skill and only when nothing ails them. Each grade: %s." % ", ".join(per)
 	if q > 0:
 		var now := PackedStringArray()
 		if d.has("weapon"):
 			now.append("%s+%d" % [String(d.weapon.damage), DAMAGE_PER_GRADE * q])
 		if String(d.get("slot", "")) != "":
 			now.append("warmth +%d" % int(float(d.get("properties", {}).get("insulation", 0.0)) + INSULATION_PER_GRADE * q))
+		if int(d.get("block", 0)) > 0:
+			now.append("armour %d" % Lazy.l("res://sim/systems/arms.gd").block_of(defs, item, q))
 		out = "This one is %s%s.\n%s" % [WORDS[q], (": " + ", ".join(now)) if not now.is_empty() else "", out]
 	return out
 

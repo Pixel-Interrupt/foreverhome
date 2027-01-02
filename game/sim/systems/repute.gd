@@ -701,7 +701,7 @@ static func _pc_home(world) -> bool:
 
 
 static func _free(e) -> bool:
-	for k in ["calling", "commit", "raid", "trader", "wandering", "visit"]:
+	for k in ["calling", "commit", "raid", "trader", "wandering", "visit", "cure"]:
 		if e.ai.has(k):
 			return false
 	return e.alive and not e.in_break

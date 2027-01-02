@@ -160,7 +160,14 @@ static func cart_due(world, defs, pid: String) -> bool:
 ## A grown cow, no cart, and somewhere to take one: such a village keeps the hides for one by (HomeCrafts.hides_due),
 ## in a lean month too: a cart planned as the reeds ran out for the winter was given up, and by spring its hides were belts.
 static func could_use_cart(world, defs, pid: String) -> bool:
-	return defs.has("structures", Cart.TYPE) and cow_for(world, defs, pid, null) != null and of_place(world, pid).is_empty() and reaches(world, pid)
+	return defs.has("structures", Cart.TYPE) and _keeps_ox(world, defs, pid) and of_place(world, pid).is_empty() and reaches(world, pid)
+
+
+## Whether `pid` has a grown cow, free today or not (1.7: a cow hungry for a day let the hides kept for its cart go into
+## gloves, and the cart was never built).
+static func _keeps_ox(world, defs, pid: String) -> bool:
+	var L = Lazy.l(LIVESTOCK)
+	return L.owned(world, pid).any(func(c): return String(c.animal) == draws(defs) and not L.young(world, c))
 
 
 ## The kind that pulls a cart ("" with none in the data).
@@ -350,8 +357,9 @@ static func foot(world, defs, e) -> bool:
 			return true
 	if maxi(absi(e.pos.x - Cart.at(s).x), absi(e.pos.y - Cart.at(s).y)) > 1:
 		var spot: Vector2i = Places.free_beside(world, Rect2i(Cart.at(s), Vector2i.ONE), e.pos)
+		var kept: bool = Ai.kept_from(world, defs, Cart.at(s))   # (asked first: the walk refused forgets it)
 		if spot.x < 0 or not Ai._walk(world, defs, e, spot):
-			if not Ai.kept_from(world, defs, Cart.at(s)):
+			if not kept:
 				_give_up(world, defs, e)
 				return false
 		return true

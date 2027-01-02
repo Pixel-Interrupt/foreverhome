@@ -634,7 +634,7 @@ static func seeker_of(world, defs, pid: String):
 		if not Lazy.l(TROUBLE)._grown(world, defs, e) or Lazy.l(GROUPS).group_of(world, e) != null:
 			continue
 		var busy := false
-		for k in ["sally", "follow", "raid", "calling", "commit", "visit", "trader", "undead", "wandering", "summon", "seek_far", "round", "escort", "tithe", "prospect_far"]:
+		for k in ["sally", "follow", "raid", "calling", "commit", "visit", "trader", "undead", "wandering", "summon", "seek_far", "round", "escort", "cure", "tithe", "prospect_far"]:
 			if e.ai.has(k):
 				busy = true
 		if busy:

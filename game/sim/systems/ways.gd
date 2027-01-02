@@ -37,7 +37,6 @@ const TOLD := "ways_told"        # on the player's village: {other: [foot, cart]
 const TYPICAL := 1.2             # an ordinary way's cost a straight tile
 const FROM := 185                # minute of the night the measuring starts (03:05)
 const MINUTES := 100             # ...and how long it may go on
-const STALE_DAYS := 20
 const SKIP_EVERY := 4
 const NEAR := 1.25               # ground this much round about (x the straight line, + NEAR_TILES) may be on the way
 const NEAR_TILES := 16.0
@@ -111,11 +110,12 @@ static func _villages(world) -> Array:
 
 
 ## The pairs to measure now, the most wanted first: the player's village's before others, a pair never
-## measured before one marked, one marked before one gone stale (`stale` false: those are left).
-static func wanted(world, stale := true) -> Array:
+## measured before one marked. (1.7, village_stutter: a way was measured again every twenty days as well,
+## and for every tree that came up or down between two villages: now for a road, a bridge, or ground that
+## opens or shuts.)
+static func wanted(world) -> Array:
 	var pc = world.pc_entity()
 	var home: String = Places.home_id(world, pc) if pc != null else ""
-	var today: int = Clock.day(world.time)
 	var ids := _villages(world)
 	ids.sort()
 	var far: float = Lazy.l(ROUNDS).FAR_REACH
@@ -133,8 +133,6 @@ static func wanted(world, stale := true) -> Array:
 					continue
 			elif due.has(b):
 				rank = 1
-			elif stale and today - int(kept[b][2]) >= STALE_DAYS:
-				rank = 2
 			else:
 				continue
 			out.append([0 if home in [a, b] else 1, rank, a, b])
@@ -400,7 +398,7 @@ static func day_step(world, defs) -> void:
 	Lazy.l("res://sim/systems/imprint.gd").trip_due(world, defs)   # 1.6 (land_shows_kind): the roads the day's traders wore, a pair a day
 	if off:
 		return
-	var w := wanted(world, false)
+	var w := wanted(world)
 	for row in w:   # (one never measured before any marked again: the player's village's, marked all the time, kept every other pair waiting for years, so no village knew of a way for a cart)
 		if int(row[1]) == 0:
 			measure(world, defs, row[2], row[3])

@@ -168,7 +168,11 @@ static func place_area(world, e) -> Rect2i:
 
 ## The living animals a place keeps, in id order.
 static func owned(world, place_id: String) -> Array:
-	var owner_id: int = int(world.place_ids.get(place_id, -1))
+	return kept_by(world, int(world.place_ids.get(place_id, -1)))
+
+
+## The living animals of one owner, a place or (1.7, systems/rustle.gd) a band, in id order.
+static func kept_by(world, owner_id: int) -> Array:
 	if owner_id < 0:
 		return []
 	# 0.49 (speed: asked on every think at home, a scan of every entity): the living animals by
@@ -1005,7 +1009,7 @@ static func ai_tick(world, defs, e) -> void:
 		return
 	var d: Dictionary = defs.get_def("animals", e.animal)
 	var tiles: int = Animals.tiles_a_minute(d)   # (0.50.3: its pace going about)
-	if e.ai.has("led_by") and _led(world, defs, e, tiles):   # 0.50.3: on a rope, ahead of the pen's rules
+	if e.ai.has("led_by") and not Lazy.l(RUSTLE).arrived(world, e) and _led(world, defs, e, tiles):   # 0.50.3: on a rope, ahead of the pen's rules
 		return
 	if e.ai.has("led"):   # 0.50.3: bought or tamed, after its new keeper (_led_by)
 		var k = world.entities.get(int(e.ai.led))
@@ -1017,6 +1021,8 @@ static func ai_tick(world, defs, e) -> void:
 			if Combat.dist(k.pos, e.pos) > 1:
 				_toward(world, e, k.pos, tiles, 1)
 			return
+	if Lazy.l(RUSTLE).tick(world, defs, e, tiles):   # 1.7: a band's, about its camp
+		return
 	# 0.72 (playtest: "I forgot to feed my cat and it died"): a hungry pet goes to its keeper and
 	# round them (systems/pets.gd), ahead of the pen and the den.
 	if Lazy.l("res://sim/systems/pets.gd").tick(world, defs, e, tiles):
@@ -1139,6 +1145,8 @@ static func give_name(world, defs, e, a, raw: String) -> String:
 ## An hour in the settlement tier: its food, nothing else (it's in its pen, or where it was).
 static func hour(world, defs, e) -> void:
 	_live(world, defs, e, Clock.HOUR, false)
+	if e.alive and int(e.owner) >= 0:
+		Lazy.l(RUSTLE).hour(world, defs, e)   # 1.7: a band's, at its camp
 
 
 ## The day change in live play (Sim.step, both tiers): loose animals outside their home
@@ -1502,6 +1510,7 @@ static func _nearest_keeper(world, e, place: String) -> Variant:
 
 const LEAD_MOST := 12
 const OXCARTS := "res://sim/systems/oxcarts.gd"
+const RUSTLE := "res://sim/systems/rustle.gd"   # 1.7: animals robbers have taken
 
 ## Why `e` can't take `a` on a rope now ("" if they can).
 static func lead_refusal(world, defs, e, a) -> String:
@@ -1745,8 +1754,11 @@ static func slaughter(world, defs, e, a) -> Dictionary:
 		got[s.item] = n
 	var place := place_of(world, a)
 	var data := {"animal": a.animal, "drops": got, "place": place}
+	var band = Lazy.l(RUSTLE).band_with(world, a)   # 1.7: robbers eat what they took
 	if a.ai.has("starving_since"):
 		data["starving"] = 1   # 1.6 (cull_for_winter): told so
+	elif band != null:
+		data["band"] = String(band.name)
 	elif e.id != world.pc:
 		data["winter"] = 1   # (a villager's killing is only ever these two: Cattle.cull_target)
 	world.record("slaughtered", [e.id, a.id], data, e.id == world.pc)
@@ -2098,7 +2110,7 @@ static func keeperless(world, defs, a, lived = null, by_id = null) -> bool:   # 
 	if o.kind == "person":
 		return not o.alive
 	if o.kind != "place":
-		return true
+		return o.kind != "group" or not o.alive   # (1.7: a band's, while there is a band)
 	var place: String = place_of(world, a) if by_id == null else String(by_id.get(int(a.owner), ""))
 	return place == "" or not _lived_in(world, place, lived)
 

@@ -277,7 +277,7 @@ func a_dose_in_hand_treats_later_and_shorter() -> String:
 	w._defs = defs
 	var spot := Duel.wild_tile(w, w.pc_entity().pos, 14, 6)
 	var healer = Duel.person(w, defs, "Healer", spot, [], "defensive", "melee")
-	healer.skills["medicine"] = 2.0
+	healer.skills["medicine"] = 5.0
 	var late_days := float(defs.get_def("diseases", "fever").treat_within_days) * 1.25
 	var sick := []
 	for i in 3:

@@ -41,7 +41,7 @@ extends RefCounted
 ##     `rest_days`. Alms (Kindness.alms) are as they were.
 ## State (whole numbers and words, no format change): a seeker's `ai.seek_lesson` {t, k, until}; a
 ## student's `ai.paid_learn` (the key of a lesson begun); the place entity's `ai.surplus_at` (the day
-## it was last traded with). Events `paid_lesson`, `surplus_trade`.
+## it was last traded with). Events `paid_lesson`, `paid_lesson_over`, `surplus_trade`.
 
 const Lazy := preload("res://sim/core/lazy.gd")
 const Clock := preload("res://sim/core/clock.gd")
@@ -54,6 +54,8 @@ const PRIORITIES := "res://sim/systems/priorities.gd"
 const FELLOWSHIP := "res://sim/systems/fellowship.gd"
 const KNOWLEDGE := "res://sim/systems/knowledge.gd"
 const TRADE := "res://sim/systems/trade.gd"
+const HEALER_AT := 5.0   # 1.7: the Medicine of a practised healer (the diseases' own `medicine`)
+const REQUESTS := "res://sim/systems/requests.gd"
 const PACTS := "res://sim/systems/pacts.gd"
 const PLANS := "res://sim/systems/plans.gd"
 
@@ -62,7 +64,7 @@ const SEEK_SCORE := 0.34      # the AI goal's pull by day when sent: among the h
 const SEEK_RISE := 0.12       # ... and more as the time runs out (0.46 at the end: over the wants, under a fire going out)
 const WANT_U := 0.3           # a station's want (Upgrades.WANT_U, Buildings.WANT_U)
 const SEED_KEEP := 8          # seed a household keeps of a kind (Rounds.SEED_KEEP)
-const BUSY := ["trader", "undead", "raid", "sally", "follow", "abroad", "tithe", "round", "escort", "trip_goods", "calling",
+const BUSY := ["trader", "undead", "raid", "sally", "follow", "abroad", "tithe", "round", "escort", "cure", "trip_goods", "calling",
 		"visit", "commit", "wandering", "order", "summon", "trip", "seek_far", "prospect_far"]
 const ROLL_LESSON := 1
 const ROLL_BUILD := 2
@@ -263,10 +265,41 @@ static func free_to_learn(world, defs, o) -> bool:
 
 ## What `what` is ({skill} or {plan: a knowledge key}) as one key: "skill:smithing", "structure:forge".
 static func key_of(what: Dictionary) -> String:
+	if what.has("spell"):
+		return SPELL + String(what.spell)
 	return ("skill:" + String(what.skill)) if what.has("skill") else String(what.get("plan", ""))
 
 
+const SPELL := "spell:"
+const HEAL_SPELLS := ["mend", "knit"]
+
+## 1.7 (healers_know_magic): what the healers of a home who live for it would learn next, when nobody there can mend or
+## knit by magic: magic itself, then the one and the other. [] where nobody heals for its own sake, or magic is hated.
+static func healing_wanted(world, defs, home_id: String) -> Array:
+	var folk := _folk(world, home_id)
+	if folk.any(func(o): return HEAL_SPELLS.any(func(sp): return o.spells.has(sp))):
+		return []
+	var h = _best_healer(world, defs, folk)
+	if h == null or not Lazy.l("res://sim/systems/bent.gd").teaches_spells(world, defs, h):
+		return []
+	if not h.skills.has("magic"):
+		return ["skill:magic"]
+	return HEAL_SPELLS.filter(func(sp): return Lazy.l("res://sim/systems/magic.gd").can_learn(defs, h, sp) == "").map(func(sp): return SPELL + sp)
+
+
+## The best of `folk` at Medicine, if they can treat what takes a practised healer and live for it.
+static func _best_healer(world, defs, folk: Array):
+	var best = null
+	for o in folk:
+		if float(o.skills.get("medicine", 0.0)) >= HEALER_AT and Lazy.l("res://sim/systems/tend.gd").lives_for(o) \
+				and (best == null or float(o.skills.medicine) > float(best.skills.medicine)):
+			best = o
+	return best
+
+
 static func what_of(key: String) -> Dictionary:
+	if key.begins_with(SPELL):
+		return {"spell": key.trim_prefix(SPELL)}
 	return {"skill": key.trim_prefix("skill:")} if key.begins_with("skill:") else {"plan": key}
 
 
@@ -275,6 +308,8 @@ static func learned(world, defs, s, key: String) -> bool:
 	var what := what_of(key)
 	if what.has("skill"):
 		return has_skill(defs, [s], String(what.skill))
+	if what.has("spell"):
+		return s.spells.has(String(what.spell))
 	return Lazy.l(KNOWLEDGE).knows(world, defs, s, String(what.plan))
 
 
@@ -296,6 +331,10 @@ static func teacher_for(world, defs, s, key: String, home_id: String):
 			continue
 		if what.has("skill"):
 			if not Fellowship.could_teach(defs, t, s, String(what.skill)):
+				continue
+		elif what.has("spell"):
+			if not t.spells.has(String(what.spell)) or Lazy.l("res://sim/systems/magic.gd").can_learn(defs, s, String(what.spell)) != "" \
+					or not Lazy.l("res://sim/systems/bent.gd").teaches_spells(world, defs, t):
 				continue
 		elif not Knowledge.knows(world, defs, t, String(what.plan)) or Knowledge.knows(world, defs, s, String(what.plan)):
 			continue
@@ -328,6 +367,7 @@ static func want_lesson(world, defs, home_id: String) -> Dictionary:
 		keys.append(Lazy.l(KNOWLEDGE).structure_key(String(sw.plan)))
 	for sk in lacks(world, defs, home_id):
 		keys.append("skill:" + sk)
+	keys.append_array(healing_wanted(world, defs, home_id))
 	for k in keys:
 		var s = _student(world, defs, folk, k)
 		if s == null:
@@ -343,6 +383,9 @@ static func want_lesson(world, defs, home_id: String) -> Dictionary:
 static func _student(world, defs, folk: Array, key: String):
 	var what := what_of(key)
 	var sk := String(what.get("skill", ""))
+	if what.has("spell") or sk == "magic":   # (1.7: the healer it is for)
+		var h = _best_healer(world, defs, folk)
+		return h if h != null and free_to_learn(world, defs, h) else null
 	if sk == "":
 		sk = String(defs.get_def("structures", Lazy.l(KNOWLEDGE).id_of(String(what.plan))).get("build", NONE).get("skill", "construction"))
 	var best = null
@@ -509,14 +552,35 @@ static func pay_refusal(world, defs, s, t, sk: String) -> String:
 		return "%s can't teach you that." % t.name
 	if Social.opinion(world, t.id, s.id) <= REFUSE_AT:
 		return "%s won't teach you." % t.name
+	var c = t.ai.get("commit")
+	if c is Dictionary and String(c.get("kind", "")) == "teach" and int(c.get("for", -1)) == s.id and not Lazy.l(REQUESTS).lesson_over(world, c):
+		return "%s is teaching you now: stay beside them." % t.name
+	var busy: String = Lazy.l(REQUESTS).busy_words(world, defs, t)
+	if busy != "":
+		return busy
 	if pack_fee(world, defs, s, t, fee(defs)).is_empty():
 		return "%s would want coin or food that keeps for it, and you don't carry enough." % t.name
 	return ""
 
 
-## The paid lesson itself: the pay from `s`'s pack into the teacher's stores at home (their pack
-## with none), then the same lesson a household's seeker has. "" or why not.
-static func pay_lesson(world, defs, s, t, sk: String) -> String:
+## 1.7 (paid_lesson_says): the hours one paid lesson in `sk` gives `s`: a lesson far from their leanings sticks slower.
+static func lesson_gives(defs, s, sk: String) -> float:
+	var h := float(cfg(defs).lesson_hours)
+	return h * float(Lazy.l("res://sim/systems/leanings.gd").mult(s, sk)) if hours_to_learn(defs, s, sk) > 0 else h
+
+
+## The hours of lessons it takes `s` to learn `sk` at all; 0 for one they have, or that needs no teacher.
+static func hours_to_learn(defs, s, sk: String) -> int:
+	var d: Dictionary = defs.get_def("skills", sk)
+	return int(d.teaching_hours_to_unlock) if bool(d.get("taught_gated", false)) and not s.skills.has(sk) else 0
+
+
+## The paid lesson itself: the pay from `s`'s pack into the teacher's stores at home (their pack with none), then a
+## lesson as any other. 1.7 (paid_lesson_takes_time; the designer: "it's just money for an instant boost in a skill ...
+## it should probably take time like everything else"): the teacher is promised to them for `lesson_hours`
+## (Requests.lesson_seconds: half that by the clock, as for a friend's lesson), which count as they stand by or practise
+## (Sim._teach_tick). "" or why not; `said` gets what was paid and how long it takes, in plain words (paid_lesson_says).
+static func pay_lesson(world, defs, s, t, sk: String, said := []) -> String:
 	var why := pay_refusal(world, defs, s, t, sk)
 	if why != "":
 		return why
@@ -537,8 +601,26 @@ static func pay_lesson(world, defs, s, t, sk: String) -> String:
 		else:
 			Inventory.give(t.inventory, String(item), got)
 	world.record("paid_lesson", [s.id, t.id], {"k": "skill:" + sk, "pay": paid, "from": Places.home_id(world, s), "to": th})
-	Lazy.l(FELLOWSHIP).give(world, defs, t, s, {"skill": sk}, float(cfg(defs).lesson_hours))
+	var secs: int = Lazy.l(REQUESTS).lesson_seconds(float(cfg(defs).lesson_hours))
+	t.ai["commit"] = {"kind": "teach", "for": s.id, "skill": sk, "since": world.time, "until": world.time + secs, "left": secs, "of": secs,
+			"paid": 1, "was": int(float(s.skills.get(sk, 0.0)))}
+	Lazy.l("res://sim/systems/claims.gd").touched(t)
+	if t.action != null and String(t.action.type) in ["teach", "work", "build", "walk"]:
+		t.action = null
+	t.ai["next_think"] = 0
+	t.ai["idle_until"] = 0
+	said.append("%s took %s. Stay beside them for %d hours to learn." % [t.name, Lazy.l(TRADE).items_words(defs, paid), maxi(1, roundi(float(secs) / Clock.HOUR))])
 	return ""
+
+
+## A paid lesson is over (AI._commitment_done): what came of it, for the one who paid.
+static func lesson_ended(world, defs, t, c: Dictionary) -> void:
+	var s = world.entities.get(int(c["for"]))
+	if s == null or not s.alive:
+		return
+	var sk := String(c.skill)
+	world.record("paid_lesson_over", [s.id, t.id], {"skill": sk, "need": hours_to_learn(defs, s, sk), "hours": int(float(s.learning.get(sk, 0.0))),
+			"was": int(c.get("was", 0)), "now": int(float(s.skills.get(sk, 0.0))), "short": 1 if int(c.get("left", 0)) > 0 else 0}, s.id == world.pc)
 
 
 static func _keeps(defs, item: String) -> bool:
@@ -592,14 +674,27 @@ static func lesson_now(world, defs, s, t, walked := false) -> bool:
 		return false
 	if what.has("plan") and not Lazy.l(KNOWLEDGE).knows(world, defs, t, String(what.plan)):
 		return false
+	if what.has("spell") and not t.spells.has(String(what.spell)):
+		return false
 	var pay := fee_items(world, defs, home, t, fee(defs), reckon(world, defs, home, true))
 	if pay.is_empty():
+		return false
+	var sit: bool = walked and s.tier == 1 and t.tier == 1   # 1.7 (paid_lesson_takes_time): in sight they sit down to it
+	if sit and t.action != null and not String(t.action.type) in ["walk", "work"]:
+		if not sl.is_empty():
+			s.ai["seek_lesson"] = sl   # (busy: they wait their turn, as long as their errand lasts)
 		return false
 	var paid := move_goods(world, defs, home, Places.home_id(world, t), pay, t)
 	var data := {"k": key, "pay": paid, "from": home, "to": Places.home_id(world, t)}
 	if walked:
 		data["walked"] = true
 	world.record("paid_lesson", [s.id, t.id], data)
+	if sit:
+		var hours := float(cfg(defs).lesson_hours)
+		for x in [[s, t], [t, s]]:
+			x[0].action = {"type": "chat", "with": x[1].id, "since": world.time, "until": world.time + Lazy.l(REQUESTS).lesson_seconds(hours),
+					"lead": x[0] == s, "teach": what.duplicate(), "by": t.id, "hours": roundi(hours)}   # (Indoors.over gives it, at the end)
+		return true
 	Lazy.l(FELLOWSHIP).give(world, defs, t, s, what, float(cfg(defs).lesson_hours))
 	if learned(world, defs, s, key):
 		s.ai.erase("paid_learn")

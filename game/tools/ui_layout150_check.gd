@@ -240,6 +240,8 @@ func _sheets() -> Array:
 		["ask_chore", "full", func(): m._open_ask_chore(home, String(m.defs.ids("chores")[0]) if m.defs.has_method("ids") and not m.defs.ids("chores").is_empty() else "water")],
 		["band", "full", func(): m._open_band()],
 		["trip_targets", "full", func(): m._open_trip_targets("scout")],
+		["explore", "full", func(): m._open_trip_targets("explore")],   # 1.7 (explore_tabs)
+		["strike_out", "full", func(): m._camp_rows().open_settle()],   # 1.7
 		["family", "full", func(): m._open_family(who.id)],
 		["services", "full", func(): m._open_services(who.id)],
 		["pact_talk", "full", func(): m._open_pact_talk(who.id)],

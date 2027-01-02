@@ -863,6 +863,10 @@ func the_designers_world() -> String:
 	for s in set:
 		homes[String(s.get("owner", ""))] = true
 	print("  (%s on load, %d snares carried; %d days skipped in %.0f s: %d snares standing for %d households; the day passes: %s; the player can hunt small game: %s)" % [season, carried, days, (Time.get_ticks_msec() - t0) / 1000.0, set.size(), homes.size(), str(Snares.tally), Tools.armed(defs, pc)])
+	if not pc.alive:   # (1.7.1: a month with nobody at the helm, and a band killed them: the rest is asked of the world as it was)
+		print("  (the player died in the skip; loaded again)")
+		w = Store.new(dir).load_world(defs).world
+		pc = w.pc_entity()
 	# a snare of the player's set and seen to on the real world
 	var spot := Vector2i(-1, -1)
 	for rr in range(1, 30):

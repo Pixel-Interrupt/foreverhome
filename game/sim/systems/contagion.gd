@@ -179,6 +179,8 @@ static func context(world, defs, people: Array) -> Dictionary:
 				roof[e.id] = int(dw.id)
 				under[int(dw.id)] = int(under.get(int(dw.id), 0)) + 1
 		var h := Places.home_id(world, e)
+		if e.ai.has("cure"):   # 1.7: gone to be healed: of the village they lie in, and of none on the road
+			h = Lazy.l("res://sim/systems/cure.gd").at(e)
 		homes[e.id] = h
 		if h != "" and not members.has(h):
 			members[h] = Places.members(world, h)

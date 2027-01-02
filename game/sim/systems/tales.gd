@@ -19,6 +19,15 @@ extends RefCounted
 ## (`tale_seen_through`, toasted), and it is never noted or marked, and is remembered as found out
 ## (OUT). A true tale is never seen through.
 ##
+## 1.7 (maps_stop_rumours; the designer: "Villagers don't pass me rumours if they can already see on the map that
+## it isn't there?"): nor does anybody take in a false one about ground they know (`disproved`): in their village's
+## daily reach, on its watchtower's maps, in squares of their own seen, or looked over by somebody they have heard
+## found nothing. It is dropped by all who carried it when a map that shows the ground is posted, when they have been
+## there, or when they hear it was looked into (`forget_disproved`). The player the same, by the land they have seen.
+## Driven by: what each of them knows; nothing decides it but that. Over-optimised: paper, ink, and a mapper's days;
+## and a village that knows all its land has no tales left to send anybody out on. Ties and cost: Maps' squares,
+## Cartography (`shown`), News; one look for each false tale as it is told, and at each who lives by the tower a day.
+##
 ## The player: a tale they carry is noted on the homestead's `ai.tales` ([x, y, kind, false] each),
 ## so the minimap marks it as it marks a site heard of. Once its spot has been seen (Explore's grid),
 ## a false one is found out: event `tale_false` (toasted), the tale dropped from the player's news;
@@ -119,7 +128,10 @@ static func rumours(world, defs) -> void:
 	for s in Explore.sites(world, defs):
 		site_at.append(Explore.centre(defs, s))
 	var types := FALSE_TYPES.filter(func(t): return defs.has("structures", t))
-	for p in world.map.places:
+	for k in world.map.places.size():
+		if not Explore.told_tonight(world, k):
+			continue
+		var p: Dictionary = world.map.places[k]
 		var id := String(p.id)
 		var people: Array = News._members(world, id)
 		if people.is_empty():
@@ -198,7 +210,7 @@ static func note(world, defs, pc) -> void:
 			continue
 		changed = true
 		if int(r[3]) == 1:
-			_found_out(world, defs, pc, r)
+			_found_out(world, defs, pc, r, not Lazy.l("res://sim/systems/explore_trip.gd").sent_to(world, pc, r))   # (1.7: their band is on its way to look: what it finds is told once, as it gets there)
 		elif String(r[2]) == "ore":   # 0.96: a true one seen: home knows the deposit, so housemates can dig it (systems/prospect.gd)
 			var Prospect = Lazy.l("res://sim/systems/prospect.gd")
 			var ore: Vector2i = Prospect.ore_near(world, at)
@@ -206,6 +218,58 @@ static func note(world, defs, pc) -> void:
 				Prospect.learn_deposit(world, Lazy.l("res://sim/systems/places.gd").home_id(world, pc), ore)
 	if changed:
 		home.ai[KEY] = keep
+
+
+## 1.7: whether what `e` knows says there is nothing where the false tale `it` has it. Never true of a true tale.
+static func disproved(world, defs, e, it: Dictionary) -> bool:
+	var k := String(it.get("k", ""))
+	if int(it.get("f", 0)) != 1 or not k in ["site", "ore"]:
+		return false
+	var p := Vector2i(int(it.get("x", -1)), int(it.get("y", -1)))
+	if e.id == world.pc:
+		return Lazy.l("res://sim/systems/explore.gd").seen(world, defs, p)
+	var M = Lazy.l("res://sim/systems/maps.gd")
+	var home: String = Lazy.l("res://sim/systems/places.gd").home_id(world, e)
+	if home != "":
+		if Lazy.l("res://sim/systems/land.gd").reach_rect(world, home).has_point(p):
+			return true
+		var m: Dictionary = Lazy.l("res://sim/systems/cartography.gd").shown(world, defs, home)
+		if not m.is_empty() and M.has_bit(m.bits, M.square_of(world.map, p)):
+			return true
+	if e.ai.has("seen16") and M.seen(world, defs, e, p):
+		return true
+	return e.ai.get("news", NO_OUT).any(func(n): return String(n.get("k", "")) == "trip" and String(n.get("s", "")) == "nothing" and int(n.get("x", -1)) == p.x and int(n.get("y", -1)) == p.y)
+
+
+## 1.7: a villager's news without the false tales they know better than now. How many went.
+static func forget_disproved(world, defs, e) -> int:
+	var news: Array = e.ai.get("news", NO_OUT)
+	if e.id == world.pc or not news.any(func(it): return int(it.get("f", 0)) == 1 and String(it.get("k", "")) in ["site", "ore"]):
+		return 0
+	var kept := news.filter(func(it): return not disproved(world, defs, e, it))
+	if kept.size() != news.size():
+		e.ai["news"] = kept
+	return news.size() - kept.size()
+
+
+## 1.7 (explore_rumours): a false tale of kind `k` at `at` looked into, nothing there: gone from the news of `folk`,
+## and off the player's list and map when they are one of them (`told`: an event of its own says so to them).
+static func looked_into(world, defs, folk: Array, at: Vector2i, k: String, told := true) -> void:
+	for m in folk:
+		if m.id == world.pc:
+			drop_noted(world, at, k)
+			_found_out(world, defs, m, [at.x, at.y, k, 1, ""], told)
+			continue
+		var news: Array = m.ai.get("news", NO_OUT)
+		var kept := news.filter(func(it): return not (String(it.get("k", "")) == k and int(it.get("x", -1)) == at.x and int(it.get("y", -1)) == at.y))
+		if kept.size() != news.size():
+			m.ai["news"] = kept
+
+
+static func drop_noted(world, at: Vector2i, k: String) -> void:
+	var home = world.entities.get(world.homestead)
+	if home != null and home.ai.has(KEY):
+		home.ai[KEY] = home.ai[KEY].filter(func(r): return not (int(r[0]) == at.x and int(r[1]) == at.y and String(r[2]) == k))
 
 
 ## 1.3 (social_information): the chance `e` sees through a false tale when told it.
@@ -249,13 +313,16 @@ static func unseen(world) -> Array:
 	return home.ai.get(KEY, []) if home != null else []
 
 
-static func _found_out(world, defs, pc, r: Array) -> void:
+static func _found_out(world, defs, pc, r: Array, told := true) -> void:
 	var what := "ore" if String(r[2]) == "ore" else String(defs.get_def("structures", String(r[4])).get("told_as", "an old ruin")) if defs.has("structures", String(r[4])) else "an old ruin"
-	world.record("tale_false", [pc.id], {"what": what, "x": int(r[0]), "y": int(r[1])})
+	if told:
+		world.record("tale_false", [pc.id], {"what": what, "x": int(r[0]), "y": int(r[1])})
 	var home = world.entities.get(world.homestead)
 	if home != null:   # 0.97: remembered, so the tale retold isn't found out (and toasted) again and again
 		var out: Array = home.ai.get(OUT, []).duplicate()
-		out.append("%d,%d,%s" % [int(r[0]), int(r[1]), String(r[2])])
+		var gone := "%d,%d,%s" % [int(r[0]), int(r[1]), String(r[2])]
+		if not out.has(gone):
+			out.append(gone)
 		home.ai[OUT] = out.slice(maxi(0, out.size() - OUT_MOST))
 	var news: Array = pc.ai.get("news", [])
 	pc.ai["news"] = news.filter(func(it): return not (int(it.get("x", -2)) == int(r[0]) and int(it.get("y", -2)) == int(r[1]) and String(it.get("k", "")) == String(r[2])))

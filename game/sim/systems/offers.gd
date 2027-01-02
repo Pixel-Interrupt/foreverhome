@@ -444,6 +444,10 @@ static func make(world, defs, e, offer: Dictionary) -> void:
 	world.record("offered", [e.id, pc.id], {"what": o.what, "skill": o.get("skill", ""), "plan": o.get("plan", -1)})
 	if String(o.what) == "learn":   # 0.99: a friend asking to be taught: whose village needs it, for the words
 		o["place"] = Places.home_id(world, e)
+	# 1.7 (no_lessons_toggle; the designer: "auto reject doesn't avoid the rep penalty"): turned down for the player,
+	# at the same cost and with the same rest after three, as a tap on Decline is
+	if String(o.what) == "teach" and pc.ai.has("no_lessons") and not Lazy.l("res://sim/systems/dreaming.gd").active(world):
+		answer(world, defs, false, true)
 
 
 ## 0.72 (playtest: "I got someone asking me for help, but they were already past needing it, and my
@@ -473,7 +477,7 @@ static func stale(world, defs, o: Dictionary) -> String:
 
 
 ## The player's answer (the `answer` command). "" or why not.
-static func answer(world, defs, accept: bool) -> String:
+static func answer(world, defs, accept: bool, auto := false) -> String:   # (1.7: `auto`, turned down for the player by their own switch)
 	var pc = world.pc_entity()
 	if not pc.ai.has("offer"):
 		return "There's no offer to answer."
@@ -493,6 +497,8 @@ static func answer(world, defs, accept: bool) -> String:
 		var k := key_of(o)
 		var row := declined_row(world, pc.id, from.id, k) + 1   # (this one too: it is recorded below)
 		var data := {"what": o.what, "skill": String(o.get("skill", ""))}
+		if auto:
+			data["auto"] = 1   # (the screen says so: nobody tapped)
 		if row >= DECLINED_ROW:
 			var rest: Dictionary = from.ai.get("offer_rest", {})
 			rest[k] = world.time + REST

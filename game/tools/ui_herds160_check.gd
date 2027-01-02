@@ -205,8 +205,8 @@ func _run() -> void:
 	Explore.look(w, defs)
 	m._announce_events()
 	var toasts: Array = []
-	for i in 12:   # (the screen's work is done by the time it has: a busy machine takes more frames over it)
-		await _frames(20)
+	for i in 240:   # (every frame: a toast is up five real seconds, and a busy machine can take that long over twenty frames)
+		await _frames(1)
 		toasts = m.hud.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and "moved on" in String(l.text)).map(func(l): return String(l.text))
 		if not toasts.is_empty():
 			break

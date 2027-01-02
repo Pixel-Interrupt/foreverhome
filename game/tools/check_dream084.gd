@@ -248,7 +248,7 @@ func the_steps_follow_the_acts() -> String:
 		return "the campfire wasn't seen (plans %s)" % [d.plans]
 	# 0.99 (npe_teach_basics): a need's card (the screen marks it: main._open_need); a chat, a favour,
 	# and something made are the second night's now (check_dream099)
-	for s in ["draw", "thatch", "sling", "rabbit", "cook", "meal", "hood", "village", "talk"]:   # 1.6: check_dream160's
+	for s in ["draw", "thatch", "sling", "rabbit", "cook", "meal", "pelts", "hood", "worn", "village", "talk"]:   # 1.6: check_dream160's; 1.7: check_dream170's
 		Dreaming.mark(d, s)
 	if Dreaming.current(d).id != "need":
 		return "after the campfire the banner says %s" % Dreaming.current(d)

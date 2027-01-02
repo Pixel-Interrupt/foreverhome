@@ -173,10 +173,10 @@ func the_reading_comes_from_the_world() -> String:
 		return "a sick housemate should show, first signs and all"
 	if float(c.can) >= Sight.ABLE:
 		return "without medicine or a remedy the player can only keep them company (%s)" % c.how
-	pc.skills["medicine"] = 2.0
+	pc.skills["medicine"] = 5.0
 	c = _case(Sight.cases(w, defs, pc), "sick", tamsin.id)
 	if String(c.how) != "treat" or float(c.can) < 1.0 or not c.has("left"):
-		return "with medicine 2 the player can treat, and sees how long is left (%s)" % [c]
+		return "with medicine 5 the player can treat, and sees how long is left (%s)" % [c]
 	pc.skills.erase("medicine")
 	tamsin.needs["food"] = 20.0
 	var cs := Sight.cases(w, defs, pc)
@@ -347,7 +347,7 @@ func the_player_is_asked_and_keeps_their_word() -> String:
 	var w := _world()
 	var pc := w.pc_entity()
 	_no_healers(w)
-	pc.skills["medicine"] = 3.0
+	pc.skills["medicine"] = 5.0
 	var bree = _who(w, "Bree")
 	var orrin = _who(w, "Orrin")
 	_sicken(w, bree, 1)
@@ -383,7 +383,7 @@ func silence_costs_and_a_death_is_remembered() -> String:
 	var w := _world()
 	var pc := w.pc_entity()
 	_no_healers(w)
-	pc.skills["medicine"] = 3.0
+	pc.skills["medicine"] = 5.0
 	var bree = _who(w, "Bree")
 	_sicken(w, bree, 1)
 	var p := _until_asked(w)
@@ -607,7 +607,7 @@ func a_save_mid_ask_goes_on_exactly() -> String:
 	var w := _world()
 	var pc := w.pc_entity()
 	_no_healers(w)
-	pc.skills["medicine"] = 3.0
+	pc.skills["medicine"] = 5.0
 	_sicken(w, _who(w, "Bree"), 1)
 	var p := _until_asked(w)
 	if p.is_empty():

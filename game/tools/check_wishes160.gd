@@ -717,7 +717,7 @@ func the_same_after_a_reload() -> String:
 		for e in Places.members(w, pid):
 			did[String(e.ai.get("goal", ""))] = true
 	print("    %s went after: %s; kindnesses %s" % [pid, did.keys(), Places.members(w, pid).map(func(e): return e.ai.get("kindly", {}).get("n", 0))])
-	if not did.has("lay_paths") and not did.has("be_kind") and not did.has("build"):
+	if not did.has("lay_paths") and not did.has("be_kind") and not did.has("build") and not did.has("longing"):   # (1.7: a cordial for comfort, thatch for the house they want)
 		return "nobody went after any of it"
 	return _diff(JSON.parse_string(_saved(w)), JSON.parse_string(_saved(w2)), "")
 

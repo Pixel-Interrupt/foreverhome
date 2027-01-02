@@ -407,6 +407,105 @@ static func reach_zone(world, defs, place: Dictionary, tag: String) -> Array:
 	return out
 
 
+# --- 1.7: ground past the reach that the village's watchtower shows (Cartography.shown) ------------------
+
+static var _tower_rows := {}
+
+## The squares outside `place`'s gathering reach with ground for `tag` that its tower's maps show, as `zone` lists
+## them (so within REACH_ZONE of its middle, a day's walk there and back), no other village's own ground among them.
+static func tower_zone(world, defs, place: Dictionary, tag: String) -> Array:
+	var pid := String(place.id)
+	var m: Dictionary = Lazy.l("res://sim/systems/cartography.gd").shown(world, defs, pid)
+	if m.is_empty() or not reach_holds(defs, tag):
+		return []
+	var r := reach_rect(world, pid)
+	if r.size == Vector2i.ZERO:
+		return []
+	var key := "%s|%s|%s|%s|%d" % [world.map_id, pid, tag, r, int(m.stamp)]
+	var got = _tower_rows.get(key)
+	if got != null:
+		return got
+	if _tower_rows.size() > 256:
+		_tower_rows = {}
+	var M = Lazy.l("res://sim/systems/maps.gd")
+	var Places = Lazy.l("res://sim/systems/places.gd")
+	var out := []
+	var wide := Rect2i((place.get("base", place.area) as Rect2i).get_center(), Vector2i.ONE).grow(REACH_ZONE + cell_size(defs))
+	var others := []   # (the villages' grounds near enough to matter)
+	for p in world.map.places:
+		if String(p.id) != pid:
+			var a: Rect2i = Places.area(world, String(p.id))
+			if a.intersects(wide):
+				others.append(a)
+	for it in zone(world, defs, place, tag, REACH_ZONE):
+		var c := cell_centre(world, defs, int(it[0]))
+		if r.has_point(c) or not M.has_bit(m.bits, M.square_of(world.map, c)):
+			continue
+		if not others.any(func(a): return a.has_point(c)):
+			out.append(it)
+	_tower_rows[key] = out
+	return out
+
+
+## In sight: the middle of the best of those squares for someone of `home` setting out from `from`, by its yield x
+## the time the walk leaves, when it beats `here` (the ground at hand, the same way) by a tenth; else (-1, -1).
+static func tower_ground(world, defs, home: String, pid: String, from: Vector2i, here: float) -> Vector2i:
+	var sp := spec(defs, pid)
+	var place = _place_of(world, home) if not sp.is_empty() else null
+	if place == null:
+		return Vector2i(-1, -1)
+	var rows := tower_zone(world, defs, place, String(sp[0]))
+	var a := Years.land_mult(world, defs)
+	var best := here * 1.1
+	var at := Vector2i(-1, -1)
+	for it in rows:
+		var c := cell_centre(world, defs, int(it[0]))
+		var s := travel(defs, Vector2(c - from).length())
+		if a * s <= best:
+			continue
+		s *= _mult(world, defs, pid, sp, int(it[0]), int(it[1]), a)
+		if s > best:
+			best = s
+			at = c
+	return at
+
+
+## Chronicle._supply_for: `base` with what those squares give a day, less the walk, in each gathering of the land.
+static var _tower_supply := {}
+
+static func tower_supply(world, defs, place: Dictionary, base: Dictionary) -> Dictionary:
+	var m: Dictionary = Lazy.l("res://sim/systems/cartography.gd").shown(world, defs, String(place.id))
+	if m.is_empty():
+		return base
+	var key := "%s|%s|%s|%d" % [world.map_id, place.id, reach_rect(world, String(place.id)), int(m.stamp)]
+	var add = _tower_supply.get(key)
+	if add == null:
+		if _tower_supply.size() > 128:
+			_tower_supply = {}
+		add = {}
+		for pid in defs.listed("processes"):
+			var sp := spec(defs, pid)
+			if sp.is_empty():
+				continue
+			var tiles_by := 0.0
+			for it in tower_zone(world, defs, place, String(sp[0])):
+				tiles_by += float(it[1]) * float(it[3])
+			var d: Dictionary = defs.get_def("processes", pid)
+			var per := 0
+			for o in d.outputs:
+				per += int(o.qty)
+			var n := int(tiles_by * per / maxf(1.0, float(d.get("depletes_source", NONE).get("regrows_after_days", 1.0))))
+			if n > 0:
+				add[pid] = n
+		_tower_supply[key] = add
+	if add.is_empty():
+		return base
+	var out := base.duplicate()
+	for pid in add:
+		out[pid] = int(out.get(pid, 0)) + int(add[pid])
+	return out
+
+
 # --- the abstract tiers: a household's ground ---------------------------------------------------
 
 ## The squares within the day's reach of a place with ground for a tag: [[cell, tiles, tiles
@@ -479,6 +578,9 @@ static func warm(world, defs) -> bool:
 static func _ground(world, defs, place: Dictionary, pid: String, want: float) -> Array:
 	var sp := spec(defs, pid)
 	var z := reach_zone(world, defs, place, String(sp[0]))   # 1.1 (reach_border): the squares of its gathering reach
+	var seen := tower_zone(world, defs, place, String(sp[0]))
+	if not seen.is_empty():
+		z = z + seen   # 1.7 (tower_maps_used): and what its watchtower's maps show further out, the walk in each row's last
 	if z.is_empty() and pid in Lazy.l("res://sim/systems/ai.gd").FAR_FOR:
 		z = zone(world, defs, place, String(sp[0]))   # 1.3 (fire_whole_village): no wood left in the reach: the day's reach for it, as the bubble's long walk
 	if z.is_empty():
@@ -514,7 +616,7 @@ static func _ground(world, defs, place: Dictionary, pid: String, want: float) ->
 	var left := maxf(want, 0.01)
 	for pass_fill in [fill * LIGHT, fill]:
 		for k in keys:
-			var i := int(k) % 4096
+			var i := posmod(int(k), 4096)   # (1.7.2: a square worth over 4 has a key below nought, and a plain % gave a place below nought: that day's yield was none at all)
 			var had: float = float(out[used[i]][1]) if used.has(i) else 0.0
 			var take := minf(left, caps[i] * pass_fill - had)
 			if take <= 1e-9:

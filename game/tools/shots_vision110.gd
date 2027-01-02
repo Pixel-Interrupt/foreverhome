@@ -5,6 +5,7 @@ extends SceneTree
 ##   xvfb-run -a godot --path game --rendering-driver opengl3 --resolution 1080x2334 --fixed-fps 60 \
 ##       --script res://tools/shots_vision110.gd -- --world-dir /abs/dir --no-new-world --shots /abs/out \
 ##       [--only hunters,smiths] [--prefix before] [--wait 90]
+## 1.7: --at 3,8,15: instead, the phone's view at each of those seconds into the scene (60 frames a second).
 
 const Vision := preload("res://sim/systems/vision.gd")
 
@@ -14,6 +15,7 @@ var started := false
 var shots := ""
 var only: Array = []
 var prefix := "vision"
+var at: Array = []
 var wait := 90   # frames into a scene before the pictures (the folk at their work, the lamps lit)
 
 
@@ -32,6 +34,9 @@ func _initialize() -> void:
 		only = Array(o.split(","))
 	prefix = _arg("--prefix", prefix)
 	wait = int(_arg("--wait", str(wait)))
+	var a := _arg("--at", "")
+	if a != "":
+		at = Array(a.split(",")).map(func(t): return float(t))
 	m = load("res://view/main.tscn").instantiate()
 	root.add_child(m)
 
@@ -103,7 +108,14 @@ func _run() -> void:
 	for i in ids.size():
 		var id := String(ids[i])
 		await _frames(1)
-		if only.is_empty() or id in only:
+		if not at.is_empty() and (only.is_empty() or id in only):
+			var gone := 0
+			for t in at:
+				await _frames(int(t * 60.0) - gone)
+				gone = int(t * 60.0)
+				_shot("%s_%02d_%s_at%04.1f" % [prefix, i + 1, id, t])
+				print("  %s at %.1f s: game minute %.1f, zoom %.2f" % [id, t, (m.world.time - dv._t0) / 60.0, m.map_view._camera.zoom.x])
+		elif only.is_empty() or id in only:
 			await _frames(wait)
 			_shot("%s_%02d_%s_phone" % [prefix, i + 1, id])
 			var mv = m.map_view

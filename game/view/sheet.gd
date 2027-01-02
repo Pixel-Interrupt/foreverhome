@@ -508,6 +508,18 @@ func centre_card() -> void:
 			for b in _rows.find_children("*", "BaseButton", true, false) + _pinned.find_children("*", "BaseButton", true, false):
 				b.set_block_signals(true)
 		return
+	_guard_taps()
+
+
+## 1.7 (trip_end_sheet_low): a question that comes up by itself and stands at the foot like any other sheet, as tall as it
+## needs: its buttons wait out the same moment as a card's.
+func asked_low() -> void:
+	half()
+	if guard_ms > 0:
+		_guard_taps()
+
+
+func _guard_taps() -> void:
 	_guard_until = Time.get_ticks_msec() + guard_ms
 	_guard_gen += 1
 	var gen := _guard_gen
@@ -1087,6 +1099,11 @@ func begin_fold(text: String, key: String, open_at_first := false, cant := false
 	_rows.add_child(b)
 	_rows.add_child(box)
 	_fold = box
+
+
+## Whether this sheet's fold `key` stands open (1.7: the tutorial dream waits for the pack's Equipped).
+func fold_open(key: String) -> bool:
+	return visible and bool(_open_folds.get("%s|%s" % [_name, key], false))
 
 
 ## 1.3.2 (do_tabs_quick; the designer: "Swapping between Here, Craft, Cast and Build is slow"): a fold
@@ -1743,6 +1760,13 @@ func switch_row(title: String, state: String, on: bool, enabled: bool, act: Call
 	return sw
 
 
+## 1.7 (npe_fades_portrait): as `add`, and `c` takes the sheet's spare room (a sheet with nothing else to press).
+func add_filling(c: Control) -> void:
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_into().add_child(c)
+	_rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+
 ## Any control of the caller's own (a row of counters).
 func add(c: Control) -> void:
 	_flush_held()
@@ -1882,7 +1906,15 @@ func chips(items: Array) -> void:
 		var l := UI.label(String(it.get("text", "")), 13, colour)
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		c.add_child(l)
+		if it.get("icon", null) != null:   # 1.7 (ties_on_about): a picture before the word
+			var with := HBoxContainer.new()
+			with.add_theme_constant_override("separation", 6)
+			with.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			with.add_child(Rows.picture(it.icon, 20))
+			with.add_child(l)
+			c.add_child(with)
+		else:
+			c.add_child(l)
 		c.set_meta("chip", l.text)
 		var body := String(it.get("body", ""))
 		if body != "":
@@ -3129,7 +3161,17 @@ func row(text: String, button_text: String, act: Callable, colour := Palette.TEX
 		tiny.custom_minimum_size = Vector2(TINY_BAR_W, 14)
 		tiny.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		tiny.set_meta("regard_bar", tiny.v)
-		words.add_child(tiny)
+		var ties: Array = next_balance[3] if next_balance.size() > 3 else []
+		if ties.is_empty():
+			words.add_child(tiny)
+		else:   # 1.7 (ties_on_about): what they are to you, a picture and a word each, after the bar
+			var line := _flow(10)
+			line.mouse_filter = Control.MOUSE_FILTER_PASS
+			tiny.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(tiny)
+			for c in ties:
+				line.add_child(Rows.chip(c))
+			words.add_child(line)
 		h.add_child(words)
 		next_balance = []
 	var row_chips := next_chips   # 0.68: chips after the words (the pouch's [coin] 43/60)
@@ -3186,7 +3228,7 @@ var next_info := Callable()   # set before row(): what a tap on the row's words 
 var next_thumb: Dictionary = {}   # 0.65: set before row(): a thing (as icon rows take one) drawn as its thumb in place of the icon (cleared once used)
 var next_extra: Dictionary = {}   # 0.65: set before row(): {text, act, enabled}: a button before the row's own (cleared once used)
 var next_chips: Array = []   # 0.68: set before row(): chips (view/rows.gd) after its words (cleared once used, and by open())
-var next_balance: Array = []   # 0.62: set before row(): [v -1..1, colour, marks]: a tiny balance bar under its words (cleared once used, and by open())
+var next_balance: Array = []   # 0.62: set before row(): [v -1..1, colour, marks]: a tiny balance bar under its words, and chips after it (cleared once used, and by open())
 const TINY_BAR_W := 96.0
 var next_nav := false         # 0.51.1: set before row(): its button opens a page ("Talk", "Story"), drawn as nav() draws one
 
@@ -3359,6 +3401,7 @@ const Switch := preload("res://view/switch.gd")   # 0.67.1
 ##   gist: a short line under the row (what's still needed), gist_colour,
 ##   side: {icon, text, act, enabled, body}: the small button (a hold shows `body`); with `switch`
 ##   true it is an on/off switch (view/switch.gd) standing at `on`, and `act` follows its press.
+##   nav: true when a press opens a page and does nothing else: drawn as `nav` draws one (1.7).
 ## Holding the row shows its card, as `action` does; a row that can't be done waits for the end
 ## of its group on a terse sheet (`_held_back`) and a tap shows why. Returns the row's button.
 func compact(spec: Dictionary) -> Button:
@@ -3392,7 +3435,10 @@ func compact(spec: Dictionary) -> Button:
 		elif enabled and not terse and sub != "":
 			face["note"] = short_why(sub)
 			face["note_colour"] = Palette.NOTE
-	var b := Rows.compact_button(face, _row_room(not spec.get("side", {}).is_empty()))
+	var goes := bool(spec.get("nav", false))   # 1.7 (pages_look_like_pages)
+	var b := Rows.compact_button(face, _row_room(not spec.get("side", {}).is_empty()) - (NavArrow.W if goes else 0))
+	if goes:
+		style_nav(b)
 	if spec.has("find"):
 		b.set_meta("find", String(spec.find))
 	b.disabled = not enabled

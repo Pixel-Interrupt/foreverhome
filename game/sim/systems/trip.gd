@@ -60,7 +60,9 @@ const NEEDS := "res://sim/systems/needs.gd"
 const STAND_BY := "res://sim/systems/stand_by.gd"   # 1.6: a band there to defend, waiting like people
 const DEFEND := "res://sim/systems/defend.gd"   # 0.69: a band sent to stand with a pact partner (kind "defend": not one you set in Talk)
 
-const KINDS := ["raid", "trade", "hunt", "forage", "fish", "patrol", "explore", "tend", "seek", "prospect", "quarry"]   # (1.2: quarry, a work party, systems/parties.gd) vocabulary: each one's doing is `arrive`, `_there` and `resolve_away` (0.92: explore in systems/explore_trip.gd, tend in systems/tend.gd; 0.96: seek, a teacher sought, in systems/seek.gd; prospect, an ore tale looked into, in systems/prospect.gd)
+const SHARE := "res://sim/systems/share.gd"
+const KINDS := ["raid", "trade", "hunt", "forage", "fish", "patrol", "explore", "tend", "seek", "prospect", "quarry", "settle"]   # (1.7: settle, striking out for good, systems/settlers.gd) (1.2: quarry, a work party, systems/parties.gd) vocabulary: each one's doing is `arrive`, `_there` and `resolve_away` (0.92: explore in systems/explore_trip.gd, tend in systems/tend.gd; 0.96: seek, a teacher sought, in systems/seek.gd; prospect, an ore tale looked into, in systems/prospect.gd)
+const SETTLERS := "res://sim/systems/settlers.gd"   # 1.7: a band that strikes out with an oxcart to found a village
 const SEEK := "res://sim/systems/seek.gd"   # 0.96: the band that seeks a teacher for its leader
 const WHERE := "res://sim/systems/whereabouts.gd"   # 1.6: who knows where the villages are
 const PROSPECT := "res://sim/systems/prospect.gd"   # 0.96: an ore tale looked into
@@ -102,6 +104,7 @@ const SET_DAYS := 5            # a band gathered and never led out breaks up aft
 const MUSTER_NEAR := 8         # tiles: members gather this near the leader before setting out
 const MUSTER_SCORE := 0.45     # by day: above the wants, below pressing needs
 const CALL_REACH := 24         # tiles: who sets out with the leader (Sally.CALL_REACH)
+const LEFT_BY := 2              # tiles past a village's bounds the player's caravan has left it (1.7: a step over the border and back is no leaving)
 const ARRIVE := {"raid": 12, "trade": 3, "hunt": 4, "forage": 4, "fish": 4, "patrol": 5, "defend": 8, "explore": 4, "tend": 3, "seek": 4, "prospect": 3, "quarry": 4}   # tiles from the target: there
 const GATE_NEAR := 2           # tiles from a gate: through it
 const HUNT_HOURS := 8          # at the hunting ground (1.2: 4 -> 8, a working day there)
@@ -150,6 +153,8 @@ static func flags(world) -> Array:
 	var mine = Lazy.l(GROUPS).group_of(world, pc)
 	for g in trips(world):
 		var tr: Dictionary = g.ai.trip
+		if String(tr.get("k", "")) == "settle":
+			continue   # (1.7: bound for nowhere yet)
 		if not tr.has("x") or ((String(tr.get("p", "")) != home or home == "") and mine != g):
 			continue
 		var at: Vector2i = Lazy.l(WHERE).spot(world, world._defs, place_of(tr), Vector2i(int(tr.x), int(tr.y)))   # 1.6: no nearer than what is known
@@ -226,7 +231,7 @@ static func out_with_band(world, e) -> bool:
 
 ## Words for a trip's kind: "a raid", "a caravan"...
 static func kind_words(k: String) -> String:
-	return {"raid": "a raid", "trade": "a caravan", "hunt": "a hunt", "forage": "a foraging trip", "fish": "a fishing trip", "patrol": "a patrol", "defend": "a call to arms", "explore": "an exploring trip", "tend": "a healer's round", "seek": "a search for a teacher", "prospect": "a search for ore", "quarry": "a work party"}.get(k, "a trip")
+	return {"raid": "a raid", "trade": "a caravan", "hunt": "a hunt", "forage": "a foraging trip", "fish": "a fishing trip", "patrol": "a patrol", "defend": "a call to arms", "explore": "an exploring trip", "tend": "a healer's round", "seek": "a search for a teacher", "prospect": "a search for ore", "quarry": "a work party", "settle": "a journey to new land"}.get(k, "a trip")
 
 
 ## 1.6 (join_offer_told): the player's own trip and where it goes: "your caravan to Nylvenn", "your hunt (the woods
@@ -234,7 +239,7 @@ static func kind_words(k: String) -> String:
 static func yours_words(tr: Dictionary) -> String:
 	var it := "your " + kind_words(String(tr.get("k", ""))).trim_prefix("an ").trim_prefix("a ")
 	var nm := String(tr.get("nm", ""))
-	if nm == "":
+	if nm == "" or String(tr.get("k", "")) == "settle":
 		return it
 	return "%s to %s" % [it, nm] if place_of(tr) != "" and String(tr.get("k", "")) != "seek" else "%s (%s)" % [it, nm]
 
@@ -320,15 +325,20 @@ static func targets(world, defs, e, k: String) -> Array:
 				out.append({"to": "band:%d" % int(g.id), "nm": String(g.name), "x": at.x, "y": at.y, "d": C.dist(e.pos, at), "n": Groups.members(world, g).size()})
 			var Explore = Lazy.l("res://sim/systems/explore.gd")
 			for s in Explore.heard_unseen(world, defs):
-				var c: Vector2i = Explore.centre(defs, s)
-				var at: Vector2i = Places.free_beside(world, Rect2i(c, Vector2i.ONE), e.pos)
+				var sfp: Array = defs.get_def("structures", s.type).footprint
+				var at: Vector2i = Places.free_beside(world, Rect2i(Vector2i(int(s.pos[0]), int(s.pos[1])), Vector2i(int(sfp[0]), int(sfp[1]))), e.pos)   # (1.7: beside it, not inside its walls)
 				if at.x >= 0:
-					out.append({"to": "site:%d" % int(s.id), "nm": String(defs.get_def("structures", s.type).get("label", "a site")).to_lower(), "x": at.x, "y": at.y, "d": C.dist(e.pos, at)})
+					out.append({"to": "site:%d" % int(s.id), "nm": String(defs.get_def("structures", s.type).get("label", "a site")).to_lower(), "x": at.x, "y": at.y, "d": C.dist(e.pos, at), "rumour": 1})
+			if e.id == world.pc:
+				out.append_array(Lazy.l(EXPLORE_TRIP).tale_rows(world, defs, e))   # 1.7: the false ones too, told apart from nothing
 			var ha := Places.home_area(world, e)
 			if ha.size != Vector2i.ZERO:
-				var ring: Vector2i = Places.free_beside(world, Rect2i(ha.position + Vector2i(ha.size.x + 10, ha.size.y / 2), Vector2i.ONE), ha.get_center())
-				if ring.x >= 0 and world.map.walkable(ring):
-					out.append({"to": "home", "nm": "round home", "x": ring.x, "y": ring.y, "d": C.dist(e.pos, ring)})
+				# (east of it; 1.7: or south, west, or north of it, where that is rock or water: a village by a cliff had no patrol)
+				for side in [Vector2i(ha.size.x + 10, ha.size.y / 2), Vector2i(ha.size.x / 2, ha.size.y + 10), Vector2i(-11, ha.size.y / 2), Vector2i(ha.size.x / 2, -11)]:
+					var ring: Vector2i = Places.free_beside(world, Rect2i(ha.position + side, Vector2i.ONE), ha.get_center())
+					if ring.x >= 0 and world.map.walkable(ring):
+						out.append({"to": "home", "nm": "round home", "x": ring.x, "y": ring.y, "d": C.dist(e.pos, ring)})
+						break
 		"explore":   # 0.92: ruins and sites not picked over, and the lands beyond the gates
 			out = Lazy.l(EXPLORE_TRIP).targets(world, defs, e)
 		"seek":   # 0.96: a taught skill a row, the village first headed for (systems/seek.gd)
@@ -337,6 +347,8 @@ static func targets(world, defs, e, k: String) -> Array:
 			out = Lazy.l(PROSPECT).targets(world, defs, e)
 		"quarry":   # 1.2: far stone, known ore, a silver vein (systems/parties.gd)
 			out = Lazy.l(PARTIES).targets(world, defs, e)
+		"settle":   # 1.7: wherever the leader walks (systems/settlers.gd)
+			out = Lazy.l(SETTLERS).targets(world, defs, e)
 	out.sort_custom(func(a, b): return int(a.d) < int(b.d) if int(a.d) != int(b.d) else String(a.to) < String(b.to))
 	return out
 
@@ -459,7 +471,7 @@ static func _seek_fields(tr: Dictionary, t: Dictionary) -> void:
 ## How long a trip may be out: MOST_DAYS, a seeking band Seek.SEEK_DAYS (0.96); 1.2: and a day more
 ## for each time the player chose to stay on or go on (`ext`, TripEnd).
 static func most_days(tr: Dictionary) -> int:
-	return (Lazy.l(SEEK).SEEK_DAYS if String(tr.get("k", "")) == "seek" else MOST_DAYS) + int(tr.get("ext", 0))
+	return (int(Lazy.l(SETTLERS).MOST_DAYS) if String(tr.get("k", "")) == "settle" else Lazy.l(SEEK).SEEK_DAYS if String(tr.get("k", "")) == "seek" else MOST_DAYS) + int(tr.get("ext", 0))
 
 
 # --- who comes --------------------------------------------------------------------------------------
@@ -474,6 +486,8 @@ static func answer(world, defs, leader, e) -> Dictionary:
 	var hard := _cannot(world, defs, leader, e, g, k)
 	if hard != "":
 		return {"yes": false, "why": hard, "score": -99.0}
+	if k == "settle":
+		return Lazy.l(SETTLERS).answer(world, defs, leader, e, g)   # 1.7: leaving home for good
 	var Traits = Lazy.l(TRAITS)
 	var regard := Social.opinion(world, e.id, leader.id) / REGARD_PER
 	var parts := [[regard, "thinks well of you" if regard > 0.0 else "doesn't think much of you"]]
@@ -846,7 +860,7 @@ static func set_out(world, defs, leader, stand_in := -1) -> String:
 	Lazy.l(TRIP_KIT).pack(world, defs, tr, [leader] + fs)   # 0.92: each draws kit from home for what the trip is
 	if k == "trade":
 		for m in [leader] + fs:
-			if m.id != world.pc:
+			if m.id != world.pc and not guards(m):
 				load_goods(world, defs, m)
 	var si = leave_stand_in(world, defs, leader, g, fs, stand_in)
 	var who: Array = [leader.id]
@@ -883,7 +897,7 @@ static func leave_stand_in(world, defs, leader, g, fs: Array, stand_in := -1):
 ## 0.96: a trip long enough away that a head leaves someone in charge even going alone (a search for
 ## a teacher: up to Seek.SEEK_DAYS; the designer: "leave Mabel in charge").
 static func long_away(g) -> bool:
-	return String(state(g).get("k", "")) == "seek"
+	return String(state(g).get("k", "")) in ["seek", "settle"]
 
 
 ## The stand-in deciding for a place now (Trouble.decider), or null: alive, of the place, and the
@@ -935,6 +949,8 @@ static func check(world, defs, leader) -> bool:
 				return false
 			var at := Vector2i(int(tr.x), int(tr.y))
 			var k := String(tr.k)
+			if k == "settle":
+				return true   # 1.7: there when the leader says so (Settlers.found)
 			var near: int = GATE_NEAR if tr.has("far") else int(ARRIVE.get(k, 3))
 			if k == "patrol" and String(tr.to).begins_with("band:"):
 				var b = _band_near(world, g, leader.pos)
@@ -946,6 +962,11 @@ static func check(world, defs, leader) -> bool:
 				return leader.ai.has("sally")
 		"there":
 			return _there(world, defs, g, leader)
+		"home":   # 1.7 (caravan_waits_for_you)
+			if Places.area(world, String(tr.get("p", ""))).has_point(leader.pos) or _following(world, leader).is_empty() \
+					or world.time - int(tr.get("out", world.time)) > most_days(tr) * Clock.DAY:
+				_homed(world, defs, g)
+				return false
 	return true
 
 
@@ -993,6 +1014,7 @@ static func arrive(world, defs, g, leader) -> void:
 	tr["at"] = world.time
 	var fs := _following(world, leader)
 	Lazy.l(WHERE).been(world, [leader] + fs, String(tr.get("pl", tr.to)))   # 1.6: they know the way from now on
+	Lazy.l("res://sim/systems/maps.gd").been(world, [leader] + fs, Vector2i(int(tr.x), int(tr.y)))   # 1.7: and have seen the ground
 	match k:
 		"raid":
 			var place := String(tr.to)
@@ -1019,10 +1041,13 @@ static func arrive(world, defs, g, leader) -> void:
 			if tr.has("far"):
 				_through_the_gate(world, defs, g, leader, fs)
 				return
+			if leader.id == world.pc and not fs.is_empty():   # 1.7 (caravan_waits_for_you): the carriers deal as the player leaves (`_there`)
+				world.record("trip_there", [leader.id] + fs.map(func(f): return int(f.id)), {"k": k, "nm": String(tr.nm), "n": fs.size()}, true)
+				return
 			var sold := {}
 			var bought := {}
 			for m in [leader] + fs:
-				if m.id == world.pc:
+				if m.id == world.pc or guards(m):
 					continue   # (the player's own trading is theirs: Talk → Trade)
 				var res := deal(world, defs, m, String(tr.to))
 				_add_to(sold, res.get("sold", NONE))
@@ -1061,7 +1086,75 @@ static func arrive(world, defs, g, leader) -> void:
 				Lazy.l("res://sim/systems/explore.gd").reveal(world, defs, Vector2i(int(tr.x), int(tr.y)), 14)
 				finish(world, defs, g, "explored")
 				return
+			if to.begins_with("tale:"):
+				Lazy.l(EXPLORE_TRIP).nothing(world, defs, g, leader)
+				return
 			world.record("trip_there", [leader.id] + fs.map(func(f): return int(f.id)), {"k": k, "nm": String(tr.nm), "n": fs.size()}, leader.id == world.pc)
+
+
+## 1.7 (caravan_waits_for_you): hired to guard the band (Escort), not one of its carriers: they load and deal nothing.
+static func guards(m) -> bool:
+	return String(m.ai.get("escort", NONE).get("stage", "")) == "trip"
+
+
+## 1.7 (caravan_waits_for_you; the designer, at the border: "Before I had a chance to trade anything, I got a notification
+## that we sold nothing, and bought a bunch of stuff"): the player's caravan at its village. The player trades as they like;
+## their carriers deal as the player leaves, and the trading is done. True while they are still there.
+static func _trading(world, defs, g, leader) -> bool:
+	var tr := state(g)
+	if leader.id != world.pc or not leader.combat.is_empty() or leader.pos == null \
+			or Places.area(world, String(tr.to)).grow(LEFT_BY).has_point(leader.pos):
+		return true
+	var sold := {}
+	var bought := {}
+	var fs := _following(world, leader)
+	for m in fs:
+		if m.id != world.pc and not guards(m):
+			var res := deal(world, defs, m, String(tr.to))
+			_add_to(sold, res.get("sold", NONE))
+			_add_to(bought, res.get("bought", NONE))
+	if not sold.is_empty() or not bought.is_empty():
+		world.record("caravan_dealt", [leader.id] + fs.map(func(f): return int(f.id)), {"place": String(tr.to), "nm": String(tr.nm), "sold": sold, "bought": bought}, true)
+	var any: bool = not sold.is_empty() or not bought.is_empty() or _pc_traded(world, int(tr.get("at", world.time)))
+	finish(world, defs, g, "traded" if any else "no_deal", {"sold": sold, "bought": bought} if any else {})
+	return false
+
+
+## Whether the player has traded, or left goods to sell, since `since`.
+static func _pc_traded(world, since: int) -> bool:
+	for i in range(world.events.size() - 1, -1, -1):
+		var ev: Dictionary = world.events[i]
+		if int(ev.t) < since:
+			break
+		if String(ev.kind) in ["traded", "left_to_sell"] and world.pc in ev.who:
+			return true
+	return false
+
+
+## 1.7: the player's caravan turned for home together (TripEnd, "home"): the band, and its guards, keep with the player until
+## they are in the village, and only then is it over, with what it had when the trading was done.
+static func head_home(world, defs, g, outcome: String, data: Dictionary) -> bool:
+	var tr := state(g)
+	var l = leader(world, g)
+	var home := Places.area(world, String(tr.get("p", "")))
+	if String(tr.get("k", "")) != "trade" or l == null or l.id != world.pc or not l.ai.has("sally") or l.pos == null \
+			or home.size == Vector2i.ZERO or home.has_point(l.pos) or _following(world, l).is_empty():
+		return false
+	tr["stage"] = "home"
+	tr["done"] = {"o": outcome, "d": data.duplicate(true)}
+	tr["x"] = home.get_center().x
+	tr["y"] = home.get_center().y
+	l.ai.sally["x"] = int(tr.x)
+	l.ai.sally["y"] = int(tr.y)
+	return true
+
+
+## It is over, as it stood when they turned for home.
+static func _homed(world, defs, g, more := {}) -> void:
+	var tr := state(g)
+	var done: Dictionary = tr.get("done", NONE)
+	tr[Lazy.l(TRIP_END).GO] = 1
+	finish(world, defs, g, String(done.get("o", "away")), (done.get("d", NONE) as Dictionary).merged(more))
 
 
 static func _add_to(into: Dictionary, d: Dictionary) -> void:
@@ -1094,6 +1187,8 @@ static func _there(world, defs, g, leader) -> bool:
 		return true   # 1.2: done, waiting on the player's word (systems/trip_end.gd): nothing more to work out
 	var since: int = world.time - int(tr.get("at", world.time))
 	match String(tr.k):
+		"trade":
+			return _trading(world, defs, g, leader)
 		"raid":
 			var going := false
 			for id in tr.get("raiders", NO_LIST):
@@ -1390,6 +1485,7 @@ static func _through_the_gate(world, defs, g, leader, fs: Array) -> void:
 	if heir != leader:
 		Groups._unbind(world, leader, g)
 		Groups._bind(world, defs, heir, g, true)
+		Lazy.l(SHARE).way_home(world, defs, leader)   # 1.7: seen off at the gate, and home again
 		world.record("new_leader", [heir.id, leader.id], {"group": g.id, "name": g.name, "why": "sent"}, leader.id == world.pc)
 	_end_stand_in(world, g, leader)
 	for c in carriers:
@@ -1629,6 +1725,7 @@ static func _leave_band(world, defs, g, e, why: String) -> void:
 	Lazy.l(SALLY).release(world, e)
 	if not _camp(defs, g):   # (0.92: of a permanent band, they leave the trip, not the band)
 		Lazy.l(GROUPS)._unbind(world, e, g)
+	Lazy.l(SHARE).way_home(world, defs, e)   # 1.7
 	world.record("trip_left", [e.id, g.id], {"name": g.name, "why": why, "by": l.id if l != null else -1}, l != null and l.id == world.pc)
 
 
@@ -1779,6 +1876,8 @@ static func resolve_away(world, defs, g, now := false) -> void:
 	var band: Array = [l] + _following(world, l)
 	tr["at"] = world.time
 	match String(tr.k):
+		"settle":   # 1.7: nowhere chosen while the years pass
+			finish(world, defs, g, "called_off", {"away": 1})
 		"defend":   # 0.69: there (by the hours): they wait, and count in the clash (defend.gd, Trouble.clash)
 			tr["stage"] = "there"
 			Lazy.l(DEFEND).arrived(world, defs, g)
@@ -1827,6 +1926,8 @@ static func resolve_away(world, defs, g, now := false) -> void:
 			var sold := {}
 			var bought := {}
 			for m in band:
+				if guards(m):
+					continue
 				var res := deal(world, defs, m, String(tr.to))
 				_add_to(sold, res.get("sold", NONE))
 				_add_to(bought, res.get("bought", NONE))
@@ -1874,6 +1975,9 @@ static func resolve_away(world, defs, g, now := false) -> void:
 			if to.begins_with("site:"):
 				Lazy.l("res://sim/systems/explore.gd").reveal(world, defs, Vector2i(int(tr.x), int(tr.y)), 14)
 				finish(world, defs, g, "explored", {"away": 1})
+				return
+			if to.begins_with("tale:"):
+				Lazy.l(EXPLORE_TRIP).nothing(world, defs, g, l, true)
 				return
 			var bnd = world.entities.get(int(to.trim_prefix("band:"))) if to.begins_with("band:") else null
 			if bnd == null or not bnd.alive or Lazy.l(GROUPS).members(world, bnd).is_empty():
@@ -1947,17 +2051,21 @@ static func on_end(world, defs, g, why: String) -> void:
 	if String(tr.k) == "defend":
 		Lazy.l(DEFEND).trip_over(world, g)   # 0.69: they no longer stand there
 	if l != null:
-		_end_stand_in(world, g, l)
-	world.record("trip_over", who, data, true)   # 1.2 (band_disband_told): a line in the history for every band of the player's village, theirs or not (History.AT_HOME keeps it by `place`)
+		_end_stand_in(world, g, l, outcome == "settled")
+	if outcome != "settled":   # 1.7: a village founded is its own word
+		world.record("trip_over", who, data, true)   # 1.2 (band_disband_told): a line in the history for every band of the player's village, theirs or not (History.AT_HOME keeps it by `place`)
 	_index(world, g, false)
 	for m in people(world, g):
 		Lazy.l("res://sim/systems/escort.gd").trip_over(world, defs, l, m, tr.has("out"))   # 1.6: hired for it: paid the rest
+		if tr.has("out") and outcome != "settled":
+			Lazy.l(SHARE).way_home(world, defs, m)   # 1.7 (band_way_home): the walk home is no idling
 		m.ai.erase("trip_goods")
 		m.ai.erase("trip_kit")   # 0.92 (systems/trip_kit.gd)
 	if _camp(defs, g):   # 0.92: a permanent band's trip ends; the band goes on (systems/camp_band.gd)
 		g.ai.erase("trip")
 		Lazy.l(CAMP_BAND).trip_over(world, defs, g, data.merged({"to": String(tr.get("to", ""))}))
 		return
+	Lazy.l("res://sim/systems/rustle.gd").brought_home(world, defs, g, String(tr.get("p", "")))   # 1.7: an animal they took
 	# Over with the trip: the band's bonds go and the group with them (quietly: the trip's end is its word).
 	for b in world.bonds.duplicate():
 		if int(b.b) == int(g.id):
@@ -1970,7 +2078,8 @@ static func on_end(world, defs, g, why: String) -> void:
 
 
 ## The stand-in steps down; the one who left them will hear from them what they decided (`report`).
-static func _end_stand_in(world, g, l) -> void:
+## 1.7: `for_good`, the leader isn't coming back to hear it.
+static func _end_stand_in(world, g, l, for_good := false) -> void:
 	var si := int(state(g).get("si", -1))
 	if si < 0:
 		return
@@ -1979,6 +2088,8 @@ static func _end_stand_in(world, g, l) -> void:
 	var pe = Lazy.l(TROUBLE).place_entity(world, home) if home != "" else null
 	if pe != null and int(pe.ai.get("stand_in", NONE).get("id", -1)) == si:
 		pe.ai.erase("stand_in")
+	if for_good:
+		return
 	if l.alive:
 		l.ai["report"] = {"si": si, "t": world.time}
 	world.record("stand_in_over", [si, l.id], {"place": home}, l.id == world.pc)
@@ -1989,6 +2100,9 @@ static func cancel(world, defs, leader) -> String:
 	var g = band_of(world, leader)
 	if g == null or Lazy.l(GROUPS).leader_id(g) != leader.id:
 		return "You have no band."
+	if String(state(g).get("stage", "")) == "home":   # 1.7: the trading was done
+		_homed(world, defs, g)
+		return ""
 	if leader.ai.has("sally"):
 		Lazy.l(SALLY).end(world, defs, leader, "recalled")
 		return ""
@@ -2078,6 +2192,8 @@ static func settle_all(world, defs) -> void:
 				finish(world, defs, g, "never_out")
 			"abroad":
 				_back_from_far(world, defs, g)
+			"home":
+				_homed(world, defs, g, {"away": 1})
 			_:
 				resolve_away(world, defs, g, true)
 	for g in trips(world):   # (anything left: over)

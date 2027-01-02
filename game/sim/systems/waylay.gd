@@ -13,6 +13,8 @@ extends RefCounted
 ##    walks beside it would cost, by the odds and the leader's nerve. No chance is drawn: they go when it is worth it.
 ##  - **They want the goods, not a killing.** They step out and ask for it (`answer`): by nature, the odds, and how
 ##    much of what they carry is asked, a carrier gives it up, runs if they are the quicker, or fights.
+##  - **An animal on a rope** (1.7, systems/rustle.gd) counts in all of it: in what the load is worth to them and to the
+##    village, in who can run, and in what they go off with.
 ##  - **What is taken** (`take`): what the band can carry, food first when they are hungry. The rest, the
 ##    carrier's own things, and the cart stay with the carrier. With little left to deal with, they turn for home.
 ##  - **Word of it** (`danger`): a village knows a road is dangerous from its own robbed people and from news of others
@@ -44,6 +46,7 @@ const THREAT := "res://sim/systems/threat.gd"
 const TRIP := "res://sim/systems/trip.gd"
 const ESCORT := "res://sim/systems/escort.gd"
 const COMBAT := "res://sim/systems/combat.gd"
+const RUSTLE := "res://sim/systems/rustle.gd"   # 1.7: an animal driven with the load
 const PETITIONS := "res://sim/systems/petitions.gd"
 
 const CAMP_SIGHT := 30.0      # tiles from the camp a pack on the road is seen
@@ -185,7 +188,7 @@ static func passing(world, defs, e, a: Vector2, b: Vector2, live := false) -> vo
 		var w := weigh(world, defs, s[2], gang, e, s[4])
 		if book != null:
 			book.append({"v": snappedf(w.v, 0.1), "got": snappedf(w.got, 0.1), "h": snappedf(w.h, 0.01), "w": snappedf(w.w, 0.01), "odds": snappedf(w.odds, 0.01), "n": gang.size(),
-					"all": snappedf(worth_of(defs, w.load), 1.0)})
+					"all": snappedf(w.whole, 1.0)})
 		if float(w.v) > 0.0:
 			if live:
 				send_out(world, defs, s[2], gang, e)
@@ -466,7 +469,7 @@ static func worth(defs, gang: Array, goods: Dictionary, h: float, w: float) -> f
 	return out
 
 
-## The camp's reckoning of `e`'s load: {v (over nothing: they go), h, w, odds, load}.
+## The camp's reckoning of `e`'s load: {v (over nothing: they go), h, w, odds, load, whole (its worth to anyone, animals and all)}.
 static func weigh(world, defs, g, gang: Array, e, road := false) -> Dictionary:
 	var people: Array = Lazy.l(GROUPS).members(world, g)
 	var lead = Lazy.l(GROUPS).leader(world, g)
@@ -478,9 +481,10 @@ static func weigh(world, defs, g, gang: Array, e, road := false) -> Dictionary:
 	var S = Lazy.l(SALLY)
 	var odds: float = S.odds(S.strength(world, defs, gang), S.strength(world, defs, beside(world, e)))
 	var nerve: float = Lazy.l("res://sim/systems/raids.gd")._nerve(defs, lead) if lead != null else 1.0
-	var got := worth(defs, gang, goods, h, w)
+	var beasts: Array = Lazy.l(RUSTLE).of_party(world, beside(world, e))
+	var got: float = worth(defs, gang, goods, h, w) + float(Lazy.l(RUSTLE).worth(defs, beasts, h, w))
 	var fear := FEAR * (ALONE if beside(world, e).size() == 1 else 1.0)
-	return {"v": got * odds - (BY_THE_ROAD if road else TROUBLE) * gang.size() - fear * gang.size() * (1.0 - odds) / maxf(0.1, nerve), "got": got, "h": h, "w": w, "odds": odds, "load": goods}
+	return {"v": got * odds - (BY_THE_ROAD if road else TROUBLE) * gang.size() - fear * gang.size() * (1.0 - odds) / maxf(0.1, nerve), "got": got, "h": h, "w": w, "odds": odds, "load": goods, "whole": worth_of(defs, goods) + float(Lazy.l(RUSTLE).value(defs, beasts))}
 
 
 ## Who walks with a load: the carrier, and whoever goes along.
@@ -509,8 +513,10 @@ static func answer(world, defs, e, gang: Array, odds: float, share: float) -> St
 	return "ran" if quicker(world, defs, e, gang) else "gave"
 
 
-## Whether everyone with the load is quicker at a run than the quickest of the gang. Nobody is, with an oxcart.
+## Whether everyone with the load is quicker at a run than the quickest of the gang. Nobody is, with an oxcart, or an animal on a rope.
 static func quicker(world, defs, e, gang: Array) -> bool:
+	if not Lazy.l(RUSTLE).of_party(world, beside(world, e)).is_empty():
+		return false
 	var quick := 0.0
 	for m in gang:
 		quick = maxf(quick, _dash(defs, m))
@@ -537,7 +543,7 @@ static func meet(world, defs, g, gang: Array, e, at: Vector2i, w: Dictionary) ->
 
 
 static func asked(world, defs, e, gang: Array, w: Dictionary) -> String:
-	return answer(world, defs, e, gang, float(w.odds), clampf(float(w.got) / maxf(1.0, worth_of(defs, w.load)), 0.0, 1.0))
+	return answer(world, defs, e, gang, float(w.odds), clampf(float(w.got) / maxf(1.0, float(w.whole)), 0.0, 1.0))
 
 
 ## What comes of it: `gang` take what they can ([]: nothing), it is told, and with little left the carrier turns for home.
@@ -545,14 +551,18 @@ static func settle(world, defs, g, gang: Array, e, at: Vector2i, how: String, h:
 	n = maxi(n, gang.size())
 	var taken := {}
 	var o := open(world, defs, e)
-	var all := worth_of(defs, all_of(o))
+	var beasts: Array = Lazy.l(RUSTLE).of_party(world, beside(world, e))
+	var all: float = worth_of(defs, all_of(o)) + float(Lazy.l(RUSTLE).value(defs, beasts))
 	if not gang.is_empty():
 		taken = take(defs, o, gang, h)
+		beasts = Lazy.l(RUSTLE).take(world, defs, g, gang, beasts)
+	else:
+		beasts = []
 	shut(world, defs, o)
 	if gang.is_empty() and e.alive and how == "fought":
 		Lazy.l(ESCORT).thank(world, e)
-	told(world, defs, g, Lazy.l(GROUPS).leader(world, g), e, at, how, taken, n)
-	if e.alive and not taken.is_empty() and all - worth_of(defs, taken) < all * LEFT_LEAST:
+	told(world, defs, g, Lazy.l(GROUPS).leader(world, g), e, at, how, taken, n, Lazy.l(RUSTLE).counted(beasts))
+	if e.alive and (not taken.is_empty() or not beasts.is_empty()) and all - worth_of(defs, taken) - float(Lazy.l(RUSTLE).value(defs, beasts)) < all * LEFT_LEAST:
 		turn_home(world, defs, e)
 
 
@@ -626,19 +636,21 @@ static func turn_home(world, defs, e) -> void:
 
 ## What came of it, on the record, in the band's memory, in how the robbed think of them, and in what is
 ## known of the road.
-static func told(world, defs, g, lead, e, at: Vector2i, how: String, taken: Dictionary, n: int) -> void:
+static func told(world, defs, g, lead, e, at: Vector2i, how: String, taken: Dictionary, n: int, beasts := {}) -> void:
 	var from := String(e.ai.get("round", NONE).get("from", Places.home_id(world, e)))
 	var who := [lead.id if lead != null else -1]
 	who.append_array(beside(world, e).map(func(p): return p.id))
 	var near: String = Lazy.l("res://sim/systems/news.gd")._nearest_place(world, at)
 	var data := {"g": int(g.id), "nm": String(g.name), "from": from, "to": String(e.ai.get("round", NONE).get("to", "")), "near": near, "x": at.x, "y": at.y,
 			"how": how, "taken": taken, "n": n}
+	if not beasts.is_empty():
+		data["beasts"] = beasts
 	if not e.alive:
 		data["dead"] = 1
 	world.record("waylaid", who, data, who.has(world.pc))
 	if not taken.is_empty():
 		Lazy.l(BANDS).share_gear(world, defs, Lazy.l(GROUPS).members(world, g))
-	name_for_it(world, defs, g, lead, not taken.is_empty(), how == "fought")
+	name_for_it(world, defs, g, lead, not taken.is_empty() or not beasts.is_empty(), how == "fought")
 	if e.alive and lead != null and lead.alive:
 		Social.shift(world, e.id, lead.id, -Lazy.l("res://sim/systems/raids.gd").RESENTMENT)
 	if world.skipping:   # (no news there: who should hear of it does)
@@ -947,14 +959,15 @@ static func options(world, defs, p: Dictionary) -> Array:
 	var here := _here(world, b[0], b[1])
 	var o := open(world, defs, b[1])
 	var plan := take(defs, o, here, hunger(world, defs, b[0]), true)
+	var beasts: Dictionary = Lazy.l(RUSTLE).counted(Lazy.l(RUSTLE).of_party(world, beside(world, b[1])).slice(0, here.size()))
 	shut(world, defs, o)
 	var fast := quicker(world, defs, b[1], here)
 	var mine := beside(world, b[1]).size()
 	return [
-		{"id": "give", "label": "Hand it over", "can": true, "pic": "pack", "items": plan, "sub": "" if not plan.is_empty() else "They'd find nothing they can carry."},
+		{"id": "give", "label": "Hand it over", "can": true, "pic": "pack", "items": plan, "animals": beasts, "sub": "" if not plan.is_empty() or not beasts.is_empty() else "They'd find nothing they can carry."},
 		{"id": "fight", "label": "Fight", "can": true, "pic": "intent_aggressive", "chips": [{"id": "band", "text": str(here.size())}, {"id": "people", "text": str(mine)}],
 				"note": "", "sub": "%d of them, %d of you." % [here.size(), mine]},
-		{"id": "run", "label": "Run", "can": fast, "pic": "intent_flee", "sub": "You're quicker than they are." if fast else "They're quicker than you, laden as you are."}]
+		{"id": "run", "label": "Run", "can": fast, "pic": "intent_flee", "sub": "You're quicker than they are." if fast else "Not with an animal on a rope." if not beasts.is_empty() else "They're quicker than you, laden as you are."}]
 
 
 static func words(world, _defs, p: Dictionary) -> String:

@@ -5,7 +5,7 @@ extends "res://tools/check_char130.gd"
 
 const DayLog := preload("res://view/day_log.gd")
 const AI := preload("res://sim/systems/ai.gd")
-const MINE := ["a_spear_in_and_out_is_a_loop", "put_to_use_it_is_not", "a_change_of_mind_is_not", "doings_that_undo_each_other", "never_the_player", "no_room_no_second_asking"]
+const MINE := ["a_spear_in_and_out_is_a_loop", "put_to_use_it_is_not", "a_change_of_mind_is_not", "doings_that_undo_each_other", "never_the_player", "no_room_no_second_asking", "the_days_catch_is_put_away_once"]
 
 var w: World
 var dl
@@ -106,3 +106,21 @@ func no_room_no_second_asking() -> String:
 		return "no room for a field keeps a storehouse from being laid out"
 	w.time += AI.BENCH_SECONDS
 	return "" if not AI._set_aside(w, e, asked) else "never asked for again"
+
+
+## 1.7 (found by the world report): out of sight, four raw fish were more food than a pack is for, and four pieces of food
+## were always kept: they were put away, and away, for days.
+func the_days_catch_is_put_away_once() -> String:
+	_start()
+	var Tiers2 = load("res://sim/systems/tiers.gd")
+	var home := Places.area(w, "brackenford")
+	for sk in e.inventory.duplicate():
+		if float(defs.get_def("items", String(sk.item)).get("properties", {}).get("nutrition", 0.0)) > 0.0:
+			w.ledger_change(String(sk.item), -int(Inventory.take(e.inventory, String(sk.item), int(sk.qty)).qty))
+	_give(w, e.inventory, "raw_fish", 4)
+	var had: float = AI._food_carried(defs, e)
+	Tiers2._deposit(w, defs, e, home)
+	var left: float = AI._food_carried(defs, e)
+	if had <= AI.PACK_FOOD:
+		return "four raw fish are %s to eat: nothing to put away" % had
+	return "" if left <= AI.PACK_FOOD and left > 0.0 else "%s of it still on them" % left

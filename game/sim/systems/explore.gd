@@ -461,6 +461,14 @@ static func piece(world, defs, s) -> Dictionary:
 			"x": int(s.pos[0]), "y": int(s.pos[1])}
 
 
+## 1.7 (village_stutter; the designer agreed): twice a week a village, each on its own nights: what is told is
+## remembered for a month, and every village told all of it every night.
+const TOLD_ON := [0, 3]   # of the seven nights, from the village's own first
+
+static func told_tonight(world, k: int) -> bool:
+	return (Clock.day(world.time) + k) % 7 in TOLD_ON
+
+
 ## Once a day (News.day): each place's people know the sites about them; a trader on the
 ## road knows those nearest their gate. A site picked over is no longer talked of.
 static func rumours(world, defs) -> void:
@@ -470,7 +478,10 @@ static func rumours(world, defs) -> void:
 	if open.is_empty():
 		Lazy.l("res://sim/systems/tales.gd").rumours(world, defs)   # 0.96: tales go round all the same
 		return
-	for p in world.map.places:
+	for k in world.map.places.size():
+		if not told_tonight(world, k):
+			continue
+		var p: Dictionary = world.map.places[k]
 		var id := String(p.id)
 		var people: Array = News._members(world, id)
 		if people.is_empty():

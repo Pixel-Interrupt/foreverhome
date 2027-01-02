@@ -117,13 +117,16 @@ static func _pc_home(world) -> String:
 
 ## Once a day (Culture.day, after the draw is kept): each lived village's project picked, kept, or
 ## changed, and its band sent when one is due.
-static func day(world, defs) -> void:
+## `only`: that village's alone (1.7: the night takes a village a minute, Night.BY_PLACE).
+static func day(world, defs, only := "") -> void:
 	if world.map == null:
 		return
 	var Culture = Lazy.l(CULTURE)
 	var pc_home := _pc_home(world)
 	for pl in world.map.places:
 		var pid := String(pl.id)
+		if only != "" and pid != only:
+			continue
 		var pe = _pe(world, pid)
 		if pe == null or Places.is_group_home(pid):
 			continue
@@ -415,7 +418,7 @@ static func _seeker(world, defs, pid: String, key: String) -> bool:
 ## Whether one of `pid`'s people is out on a band or a round already.
 static func _band_out(world, pid: String) -> bool:
 	for m in Places.members(world, pid):
-		if m.ai.has("sally") or m.ai.has("seek_far") or m.ai.has("round") or m.ai.has("escort"):
+		if m.ai.has("sally") or m.ai.has("seek_far") or m.ai.has("round") or m.ai.has("escort") or m.ai.has("cure"):
 			return true
 	return false
 

@@ -72,6 +72,11 @@ static func treatable(world, defs, e) -> Array:
 	return out
 
 
+## 1.7 (healers_go_to): those of `treatable` that `healer` has the skill for (a broken bone takes Medicine 5).
+static func treatable_by(world, defs, healer, e) -> Array:
+	return treatable(world, defs, e).filter(func(inj): return Disease.skilled(healer, defs.get_def("injuries", inj.id)))
+
+
 ## `healer` treats `e`'s injuries: needs Medicine at 1 or more and to be next to them.
 ## Every injury still inside its window is removed; one past it has set, and stays ("too
 ## late"). "" when at least one was treated, else why nothing could be done. Treatment is
@@ -107,6 +112,7 @@ static func treat(world, defs, healer, e, away := false) -> String:
 		return sick
 	var fixed := []
 	var late := []
+	var hard := []
 	var Remedies = Lazy.l("res://sim/systems/remedies.gd")
 	var hand: Array = Remedies.in_hand(world, defs, healer, false, away)   # 0.89: a salve or poultice in hand: the window wider (used with the treatment)
 	var wide: float = Remedies.IN_HAND_WINDOW if not hand.is_empty() else 1.0
@@ -114,6 +120,9 @@ static func treat(world, defs, healer, e, away := false) -> String:
 		var d: Dictionary = defs.get_def("injuries", inj.id)
 		var window: float = d.treat_within_hours * maxf(Disease.treat_mult(world, defs, e), Disease.treat_mult(world, defs, healer)) * (2.0 if int(inj.get("kept", 0)) > 0 else 1.0) * wide   # 0.40: in or beside an infirmary; 0.46: kept by a poultice
 		if inj.treated or window <= 0.0:
+			continue
+		if not Disease.skilled(healer, d) and world.time - int(inj.since) <= int(window * Clock.HOUR):   # 1.7: left for somebody who can
+			hard.append(d)
 			continue
 		if world.time - int(inj.since) <= int(window * Clock.HOUR):
 			e.injuries.erase(inj)
@@ -127,9 +136,15 @@ static func treat(world, defs, healer, e, away := false) -> String:
 			late.append(d.label.to_lower())
 	if not fixed.is_empty():
 		Remedies.use_in_hand(world, hand)
+	var sick_too := ""
 	if not e.conditions.is_empty():
-		Disease.treat(world, defs, healer, e, "", away)  # seen to in the same visit
+		sick_too = Disease.treat(world, defs, healer, e, "", away)  # seen to in the same visit
 	if fixed.is_empty():
+		if not hard.is_empty():
+			if not e.conditions.is_empty() and sick_too == "":   # (the sickness was treated, the bone wasn't)
+				_practise(defs, healer, 1.0)
+				return ""
+			return Disease.past_skill(healer, hard)
 		if late.is_empty():
 			return "Nothing can be done for %s's injuries." % e.name
 		return "Too late: %s's %s has set." % [e.name, ", ".join(PackedStringArray(late))]

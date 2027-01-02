@@ -14,6 +14,19 @@ extends RefCounted
 ## out of a fight (the player as anyone, of any village); away, those who were called; in tier
 ## 3, those who would come. In the day step the household keeps it on its day (`day_step`).
 ##
+## 1.7 (prayer_by_god; the designer waited at the call and nobody came, half the village following the Anvil): whoever
+## keeps a god of their own is called too, whatever they think of faith as a way of life, with no hash about it. How
+## hard the call pulls is their devotion (`pull`: `god_pull` + `god_pull_favour` x favour, from below a chore to above
+## every one): the lukewarm come when there's little else to do, the devout leave their work for it, and nobody comes
+## starving. They go first of all to a shrine of their own god (`house_for`: the best the village has), else where the
+## rest gather; each gathering is kept by those who are at it.
+##
+## Driven by: devotion (favour with their god: offerings, prayers, and taboos kept) against the day's work and needs;
+## and, for the rest, the lean to faith as a way of life, theirs and the village's.
+## Over-optimised: a village where everybody is devout loses an hour and a half of everyone's work on its day; one with a
+## shrine to every god prays in small handfuls, each worth less for the company it lacks.
+## Ties and cost: Gods (favour, shrines), the AI's scores, belonging, regard. One look at a village's buildings a week.
+##
 ## What keeping it does (`keep`, the one place it is written):
 ##  - `ai.worship` {d, v, n, w}: the day, its worth in hundredths (the house's `worship` or
 ##    `open_air`, x the keeping itself and the company: `company_share` x others / (others +
@@ -41,6 +54,8 @@ const CALL := "pray_call"     # a person's ai while called: {p: place, x, y, unt
 const LAST := "worship_last"  # a place entity's ai: {d: day, n: how many kept it, h: 1 at a house of prayer}
 const PRAYED := "prayed_day"  # a person's ai: the day they last prayed alone
 const SCORE := 0.46           # the AI's goal: above the household's wants and a feast, below a pressing need
+const GODS := "res://sim/systems/gods.gd"
+const PRESSING := 30.0        # a need below this keeps them from it (where no hour is lived)
 const NONE := {}
 
 static var off := false       # tools: the before
@@ -140,6 +155,21 @@ static func would_come(world, defs, e, pid: String) -> bool:
 	return float(h) / 10007.0 < p
 
 
+## 1.7: how hard the call pulls on `e` by their own god, a goal's score (0: they follow none).
+static func pull(defs, e) -> float:
+	var c := cfg(defs)
+	var Gods = Lazy.l(GODS)
+	if c.is_empty() or Gods.of(e) == "":
+		return 0.0
+	return float(c.get("god_pull", 0.0)) + float(c.get("god_pull_favour", 0.0)) * clampf(Gods.favour(e) / 100.0, 0.0, 1.0)
+
+
+## ...and whether it is enough by itself, where nobody's day is lived by the hour (far off, or in a skip): above the
+## day's work, and nothing pressing.
+static func would_leave_work(defs, e) -> bool:
+	return pull(defs, e) > float(cfg(defs).get("day_work", 1.0)) and float(e.needs.get("food", 100.0)) > PRESSING and float(e.needs.get("rest", 100.0)) > PRESSING
+
+
 ## Free to answer the call: alive, at home, not busy with something that holds them.
 static func _free(world, defs, e) -> bool:
 	if e.kind != "person" or not e.alive or e.id == world.pc or e.in_break or not e.combat.is_empty() or e.hostile:
@@ -169,6 +199,48 @@ static func house(world, defs, pid: String) -> Array:
 		var fp: Array = defs.get_def("structures", best.type).footprint
 		return [best, bw, Rect2i(int(best.pos[0]), int(best.pos[1]), int(fp[0]), int(fp[1]))]
 	return [null, float(c.get("open_air", 0.6)), Rect2i(area.get_center(), Vector2i.ONE)]
+
+
+## 1.7: where `e` would pray at a place: the best shrine there of their own god, else where the rest gather (`all`:
+## `house`'s). `seen` keeps what was found for the others of their god.
+static func house_for(world, defs, pid: String, e, all: Array, seen := {}) -> Array:
+	var g: String = Lazy.l(GODS).of(e)
+	if g == "" or (all[0] != null and String(all[0].get("god", "")) == g):
+		return all
+	if not seen.has(g):
+		var best := all
+		var bw := 0.0
+		for s in Places.in_area(world, Places.area(world, pid)):
+			if String(s.get("god", "")) != g:
+				continue
+			var d: Dictionary = defs.get_def("structures", s.type)
+			var w := float(d.get("effects", NONE).get("worship", 0.0))
+			if w > bw:
+				bw = w
+				best = [s, w, Rect2i(int(s.pos[0]), int(s.pos[1]), int(d.footprint[0]), int(d.footprint[1]))]
+		seen[g] = best
+	return seen[g]
+
+
+## `folk`, each with where they pray (`house_for`), in handfuls: [[the house, its people]], in the order met. Shrines
+## within `reach` of each other are one gathering, at the better.
+static func _handfuls(world, defs, pid: String, folk: Array) -> Array:
+	var all := house(world, defs, pid)
+	var seen := {}
+	var out := []
+	for e in folk:
+		var h := house_for(world, defs, pid, e, all, seen)
+		var at = null
+		for o in out:
+			if o[0][2] == h[2] or o[0][2].grow(int(cfg(defs).reach)).intersects(h[2]):
+				at = o
+		if at == null:
+			at = [h, []]
+			out.append(at)
+		elif float(h[1]) > float(at[0][1]):
+			at[0] = h
+		at[1].append(e)
+	return out
 
 
 ## A house of prayer `pos` touches or stands within `reach` of, anywhere ({} for none): the
@@ -215,26 +287,49 @@ static func minute(world, defs) -> void:
 ## and 2), is marked; the AI takes them there (tier 1) or spends the hour on it (tier 2).
 static func _call(world, defs, pid: String) -> void:
 	var c := cfg(defs)
-	var h := house(world, defs, pid)
-	var r: Rect2i = h[2]
+	var all := house(world, defs, pid)
+	var seen := {}
+	var bound := []   # [[a house, how many are called to it, whether the player's god's]]
+	var pc = world.entities.get(world.pc)
 	var until: int = world.time + int(c.minutes) * 60
 	for e in Places.members(world, pid):
-		if e.tier > 2 or not _free(world, defs, e) or not would_come(world, defs, e, pid):
+		if e.tier > 2 or not _free(world, defs, e):
 			continue
+		var leans: bool = would_come(world, defs, e, pid)
+		if not leans and pull(defs, e) <= 0.0:
+			continue
+		var h := house_for(world, defs, pid, e, all, seen)
+		var r: Rect2i = h[2]
+		var at = null
+		for b in bound:
+			if b[0][2] == r:
+				at = b
+		if at == null:
+			at = [h, 0, pc != null and h[0] != null and String(h[0].get("god", "")) == Lazy.l(GODS).of(pc)]
+			bound.append(at)
+		at[1] += 1
 		e.ai[CALL] = {"p": pid, "x": r.position.x, "y": r.position.y, "w": r.size.x, "h": r.size.y, "until": until}
+		if not leans:
+			e.ai[CALL]["god"] = 1   # 1.7: it pulls as hard as they are devoted (`option`)
+		if e.tier == 1 and e.action == null:
+			e.ai["next_think"] = mini(int(e.ai.get("next_think", 0)), world.time)   # (they heard it: standing about, they think again now)
 	# 1.3 (prayer_call; playtest: "I've never heard any kind of call to prayer - no toasts, no popups,
 	# anything"): the call goes out to the player too, when it is their own village's and they're up
 	# (the screen toasts it, main.gd "prayer_called"). Nothing else reads it: no draw, no state.
-	var pc = world.entities.get(world.pc)
+	# 1.7: only when somebody is called, and where: to those of their own god if any are, else where most are.
+	if bound.is_empty():
+		return
+	var to: Array = bound[0]
+	for b in bound:
+		if (b[2] and not to[2]) or (b[2] == to[2] and b[1] > to[1]):
+			to = b
 	if pc != null and pc.alive and not world.skipping and Places.home_id(world, pc) == pid and not _asleep(pc):
-		world.record("prayer_called", [pc.id], {"place": pid, "until": until})
+		world.record("prayer_called", [pc.id], {"place": pid, "until": until, "s": int(to[0][0].id) if to[0][0] != null else -1, "n": to[1]})
 
 
 ## The gathering's end: who is there keeps it together.
 static func _gather(world, defs, pid: String) -> void:
 	var c := cfg(defs)
-	var h := house(world, defs, pid)
-	var r: Rect2i = h[2]
 	var reach := int(c.reach)
 	var present := []
 	for e in Places.members(world, pid):
@@ -245,20 +340,30 @@ static func _gather(world, defs, pid: String) -> void:
 		if mine:
 			e.ai.erase(CALL)
 		if e.tier == 1:
-			if mine and _near(r, e.pos, reach) and not _asleep(e) and e.combat.is_empty():
+			if mine and _near(_rect(called), e.pos, reach) and not _asleep(e) and e.combat.is_empty():
 				present.append(e)
 		elif e.tier == 2:
-			if mine:
+			if mine and (not called.has("god") or called.has("went")):
 				present.append(e)
-		elif _free(world, defs, e) and would_come(world, defs, e, pid):   # tier 3: a day at a time; they come as they would
+		elif _free(world, defs, e) and (would_come(world, defs, e, pid) or would_leave_work(defs, e)):   # tier 3: a day at a time; they come as they would
 			present.append(e)
 	if present.is_empty():
 		return   # (nobody of the village came: no gathering, not even for a player standing there; at a shrine they may pray alone)
 	var pc = world.pc_entity()
-	if pc != null and pc.alive and pc.tier == 1 and _near(r, pc.pos, reach) and not _asleep(pc) and pc.combat.is_empty():
-		present.append(pc)
-	if not present.is_empty():
-		keep(world, defs, pid, present, float(h[1]), h[0] != null)
+	var by = null   # 1.7: the gathering the player is at (at two: the nearer their own god)
+	var lots := _handfuls(world, defs, pid, present)
+	if pc != null and pc.alive and pc.tier == 1 and not _asleep(pc) and pc.combat.is_empty():
+		for o in lots:
+			if _near(o[0][2], pc.pos, reach) and (by == null or (o[0][0] != null and String(o[0][0].get("god", "")) == Lazy.l(GODS).of(pc))):
+				by = o
+	if by != null:
+		by[1].append(pc)
+	_keep_all(world, defs, pid, lots)
+
+
+static func _keep_all(world, defs, pid: String, lots: Array) -> void:
+	for o in lots:
+		keep(world, defs, pid, o[1], float(o[0][1]), o[0][0] != null)
 
 
 static func _asleep(e) -> bool:
@@ -285,7 +390,8 @@ static func keep(world, defs, pid: String, present: Array, worth: float, at_hous
 					Social.shift(world, a.id, b.id, rg)
 	var pe = world.entities.get(int(world.place_ids.get(pid, -1)))
 	if pe != null:
-		pe.ai[LAST] = {"d": day, "n": n, "h": 1 if at_house else 0}
+		var was: Dictionary = pe.ai.get(LAST, NONE)
+		pe.ai[LAST] = {"d": day, "n": n + (int(was.get("n", 0)) if int(was.get("d", -1)) == day else 0), "h": 1 if at_house else 0}   # (1.7: all the day's gatherings)
 	var ids := present.map(func(e): return e.id)
 	ids.sort()
 	var pc = world.pc_entity()
@@ -347,7 +453,7 @@ static func option(world, defs, e) -> Dictionary:
 	if world.time >= int(k.get("until", 0)):
 		e.ai.erase(CALL)
 		return NONE
-	return {"name": "worship", "score": SCORE}
+	return {"name": "worship", "score": pull(defs, e) if k.has("god") else SCORE}
 
 
 static func _rect(k: Dictionary) -> Rect2i:
@@ -380,6 +486,7 @@ static func act_away(world, defs, e) -> void:
 	var to: Vector2i = Places.free_beside(world, _rect(k).grow(1), e.pos if e.pos != null else _rect(k).position)
 	if to.x >= 0:
 		e.pos = to
+	k["went"] = 1
 
 
 # --- the day step ----------------------------------------------------------------------------------
@@ -393,12 +500,11 @@ static func day_step(world, defs, place: Dictionary, members: Array) -> void:
 		return
 	var present := []
 	for e in members:
-		if _free(world, defs, e) and would_come(world, defs, e, pid):
+		if _free(world, defs, e) and (would_come(world, defs, e, pid) or would_leave_work(defs, e)):
 			present.append(e)
 	if present.is_empty():
 		return
-	var h := house(world, defs, pid)
-	keep(world, defs, pid, present, float(h[1]), h[0] != null)
+	_keep_all(world, defs, pid, _handfuls(world, defs, pid, present))
 
 
 # --- the player: a prayer alone ------------------------------------------------------------------
@@ -511,15 +617,20 @@ static func retire_chapels(d: Dictionary) -> Dictionary:
 
 # --- words ---------------------------------------------------------------------------------------
 
-## 1.3 (prayer_call): where `pid` gathers to pray, "at the Anvil's shrine" or "on the green".
-static func where_words(world, defs, pid: String) -> String:
+## 1.3 (prayer_call): where `pid` gathers to pray, "at the Anvil's shrine" or "on the green". 1.7: `s`, the structure they were called to (-1: the green).
+static func where_words(world, defs, pid: String, s := -2) -> String:
 	var h := house(world, defs, pid)
+	if s != -2:
+		h = [null]
+		for o in world.structures:
+			if s >= 0 and int(o.id) == s:
+				h = [o]
 	if h[0] == null:
 		return "on the green"
 	return "at " + String(Lazy.l("res://sim/systems/gods.gd").shrine_words(defs, h[0])) if h[0].has("god") else "at the %s" % String(defs.get_def("structures", h[0].type).label).to_lower()
 
 
-## The village's day of prayer, for the chore board: "" when nobody there leans to it.
+## The village's day of prayer, for the chore board: "" when nobody there leans to it, or follows a god.
 static func place_words(world, defs, pid: String) -> String:
 	var c := cfg(defs)
 	if c.is_empty():
@@ -537,7 +648,7 @@ static func place_words(world, defs, pid: String) -> String:
 		return "They keep a day of prayer %s, every %d days; the next %s. %d came last time (%s)." % [where, int(c.week_days), when, int(last.n),
 				"today" if ago == 0 else ("yesterday" if ago == 1 else "%d days ago" % ago)]
 	var Bent = Lazy.l("res://sim/systems/bent.gd")
-	if Bent.effect(world, defs, pid, "worship") <= 0.0:
+	if Bent.effect(world, defs, pid, "worship") <= 0.0 and not Places.members(world, pid).any(func(e): return Lazy.l(GODS).of(e) != ""):
 		return ""
 	return "They keep a day of prayer %s, every %d days; the next %s." % [where, int(c.week_days), when]
 

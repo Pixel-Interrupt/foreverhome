@@ -1,7 +1,7 @@
 extends Control
 ## The title: ansimuz's "Country Side" (CC0, see CREDITS.md) drifting in layers behind the
 ## name: far hills and cloud, a pine wood, the old tree and the meadow's edge. A tap
-## anywhere goes on to the homestead. The art is used as drawn; the drift, the crop of the
+## anywhere goes on to the village. The art is used as drawn; the drift, the crop of the
 ## tree and ground from the pack's tileset, and the dusk that creeps in at the right edge
 ## of the sky are presentation.
 

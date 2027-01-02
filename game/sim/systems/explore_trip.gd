@@ -10,7 +10,8 @@ extends RefCounted
 ##
 ## Where to: the player goes to the sites they have seen or heard of (Explore), and the lands beyond
 ## every gate; a villager's band to the sites within NPC_REACH of home (no gate: a village's band
-## stays on its map).
+## stays on its map). 1.7 (explore_rumours): and, for both, to the ruins they have been told of that
+## aren't there (`tale_rows`), which nothing tells apart from the rest until they get there.
 ##
 ## In sight, the band walks to the ruin and searches it until it is picked over or HOURS have gone,
 ## and fights what it wakes (watched). Away, it is settled by the numbers: a search each, a woken
@@ -29,6 +30,7 @@ const Places := preload("res://sim/systems/places.gd")
 const TRIP := "res://sim/systems/trip.gd"
 const RUINS := "res://sim/systems/ruins.gd"
 const EXPLORE := "res://sim/systems/explore.gd"
+const TALES := "res://sim/systems/tales.gd"
 const FAR := "res://sim/systems/far.gd"
 const COMBAT := "res://sim/systems/combat.gd"
 const COMMANDS := "res://sim/core/commands.gd"
@@ -53,7 +55,8 @@ const NO_LIST := []
 
 # --- where to -------------------------------------------------------------------------------------
 
-## The sites not picked over that `e` could explore, then (the player) the lands beyond the gates.
+## The sites not picked over that `e` could explore, those only heard of marked `rumour` (1.7), then (the player) the
+## lands beyond the gates.
 static func targets(world, defs, e) -> Array:
 	var out := []
 	var C = Lazy.l(COMBAT)
@@ -68,11 +71,14 @@ static func targets(world, defs, e) -> Array:
 	var from: Vector2i = home.get_center() if home.size != Vector2i.ZERO else e.pos
 	for s in world.structures:
 		var d: Dictionary = defs.get_def("structures", s.type)
-		if not d.has("finds") or bool(d.get("fallen", false)) or Ruins.picked_over(defs, s):
+		if not d.has("finds") or bool(d.get("fallen", false)):
 			continue
+		if Ruins.picked_over(defs, s) and not (pc and int(s.id) in heard and not Explore.site_seen(world, defs, s)):
+			continue   # (1.7: one only heard of stays on the list, as the player can't know)
 		var c: Vector2i = Explore.centre(defs, s)
+		var unseen: bool = pc and not Explore.site_seen(world, defs, s)
 		if pc:
-			if not (int(s.id) in heard) and not Explore.site_seen(world, defs, s):
+			if unseen and not (int(s.id) in heard):
 				continue
 		elif C.dist(from, c) > NPC_REACH:
 			continue
@@ -80,8 +86,13 @@ static func targets(world, defs, e) -> Array:
 		var at: Vector2i = Places.free_beside(world, Rect2i(Vector2i(int(s.pos[0]), int(s.pos[1])), Vector2i(int(fp[0]), int(fp[1]))), e.pos)
 		if at.x < 0:
 			continue
-		out.append({"to": "ruin:%d" % int(s.id), "nm": String(d.get("label", "a ruin")).to_lower(), "x": at.x, "y": at.y, "d": C.dist(e.pos, at),
-				"left": int(d.get("searches", 1)) - int(s.get("searched", 0))})
+		var row := {"to": "ruin:%d" % int(s.id), "nm": String(d.get("label", "a ruin")).to_lower(), "x": at.x, "y": at.y, "d": C.dist(e.pos, at), "st": String(s.type)}
+		if unseen:
+			row["rumour"] = 1
+		else:
+			row["left"] = int(d.get("searches", 1)) - int(s.get("searched", 0))
+		out.append(row)
+	out.append_array(tale_rows(world, defs, e))
 	if pc:
 		var Far = Lazy.l(FAR)
 		for fp in world.far.get("places", NO_LIST):
@@ -90,6 +101,70 @@ static func targets(world, defs, e) -> Array:
 				continue
 			out.append({"to": "far:%d" % int(fp.id), "nm": String(fp.name), "x": gate.x, "y": gate.y, "d": C.dist(e.pos, gate), "days": int(fp.days), "far": int(fp.id)})
 	return out
+
+
+## 1.7 (explore_rumours; the designer: "Rumours of ruins can be easily disproved because if I do band > explore it
+## shows me which ruins are legit. We should probably show rumours on band band > explore and allow exploration of
+## rumours"): the ruins that aren't there, as those told of them know them: the player's from Tales' list, a
+## villager's from their own news, in reach as the true ones are. A row is the very row of a true one not yet seen
+## (`rumour`), its id aside ("tale:x,y"), which no screen says. Found out by going: `nothing`.
+## Driven by: what sends anybody exploring (the curious and the ambitious, and the player's own wish), at what they
+## have been told. Over-optimised: days out for nothing. Ties and cost: News, Tales, Maps; a look through one
+## person's news as they choose.
+static func tale_rows(world, defs, e) -> Array:
+	var spots := []   # [x, y, site type]
+	if e.id == world.pc:
+		for r in Lazy.l(TALES).unseen(world):
+			if String(r[2]) == "site":
+				spots.append([int(r[0]), int(r[1]), String(r[4]) if r.size() > 4 else ""])
+	else:
+		var home := Places.home_area(world, e)
+		var from: Vector2i = home.get_center() if home.size != Vector2i.ZERO else e.pos
+		for it in e.ai.get("news", NO_LIST):
+			if String(it.get("k", "")) == "site" and int(it.get("f", 0)) == 1 and Lazy.l("res://sim/systems/news.gd").fresh(world, it) \
+					and Lazy.l(COMBAT).dist(from, Vector2i(int(it.x), int(it.y))) <= NPC_REACH:
+				spots.append([int(it.x), int(it.y), String(it.get("s", ""))])
+	var out := []
+	for sp in spots:
+		var d: Dictionary = defs.get_def("structures", String(sp[2]))
+		var fp: Array = d.get("footprint", [3, 3])
+		var at: Vector2i = Places.free_beside(world, Rect2i(Vector2i(int(sp[0]), int(sp[1])), Vector2i(int(fp[0]), int(fp[1]))), e.pos)
+		if at.x < 0:
+			at = Vector2i(int(sp[0]), int(sp[1]))
+		out.append({"to": "tale:%d,%d" % [int(sp[0]), int(sp[1])], "nm": String(d.get("label", "ruin")).to_lower(), "x": at.x, "y": at.y,
+				"d": Lazy.l(COMBAT).dist(e.pos, at), "st": String(sp[2]), "rumour": 1})
+	return out
+
+
+## The spot of a false tale a trip is to, or (-1, -1).
+static func tale_of(tr: Dictionary) -> Vector2i:
+	var b := String(tr.get("to", "")).trim_prefix("tale:").split(",")
+	return Vector2i(int(b[0]), int(b[1])) if String(tr.get("to", "")).begins_with("tale:") and b.size() == 2 else Vector2i(-1, -1)
+
+
+## Whether the player's band is out to look into the tale `r` ([x, y, ...], Tales' list).
+static func sent_to(world, pc, r: Array) -> bool:
+	var g = Lazy.l(TRIP).band_of(world, pc)
+	if g == null or not Lazy.l(TRIP).is_trip(g):
+		return false
+	var tr: Dictionary = Lazy.l(TRIP).state(g)
+	return String(tr.get("stage", "")) in ["out", "there"] and tale_of(tr) == Vector2i(int(r[0]), int(r[1]))
+
+
+## There, and it isn't: the ground about it seen, the tale ended for the band and their village, the trip over.
+static func nothing(world, defs, g, l, away := false) -> void:
+	var tr: Dictionary = g.ai.trip
+	var at := tale_of(tr)
+	var mine := _mine(world, g, l)
+	if mine:
+		Lazy.l(EXPLORE).reveal(world, defs, at, SIGHT)
+	var home := String(tr.get("p", ""))
+	var folk: Array = Places.members(world, home).duplicate() if home != "" and world.place_ids.has(home) else []
+	for m in Lazy.l(TRIP).people(world, g) + ([l] if l != null else []):
+		if not m in folk:
+			folk.append(m)
+	Lazy.l(TALES).looked_into(world, defs, folk, at, "site", false)
+	Lazy.l(TRIP).finish(world, defs, g, "nothing", {"x": at.x, "y": at.y}.merged({"away": 1} if away else {}))
 
 
 static func ruin_of(world, tr: Dictionary):
@@ -116,6 +191,9 @@ static func _mine(world, g, l) -> bool:
 
 static func arrive(world, defs, g, leader, fs: Array) -> void:
 	var tr: Dictionary = g.ai.trip
+	if tale_of(tr).x >= 0:
+		nothing(world, defs, g, leader)
+		return
 	world.record("trip_there", [leader.id] + fs.map(func(f): return int(f.id)), {"k": "explore", "nm": String(tr.nm), "n": fs.size()}, leader.id == world.pc)
 
 
@@ -195,6 +273,10 @@ static func _learned(world, defs, g, l, r) -> void:
 
 ## Trip.resolve_away: a search each, by the numbers, while there is anything left to find.
 static func resolve_away(world, defs, g, band: Array) -> void:
+	Lazy.l("res://sim/systems/maps.gd").been(world, band, Vector2i(int(g.ai.trip.get("x", 0)), int(g.ai.trip.get("y", 0))))   # 1.7
+	if tale_of(g.ai.trip).x >= 0:
+		nothing(world, defs, g, Lazy.l(TRIP).leader(world, g), true)
+		return
 	var Ruins = Lazy.l(RUINS)
 	var Trip = Lazy.l(TRIP)
 	var r = ruin_of(world, g.ai.trip)
@@ -314,7 +396,7 @@ static func send(world, defs, head) -> String:
 		return "busy"
 	if head.tier != 1 and head.action != null and head.action.type == "sleep":
 		head.action = null
-	var ts: Array = targets(world, defs, head).filter(func(t): return String(t.to).begins_with("ruin:"))
+	var ts: Array = targets(world, defs, head).filter(func(t): return not t.has("far"))   # (1.7: a ruin near home, or one they've been told of that may not be there)
 	if ts.is_empty():
 		return "nowhere"
 	ts.sort_custom(func(a, b): return int(a.d) < int(b.d) if int(a.d) != int(b.d) else String(a.to) < String(b.to))

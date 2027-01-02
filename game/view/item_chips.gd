@@ -73,7 +73,12 @@ static func of(defs, e, item: String, q := 0) -> Array:
 			out.append(c)
 		return out
 	if int(d.get("block", 0)) > 0:
-		return [{"id": "block", "text": str(int(d.block)), "tone": ""}]
+		var c := {"id": "block", "text": str(Arms.block_of(defs, item, q)), "tone": ""}   # 1.7 (fine_shields): by its grade
+		var on_arm: Dictionary = Arms.shield(defs, e) if e != null else {}
+		if e != null and not (String(on_arm.get("item", "")) == item and int(on_arm.get("q", 0)) == q):
+			var gain := Arms.block_of(defs, item, q) - int(on_arm.get("block", 0))
+			c["mark"] = "up" if gain > 0 else ("down" if gain < 0 else "")
+		return [c]
 	if d.has("light"):
 		var lt: Dictionary = d.light
 		return [{"id": "light", "text": str(int(lt.get("radius", 0))), "tone": ""}, {"id": "time", "text": Rows.duration(roundi(float(lt.get("hours", 0.0)) * 60.0)), "tone": ""}]

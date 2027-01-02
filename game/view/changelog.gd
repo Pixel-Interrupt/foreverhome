@@ -9,6 +9,14 @@ extends RefCounted
 ## tools/check_patch_notes.gd holds the bullets to plain words (no version tags, no provenance).
 
 const RELEASES := [
+	{"version": "1.7", "name": "Salve and Splint", "date": "2027-01-03", "bullets": [
+		"Some villages live by healing. The badly sick and hurt walk there from all over, stay till they're well, and pay or owe for it, and you can too. Their healers go out to the sick they hear of, and sell medicine. A fever or a broken bone now takes a practised healer: Medicine 5.",
+		"Strike out with a band: load an oxcart with food, ask who you like to come, your partner too, and found a village past every border. Warlike villages a long way off send guards for more pay, and a caravan with nobody for hire says why. Your caravan waits while you trade, then keeps together till it's home, and people get off a boat or a cart when they've somewhere else to be. Bandits on the road take animals too. In a big fight, a few people shout for their village.",
+		"Explore has a tab for each kind of place, and lists ruins you've only heard of. Villagers use the maps on their watchtower and stop believing rumours the maps disprove. When one of your villagers posts a map, you see it too.",
+		"People who follow a god come when it's called to prayer. Shields come out good or fine, as weapons do. People tired of the same food eat something different, and whoever missed the last feast holds one when there's plenty. Villages finish more of what they start, scribes finish their plans, and a quarry keeps its worth beside a pit.",
+		"Forges, hearths, and shrines light up when somebody is at them, and earth, fields, and bridges vary from tile to tile. Villages should stutter less.",
+		"The tutorial dream points to what it asks for, lets you finish each step, and has new visions. Talk shows at a glance who is a friend, a partner, or holds a grudge. A row that opens a page no longer looks like a button, and you can turn down all lessons at once. Build lists the building you last placed first, so you can plan several in a row.",
+	]},
 	{"version": "1.6", "name": "Sword and Purse", "date": "2027-01-01", "bullets": [
 		"More bandits, and they watch the roads and weigh up what you carry. Hire guards for a caravan from any village with fighters to spare, or hire yourself out as one. Spy out when a band means to attack. Villages dig trenches in front of their walls, and those that know stone build in stone.",
 		"Fed and safe, people go after what they want. A smith goes to the forge, a lonely village holds a feast, and somebody in love goes to live with them. Your village takes up the project most people push for, and you can push for one too. The keeper of your own market stall sells what you leave there.",
@@ -428,7 +436,7 @@ const RELEASES := [
 		"Crowded villages thin out: groups leave for the city or go to found a village of their own, families and partners together.",
 	]},
 	{"version": "0.51", "name": "Name the Place", "date": "2026-11-22", "bullets": [
-		"The homestead is a village like the others, with a name of its own, and anyone who lives there can rename it.",
+		"Your home is a village like the others, with a name of its own, and anyone who lives there can rename it.",
 		"Home is wherever you live: move in elsewhere and that village's chore board and people are yours.",
 		"A new world starts with setting it up and making your character, and shows a bar while it is made.",
 		"Buttons that open another page are pale with a › at the end. Zoom has two steps, near and far.",
@@ -498,7 +506,7 @@ const RELEASES := [
 		"Every new building has a look of its own.",
 	]},
 	{"version": "0.39", "name": "Trouble and Fortune", "date": "2026-11-16", "bullets": [
-		"A comfortable homestead draws trouble every week or two: bands demanding goods, reeves asking dues, the hungry begging, a fugitive at the door.",
+		"A comfortable village draws trouble every week or two: bands demanding goods, reeves asking dues, the hungry begging, a fugitive at the door.",
 		"Word comes first, then a petition to answer from the menu. Letting it lapse is a refusal.",
 		"A fever can break on its own if the sick are kept abed, warm, and fed.",
 		"Sheets show things as pictures to tap: what someone wears and holds.",
@@ -620,7 +628,7 @@ const RELEASES := [
 		"Leave them, and watch your store.",
 	]},
 	{"version": "0.18", "name": "The Roads Join", "date": "2026-11-13", "bullets": [
-		"A track runs south from the homestead, and the road runs on east from Brackenford to Eastmere.",
+		"A track runs south from your village, and the road runs on east from Brackenford to Eastmere.",
 		"Messages sit on their own parchment.",
 		"Eggs, hay, seeds, logs, poles, thatch, milk, and hides have icons of their own.",
 	]},
@@ -684,16 +692,16 @@ const RELEASES := [
 		"Huts have a hearth: a winter night needs walls, clothes, and a fire.",
 		"Lay by food and firewood for winter, or don't see spring.",
 		"Walk by hand with the d-pad.",
-		"Obituaries, your story, and the homestead's history.",
+		"Obituaries, your story, and your village's history.",
 	]},
 	{"version": "0.6", "name": "While You Were Away", "date": "2026-11-10", "bullets": [
-		"The homestead lives on while you're away, and catches up when you come back.",
+		"Your village lives on while you're away, and catches up when you come back.",
 		"Coming home after a while, you hear what happened while you were gone.",
 		"A stranger sometimes passes through Brackenford, and may settle.",
 		"Villagers take work from an employer, and get paid, or don't.",
 	]},
 	{"version": "0.5", "name": "Neighbours", "date": "2026-11-10", "bullets": [
-		"Housemates at the homestead, and folk in Brackenford, each living their own day.",
+		"Housemates at home, and folk in Brackenford, each living their own day.",
 		"Chat, ask for help, ask to be taught, or take paid work.",
 		"People keep their word, or break it, by how they think of you.",
 		"Low spirits can break anyone for a while.",
@@ -710,7 +718,7 @@ const RELEASES := [
 		"Eat, drink, and sleep until rested.",
 	]},
 	{"version": "0.2", "name": "First Steps", "date": "2026-11-09", "bullets": [
-		"A homestead in the woods, a stream, and the road to Brackenford.",
+		"A village in the woods, a stream, and the road to Brackenford.",
 		"Time runs only while you hold it.",
 		"Day and night, and sleep to pass the dark.",
 	]},

@@ -179,7 +179,10 @@ static func weights(world, defs, e) -> Array:
 	out.append(["", float(c.godless) * _trait_mult(defs, c.get("godless_traits", NONE), e) * _aim_mult(defs, c.get("godless_aims", NONE), e) * _pull(c, pulls, "")])
 	for g in c.list:
 		var id := String(g.id)
-		out.append([id, _trait_mult(defs, g.traits, e) * _aim_mult(defs, g.aims, e) * _pull(c, pulls, id)])
+		var v: float = _trait_mult(defs, g.traits, e) * _aim_mult(defs, g.aims, e) * _pull(c, pulls, id)
+		if id == MENDER:   # 1.7 (healers_mender): whoever heals others comes to the one who binds wounds, the more the better they are at it
+			v *= 1.0 + HEALS_LEAN * clampf(float(e.skills.get("medicine", 0.0)) / HEALS_FULL, 0.0, 1.0)
+		out.append([id, v])
 	return out
 
 
@@ -756,6 +759,8 @@ static func from_event(world, defs, ev: Dictionary) -> void:
 			broke(world, defs, world.entities.get(int(who[0])), "dark")
 		"obligation_broken", "pledge_broken", "promise_broken":   # (0.95: a promised hand let slide is a broken word too, as Help says)
 			broke(world, defs, world.entities.get(int(who[0])), "word")
+		"healer_wanted_pay":   # 1.7: the sick turned away for want of pay
+			broke(world, defs, world.entities.get(int(who[1])), "sick")
 		"help_answered":
 			if String(ev.data.get("need", "")) in ["sick", "hurt", "wounded"] and String(ev.data.get("choice", "")) in ["no", "lapse"]:
 				broke(world, defs, world.entities.get(int(who[0])), "sick")
@@ -766,6 +771,9 @@ static func from_event(world, defs, ev: Dictionary) -> void:
 ## that household (the place entity's `ai.rot_day` [day, portions], whole numbers), so a crumb gone
 ## off in a full store is no sin, a winter's meat let spoil is.
 const ROT_DAY := "rot_day"
+const MENDER := "mender"
+const HEALS_LEAN := 2.0    # 1.7 (healers_mender): a master healer is this much more drawn to the Mender
+const HEALS_FULL := 40.0   # ...with this much Medicine
 
 static func _rotted(world, defs, ev: Dictionary) -> void:
 	if not "food" in defs.get_def("items", String(ev.data.get("item", ""))).get("tags", NO_LIST):

@@ -208,7 +208,8 @@ static func foot(world, defs, e) -> bool:
 		return true
 	e.ai["next_think"] = world.time + 60
 	var by: Vector2i = Lazy.l(LIVESTOCK).beside_animal(world, defs, a, e.pos)
-	if by.x < 0 or (by != e.pos and not Lazy.l(AI)._walk(world, defs, e, by) and not Lazy.l(AI).kept_from(world, defs, by)):
+	var kept: bool = by.x >= 0 and Lazy.l(AI).kept_from(world, defs, by)   # (asked first: the walk refused forgets it)
+	if by.x < 0 or (by != e.pos and not Lazy.l(AI)._walk(world, defs, e, by) and not kept):
 		e.ai.round.erase("drove")
 		return false
 	return true

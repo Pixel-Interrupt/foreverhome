@@ -38,7 +38,7 @@ const SCENARIOS := [
 	"the_player_posts_a_map_and_the_village_shares_it", "posted_maps_are_only_added_to",
 	"only_the_villages_own_people_post", "the_player_reads_the_maps_on_a_tower",
 	"the_cartographer_writes_and_posts_away", "the_cartographer_carries_a_map_to_the_tower",
-	"the_cartographer_roams", "newcomers_learn_the_tower_maps", "the_chore_board_lists_the_maps",
+	"the_cartographer_roams", "newcomers_learn_the_tower_maps", "a_villagers_map_is_on_yours_at_once", "the_chore_board_lists_the_maps",
 	"a_save_keeps_the_tower_maps", "what_is_written_is_said_in_words",
 ]
 
@@ -406,6 +406,50 @@ func newcomers_learn_the_tower_maps() -> String:
 	if not Maps.has_bit(Maps.own_bits(w, n), 4 * Maps.sq_w(w.map) + 4):
 		return "Nell doesn't know the tower's land after the day's turn"
 	return ""
+
+
+## 1.7 (tower_map_toast; the designer: "fill it in straight away"): one of the player's own village posts a map on its
+## tower: the land is on the player's map at once, wherever they are, and told once, with who posted it; nothing new to
+## them, nothing told; a tower that had maps before this tells them at the day's turn; another village's tells them nothing.
+func a_villagers_map_is_on_yours_at_once() -> String:
+	var w := _world()
+	var pc = w.pc_entity()
+	var hale = _who(w, "Hale")
+	var s := _tower(w, "homestead")
+	var far := Vector2i(Maps.sq_w(w.map) - 3, Maps.sq_h(w.map) - 3)
+	var tile := Vector2i(far.x * Maps.SQ + 4, far.y * Maps.SQ + 4)
+	if Explore.seen(w, defs, tile):
+		return "(the far corner already seen)"
+	var told := func() -> Array: return w.events.filter(func(ev): return ev.kind == "tower_known")
+	_give_map(w, hale.inventory, _key(w, far.x - 1, far.y - 1, far.x + 1, far.y + 1))
+	_beside(w, hale, s)
+	if Cartography.post(w, defs, hale, s) <= 0:
+		return "Hale couldn't post: %s" % Cartography.post_refusal(w, defs, hale, s)
+	if not Explore.seen(w, defs, tile):
+		return "the land Hale's map shows is on the player's map at once"
+	var t: Array = told.call()
+	if t.size() != 1 or t[0].who != [pc.id, hale.id] or int(t[0].data.squares) != 9:
+		return "told once, with who posted it: %s" % [t]
+	if w.events.any(func(ev): return ev.kind == "read_map"):
+		return "and not as a map they read"
+	Cartography.day(w, defs)
+	if told.call().size() != 1:
+		return "nothing new, nothing told"
+	# a tower whose maps were up before the player's village shared them
+	var w2 := _world()
+	var s2 := _tower(w2, "homestead")
+	s2["maps"] = Cartography.posted(s)
+	Cartography.day(w2, defs)
+	if not Explore.seen(w2, defs, tile) or w2.events.filter(func(ev): return ev.kind == "tower_known" and ev.who.size() == 1).size() != 1:
+		return "an older tower's maps reach the player at the day's turn"
+	# another village's
+	var w3 := _world()
+	var s3 := _tower(w3, "brackenford")
+	s3["maps"] = Cartography.posted(s)
+	Cartography.day(w3, defs)
+	if Explore.seen(w3, defs, tile):
+		return "another village's tower is still read by hand"
+	return _ledger_problems(w)
 
 
 func the_chore_board_lists_the_maps() -> String:

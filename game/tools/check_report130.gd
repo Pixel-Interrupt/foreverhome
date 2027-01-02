@@ -17,7 +17,7 @@ const DayLog := preload("res://view/day_log.gd")
 const FIXTURE := "fixtures/saves/v17_cylinder.json"
 const VERDICTS := ["subsist", "beyond", "trade", "raids", "need", "strain", "invariants"]
 const LINE_MOST := 900      # bytes a line, at most
-const TURN_MOST_MS := 60.0  # the day's turn on the designer's world (the aim is under 20 on a loaded PC; this is the alarm)
+const PIECE_MOST_MS := 40.0  # the longest piece of the day's turn on the designer's world, made a piece a look as the phone makes it (1.7)
 
 var defs: Defs
 var args := {}
@@ -276,7 +276,8 @@ func _sim_mentions(dir: String, words: Array) -> String:
 	return ""
 
 
-## The day's turn (the lines made) and an hour's sample, timed on the designer's world.
+## The day's turn (the lines made) and an hour's sample, timed on the designer's world. 1.7: a piece a look, as the
+## screen has it (`spread`): what the player could feel is the longest piece, and the sum of them is printed.
 func the_day_turn_is_cheap() -> String:
 	var path := String(args.get("playtest", OS.get_environment("FH_PLAYTEST_WORLD")))
 	if path == "" or not FileAccess.file_exists(path):
@@ -286,28 +287,45 @@ func the_day_turn_is_cheap() -> String:
 		return "%s didn't load: %s" % [path, r.error]
 	var w = r.world
 	var dl := DayLog.new()
+	dl.spread = true
 	dl.tick(w, defs)
 	var samples := []
 	var turns := []
+	var longest := []
 	var bytes := 0
 	for d in 3:
 		for h in 24:
 			w.time += Clock.HOUR
 			var t0 := Time.get_ticks_usec()
-			var got: Array = dl.tick(w, defs)
-			var us := Time.get_ticks_usec() - t0
+			dl.tick(w, defs)
+			samples.append(Time.get_ticks_usec() - t0)
+			if dl._job.is_empty():
+				continue
+			var most := 0
+			var sum := 0
+			var got := []
+			while not dl._job.is_empty():
+				t0 = Time.get_ticks_usec()
+				got = dl.tick(w, defs)
+				var us := Time.get_ticks_usec() - t0
+				most = maxi(most, us)
+				sum += us
 			if got.is_empty():
-				samples.append(us)
-			else:
-				turns.append(us)
-				bytes = 0
-				for l in got:
-					bytes += JSON.stringify(l).length() + 1
+				continue
+			longest.append(most)
+			turns.append(sum)
+			bytes = 0
+			for l in got:
+				bytes += JSON.stringify(l).length() + 1
+	if turns.size() != 3:
+		return "three days went by and %d were written up" % turns.size()
+	longest.sort()
 	turns.sort()
 	samples.sort()
 	var turn_ms: float = turns[turns.size() / 2] / 1000.0
+	var piece_ms: float = longest[longest.size() / 2] / 1000.0
 	var sample_ms: float = samples[samples.size() / 2] / 1000.0
-	print("    %s: a day's turn %.1f ms (median of %d), an hour's sample %.2f ms, %d bytes a day" % [path.get_file(), turn_ms, turns.size(), sample_ms, bytes])
-	if turn_ms > TURN_MOST_MS:
-		return "the day's turn took %.1f ms (at most %.0f)" % [turn_ms, TURN_MOST_MS]
+	print("    %s: a day's turn %.1f ms in all, its longest piece %.1f (medians of %d), an hour's sample %.2f ms, %d bytes a day" % [path.get_file(), turn_ms, piece_ms, turns.size(), sample_ms, bytes])
+	if piece_ms > PIECE_MOST_MS:
+		return "a piece of the day's turn took %.1f ms (at most %.0f)" % [piece_ms, PIECE_MOST_MS]
 	return ""

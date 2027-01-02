@@ -147,6 +147,12 @@ func _run() -> void:
 		m._open_trip_targets(kind)
 		await _frames(4)
 		var said := _all_text()
+		if kind == "explore":   # 1.7 (explore_tabs): a tab for each kind of place
+			for tab in ["ruins", "caves", "lands"]:
+				m._explore_rows.tab = tab
+				m._open_trip_targets(kind)
+				await _frames(4)
+				said += _all_text()
 		for t in Trip.targets(w, defs, pc, kind):
 			var chip := String(m._trip_walk(t).text)
 			if not said.contains(chip) or not (chip.contains("North") or chip.contains("South") or chip.contains("East") or chip.contains("West")) and Vector2i(int(t.x), int(t.y)) != pc.pos:

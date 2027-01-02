@@ -55,8 +55,8 @@ static func placement_problem(world, defs, type: String, pos: Vector2i) -> Strin
 					return "It has to be planted on %s." % _ground_words(defs, grounds)
 				if Lazy.l("res://sim/systems/paths.gd").at(world, p) != "":
 					return "Not on a path: it would never take in the trodden earth."
-	if not works_on.is_empty() and not on_stone:   # 0.83.3 (playtest: "Build quarry on at least 1 stone tile to get the benefits. Prevent building elsewhere.")
-		return "%s has to stand on %s: at least one of its tiles." % [_a_label(d), _ground_words(defs, _stone_terrains(defs, works_on))]
+	if not works_on.is_empty() and not on_stone and not Lazy.l("res://sim/systems/buildings.gd")._ground_by(world, Rect2i(pos, Vector2i(int(fp[0]), int(fp[1]))), works_on):   # (1.7: or touches it)   # 0.83.3 (playtest: "Build quarry on at least 1 stone tile to get the benefits. Prevent building elsewhere.")
+		return "%s has to stand on or beside %s." % [_a_label(d), _ground_words(defs, _stone_terrains(defs, works_on))]
 	if d.has("raft"):   # 0.62: at the water's edge (systems/rafts.gd)
 		var rw: String = Lazy.l("res://sim/systems/rafts.gd").placement_refusal(world, defs, type, pos)
 		if rw != "":

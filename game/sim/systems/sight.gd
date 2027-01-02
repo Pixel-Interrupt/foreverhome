@@ -216,6 +216,8 @@ static func person_cases(world, defs, e, med := 100.0, know := 2, ctx := {}) -> 
 			u += 0.15   # (it can kill, later)
 		var row := {"k": "sick", "who": e.id, "home": home, "u": minf(1.0, u), "what": String(c.id), "stage": String(st.get("label", "")),
 				"deadly": 1 if kills else 0, "treatable": 1 if (not bool(c.get("treated", false)) and window > 0) else 0}
+		if Disease.level_for(d) > 1.0:
+			row["med"] = int(Disease.level_for(d))   # 1.7 (healers_go_to): what it takes to treat
 		if bool(ctx.get("detail", false)) and med >= MED_DETAIL and window > 0 and not bool(c.get("treated", false)):
 			row["left"] = window / Clock.HOUR
 		if bool(ctx.get("detail", false)) and med >= MED_GRAVE:
@@ -223,7 +225,11 @@ static func person_cases(world, defs, e, med := 100.0, know := 2, ctx := {}) -> 
 		out.append(row)
 	var fresh: Array = Injuries.treatable(world, defs, e)
 	for inj in fresh:
-		out.append({"k": "hurt", "who": e.id, "home": home, "u": U_HURT, "what": String(inj.id), "stage": "", "deadly": 0, "treatable": 1})
+		var hurt_row := {"k": "hurt", "who": e.id, "home": home, "u": U_HURT, "what": String(inj.id), "stage": "", "deadly": 0, "treatable": 1}
+		var takes := int(Disease.level_for(defs.get_def("injuries", String(inj.id))))
+		if takes > 1:
+			hurt_row["med"] = takes
+		out.append(hurt_row)
 	if fresh.is_empty():
 		for inj in Injuries.set_in(world, defs, e):
 			out.append({"k": "hurt", "who": e.id, "home": home, "u": U_SET, "what": String(inj.id), "stage": "set", "deadly": 0, "treatable": 0})
@@ -322,7 +328,7 @@ static func able(world, defs, helper, c: Dictionary) -> Dictionary:
 	var med := medicine(defs, helper)
 	match String(c.k):
 		"sick":
-			if int(c.get("treatable", 0)) == 1 and can_treat(helper):
+			if int(c.get("treatable", 0)) == 1 and can_treat(helper, int(c.get("med", 1))):
 				return {"can": 1.0, "how": "treat"}
 			var dose := _dose_for(world, defs, helper, e)
 			if dose != "":
@@ -331,7 +337,7 @@ static func able(world, defs, helper, c: Dictionary) -> Dictionary:
 				return {"can": 0.4, "how": "nurse"}
 			return {"can": 0.15, "how": "company"}
 		"hurt", "wounded":
-			if String(c.k) == "hurt" and int(c.get("treatable", 0)) == 1 and can_treat(helper):
+			if String(c.k) == "hurt" and int(c.get("treatable", 0)) == 1 and can_treat(helper, int(c.get("med", 1))):
 				return {"can": 1.0, "how": "treat"}
 			var Magic = Lazy.l("res://sim/systems/magic.gd")
 			if String(c.k) == "hurt" and int(c.get("treatable", 0)) == 0 and Magic.spell_with(defs, helper, "knit") != "":
@@ -411,8 +417,9 @@ static func _whose(c: Dictionary) -> String:
 
 ## Whether `e` can treat a sickness or a fresh hurt (Injuries.treat's own rule): medicine 1+.
 ## Disease._care's household healer is chosen by it too.
-static func can_treat(e) -> bool:
-	return e != null and float(e.skills.get("medicine", 0.0)) >= 1.0
+## 1.7 (healers_go_to): `level`, what the case takes (a case's `med`), for the serious ones.
+static func can_treat(e, level := 1) -> bool:
+	return e != null and float(e.skills.get("medicine", 0.0)) >= float(level)
 
 
 ## What someone knows of medicine (0 when untaught).

@@ -10,9 +10,15 @@ extends RefCounted
 ## (Services.pay, the healer's service's own payment) and the name for it (Services.served: Repute's
 ## healer). Away from the player the same at once (`resolve_away`).
 ##
-## NPCs (`day`): a village with TEND_LEAST or more it can't see to itself (nobody of it with Medicine)
-## draws a healer of a village within TEND_REACH (Medicine TEND_SKILL+, free and well) out on a Tend
-## trip to it, on a day's hashed chance TEND_CHANCE (no draw on world.rng): a healer-led band.
+## NPCs, 1.7 (healers_sent_out; the designer: "a place that sends out healers to heal sick people they hear of"):
+##  - one who **hears** (`day`) of sick or hurt people in a village within TEND_REACH whom nobody there has the skill for
+##    (`beyond`) goes, when it matters enough to them (`want`: they live for healing, want to be thought well of, or
+##    their home is short of food and there is pay in it) for the walk it is. Not while their own have need of them.
+##  - one who is **asked** (`sent_for`, from Asks) and says yes sets out the same way, and is there when they have walked it.
+## No chance sends anybody anywhere.
+##
+## Driven by: the healer's Purpose, Esteem, and hunger at home. Over-optimised: a healer on the road heals nobody at home,
+## farms nothing, and carries home what they catch.
 ##
 ## State: none of its own (the trip's `ai.trip` on the band, `at` when there). Ties and cost: CLAUDE.md
 ## "0.92 (the permanent band)".
@@ -31,10 +37,13 @@ const TEND_HOURS := 3       # at the village
 const TEND_EACH := 4        # patients a healer of the band sees to there
 const TEND_PAY := 0.25      # Services.pay's weight a patient treated (regard x the household, goods by what it can spare)
 const TEND_PAY_MOST := 1.5
-const TEND_LEAST := 2       # NPCs: a village with this many it can't see to draws a healer
-const TEND_REACH := 160     # ...from a village within this many tiles (some three hours' walk)
+const TEND_REACH := 160     # NPCs: to a village within this many tiles (some three hours' walk)
 const TEND_SKILL := 2.0     # ...with this much Medicine
-const TEND_CHANCE := 0.3    # ...on a day's chance (a hash)
+const WANT_LEAST := 0.25    # how much they want to, at all
+const LIVES_FOR := 0.8      # ...one who lives for healing, or for looking after people
+const CARING := 0.3         # ...and more of one who is caring; a lazy one less
+const DAY_WORTH := 1.0      # a day on the road is worth this much wanting, x who is there to heal
+const ASKED_MOST := 24.0    # hours' walk: further, one asked can't
 const NONE := {}
 const NO_LIST := []
 
@@ -46,7 +55,7 @@ static func patients(world, defs, place: String) -> Array:
 	var Injuries = Lazy.l(INJURIES)
 	var rows := []
 	for m in Places.members(world, place):
-		if m.id == world.pc or m.kind != "person" or not m.alive or m.ai.has("undead"):
+		if m.id == world.pc or m.kind != "person" or not m.alive or m.ai.has("undead") or m.ai.has("cure"):   # (1.7: gone to be healed elsewhere)
 			continue
 		var cases: Array = Disease.treatable(world, defs, m)
 		var hurt: Array = Injuries.treatable(world, defs, m)
@@ -112,7 +121,7 @@ static func done(world, defs, g, away: bool) -> void:
 		for p in queue.duplicate():
 			if seen >= TEND_EACH:
 				break
-			if Injuries.treat(world, defs, h, p, true) == "":
+			if Injuries.treat(world, defs, h, p, true) == "":   # (1.7: what's past this one's skill stays in the queue for the next)
 				Injuries.thank_healer(world, defs, h, p)
 				queue.erase(p)
 				seen += 1
@@ -158,71 +167,131 @@ static func resolve_away(world, defs, g) -> void:
 
 # --- NPCs: a healer-led band ------------------------------------------------------------------------
 
-## Once a day (Groups.hour at midnight, live): a village with TEND_LEAST it can't see to draws a healer
-## of a village within TEND_REACH out on a Tend trip to it, on a hashed chance. How many set out.
+## Those of `patients` nobody of the village itself has the skill for.
+static func beyond(world, defs, pid: String) -> Array:
+	var folk: Array = Places.members(world, pid).filter(func(m): return healer(m) and not Lazy.l(DISEASE).bedridden(defs, m))
+	return patients(world, defs, pid).filter(func(p): return not folk.any(func(m): return m != p and can(world, defs, m, p)))
+
+
+## Whether `h` has the skill for anything that ails `p`, in time.
+static func can(world, defs, h, p) -> bool:
+	return not Lazy.l(DISEASE).treatable_by(world, defs, h, p).is_empty() or not Lazy.l(INJURIES).treatable_by(world, defs, h, p).is_empty()
+
+
+## Once a day (Bands.day, live): whoever has heard of sick people nobody is treating, and cares to, goes. How many set out.
 static func day(world, defs) -> int:
 	if world.skipping or not defs.has("groups", "trip"):
 		return 0
-	var Trip = Lazy.l(TRIP)
-	var d := Clock.day(world.time)
 	var n := 0
-	var going := {}
-	for g in Trip.trips(world):
-		if String(Trip.state(g).get("k", "")) == "tend":
-			going[String(Trip.state(g).get("to", ""))] = true
+	var going := _going(world)
 	for p in world.map.places:
 		var pid := String(p.id)
 		if going.has(pid) or not world.place_ids.has(pid):
 			continue
-		if absi(hash([pid, d, "tend"])) % 1000 >= roundi(TEND_CHANCE * 1000.0):
-			continue   # (not today: the cheap test first)
-		var folk: Array = Places.members(world, pid)
-		if folk.is_empty() or folk.any(func(m): return healer(m) and m.conditions.is_empty()):
-			continue   # (they see to their own)
-		if patients(world, defs, pid).size() < TEND_LEAST:
+		var sick := beyond(world, defs, pid)
+		if sick.is_empty():
 			continue
-		var h = _healer_for(world, defs, pid)
-		if h == null:
-			continue
-		if Trip.set_trip(world, defs, h, "tend", pid) != "":
-			continue
-		if Trip.set_out(world, defs, h) != "":
-			var tg = Trip.band_of(world, h)
-			if tg != null:
-				Trip.finish(world, defs, tg, "called_off")
-			continue
-		going[pid] = true
-		n += 1
+		var h = _healer_for(world, defs, pid, sick)
+		if h != null and send(world, defs, h, pid):
+			going[pid] = true
+			n += 1
 	return n
 
 
-## The best healer within TEND_REACH of `pid` who could go: Medicine TEND_SKILL+, grown, well, free,
-## not the player, of another village. Null for none.
-static func _healer_for(world, defs, pid: String):
-	var Groups = Lazy.l(GROUPS)
-	var Trouble = Lazy.l("res://sim/systems/trouble.gd")
+static func _going(world) -> Dictionary:
+	var Trip = Lazy.l(TRIP)
+	var out := {}
+	for g in Trip.trips(world):
+		if String(Trip.state(g).get("k", "")) == "tend":
+			out[String(Trip.state(g).get("to", ""))] = true
+	return out
+
+
+## `h` sets out for `pid` now. Whether they could.
+static func send(world, defs, h, pid: String) -> bool:
+	var Trip = Lazy.l(TRIP)
+	if Trip.set_trip(world, defs, h, "tend", pid) != "":
+		return false
+	if Trip.set_out(world, defs, h) != "":
+		var tg = Trip.band_of(world, h)
+		if tg != null:
+			Trip.finish(world, defs, tg, "called_off")
+		return false
+	return true
+
+
+## Asked by a household of `pid` (Asks) and willing: on their way, or there is one already. Whether the sick there can count on it.
+static func sent_for(world, defs, h, pid: String) -> bool:
+	if _going(world).has(pid):
+		return true
+	return _free(world, defs, h) and hours_to(world, defs, h, pid) <= ASKED_MOST and send(world, defs, h, pid)
+
+
+static func hours_to(world, defs, h, pid: String) -> float:
+	var d := (Vector2(Places.home_area(world, h).get_center()) - Vector2(Places.area(world, pid).get_center())).length()
+	return d * 1.3 / maxf(1.0, float(Lazy.l("res://sim/systems/movement.gd").tiles_an_hour(defs, h)))
+
+
+## Whether healing, or looking after people, is what `h` lives for.
+static func lives_for(h) -> bool:
+	var aim: Dictionary = Lazy.l("res://sim/systems/purpose.gd").goal_of(h)
+	return String(aim.get("skill", "")) == "medicine" or String(aim.get("id", "")).begins_with("care") or String(aim.get("id", "")).begins_with("healer")
+
+
+## How much `h` wants to go and heal people, 0..1.
+static func want(world, defs, h) -> float:
+	var w: Array = Lazy.l("res://sim/systems/escort.gd").want(world, defs, h)   # (the pay, or to be thought well of)
+	var v := float(w[1]) if String(w[0]) != "practice" else 0.0
+	if lives_for(h):
+		v = maxf(v, LIVES_FOR)
+	for t in Lazy.l("res://sim/systems/traits.gd").of(defs, h):
+		v += {"caring": CARING, "lazy": -CARING}.get(String(t), 0.0)
+	return clampf(v, 0.0, 1.0)
+
+
+## Whether `h` or a housemate has had word of sick people at `pid` (News), or cares for one of `sick`.
+static func heard(world, h, pid: String, sick: Array) -> bool:
+	var News = Lazy.l("res://sim/systems/news.gd")
+	var Social = Lazy.l("res://sim/systems/social.gd")
+	for m in Places.members(world, Places.home_id(world, h)):
+		if not m.alive:
+			continue
+		for it in m.ai.get("news", NO_LIST):
+			if String(it.get("k", "")) == "fell_ill" and String(it.get("p", "")) == pid and News.fresh(world, it):
+				return true
+	return sick.any(func(p): return not Social.bonds_between(world, h.id, p.id).is_empty())
+
+
+## Whoever within TEND_REACH wants most to go to the `sick` of `pid`, for the walk it is: null when nobody does.
+static func _healer_for(world, defs, pid: String, sick: Array):
 	var at: Vector2i = Places.area(world, pid).get_center()
 	var best = null
 	var best_v := 0.0
 	for e in world.living_people():
-		if e.id == world.pc or e.kind != "person" or not e.alive or e.tier == 3 or float(e.skills.get("medicine", 0.0)) < TEND_SKILL:
+		if float(e.skills.get("medicine", 0.0)) < TEND_SKILL or not _free(world, defs, e) or Places.home_id(world, e) == pid:
 			continue
-		if e.in_break or e.hostile or not e.conditions.is_empty() or not e.combat.is_empty() or e.pos == null:
+		if (Vector2(Places.home_area(world, e).get_center()) - Vector2(at)).length() > TEND_REACH:
 			continue
-		var home := Places.home_id(world, e)
-		if home == "" or home == pid or not world.place_ids.has(home) or Groups.group_of(world, e) != null:
+		var n: int = sick.filter(func(p): return can(world, defs, e, p)).size()
+		if n == 0 or not heard(world, e, pid, sick):
 			continue
-		var busy := false
-		for k in ["sally", "follow", "raid", "calling", "commit", "visit", "trader", "undead", "wandering", "summon"]:
-			if e.ai.has(k):
-				busy = true
-		if busy or not Trouble._grown(world, defs, e):
+		if patients(world, defs, Places.home_id(world, e)).any(func(p): return p != e and can(world, defs, e, p)):
+			continue   # (their own first)
+		var w := want(world, defs, e)
+		var v := w * float(mini(n, TEND_EACH)) - DAY_WORTH * 2.0 * hours_to(world, defs, e, pid) / 24.0
+		if w < WANT_LEAST or v <= 0.0:
 			continue
-		var d := (Vector2(Places.area(world, home).get_center()) - Vector2(at)).length()
-		if d > TEND_REACH:
-			continue
-		var v: float = float(e.skills.get("medicine", 0.0)) / (1.0 + d / 50.0)
 		if best == null or v > best_v or (v == best_v and e.id < best.id):
 			best = e
 			best_v = v
 	return best
+
+
+## Grown, well, at home, and on nothing else.
+static func _free(world, defs, e) -> bool:
+	if e.id == world.pc or e.kind != "person" or not e.alive or e.tier == 3 or e.in_break or e.hostile or not e.conditions.is_empty() or not e.combat.is_empty() or e.pos == null:
+		return false
+	var home := Places.home_id(world, e)
+	if home == "" or not world.place_ids.has(home) or Places.is_group_home(home) or Lazy.l(GROUPS).group_of(world, e) != null:
+		return false
+	return not Lazy.l("res://sim/systems/surplus.gd").BUSY.any(func(k): return e.ai.has(k)) and Lazy.l("res://sim/systems/trouble.gd")._grown(world, defs, e)

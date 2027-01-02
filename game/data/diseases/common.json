@@ -10,7 +10,7 @@
         { "id": "fevered", "label": "fevered", "days": 4, "effects": { "capacity": 0.5, "mood": -25, "breaks_per_day": 0.15 } },
         { "id": "wasting", "label": "wasting", "days": 5, "effects": { "capacity": 0.3, "mood": -40, "kills_after_days": 4 } }
       ] },
-    { "id": "fever", "label": "The fever",
+    { "id": "fever", "label": "The fever", "medicine": 5,
       "notes": "Passes from person to person: a shared hut, a long talk. Once through it, never again. Untreated, it often breaks on its own, more often for someone kept abed, warm, and fed; left to sink, it often kills. Treated in time, almost nobody dies of it.",
       "contagious": true, "immune_after": true, "treat_within_days": 3,
       "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.0, "contact_per_day": 0.05,
@@ -30,7 +30,7 @@
         { "id": "hacking", "label": "hacking", "days": 3, "effects": { "capacity": 0.65, "mood": -15, "breaks_per_day": 0.4 } },
         { "id": "on_the_chest", "label": "on the chest", "days": 5, "spreads": false, "effects": { "capacity": 0.35, "mood": -30, "kills_after_days": 5, "breaks_per_day": 0.15 } }
       ] },
-    { "id": "flux", "label": "The flux",
+    { "id": "flux", "label": "The flux", "medicine": 5,
       "notes": "0.50: a sickness of the gut that comes where many live close, and where beasts are kept close by; it passes through a household's food and hands. Wretched for days; it wastes the weak, and kills the frail left untended.",
       "contagious": true, "immune_after": false, "resist_days": 50, "treat_within_days": 2,
       "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.0, "contact_per_day": 0.05,
@@ -39,7 +39,7 @@
         { "id": "griping", "label": "griping", "days": 2, "effects": { "capacity": 0.6, "mood": -20, "breaks_per_day": 0.25 } },
         { "id": "wasting", "label": "wasting", "days": 4, "effects": { "capacity": 0.35, "mood": -35, "kills_after_days": 6, "breaks_per_day": 0.12 } }
       ] },
-    { "id": "sweat", "label": "The sweating sickness",
+    { "id": "sweat", "label": "The sweating sickness", "medicine": 5,
       "notes": "0.50: rare, and dreadful: it comes up the roads, runs through a crowded place in days and kills in a day or two. Caught early a healer can bring someone through; once through it, never again.",
       "contagious": true, "immune_after": true, "treat_within_days": 1,
       "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.0, "contact_per_day": 0.12,
@@ -55,7 +55,7 @@
       "stages": [
         { "id": "griping", "label": "griping", "days": 3, "effects": { "capacity": 0.6, "mood": -20 } }
       ] },
-    { "id": "poisoned", "label": "Poisoning",
+    { "id": "poisoned", "label": "Poisoning", "medicine": 5,
       "notes": "0.46: Deathcap poison, from a coated blade or arrow, or a poisoned store or well. A day of retching, then two wracked: it rarely kills, except someone already weak. A healer treats it in its first two days; a charcoal draught purges it outright; a fever draught or a posset helps it break.",
       "contagious": false, "immune_after": false, "treat_within_days": 2,
       "catch": { "base_per_day": 0.0, "cold_per_day": 0.0, "hungry_per_day": 0.0, "contact_per_day": 0.0 },

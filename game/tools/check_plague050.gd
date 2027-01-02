@@ -235,7 +235,7 @@ func a_lone_healer_is_swamped() -> String:
 			w._home_cache = {}
 			sick.append(e)
 	for e in sick:
-		Disease.fall_ill(w, defs, e, "flux")
+		Disease.fall_ill(w, defs, e, "cough")
 	hale.skills["medicine"] = 1.0
 	var per_day: int = int(floor(float(defs.config.contagion.care_a_day) + float(defs.config.contagion.care_per_level) * 1.0))
 	Disease._care(w, defs, _people(w))

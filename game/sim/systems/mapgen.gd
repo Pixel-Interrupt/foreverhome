@@ -1659,6 +1659,9 @@ class Gen extends RefCounted:
 				pos = _spot(type, t3, area, lk == "yard")
 				if pos.x >= 0:
 					laned.append([type, pos])
+			elif not defs.get_def("structures", type).get("works_on", []).is_empty() and _stone_spot(type, at, area).x >= 0:
+				pos = _stone_spot(type, at, area)   # 1.7 (made_quarry_on_stone)
+				laned.append([type, pos])
 			else:
 				var a := a0 + TAU * (k + 0.5) / maxi(1, builds.size()) + 0.3
 				var t4 := at + Vector2i(roundi(cos(a) * 10.0), roundi(sin(a) * 7.0))
@@ -1688,6 +1691,9 @@ class Gen extends RefCounted:
 			for lt in laned:
 				_lane(_front(String(lt[0]), lt[1]), at)
 			_woods_lane = false
+		for lt in laned:
+			if not defs.get_def("structures", String(lt[0])).get("works_on", []).is_empty():
+				_stone_by(String(lt[0]), lt[1])
 		return {"huts": huts, "pen": pen}
 
 	## A dry tile within d of q, nothing laid on it, beside water or reeds (a landing): (-1, -1) if none.
@@ -2351,6 +2357,56 @@ class Gen extends RefCounted:
 						return pos
 		return Vector2i(-1, -1)
 
+	## 1.7 (made_quarry_on_stone; the designer: "The quarry works ... that was there when the world was generated
+	## isn't built on stone so we aren't getting benefits"): where a building that `works_on` ground goes: nearest
+	## `at` in the village's area, a tile over or touching rock or ore (Buildings.works_ground), its front open and
+	## to be walked to; (-1, -1) if there's none there. No draw.
+	func _stone_spot(type: String, at: Vector2i, area: Rect2i) -> Vector2i:
+		var fp := _fp(type)
+		var best := Vector2i(-1, -1)
+		var best_d := 1 << 30
+		for y in range(area.position.y, area.end.y - fp.y):
+			for x in range(area.position.x, area.end.x - fp.x + 1):
+				var pos := Vector2i(x, y)
+				var d := (pos + fp / 2 - at).length_squared()
+				if d >= best_d or not _by_stone(pos, fp):
+					continue
+				var open := true
+				for dy in fp.y:
+					for dx in fp.x:
+						open = open and ok_at(x + dx, y + dy) and g[(y + dy) * w + x + dx] in [GRASS, MEADOW, ROCK, ORE]
+				var f := _front(type, pos)
+				if open and ok_at(f.x, f.y) and g[f.y * w + f.x] in [GRASS, MEADOW, GREEN, PATH] and reach[f.y * w + f.x] != 0 and _clear_of_others(pos, fp, 1):
+					best = pos
+					best_d = d
+		return best
+
+	func _by_stone(pos: Vector2i, fp: Vector2i) -> bool:
+		for y in range(pos.y - 1, pos.y + fp.y + 1):
+			for x in range(pos.x - 1, pos.x + fp.x + 1):
+				if ok_at(x, y) and g[y * w + x] in [ROCK, ORE]:
+					return true
+		return false
+
+	## ...and where the village's ground has no stone, a small outcrop of it behind the works (two deep, on open
+	## grass nothing is laid on), once the lanes lie.
+	func _stone_by(type: String, pos: Vector2i) -> void:
+		var fp := _fp(type)
+		if _by_stone(pos, fp):
+			return
+		for k_way in 8:   # (open grass on any side first, then a village's green)
+			var way: Vector2i = [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)][k_way % 4]
+			var on: Array = [GRASS, MEADOW] if k_way < 4 else [GRASS, MEADOW, GREEN]
+			var n := 0
+			for deep in 2:
+				for k in (fp.x if way.y != 0 else fp.y):
+					var t: Vector2i = pos + (Vector2i(k, -1 - deep if way.y < 0 else fp.y + deep) if way.y != 0 else Vector2i(-1 - deep if way.x < 0 else fp.x + deep, k))
+					if ok_at(t.x, t.y) and used[t.y * w + t.x] == 0 and g[t.y * w + t.x] in on and (deep == 0 or n > 0):
+						g[t.y * w + t.x] = ROCK
+						n += 1
+			if n > 0:
+				return
+
 	func _structure(type: String, pos: Vector2i) -> Dictionary:
 		var s := {"type": type, "pos": [pos.x, pos.y]}
 		out.structures.append(s)
@@ -2621,7 +2677,7 @@ class Gen extends RefCounted:
 					p["plans"] = kind.plans.duplicate()
 				if not kind.get("spells", []).is_empty():
 					p["spells"] = kind.spells.duplicate()
-			elif k == 1 and not kind.get("spells", []).is_empty():
+			elif k == 1 and not kind.get("spells", []).is_empty() and kind.skills.has("magic"):   # (1.7: not healers, whose magic is the head's alone)
 				p["spells"] = [kind.spells[0]]
 			people.append(p)
 		# their bonds and regard

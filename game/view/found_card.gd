@@ -77,14 +77,7 @@ func open(from_realm := false) -> void:
 	edit.custom_minimum_size = Vector2(0, 44)
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edit.add_theme_font_size_override("font_size", UI.px(15))
-	var field := UI.frame(Palette.PANEL)
-	field.set_content_margin_all(8)
-	field.shadow_size = 0
-	for state in ["normal", "focus", "read_only"]:
-		edit.add_theme_stylebox_override(state, field)
-	edit.add_theme_color_override("font_color", Palette.TEXT)
-	edit.add_theme_color_override("font_placeholder_color", Palette.MUTED)
-	edit.add_theme_color_override("caret_color", Palette.HEARTH)
+	dress(edit)
 	var line := HBoxContainer.new()   # the name, and Suggest another beside it (half the row)
 	line.add_theme_constant_override("separation", 6)
 	line.add_child(edit)
@@ -107,6 +100,18 @@ func open(from_realm := false) -> void:
 	else:
 		m.sheet.back_to("Not yet", func(): _not_yet(), false)   # (modal: a tap outside does nothing; closing is the answer)
 	m.sheet.fit()
+
+
+## The line a name is typed in, as paper.
+static func dress(edit_line: LineEdit) -> void:
+	var field := UI.frame(Palette.PANEL)
+	field.set_content_margin_all(8)
+	field.shadow_size = 0
+	for state in ["normal", "focus", "read_only"]:
+		edit_line.add_theme_stylebox_override(state, field)
+	edit_line.add_theme_color_override("font_color", Palette.TEXT)
+	edit_line.add_theme_color_override("font_placeholder_color", Palette.MUTED)
+	edit_line.add_theme_color_override("caret_color", Palette.HEARTH)
 
 
 func _found_words() -> String:

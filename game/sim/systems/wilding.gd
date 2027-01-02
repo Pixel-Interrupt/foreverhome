@@ -48,6 +48,8 @@ const WOODS_AT := 3           # wooded neighbours (of eight) that make a tile "a
 const LIVED_MARGIN := 4       # tiles round a lived-in village's area left alone
 const WILD_MOST := 40         # wild young plantings on a land at most
 const FIELDS_EVERY := 5       # days between the fields' count
+const CREEP_DAYS := 7         # 1.7: days between a village's turns: its sung woods' square, and a field's hedge
+const ROUND_DAYS := 21       # ...and the most days between a sung square's visits, about
 const STRIDE := 7919          # the squares' visiting order (a prime: every square in turn)
 const OPEN := ["grass", "meadow"]
 const FLOOR := "forest_floor"
@@ -194,11 +196,19 @@ static func day(world, defs) -> void:
 	var thicket := _thicket
 	var paths: Dictionary = world.paths
 	var visits := squares_on(n, today).map(func(q): return [q, "", 0.0])
-	for pl in world.map.places:   # 1.6: a sung land's squares have turns of their own, oftener, the lived-in ground too
+	for k in world.map.places.size():   # 1.6: a sung land's squares have turns of their own, oftener, the lived-in ground too
+		if (today + k) % CREEP_DAYS != 0:
+			continue   # 1.7 (village_stutter; the designer agreed): a village's once a week, each step as much likelier
+		var pl: Dictionary = world.map.places[k]
 		var sg: float = Imprint.sung(world, String(pl.id))
 		if sg > 0.05:
-			var sv: Array = Imprint.sung_square(world, String(pl.id), cs, cols, today)
-			visits.append([int(sv[0]), String(pl.id), sg * Imprint.SUNG_RATE * float(sv[1]) / float(yd)])
+			# (so many squares a turn that each comes round within ROUND_DAYS: a tile takes one step a visit at most)
+			var turn: int = (today + k) / CREEP_DAYS
+			var all: int = Imprint.sung_square(world, String(pl.id), cs, cols, 0)[1]
+			var each: int = ceili(float(all * CREEP_DAYS) / float(ROUND_DAYS))
+			for j in each:
+				visits.append([int(Imprint.sung_square(world, String(pl.id), cs, cols, turn * each + j)[0]), String(pl.id),
+						sg * Imprint.SUNG_RATE * float(all * CREEP_DAYS) / float(each * yd)])
 	var scars: Dictionary = Imprint.scars(world, defs)
 	for vis in visits:
 		var sq: int = vis[0]
@@ -363,4 +373,3 @@ static func _change(world, defs, changes: Array) -> void:
 		home.ai["worked"] = list
 	if not tiles.is_empty():
 		Lazy.l("res://sim/systems/pathing.gd").patch_tiles(m, tiles, old_key)
-		Lazy.l("res://sim/systems/ways.gd").touch(world, tiles)

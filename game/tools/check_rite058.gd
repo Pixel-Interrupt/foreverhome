@@ -513,8 +513,8 @@ func the_rest_of_the_night_is_spread() -> String:
 	Night.logging = false
 	var rest := log.filter(func(r): return String(r[2]) == Night.REST)
 	var at := rest.map(func(r): return [int(r[1]), int(r[4])])
-	if at != [[59, 0], [61, 1], [62, 2], [63, 3]]:
-		return "the rest's groups ran at %s (minute, group), want 00:59 then 01:01-01:03" % [at]
+	if at != [[59, 0]] + range(1, Night.GROUPS).map(func(g): return [60 + g, g]):   # (1.7: a group a minute, eight of them)
+		return "the rest's groups ran at %s (minute, group), want 00:59 then one a minute from 01:01" % [at]
 	var firsts := log.filter(func(r): return String(r[2]) != Night.REST and int(r[4]) == 0)
 	if firsts.is_empty() or int(firsts[0][1]) != Night.PLACES_FROM + Night.GROUPS:
 		return "the first place's part moved: %s" % [firsts.slice(0, 1)]

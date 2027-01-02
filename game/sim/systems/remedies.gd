@@ -53,11 +53,13 @@ const NO_LIST := []
 const TONIC_HOURS := 12
 const GRADE_POTENCY := 0.25      # a good dose works a quarter better, a fine one half
 const NEAR := 1.5
+const SELLS_AT := 5.0            # 1.7: the Medicine of one who brews to sell
 const SCORE_DOSE := 0.45         # AI: a dose to give a sick housemate (above a chore, below a pressing need)
 const SCORE_BREW := 0.37         # AI: a remedy to brew for one
 const SCORE_STOCK := 0.28        # AI: one to brew for the household's shelf (below gathering food)
 const SCORE_VIAL := 0.22         # AI: a vial of poison kept by someone who knows how (above a life's aim)
 const STOCK_DOSES := 3           # doses a household with a brewer keeps at home
+const SALE_DOSES := 9             # 1.7 (medicine_for_sale): ...and this many more to sell, where a healer wants to (`shelf_want`)
 const DRINK_BELOW := 0.5         # 0.89: a fighter under this share of their HP drinks a healing draught (the round)
 const IN_HAND_WINDOW := 1.5      # 0.89: treating with a fitting dose in hand: the window this much wider
 const IN_HAND_QUICK := 0.5       # 0.89: ...and a sickness so treated lasts this share of its stage
@@ -548,6 +550,26 @@ static func stocked(world, defs, home: String, e = null, kit := false) -> int:
 	return n
 
 
+## 1.7 (medicine_for_sale): the doses a household would have on its shelf: STOCK_DOSES of its own, and up to SALE_DOSES
+## more for the sick of other villages, by how much its healer wants to heal, or be paid for it (Tend.want). None more
+## while its people are hungry: what goes in a remedy can be eaten. Kept a day a home.
+static var _shelf := {}
+static var _shelf_world = null
+
+static func shelf_want(world, defs, home: String) -> int:
+	if not is_same(_shelf_world, world) or _shelf.size() > 256:
+		_shelf = {}
+		_shelf_world = world
+	var k := "%s|%d" % [home, world.time / Clock.DAY]
+	if not _shelf.has(k):
+		var h = _healer(defs, Lazy.l("res://sim/systems/places.gd").members(world, home))
+		var n := STOCK_DOSES
+		if h != null and h.id != world.pc and float(h.skills.get("medicine", 0.0)) >= SELLS_AT and Lazy.l("res://sim/systems/undertakings.gd").fed(world, defs, home):
+			n += roundi(SALE_DOSES * float(Lazy.l("res://sim/systems/tend.gd").want(world, defs, h)))
+		_shelf[k] = n
+	return int(_shelf[k])
+
+
 ## 0.89: the healing draught process `h` would brew for home while danger is about and fewer than
 ## DANGER_DRAUGHTS are at home ("" for none). The shelf comes first (the callers ask after it).
 static func kit_pid(world, defs, h, home: String) -> String:
@@ -595,7 +617,7 @@ static func job(world, defs, e) -> Dictionary:
 		var pid := brew_pid(world, defs, e, p, home)
 		if pid != "":
 			return {"kind": "brew", "pid": pid, "patient": p.id}
-	var spid := brew_pid(world, defs, e, null, home) if stocked(world, defs, home, e) < STOCK_DOSES else ""
+	var spid := brew_pid(world, defs, e, null, home) if stocked(world, defs, home, e) < shelf_want(world, defs, home) else ""
 	if spid == "":
 		spid = kit_pid(world, defs, e, home)   # 0.89: in danger, a draught or two to carry
 	if spid != "":
@@ -646,7 +668,7 @@ static func stock_day(world, defs, place: Dictionary, members: Array) -> void:
 	if h == null or h.id == world.pc:
 		return
 	var home := String(place.id)
-	var pid := brew_pid(world, defs, h, null, home) if stocked(world, defs, home, h) < STOCK_DOSES else ""
+	var pid := brew_pid(world, defs, h, null, home) if stocked(world, defs, home, h) < shelf_want(world, defs, home) else ""
 	if pid == "":
 		pid = kit_pid(world, defs, h, home)   # 0.89: in danger, a draught or two to carry
 	if pid == "":

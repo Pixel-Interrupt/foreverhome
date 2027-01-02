@@ -159,7 +159,8 @@ static func by_id(world, id: int) -> Dictionary:
 ##  - the pledge of an ask (asks.gd): the sick or hurt one, or the first of a quarrel;
 ##  - the pledge of a service (services.gd): the patient, the plan, the threat, else the village;
 ##  - "I'll come" to a call to defend (defend.gd), until it is judged: where those called wait;
-##  - a task from an employer or a band's leader (requests.gd): the one it is handed to.
+##  - a task from an employer or a band's leader (requests.gd): the one it is handed to;
+##  - in the tutorial dream (1.7), what its step asks for on the ground (dreaming.gd `spot`).
 const ASKED_ID := -1000   # (the first asked flag's id, the next one below: never a placed flag's)
 const _NO := {}
 
@@ -186,6 +187,12 @@ static func asked(world, defs) -> Array:
 	if not job.is_empty() and job[0].get("state", _NO).has("task"):
 		var need: Dictionary = Lazy.l("res://sim/systems/requests.gd").task_items(defs, job[0].state.task)
 		_add(out, _where(world, job[1]), "Bring %s to %s" % [defs.count_words(String(need.item), int(need.qty)), job[1].name], int(job[0].state.task.get("due", world.time)) - Clock.DAY)
+	if not world.dreaming.is_empty():   # 1.7 (npe_arrow_to_things): the tutorial dream's step, what it asks for
+		var sp: Array = Lazy.l("res://sim/systems/dreaming.gd").spot(world, defs)
+		if not sp.is_empty():
+			_add(out, sp[0], String(sp[1]), 0)
+			if sp.size() > 2 and not out.is_empty():
+				out[-1]["over"] = 1   # (a beast: the flag over its head, which has its name already)
 	return out
 
 

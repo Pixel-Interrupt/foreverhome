@@ -14,7 +14,7 @@ def test_pasture150():
 
 
 def test_pasture150_screen(tmp_path):
-    args = ["--script", "res://tools/ui_pasture150_check.gd", "--", "--world-dir", str(tmp_path), "--no-new-world", "--no-title"]
+    args = ["--script", "res://tools/ui_pasture150_check.gd", "--", "--world-dir", str(tmp_path), "--no-new-world", "--world-seed", "7", "--no-title"]
     if shutil.which("xvfb-run"):
         p = subprocess.run(["xvfb-run", "-a", GODOT, "--path", str(GAME), "--rendering-driver", "opengl3",
                             "--resolution", "411x888", "--fixed-fps", "60"] + args, capture_output=True, text=True, timeout=900)

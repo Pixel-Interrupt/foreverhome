@@ -440,6 +440,8 @@ static func step_needs(world, defs, e) -> bool:
 		return false
 	if e.ai.has("escort") and Lazy.l("res://sim/systems/escort.gd").hour_away(world, defs, e):  # 1.6: guarding a load on the road
 		return false
+	if e.ai.has("cure") and Lazy.l("res://sim/systems/cure.gd").hour_away(world, defs, e):  # 1.7: on the way to be healed, or lying there
+		return false
 	if e.ai.has("lay") and Lazy.l("res://sim/systems/waylay.gd").hour_away(world, defs, e):  # 1.6: a band's, out for a load on the road
 		return false
 	if e.ai.has("scout") and Lazy.l("res://sim/systems/scouts.gd").hour_away(world, defs, e):  # 1.6: a band's, on the way to look a village over
@@ -745,9 +747,17 @@ static func _satisfy(world, defs, e, need: String, home: Rect2i) -> void:
 			if Fire.lit(hf):
 				Lazy.l("res://sim/systems/preserve.gd").cook_pack(world, defs, e)
 				break
+	if prop == "nutrition" and home.size != Vector2i.ZERO:   # 1.7.1 (eat_varied): as AI._for_the_plate, the hour the trip
+		var Comfort = Lazy.l("res://sim/systems/comfort.gd")
+		for i in Comfort.TABLE_STOPS:
+			var stop: Array = Comfort.table_stop(world, defs, e, home, keep, soonest)
+			if stop.is_empty():
+				break
+			for item in stop[1]:
+				Inventory.give(e.inventory, item, Inventory.take(stop[0].storage, item, 1))
 	if Places.store_before_pack(defs, soonest, e.inventory, prop):
 		var sst: Dictionary = soonest[1]
-		Inventory.give(e.inventory, sst.item, Inventory.take(soonest[0].storage, sst.item, mini(mini(int(sst.qty), 6), int(soonest[2]))))
+		Inventory.give(e.inventory, sst.item, Inventory.take(soonest[0].storage, sst.item, mini(mini(int(sst.qty), Lazy.l("res://sim/systems/comfort.gd").fill(world, defs, e, String(sst.item)) if prop == "nutrition" else 6), int(soonest[2]))))
 	if _do(world, defs, e, {"type": "satisfy", "need": need}) == "":
 		return
 	if prop == "hydration":
@@ -985,6 +995,7 @@ static func _deposit(world, defs, e, home: Rect2i) -> void:
 		return
 	var slots: int = defs.get_def("structures", store.type).storage.slots
 	var kept := 0
+	var fed := 0.0   # what those are worth to eat
 	var emp := Requests.employment(world, e)
 	var task_item: String = Requests.task_items(defs, emp[0].state.task).item if not emp.is_empty() and emp[0].state.has("task") else ""
 	# 0.50 (firewood): a laden pack also puts away what the land gave and materials, as the
@@ -998,7 +1009,10 @@ static func _deposit(world, defs, e, home: Rect2i) -> void:
 			continue
 		var keep := 0
 		if props.get("nutrition", 0.0) > 0.0 and kept < 4:
-			keep = mini(st.qty, 4 - kept)
+			# 1.7 (found by the world report): and no more than a pack is thought to want (AI.PACK_FOOD), or what is kept
+			# is itself a reason to put the pack away, and four raw fish were put away, and away, for days
+			keep = clampi(floori((AI.PACK_FOOD - fed) / float(props.nutrition)), 0, mini(int(st.qty), 4 - kept))
+			fed += keep * float(props.nutrition)
 			kept += keep
 		var n: int = st.qty - keep
 		if defs.get_def("items", st.item).has("remedy"):

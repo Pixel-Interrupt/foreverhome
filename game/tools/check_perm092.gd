@@ -314,7 +314,7 @@ func tend_treats_and_the_village_pays() -> String:
 		break
 	if healer == null:
 		return "a housemate to be the healer"
-	healer.skills["medicine"] = 4.0
+	healer.skills["medicine"] = 5.0
 	var t := Tend.targets(w, defs, healer)
 	var bt := {}
 	for x in t:
@@ -347,22 +347,23 @@ func tend_treats_and_the_village_pays() -> String:
 func an_npc_healer_goes_to_tend() -> String:
 	var w := _world()
 	var sick := _sick_village(w, 3)
-	if sick.size() < Tend.TEND_LEAST:
-		return "Brackenford should have %d sick" % Tend.TEND_LEAST
+	if sick.size() < 2:
+		return "Brackenford should have two sick"
 	var healer = null
 	for m in _housemates(w):
 		healer = m
 		break
-	healer.skills["medicine"] = Tend.TEND_SKILL + 1.0
+	healer.skills["medicine"] = 5.0
+	healer.ai["aim"] = {"id": "care"}   # (1.7, healers_sent_out: they go for reasons of their own, once they hear of it)
 	_move(w, w.pc_entity(), Vector2i(5, 5))   # (the player away: the healer goes off the map)
-	var n := 0
-	for d in 30:
-		n += Tend.day(w, defs)
-		if n > 0:
-			break
-		w.time += Clock.DAY
-	if n == 0:
-		return "a healer should set out within a month"
+	healer.ai["news"] = healer.ai.get("news", []).filter(func(it): return String(it.k) != "fell_ill")
+	for m in _housemates(w):
+		m.ai["news"] = m.ai.get("news", []).filter(func(it): return String(it.k) != "fell_ill")
+	if Tend.day(w, defs) != 0:
+		return "nobody has heard of it, and somebody went"
+	healer.ai["news"].append({"k": "fell_ill", "p": "brackenford", "t": w.time, "a": sick[0].id, "nm": sick[0].name, "s": "fever"})
+	if Tend.day(w, defs) != 1:
+		return "a healer who lives for it, and has heard, should go: wants it %.2f, %.1f hours, %s" % [Tend.want(w, defs, healer), Tend.hours_to(w, defs, healer, "brackenford"), Tend.heard(w, healer, "brackenford", sick)]
 	var g = null
 	for tg in Trip.trips(w):
 		if String(Trip.state(tg).get("k", "")) == "tend":

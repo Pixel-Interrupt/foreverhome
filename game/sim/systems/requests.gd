@@ -227,8 +227,8 @@ static func options(world, defs, asker, target) -> Array:
 			and Social.bonds_between(world, target.id, asker.id, "partner").is_empty():
 		out.append(["partner", "Ask %s to be partners" % target.name, free if free != "" else partner_refusal(world, defs, asker, target)])
 	if target.skills.get("medicine", 0.0) >= 1.0 and (not asker.injuries.is_empty() or not asker.conditions.is_empty()):
-		var fresh := Injuries.treatable(world, defs, asker) + Disease.treatable(world, defs, asker)
-		out.append(["treat", "Ask for treatment", free if free != "" else ("" if not fresh.is_empty() else "Too late to treat: it has set.")])
+		var fresh: Array = Injuries.treatable_by(world, defs, target, asker) + Disease.treatable_by(world, defs, target, asker)
+		out.append(["treat", "Ask for treatment", free if free != "" else ("" if not fresh.is_empty() else ("Too late to treat: it has set." if Injuries.treatable(world, defs, asker).is_empty() and Disease.treatable(world, defs, asker).is_empty() else Disease.past_skill(target, (Injuries.treatable(world, defs, asker).map(func(j): return defs.get_def("injuries", j.id)) + Disease.treatable(world, defs, asker).map(func(c): return defs.get_def("diseases", c.id))))))])
 	# magic2: a knitter can cure an injury that has set, and bears it a while for you.
 	if Magic.spell_with(defs, target, "knit") != "" and not Injuries.set_in(world, defs, asker).is_empty():
 		var hurt: String = String(defs.get_def("injuries", String(Injuries.set_in(world, defs, asker)[0].id)).label).to_lower()
@@ -416,12 +416,13 @@ static func ask(world, defs, asker, target, request: String) -> String:
 			target.ai["next_think"] = 0
 			target.ai["idle_until"] = 0
 			return _reply(world, target, asker, "agreed", "%s will teach you %s: do it with them beside you, or just stay close and talk." % [target.name, defs.get_def("skills", sk).label.to_lower()])
-		"pay_teach":   # 1.0 (systems/surplus.gd): a lesson paid for from the pack, at once
+		"pay_teach":   # 1.0 (systems/surplus.gd): a lesson paid for from the pack
 			var psk := request.get_slice(":", 1)
-			var pno: String = Lazy.l("res://sim/systems/surplus.gd").pay_lesson(world, defs, asker, target, psk)
+			var told := []
+			var pno: String = Lazy.l("res://sim/systems/surplus.gd").pay_lesson(world, defs, asker, target, psk, told)
 			if pno != "":
 				return pno
-			return _reply(world, target, asker, "agreed", "%s takes the pay and gives you a lesson in %s." % [target.name, String(defs.get_def("skills", psk).label).to_lower()])
+			return _reply(world, target, asker, "agreed", String(told[0]))   # 1.7 (paid_lesson_says)
 		"teach_spell":
 			var sp := request.get_slice(":", 1)
 			if not _has_request(world, defs, target, asker, "teach_skill") or not Magic.knows(target, sp):
@@ -583,6 +584,10 @@ static func ask(world, defs, asker, target, request: String) -> String:
 				return "%s doesn't know medicine." % target.name
 			if asker.injuries.is_empty() and asker.conditions.is_empty():
 				return "%s has no injuries." % asker.name
+			var Cure = Lazy.l("res://sim/systems/cure.gd")
+			if Cure.asks_coin(world, defs, target, asker) > 0:   # 1.7 (healers_go_to): a healer of another village, for pay, or for what they make of you
+				var no: String = Cure.treats_player(world, defs, target, asker)
+				return _reply(world, target, asker, "declined" if no != "" else "agreed", no if no != "" else "%s sees to you." % target.name)
 			if world.rng.randf() >= Social.honour_chance(world, target.id, asker.id):
 				return _reply(world, target, asker, "declined", "%s won't see to it." % target.name)
 			var could_not := Injuries.treat(world, defs, target, asker)

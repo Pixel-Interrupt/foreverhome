@@ -288,6 +288,8 @@ static func _piece_worth(defs, item: String, q: int) -> float:
 		var dmg := String(d.weapon.get("damage", "d4"))
 		var n: int = int(dmg.get_slice("d", 0)) if dmg.get_slice("d", 0) != "" else 1
 		return float(n * int(dmg.get_slice("d", 1)) + 2 * q)
+	if int(d.get("block", 0)) > 0:   # 1.7: as it blocks
+		return float(Lazy.l("res://sim/systems/arms.gd").block_of(defs, item, q))
 	return float(d.get("armour", d.get("block", 0))) + (0.5 * q if float(d.get("armour", d.get("block", 0))) > 0.0 else 0.0)
 
 

@@ -106,7 +106,7 @@ func a_year_of_aims_in_the_day_step() -> String:
 	var people := 0
 	for id in w.entity_ids():
 		var e = w.entities[id]
-		if e.kind == "person" and e.alive:
+		if e.kind == "person" and e.alive and not e.ai.has("from_far"):   # (a band that came by last week has none yet)
 			people += 1
 			if not Purpose.goal_of(e).is_empty() or not e.ai.get("achieved", []).is_empty():
 				with_aim += 1

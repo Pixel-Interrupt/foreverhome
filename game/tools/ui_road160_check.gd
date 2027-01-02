@@ -80,6 +80,7 @@ func _run() -> void:
 		await _frames(10)
 		check("...and of the band", _words().contains(rows[0].m.name) and not _words().contains("Hire %s" % rows[0].m.name), _words())
 		await _shot("hired")
+		await _after_hiring(rows[0].m)
 	else:
 		m._open_petition()
 		await _frames(10)
@@ -88,3 +89,52 @@ func _run() -> void:
 		await _shot(what)
 	print("ALL PASS" if failed == 0 else "FAILED %d" % failed)
 	quit(0 if failed == 0 else 1)
+
+
+## 1.7 (the designer's first notes on 1.7.0): how far off a hired guard is, and how well they fight; setting out without them
+## asks first; the question at a caravan's end at the foot of the screen, all of it in sight; and whose taboo was broken.
+func _after_hiring(g) -> void:
+	var w = m.world
+	var pc = w.pc_entity()
+	var Trip = load("res://sim/systems/trip.gd")
+	var Threat = load("res://sim/systems/threat.gd")
+	var told := ""
+	for ev in w.events:
+		if String(ev.kind) == "hired_guards":
+			told = load("res://view/event_text.gd").told(ev, w, m.defs)
+	check("says when they will be here", told.contains("They'll be here in about"), told)
+	check("how far off they are", _words().contains("h away") and not _words().contains("too far off"), _words())
+	check("how well they fight", _words().contains("%.1f" % Threat.fighter(w, m.defs, g)), _words())
+	check("and that they'd be left behind", _words().contains("%s isn't here yet" % g.name), _words())
+	var out := []
+	for b in m.sheet.find_children("*", "BaseButton", true, false):
+		if b.is_visible_in_tree() and b.has_meta("sure") and b.find_children("*", "Label", true, false).any(func(l): return l.text.contains("Set out")):
+			out.append(b)
+	check("Set out asks first", out.size() == 1, "%d buttons ask first" % out.size())
+	if out.size() == 1:
+		out[0].pressed.emit()
+		await _frames(3)
+		check("one tap leaves nobody behind", String(Trip.state(Trip.band_of(w, pc)).stage) == "set" and Trip.band_of(w, g) != null)
+	g.pos = load("res://sim/systems/places.gd").free_beside(w, Rect2i(pc.pos, Vector2i.ONE), pc.pos)
+	g.tier = 1
+	m._open_band()
+	await _frames(10)
+	check("here, and nothing said of it", not _words().contains("On their way") and _words().count("h away") == _words().count("Hire ") and not _words().contains("here yet"), _words())
+	check("out", m._command({"type": "set_out"}))
+	var tr: Dictionary = Trip.state(Trip.band_of(w, pc))
+	tr["stage"] = "there"
+	Trip.finish(w, m.defs, Trip.band_of(w, pc), "no_deal")
+	m.sheet.close()
+	m._open_petition()
+	await _frames(20)
+	await _shot("trip_end")
+	check("the question, in two", _words().contains("Home together, or go on?") and not _words().contains("Stay on"), _words())
+	var box: Control = m.sheet._panel
+	check("at the foot", box.get_global_rect().end.y > root.get_visible_rect().size.y - 60.0, str(box.get_global_rect()))
+	var bar: VScrollBar = m.sheet._scroll.get_v_scroll_bar()
+	check("with nothing to scroll", bar.max_value <= bar.page + 1.0, "%s of %s" % [bar.page, bar.max_value])
+	m.sheet.close()
+	g.ai["faith"] = {"g": "sower", "favour": 10.0}
+	load("res://sim/systems/social.gd").add_moodlet(w, g, -10.0, 12.0, "broken_taboo")
+	var said: Array = m._mood_weighing(g).map(func(c): return String(c.text))
+	check("whose taboo, and who broke it", said.any(func(t): return t.contains("%s broke " % g.name) and t.contains("taboo -")), str(said))

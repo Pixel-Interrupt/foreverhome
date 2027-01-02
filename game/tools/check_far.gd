@@ -385,17 +385,21 @@ func a_trader_comes_deals_trades_and_leaves() -> String:
 		return "the trader should sell iron for coin through the Trade command: %s %s" % [err, w.events[-1]]
 	if Inventory.count(pc.inventory, "iron") != 1 or Inventory.count(t.inventory, "iron") != iron_left - 1 or Inventory.count(pc.inventory, "coin") != 9:
 		return "the trade should move the iron and the coin"
+	var more: int = maxi(0, 3 - Inventory.count(t.inventory, "iron"))   # (1.7: that may have been their last, and a root is fair for one)
+	if more > 0:
+		_stock(w, t.inventory, "iron", more)
+		stocked += more
 	_stock(w, pc.inventory, "roots", 1)
-	err = Commands.apply(w, defs, {"type": "trade", "of": t.id, "give": {"roots": 1}, "take": {"wool_cloak": 1}})   # (0.50.3: a coin is worth more than a cloak to them now)
+	err = Commands.apply(w, defs, {"type": "trade", "of": t.id, "give": {"roots": 1}, "take": {"iron": 3}})   # (1.7, own_gear_not_for_sale: the cloak they wear isn't theirs to sell on a round)
 	if err != "" or w.events[-1].data.kind != "declined":
-		return "the trader shouldn't give a cloak away for a root: %s %s" % [err, w.events[-1]]
+		return "the trader shouldn't give iron away for a root: %s %s" % [err, w.events[-1]]
 	bad = _until(w, 60, func(): return not _events(w, "trader_left").is_empty())
 	if not bad.is_empty():
 		return "the trader should stay a day and leave by the gate: %s (at %s, %s)" % [bad, t.pos, t.ai.trader]
 	if w.entities.has(t.id) or not w.far.trader.is_empty() or Far.trader(w) != null:
 		return "a trader who has left should be gone from the world"
 	var iron_now: int = _count_everywhere(w, "iron")
-	if int(w.ledger.get("iron", 0)) != iron_now or iron_now != iron_world + carried + stocked - (iron_left - 1) - _iron_forged(w):
+	if int(w.ledger.get("iron", 0)) != iron_now or iron_now != iron_world + carried + stocked - (iron_left - 1 + more) - _iron_forged(w):
 		return "what a trader carries away should leave the ledger (iron: %d in the world, %d in the ledger)" % [iron_now, int(w.ledger.get("iron", 0))]
 	var hours: float = float(_events(w, "trader_left")[0].t - came[0].t) / Clock.HOUR
 	print("  the round took %.0f hours; left with the ledger exact" % hours)

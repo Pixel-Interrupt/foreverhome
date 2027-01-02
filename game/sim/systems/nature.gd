@@ -219,7 +219,7 @@ static func day(world, defs) -> void:
 		var sc: Dictionary = c.get("steady", NONE)
 		var hours := float(st.get("w", 0)) / 100.0
 		var Share = Lazy.l("res://sim/systems/share.gd")
-		var off: bool = Share.expect(world, defs, pc) < 0.5 or Share.away(pc)
+		var off: bool = Share.expect(world, defs, pc) < 0.5 or Share.away(world, pc)
 		if hours >= float(sc.get("hours", 4)):
 			var s := int(st.get("s", 0)) + 1
 			st["s"] = s
@@ -281,7 +281,7 @@ static func _idle_hour(world, defs, pc, st: Dictionary) -> void:
 		var dl: Array = Clock.daylight_hours(world.time, defs.config.calendar)
 		var h := float(world.time % Clock.DAY) / float(Clock.HOUR)
 		var Share = Lazy.l("res://sim/systems/share.gd")
-		idle = h - 1.0 >= float(dl[0]) and h <= float(dl[1]) and Share.expect(world, defs, pc) >= 0.5 and not Share.away(pc)
+		idle = h - 1.0 >= float(dl[0]) and h <= float(dl[1]) and Share.expect(world, defs, pc) >= 0.5 and not Share.away(world, pc)
 	st["wh"] = w
 	st["ip"] = here
 	if not idle:

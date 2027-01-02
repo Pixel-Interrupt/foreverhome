@@ -25,6 +25,7 @@ const Words := preload("res://sim/core/words.gd")   # 0.93: lists take the seria
 
 const Prof := preload("res://sim/core/prof.gd")   # (tools only)
 const Lazy := preload("res://sim/core/lazy.gd")
+const Clock := preload("res://sim/core/clock.gd")
 const Places := preload("res://sim/systems/places.gd")
 const Inventory := preload("res://sim/systems/inventory.gd")
 
@@ -151,7 +152,7 @@ static func lying_in(world, defs, e, key: String) -> float:
 	if abstract(world, e):
 		if not laid_up(defs, e):
 			return 0.0
-		for s in at_home(world, defs, Places.home_area(world, e), key):
+		for s in at_home(world, defs, care_area(world, e), key):
 			best = maxf(best, effect(defs, s.type, key))
 		return best
 	for s in world.structures:
@@ -184,6 +185,12 @@ static func laid_up(defs, e) -> bool:
 	return false
 
 
+## 1.7 (healers_go_to): where `e` lies when sick: the village they went to be healed at, else their home.
+static func care_area(world, e) -> Rect2i:
+	var to: String = Lazy.l("res://sim/systems/cure.gd").at(e) if e.ai.has("cure") else ""
+	return Places.area(world, to) if to != "" else Places.home_area(world, e)
+
+
 ## Where someone laid up lies at home: on the floor of an infirmary there whose hearth is lit
 ## (or that has none), the tile nearest them; else (-1, -1) and they go to bed as before.
 static func sickbed(world, defs, e) -> Vector2i:
@@ -191,7 +198,7 @@ static func sickbed(world, defs, e) -> Vector2i:
 		return Vector2i(-1, -1)
 	var best := Vector2i(-1, -1)
 	var best_d := 1 << 30
-	for s in at_home(world, defs, Places.home_area(world, e), "recovery"):
+	for s in at_home(world, defs, care_area(world, e), "recovery"):
 		if defs.get_def("structures", s.type).has("burns") and float(s.get("fuel", 0.0)) <= 0.0:
 			continue
 		var r := _rect(defs, s)
@@ -793,9 +800,8 @@ static func works_mult(world, defs, e, d: Dictionary) -> float:
 	var tag := String(d.get("requires", NONE).get("terrain_tag", ""))
 	if tag == "" or e == null or not _works_tags(defs).has(tag):
 		return 1.0
-	var home := Places.home_area(world, e)
 	var m := 1.0
-	for s in at_home(world, defs, home, "works"):
+	for s in _village_works(world, defs, Places.home_id(world, e)):
 		if tag in defs.get_def("structures", s.type).get("works_on", []) and works_ground(world, defs, s):   # 0.83.3: only one standing on its stone
 			m = maxf(m, effect(defs, String(s.type), "works"))
 	# 0.85 (playtest: "Make sure quarry benefit works even outside influence. Works for anyone using
@@ -809,6 +815,37 @@ static func works_mult(world, defs, e, d: Dictionary) -> float:
 			if r.intersects(_rect(defs, s)) and works_ground(world, defs, s):
 				m = maxf(m, effect(defs, String(s.type), "works"))
 	return m
+
+
+## 1.7 (quarry_in_influence; the designer: "Make sure the benefits count for quarry works built within influence,
+## not just border. 'Within' is at least one building tile inside"): the works that are a village's: with a tile in
+## its area or in its border (Culture.border, which its influence draws).
+## Driven by: the same wants that set anybody quarrying. Over-optimised: a works at the far edge is a long walk from
+## the stores it fills. Ties and cost: Culture's reach; listed once an hour a village, and when anything is built.
+static var _vw_key := []
+static var _vw := {}
+
+static func _village_works(world, defs, pid: String) -> Array:
+	if pid == "":
+		return []
+	var key := [world.get_instance_id(), world.structures_gen, world.structures.size(), Lazy.l("res://sim/systems/culture.gd").rev(), world.time / Clock.HOUR]
+	if key != _vw_key:
+		_vw_key = key
+		_vw = {}
+	if not _vw.has(pid):
+		var ground := _works_ground_of(world, pid)
+		_vw[pid] = world.structures.filter(func(s): return _works_types(defs).has(String(s.type)) and ground.intersects(_rect(defs, s)))
+	return _vw[pid]
+
+
+static func _works_ground_of(world, pid: String) -> Rect2i:
+	var a := Places.area(world, pid)
+	return a if a.size == Vector2i.ZERO else a.merge(Lazy.l("res://sim/systems/culture.gd").border(world, pid))
+
+
+## Whether a village has a quarry works at its pit, for Spoil.digs_today: as `pit_head_by`, for its whole ground.
+static func pit_head_of(world, defs, pid: String, out: int) -> float:
+	return pit_head_by(world, defs, _works_ground_of(world, pid).merge(Places.area(world, pid).grow(out)))
 
 
 ## 0.85: how near a quarry its face is worked (tiles from its footprint to where the worker stands).
@@ -826,12 +863,12 @@ static func _works_types(defs) -> Dictionary:
 
 
 ## 0.83.3 (playtest: "Build quarry on at least 1 stone tile to get the benefits. Prevent building
-## elsewhere."): whether a building that `works_on` ground stands on some of it (one tile of its
-## footprint of a tag it works: rock, an ore outcrop, rubble). Building.placement_problem holds new
+## elsewhere."): whether a building that `works_on` ground stands on some of it, or (1.7) touches it
+## (a tag it works: rock, an ore outcrop, rubble, a pit). Building.placement_problem holds new
 ## ones to it; one raised before, elsewhere, stands but gives nothing (its sheet says so).
 ## 1.3 (pit_head; the designer: "a reward/incentive for building one quarry building next to a pit,
 ## mainly because it'll add to the industrial aesthetic"): a quarry works standing with a tile over dug
-## ground (its `works_on` has "spoil", as it stands over a rock face) is a pit head: its windlass and
+## ground, or beside it (1.7) (its `works_on` has "spoil", as it stands over a rock face) is a pit head: its windlass and
 ## cart track haul the spoil out. Digging the ground out within PIT_HEAD_REACH tiles of its footprint
 ## goes x its `works` quicker (Work.labour_seconds), for anyone, and a village with one by its ground
 ## digs more often (Spoil.digs_today). Returns that `works` (1.0 with none near). A walk over the
@@ -847,10 +884,8 @@ static func pit_head_by(world, defs, r: Rect2i) -> float:
 		var fp := _rect(defs, s)
 		if not fp.grow(PIT_HEAD_REACH).intersects(r):
 			continue
-		for y in range(fp.position.y, fp.end.y):
-			for x in range(fp.position.x, fp.end.x):
-				if world.map.in_bounds(Vector2i(x, y)) and world.map.has_tag(Vector2i(x, y), PIT):
-					m = maxf(m, effect(defs, String(s.type), "works"))
+		if _ground_by(world, fp, [PIT]):   # (1.7, pit_by_quarry: over the pit or touching it)
+			m = maxf(m, effect(defs, String(s.type), "works"))
 	return m
 
 
@@ -858,12 +893,19 @@ static func works_ground(world, defs, s: Dictionary) -> bool:
 	var tags: Array = defs.get_def("structures", s.type).get("works_on", [])
 	if tags.is_empty():
 		return true
-	var r := _rect(defs, s)
-	for y in range(r.position.y, r.end.y):
-		for x in range(r.position.x, r.end.x):
+	return _ground_by(world, _rect(defs, s), tags)
+
+
+## 1.7 (pit_by_quarry; the designer: "a quarry works touching a pit tile would give the same benefits"): whether a
+## footprint stands on or touches (corners too) ground of one of `tags`.
+static func _ground_by(world, fp: Rect2i, tags: Array) -> bool:
+	for y in range(fp.position.y - 1, fp.end.y + 1):
+		for x in range(fp.position.x - 1, fp.end.x + 1):
 			var p := Vector2i(x, y)
-			if world.map.in_bounds(p) and tags.any(func(t): return world.map.has_tag(p, String(t))):
-				return true
+			if world.map.in_bounds(p):
+				for t in tags:
+					if world.map.has_tag(p, String(t)):
+						return true
 	return false
 
 
@@ -950,7 +992,7 @@ static func purpose(defs, type: String) -> String:
 			var p: Dictionary = defs.get_def("processes", pid)
 			if String(p.get("kind", "")) == "gather" and String(p.get("requires", NONE).get("terrain_tag", "")) in d.get("works_on", []):
 				gathers.append(String(p.label).to_lower())
-		bits.append("Raised with at least one of its tiles on rock, an ore outcrop or rubble. It does no work itself: anyone who lives here and works the rock (%s) anywhere gets %d%% more from each round while it stands on the stone. Go to rock or an ore outcrop and choose the work in Do as before" % [
+		bits.append("Raised on or beside rock, an ore outcrop, rubble, or a pit. It does no work itself: anyone who lives here and works the rock (%s) anywhere gets %d%% more from each round while it stands on the stone. Go to rock or an ore outcrop and choose the work in Do as before" % [
 				", ".join(gathers) if not gathers.is_empty() else "quarrying", roundi((float(e.works) - 1.0) * 100.0)])
 	if e.has("market"):   # 0.57: the stall's word too
 		bits.append("Anyone trading with someone who lives here gets a better price, %d%% off what they'd ask" % roundi(float(e.market) * 100.0))
@@ -1019,7 +1061,7 @@ static func state_words(world, defs, s: Dictionary) -> String:
 	if e.has("sight"):
 		return "%s: keeping watch %d tiles out." % [label, int(e.sight)]
 	if e.has("works"):   # 0.83.3: a quarry raised off the stone gives nothing
-		return ("%s: on the stone, working it." % label) if works_ground(world, defs, s) else ("%s: it stands on no stone, so it gives nothing. A quarry works has to stand on rock to work it." % label)
+		return ("%s: at its stone, working it." % label) if works_ground(world, defs, s) else ("%s: no stone or pit under it or beside it, so it gives nothing. Dig the ground out next to it and it will." % label)
 	if e.has("craft_levels"):
 		return "%s: for crafts made beside it." % label
 	if "smoking" in d.get("station_tags", []):

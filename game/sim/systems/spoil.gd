@@ -113,11 +113,14 @@ static func tiles(world) -> Array:
 	return out
 
 
-## Why `source` can't be dug out ("" if it can): a path, a plan, a grave, or a building on it.
-static func refusal(world, defs, source: Vector2i) -> String:
+## Why `source` can't be dug out ("" if it can): a path, a plan, a grave, or a building on it. `worn_too`: a path only
+## worn by feet may be.
+static func refusal(world, defs, source: Vector2i, worn_too := false) -> String:
 	if world.built_over(source) or world.structure_at(source) != null:
 		return "Something stands there."
-	if Lazy.l("res://sim/systems/paths.gd").at(world, source) != "" or world.map.terrain_at(source) in ["path", "village_ground"]:
+	var Paths = Lazy.l("res://sim/systems/paths.gd")
+	var kind := String(Paths.at(world, source))
+	if (kind != "" and not (worn_too and Paths.worn(defs, kind))) or world.map.terrain_at(source) in ["path", "village_ground"]:
 		return "Not on a path."
 	if Lazy.l("res://sim/systems/building.gd").plan_at(world, defs, source) != null:
 		return "Something is laid out there."
@@ -126,8 +129,31 @@ static func refusal(world, defs, source: Vector2i) -> String:
 	return ""
 
 
+## 1.7.1 (dig_worn_path; the designer: "dig out the ground doesn't work on paths. partially worn ground counts as a
+## path"): what somebody standing at `e.pos` digs out, [the tile, why not ("" when it can be)]: the ground underfoot,
+## or else the first beside them that may be. A path feet wore is no more than bare ground, and is dug like it; a laid
+## path underfoot is taken up first. (A village picking its own ground keeps off both: `refusal`.)
+static func site(world, defs, e, around: Array, tag: String) -> Array:
+	var Paths = Lazy.l("res://sim/systems/paths.gd")
+	var here := String(Paths.at(world, e.pos))
+	if here != "" and not Paths.worn(defs, here):
+		return [null, "Take up the %s first: Build, under Paths." % Paths.label(defs, here).to_lower()]
+	var why := ""
+	for off: Vector2i in around:
+		var p: Vector2i = e.pos + off
+		if not world.map.has_tag(p, tag) or Lazy.l("res://sim/systems/work.gd").depleted(world, p, PROCESS):
+			continue
+		var no := refusal(world, defs, p, true)
+		if no == "":
+			return [p, ""]
+		if why == "":
+			why = no
+	return [null, why if why != "" else "Nothing to dig here."]
+
+
 ## From Work.work_out, a tile turned to spoil: kept with the day it was dug, and the land strained.
 static func on_worked(world, defs, p: Vector2i) -> void:
+	Lazy.l("res://sim/systems/paths.gd").unwear(world, defs, p)   # 1.7.1 (dig_worn_path)
 	var h = _home(world)
 	if h != null:
 		var list: Array = h.ai.get(KEY, []).duplicate()
@@ -203,7 +229,7 @@ static func digs_today(world, defs, pid: String, folk: Array) -> bool:
 		return false
 	var pe = _pe(world, pid)
 	var rest := WRECK_REST
-	var head: float = Lazy.l("res://sim/systems/buildings.gd").pit_head_by(world, defs, Places.area(world, pid).grow(WRECK_REACH))
+	var head: float = Lazy.l("res://sim/systems/buildings.gd").pit_head_of(world, defs, pid, WRECK_REACH)
 	if head > 1.0:   # 1.3 (pit_head): a quarry works at its pit: a tile every 3 days, not 4
 		rest = maxi(1, roundi(float(WRECK_REST) / head))
 	if pe == null or today - int(pe.ai.get(LAST, -WRECK_REST)) < rest:
@@ -215,6 +241,8 @@ static func digs_today(world, defs, pid: String, folk: Array) -> bool:
 		return false
 	if Inventory.count(Places.stock(world, defs, Places.area(world, pid)), "stone") >= STONE_LOW:
 		return false
+	if roll >= roundi(WRECK_CHANCE * (1.0 - wary(world, defs, pid, folk)) * (1.0 - _who_cast(defs, folk)) * 1000.0):
+		return false   # 1.7 (speed): not by its own land's count; the ground to dig, and whose else it is, needn't be looked for
 	return roll < roundi(chance(world, defs, pid, folk) * 1000.0)   # 1.3: weighed by what it knows of its land
 
 
@@ -250,15 +278,24 @@ static func chance(world, defs, pid: String, folk: Array) -> float:
 ## 1.6: whether a tile's strain is a place's or may come to be: within the land's reach of its area, or on
 ## ground its homes may yet grow over (Places.grow_areas), whoever's land it counts as today.
 static func _in_reach(world, defs, pid: String, p: Vector2i) -> bool:
+	for r in _reach_rects(world, defs, pid):
+		if r.has_point(p):
+			return true
+	return false
+
+
+## The ground `_in_reach` asks about: [the land's reach, what its homes may grow over], [] for a place with no
+## ground. Found once for many tiles.
+static func _reach_rects(world, defs, pid: String) -> Array:
 	var area: Rect2i = Places.area(world, pid)
 	if area.size == Vector2i.ZERO:
-		return false
-	if area.grow(int(Lazy.l("res://sim/systems/strain.gd").cfg(defs).get("reach", 0))).has_point(p):
-		return true
+		return []
+	var out := [area.grow(int(Lazy.l("res://sim/systems/strain.gd").cfg(defs).get("reach", 0)))]
 	for pl in world.map.places:
 		if String(pl.id) == pid:
-			return (pl.get("base", area) as Rect2i).grow(Places.GROW_LOOK).has_point(p)
-	return false
+			out.append((pl.get("base", area) as Rect2i).grow(Places.GROW_LOOK))
+			break
+	return out
 
 
 ## 1.5: the share of a village's folk who cast or sing (know a spell, or Oaksinging).
@@ -335,8 +372,9 @@ static func coming(world, defs, pid: String) -> float:
 	var Strain = Lazy.l("res://sim/systems/strain.gd")
 	var c: Dictionary = Strain.cfg(defs)
 	var n := 0
+	var ground := _reach_rects(world, defs, pid)
 	for t in tiles(world):
-		if _in_reach(world, defs, pid, t[0]):
+		if ground.any(func(r): return r.has_point(t[0])):
 			n += 1
 	var a_day := SPOIL_STRAIN_DAY * float(n) - float(c.get("rest_per_day", 0.0))
 	if a_day <= 0.0:
@@ -354,6 +392,12 @@ static func site_for(world, defs, pid: String) -> Vector2i:
 	if area.size == Vector2i.ZERO:
 		return Vector2i(-1, -1)
 	var soft := Vector2i(-1, -1)
+	var kind := PackedByteArray()   # 1.7 (speed): each terrain's, 0 not to be dug, 1 soft, 2 rock: read a tile off the map as it is now
+	for t in world.map.terrain_ids:
+		var tags: Array = defs.get_def("terrain", String(t)).get("tags", [])
+		kind.append((2 if "rock" in tags else 1) if "dig" in tags else 0)
+	var cells: PackedByteArray = world.map.cells
+	var w: int = world.map.width
 	for r in range(1, WRECK_REACH + 1):
 		var ring := area.grow(r)
 		for y in range(ring.position.y, ring.end.y):
@@ -361,12 +405,14 @@ static func site_for(world, defs, pid: String) -> Vector2i:
 				if x != ring.position.x and x != ring.end.x - 1 and y != ring.position.y and y != ring.end.y - 1:
 					continue
 				var p := Vector2i(x, y)
-				if not world.map.in_bounds(p) or not world.map.has_tag(p, "dig") or refusal(world, defs, p) != "":
+				if not world.map.in_bounds(p):
 					continue
-				if world.map.has_tag(p, "rock"):
+				var k: int = kind[cells[y * w + x]]
+				if k == 0 or (k == 1 and soft.x >= 0) or refusal(world, defs, p) != "":
+					continue
+				if k == 2:
 					return p
-				if soft.x < 0:
-					soft = p
+				soft = p
 	return soft
 
 

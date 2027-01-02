@@ -234,6 +234,36 @@ static func larder(world, defs, home_id: String) -> Dictionary:
 			"want": _food_want(world, defs, home_id, float(people.size()), _asked(world, people, defs.config.calendar)[0])}
 
 
+## 1.7 (village_stutter): the light a home wants put up, "" for none, without the rest of its wants: whether there
+## is anything in the dark first, then only what comes before it (VillageLights.PRESSING, and water).
+static func light_wanted(world, defs, home_id: String) -> String:
+	var known = _cache.get("%d|%s|%d" % [world.get_instance_id(), home_id, world.time / Clock.HOUR])
+	if known != null:
+		return String(known.get("lights", {}).get("type", ""))
+	if home_id == "" or Places.is_group_home(home_id) or Features.off.has("household wants"):
+		return ""
+	var people := members(world, home_id)
+	if people.is_empty():
+		return ""
+	var home: Rect2i = Places.area(world, home_id)
+	var L = Lazy.l("res://sim/systems/village_lights.gd")
+	var got: Dictionary = L.want(world, defs, home_id, home, people, Places.stock(world, defs, home), {})
+	if String(got.get("type", "")) == "":
+		return ""
+	var w := Work.new()
+	w.home_id = home_id
+	for p in LIGHT_PARTS:
+		if p == 4 and Lazy.l("res://sim/systems/supply.gd").plan_to_work(world, defs, home, w.stacks) != null:
+			break   # (beds aren't asked for while something is planned)
+		w.part = p
+		if work_step(world, defs, w):
+			break
+	return String(L.want(world, defs, home_id, home, people, w.stacks, w.out).get("type", ""))
+
+
+const LIGHT_PARTS := [0, 2, 4]   # of `work_step`: food, fuel and water, beds
+
+
 static func _work_out(world, defs, home_id: String) -> Dictionary:
 	var w := Work.new()
 	w.home_id = home_id

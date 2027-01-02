@@ -107,7 +107,8 @@ func _run() -> void:
 		e.pos = spot
 		two.append(e)
 	Tiers.update(w, defs)
-	var why: String = Commands.apply(w, defs, {"type": "trip_set", "k": "hunt", "to": "woods"})
+	var woods: Array = load("res://sim/systems/trip.gd").targets(w, defs, pc, "hunt")   # (the woods nearby, or the deep woods where none are: 1.7)
+	var why: String = Commands.apply(w, defs, {"type": "trip_set", "k": "hunt", "to": String(woods[0].to) if not woods.is_empty() else "woods"})
 	for e in two:
 		e.pos = Places.free_beside(w, Rect2i(pc.pos, Vector2i.ONE), pc.pos)
 		Commands.apply(w, defs, {"type": "ask_join", "of": e.id})

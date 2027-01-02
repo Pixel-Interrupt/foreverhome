@@ -1,6 +1,6 @@
 # Foreverhome: how it looks
 
-**Cosy with teeth.** A bright homestead in daylight; the dark is something that comes to
+**Cosy with teeth.** A bright village in daylight; the dark is something that comes to
 it. Brighter than 4hex on purpose. Points of reference: Stardew Valley, Terraria, Pokémon
 Red/Blue (pixel art; not RimWorld's drawn style).
 
@@ -61,6 +61,9 @@ The hand is at the bottom of the screen. Every new or redone sheet:
   brings them nearer the edge.
 - **What is only read is not a button** (1.3.2): a picture, a name, figures, and words (`reading()`).
   A greyed button is for what could be done and can't be yet.
+- **A button does something; a row that opens a page looks like one** (designer, 2027-01-01: "Don't make them
+  buttons unless clicking them does an action"): wood for an action, pale with a › for a page (`nav()`, or
+  `"nav": true` on a `compact` row). `tests/test_pages_look.py` holds every row to it.
 - **A page opened from a sheet goes back by the button in Close's place** (`back_to()`), never by a
   row at the top.
 
@@ -78,6 +81,15 @@ are small and frequent ones are quiet. Music and Effects each switch off in the 
   Characters, its companion (soft brown lines, no black: assembled a layer at a time).
   Animals: drawn for the game, a pixel a letter, in the same soft lines (`TileArt.ANIMALS`). One sheet each, so the map is consistent; anything without a tile falls
   back to `tile_art.gd`'s generated look until a tile is chosen.
+- **Light on the map says what is being done** (1.6 smelter, 1.7 the rest): a fire only kept in is a low ember
+  glow after dark; worked at, it is bright by day too and lights the ground before it. Each has its own look: a
+  smelter's embers or flames, a forge blown nearly white with sparks flying, a cooking fire's tall flames, a
+  hut's gold windows and thicker smoke, a shrine's candles (one for each who prays) in its god's colour. It is
+  read from what the simulation has somebody doing, never made up. Keep them few: a new one needs something
+  new to say.
+- **Ground differs a little from tile to tile**, by where the tile is and never by chance: the cobbles, the earth
+  of roads, paths, and village ground, fields, and bridges. Small things only (a pebble, a sunken stone, a grey
+  plank), so that tiles still meet.
 - Items: 7Soul1's 496 icons, one per item, named by the item's `icon` in its definition
   (a new item is still a JSON edit; without an icon the row is just words).
   Where the pack has nothing fitting (an egg, hay, seed, logs), draw one in its style

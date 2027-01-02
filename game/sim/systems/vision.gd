@@ -57,9 +57,9 @@ const KIND_FIRST := ["traders", "hunters", "smiths"]   # the designer's examples
 const CAPTIONS := {
 	"longships": "Raiders put out in two longships, land on the far shore, and set a village burning.",
 	"wizard": "A wizard wards a friend and slings firebolts. Together they fight off a pack of wolves, then make camp and cook their meat.",
-	"shieldwall": "A village stands in a shield wall, archers behind, as a band of raiders comes on.",
+	"shieldwall": "Bandits fall on a caravan's camp. Its folk stand in a shield wall, archers behind, and then see to their hurt.",
 	"oaksong": "Oaksingers by night at the old cairn: a felled stump sung green, gear sung out of living oaks, and the glow-lanterns woken one by one along the path.",
-	"explorer": "An explorer camps beside an old ruin: a tent, a fire, and a dog at their side.",
+	"explorer": "An explorer camps in the snow beside an old ruin: a tent, a fire, and a dog at their side.",
 	"traders": "A trading village on the river. Its traders paddle coracles down to a market in the woods and trade there.",
 	"hunters": "A hunting village walled in the deep woods, living by the bow, the snare, and the oak's song.",
 	"smiths": "A stone town of dwarves cuts stone from its hill and works iron at the forge.",
@@ -142,7 +142,7 @@ static func build(defs, real, id: String, utc: String) -> Dictionary:
 	if id == "wizard":
 		return _wizard(defs, real, seed_of, utc)
 	if id == "shieldwall":
-		return _shieldwall(defs, real, seed_of, utc)
+		return _shieldwall(defs, real, CARAVAN_BOUT, utc)
 	var plan := _plan(defs, id)
 	if plan.is_empty():
 		return {}
@@ -202,8 +202,27 @@ static func build(defs, real, id: String, utc: String) -> Dictionary:
 			w.depleted["fell_timber"] = {}
 		w.depleted["fell_timber"][Vector2i(int(t[0]), int(t[1]))] = w.time + 400 * Clock.DAY
 	_lay_paths(w, defs, plan.get("paths", []))
+	_burning_since(w, defs, plan.get("alight", []), by_name)
 	return {"world": w, "focus": focus, "frame": frame, "caption": caption(id), "rate": float(plan.get("rate", RATE)), "rates": plan.get("rates", []),
 			"minutes": int(plan.get("minutes", MINUTES)), "id": id}
+
+
+## 1.7 (npe_vision_fire_soon; the designer: "fire needs to start after like 3 seconds. I know it takes
+## longer in the game but new players will skip"): the fires lit before the scene opens, [{by: Name,
+## structure: [x, y], ago: game minutes}], the longest ago first: each set by its raider's own torch
+## from beside it (Burning.set_alight), and the fires' own minutes run on (Burning.tick) to the next
+## and to the opening. So a house smoulders as the scene opens and catches when its time comes.
+static func _burning_since(w, defs, alight: Array, by_name: Dictionary) -> void:
+	var Burning = Lazy.l("res://sim/systems/burning.gd")
+	for i in alight.size():
+		var a: Dictionary = alight[i]
+		var s = w.structure_at(Vector2i(int(a.structure[0]), int(a.structure[1])))
+		if s == null or Burning.set_alight(w, defs, by_name.get(String(a.by)), int(s.id)) != "":
+			continue
+		s.fire.t = w.time - int(a.ago) * 60
+		var until := int(alight[i + 1].ago) if i + 1 < alight.size() else 0
+		for k in int(a.ago) - until:
+			Burning.tick(w, defs, 60)
 
 
 ## A scene's world: World.found on its map, the dreamer an onlooker out of the way (not drawn: the
@@ -241,11 +260,11 @@ static func _found(defs, plan: Dictionary, p_seed: int, utc: String) -> World:
 	w._defs = defs
 	w.far = {"v": 1, "founded": 0, "places": [], "trader": {}, "due": {}}
 	var cal: Dictionary = defs.config.calendar
-	var day := int(cal.season_days) + 3   # (summer: the sap moving, the racks drying, the sheep in fleece)
+	var day := int(cal.season_days) * int(plan.get("season", 1)) + 3   # (summer, unless the plan says: the sap moving, the racks drying, the sheep in fleece)
 	w.found(defs, p_seed, utc, true, {"src": {"meta": meta, "rows": PackedStringArray(rows)}, "time": day * Clock.DAY + int(float(plan.get("hour", 10.0)) * Clock.HOUR),
 			"village_name": String(plan.get("place", ""))})
 	w.far = {"v": 1, "founded": w.time, "places": [], "trader": {}, "due": {}}
-	w.weather["sky"] = "fair"
+	w.weather["sky"] = String(plan.get("sky", "fair"))
 	for s in w.structures:
 		if defs.get_def("structures", String(s.type)).has("burns") and not bool(plan.get("cold", false)):
 			s["fuel"] = maxf(float(s.get("fuel", 0.0)), 24.0)
@@ -292,6 +311,8 @@ static func _pad(plan: Dictionary, top: int, foot: int, side := 0) -> Dictionary
 	for pa in p.get("paths", []):
 		for i in (pa[1] as Array).size():
 			pa[1][i] = by.call(pa[1][i])
+	for al in p.get("alight", []):
+		al.structure = by.call(al.structure)
 	for t in p.get("tiles", []):
 		t[1] = int(t[1]) + side
 		t[2] = int(t[2]) + top
@@ -454,6 +475,9 @@ static func rate_of(sc: Dictionary, now := 0, t0 := 0) -> float:
 ## meat"): the wizard's pair, the pack seen off, lay out a campfire between them and build it, feed it,
 ## then sit and cook the meat they carry (the game's own place_plan, build, feed_fire, and cook_meat).
 static func _after_fight(w, defs, sc: Dictionary) -> void:
+	if String(sc.get("id", "")) == "shieldwall":
+		_tend_the_hurt(w, defs, sc)
+		return
 	if String(sc.get("id", "")) != "wizard":
 		return
 	var pair := []
@@ -655,17 +679,24 @@ static func _bout_world(defs, p_seed: int, utc: String, lead: Dictionary, people
 	return w
 
 
-const EVEN_BAND := 0.7     # the raiders a little weaker than an even match: the wall holds
-## A village's folk in a shield wall (Formations: shields at the front, the bold on the flanks,
-## archers behind) against a band of raiders; the leader is the scene's player copy.
-static func _shieldwall(defs, real, p_seed: int, utc: String) -> Dictionary:
+const EVEN_BAND := 0.8     # the bandits a little weaker than an even match: the wall holds (1.7: 0.7 left nobody hurt as often as not)
+const CARAVAN_BOUT := 6    # 1.7: one bout for every world: the fight is fought out as any is, and this one leaves three of the wall hurt
+const AFTER_TENDING := 55 * 60   # 1.7: game seconds the caravan's camp runs after the fight (its hurt seen to)
+const TENDING_RATE := 200.0      # ...at this pace: each goes up to the hurt one at a time, to be followed
+const MENDS_EACH := 3            # mendings one healer has in them (the spell's own price in rest: 30 of 100)
+## A caravan's folk in a shield wall (Formations: shields at the front, the bold on the flanks,
+## archers behind) before their camp, against a band of bandits; the leader is the scene's player copy.
+## 1.7 (npe_vision_caravan; the designer: "after the fight, people could do some healing? ... maybe an
+## oxcart or two and a campfire and tents so it's like a caravan defending itself against bandits"):
+## the archers are its healers, knowing mending and medicine (`_tend_the_hurt`).
+static func _shieldwall(defs, real, p_seed: int, utc: String, even := EVEN_BAND) -> Dictionary:
 	var shield := [{"item": "spear", "qty": 1}, {"item": "shield", "qty": 1}, {"item": "hide_cloak", "qty": 1}]
 	var bow := [{"item": "bow", "qty": 1}, {"item": "knife", "qty": 1}, {"item": "hide_cloak", "qty": 1}]
 	var at := 0
 	var folk := []
 	for f in [["Halvard", shield, {"melee": 6}, {"strength": 13}], ["Sigrun", shield, {"melee": 5}, {"strength": 12}],
-			["Bjorn", shield, {"melee": 6}, {"strength": 14}], ["Eira", bow, {"ranged": 6, "hunting": 4}, {"dexterity": 13}],
-			["Tove", bow, {"ranged": 5, "hunting": 3}, {"dexterity": 12}]]:
+			["Bjorn", shield, {"melee": 6}, {"strength": 14}], ["Eira", bow, {"ranged": 6, "hunting": 4, "medicine": 5, "magic": 4}, {"dexterity": 13, "willpower": 13}],
+			["Tove", bow, {"ranged": 5, "hunting": 3, "medicine": 4, "magic": 3}, {"dexterity": 12, "willpower": 13}]]:
 		folk.append({"id": String(f[0]).to_lower(), "name": f[0], "age_years": 30 + at * 3, "pos": [4 + at, 6], "bed": [4 + at, 6],
 				"colour": ["#7a4a3a", "#3a5a7a", "#5a6a3a", "#6a3a5a", "#7a6a3a"][at], "skills": f[2], "traits": ["steady", "caring"],
 				"attributes": f[3], "kit": f[1]})
@@ -685,10 +716,129 @@ static func _shieldwall(defs, real, p_seed: int, utc: String) -> Dictionary:
 			continue
 		side.append(e.id)
 		var shoots: bool = (f.kit as Array)[0].item == "bow"
+		if shoots and defs.has("spells", "mend") and not e.spells.has("mend"):
+			e.spells.append("mend")
 		stances[e.id] = {"intent": "defensive", "method": "ranged" if shoots else "melee"}
-	var setup := {"ground": "field", "foe": "band", "side": side, "bout": 1, "even": {"band": EVEN_BAND},
+	var setup := {"ground": "field", "foe": "band", "side": side, "bout": 1, "even": {"band": even},
 			"stances": stances, "formation": "shield_wall", "rows_more": BOUT_ROWS}
-	return _fight_scene(Lazy.l("res://sim/systems/arena.gd").build(home, defs, setup), "shieldwall")
+	var a = Lazy.l("res://sim/systems/arena.gd").build(home, defs, setup)
+	var sc := _fight_scene(a, "shieldwall")
+	var fire := _caravan_camp(a, defs, a.pc_entity().pos)
+	for id in a.entity_ids():   # (the camera takes in the camp too: its cows, in the shafts)
+		if a.entities[id].kind == "animal":
+			sc.focus.append(id)
+	sc["fire_at"] = [fire.x, fire.y]
+	sc["after"] = AFTER_TENDING
+	sc["after_rate"] = TENDING_RATE
+	sc["minutes"] = 40 + AFTER_TENDING / 60
+	return sc
+
+
+## 1.7 (npe_vision_caravan): the caravan's camp behind its wall, on the side away from the bandits: a
+## campfire burning, tents about it, and the two oxcarts drawn up above and below, a cow in the shafts
+## of each and goods in the hold, the one below on the road they came by. Where the fire stands.
+const CAMP_TENTS := [[-3, -2], [-4, 0], [-3, 2]]
+const CAMP_CARTS := [[-2, -5], [-2, 5]]
+static func _caravan_camp(a, defs, at: Vector2i) -> Vector2i:
+	var fire := at + Vector2i(-CAMP_BACK, 0)
+	var road: int = at.y + int(CAMP_CARTS[1][1])
+	_lay_paths(a, defs, [["earth_path", [[0, road], [a.map.width - 1, road]]]])
+	a.add_structure(defs, "campfire", fire, 24.0, false)
+	for t in CAMP_TENTS:
+		a.add_structure(defs, "tent", at + Vector2i(int(t[0]), int(t[1])), 0.0, false)
+	var Oxcarts = Lazy.l("res://sim/systems/oxcarts.gd")
+	for c in CAMP_CARTS:
+		var cart: Dictionary = a.add_structure(defs, Oxcarts.TYPE, at + Vector2i(int(c[0]), int(c[1])), 0.0, false)
+		cart["face"] = [1, 0]
+		for k in [["barley", 20], ["wool_cloak", 4]]:   # (through the ledger, as a kit is)
+			cart.storage.append({"item": String(k[0]), "qty": int(k[1]), "spoil": 0.0})
+			a.ledger_change(String(k[0]), int(k[1]))
+		var cow = Lazy.l("res://sim/systems/animals.gd").spawn_at(a, defs, String(Oxcarts.cfg(defs).draws), Oxcarts.at(cart) + Vector2i(0, 1))
+		if cow != null:
+			cow.persistent = true
+			cow.owner = a.homestead
+			Oxcarts.hitch_now(a, cart, cow)
+	a.index_structures(defs)
+	return fire
+
+
+## 1.7 (npe_vision_caravan): the bandits beaten, those still standing make off down the road; the
+## caravan's hurt go back to the fire and sit, and its two healers go to them one at a time, the worst
+## hurt first: a wound treated (Injuries.treat), then a mending (the spell, at its own price). Whoever
+## is whole sits down with them.
+static func _tend_the_hurt(w, defs, sc: Dictionary) -> void:
+	var Arena = Lazy.l("res://sim/systems/arena.gd")
+	var Combat = Lazy.l("res://sim/systems/combat.gd")
+	w.arena["ended"] = Arena.over(w, defs)   # (so neither side is sent at the other again)
+	for fid in w.arena.get("sides", {}).get("foe", []):
+		var f = w.entities.get(int(fid))
+		if f != null and f.alive and f.pos != null:
+			Combat.leave_combat(w, f)
+			f.action = null
+			f.ai[KEY] = {"i": 0, "keep": {}, "t0": w.time, "do": [{"at": 0, "type": "walk_to", "x": w.map.width - 1, "y": f.pos.y}]}
+	var hurt := []
+	var healers := []
+	var whole := []
+	for fid in w.arena.get("sides", {}).get("you", []):
+		var e = w.entities.get(int(fid))
+		if e == null or not e.alive or e.pos == null:
+			continue
+		Combat.leave_combat(w, e)
+		e.stance["intent"] = "defensive"
+		e.action = null
+		if e.spells.has("mend"):
+			healers.append(e)
+		elif int(e.hp) < int(e.hp_max) or not e.injuries.is_empty():
+			hurt.append(e)
+		else:
+			whole.append(e)
+	var lost := func(e) -> int: return int(e.hp_max) - int(e.hp) + 4 * e.injuries.size()
+	hurt.sort_custom(func(p, q): return lost.call(p) > lost.call(q) or (lost.call(p) == lost.call(q) and p.id < q.id))
+	var fire := Vector2i(int(sc.fire_at[0]), int(sc.fire_at[1]))
+	var seats := _seats(w, fire)
+	var settled := 1   # minutes until the last of the hurt has sat down
+	var seat_of := {}
+	for e in hurt + whole:
+		if seats.is_empty():
+			break
+		var seat: Vector2i = seats.pop_front()
+		seat_of[e.id] = seat
+		var do := [{"at": 0, "type": "walk_to", "x": seat.x, "y": seat.y}]
+		if hurt.has(e):
+			settled = maxi(settled, 2 + absi(seat.x - e.pos.x) + absi(seat.y - e.pos.y))
+		do.append({"at": 1, "type": "_sit"})
+		e.ai[KEY] = {"i": 0, "keep": {}, "t0": w.time, "do": do}
+	var rounds := {}
+	for h in healers:
+		rounds[h.id] = []
+		if int(h.hp) < int(h.hp_max) or not h.injuries.is_empty():
+			rounds[h.id].append({"at": 0, "type": "cast", "spell": "mend", "target": h.id})
+	for i in hurt.size():
+		if healers.is_empty():
+			break
+		var h = healers[i % healers.size()]
+		var do: Array = rounds[h.id]
+		var p = hurt[i]
+		var seat: Vector2i = seat_of.get(p.id, p.pos)
+		var by := _camp_spot(w, seat, h.pos, fire)
+		do.append({"at": settled, "type": "walk_to", "x": by.x, "y": by.y})
+		if not p.injuries.is_empty():
+			do.append({"at": settled, "type": "treat", "target": p.id})
+		if do.filter(func(s): return String(s.type) == "cast").size() < MENDS_EACH:
+			do.append({"at": settled, "type": "cast", "spell": "mend", "target": p.id})
+	for h in healers:
+		h.ai[KEY] = {"i": 0, "keep": {}, "t0": w.time, "do": rounds[h.id]}
+	sc["camp"] = fire
+
+
+## The open tiles to sit on about a fire, the nearest first: beside it, then a step further out.
+static func _seats(w, fire: Vector2i) -> Array:
+	var out := []
+	for d in [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [0, 2], [0, -2]]:
+		var p := fire + Vector2i(int(d[0]), int(d[1]))
+		if w.map.in_bounds(p) and w.map.walkable(p) and w.structure_at(p) == null:
+			out.append(p)
+	return out
 
 
 # --- the maps ------------------------------------------------------------------------------------
@@ -765,7 +915,7 @@ static func _paint(rows: Array, rects: Array) -> Array:
 ## 1.1 (vision_village_mockups): a village's ground made ready for it: under every building (not
 ## walls, gates, boats, bridges, or the quarry, which stand on their own ground) and along every path,
 ## `ground`: the scatter's trees and bushes cleared where a building or a way goes.
-const ON_OWN_GROUND := ["palisade", "palisade_ns", "wooden_gate", "stone_wall", "stone_wall_ns", "stone_gate", "coracle", "raft",
+const ON_OWN_GROUND := ["palisade", "palisade_ns", "wooden_gate", "stone_wall", "stone_wall_ns", "stone_gate", "stone_turret", "coracle", "raft",
 		"longship", "timber_bridge", "stone_bridge", "quarry"]
 
 static func _settle(defs, rows: Array, st: Array, paths: Array, ground: String) -> Array:
@@ -822,50 +972,52 @@ static func _folk_of(kind: Dictionary, i: int) -> Dictionary:
 ## every village has three homes or more and the buildings of its trade; the smiths' is a stone town
 ## (Hearthfold), the traders' market lies in the woods (Ithevael), the hunters' is a walled fort in the
 ## deep woods with oak-grown lamps and an oaksinger at work (Isolation).
+const LIT_AGO := 33    # 1.7: game minutes the first house of the longships' has smouldered as its scene opens (a fire catches at some forty)
+
 static func _plan(defs, id: String) -> Dictionary:
 	var kind := _kind(defs, id)
 	match id:
 		"longships":
 			# 1.0 (vision_scenes_more: "raiders land on the far shore in longboats and set a village
 			# burning"): Skerwick's band crosses the water to Hollowby, its folk run for the trees, and
-			# the raiders put its houses to the torch (Burning.set_alight, the game's own fire)
-			var rows := _draw(".", [["T", 0, 0, 25, 1], ["_", 6, 4, 19, 8], ["r", 0, 11, 25, 11], ["~", 0, 12, 25, 27], ["r", 0, 28, 25, 28],
-					["_", 5, 31, 20, 39], ["T", 0, 42, 25, 43]], [], 44)
+			# the raiders put its houses to the torch (Burning.set_alight, the game's own fire).
+			# 1.7 (npe_vision_fire_soon): the first longship is over already and its crew ashore, a house
+			# smouldering since (`alight`), so it bursts into flame some three seconds in; the second
+			# puts out as the scene opens, across a narrower water, and its crew lights the next
+			var rows := _draw(".", [["T", 0, 0, 25, 1], ["_", 6, 4, 19, 8], ["r", 0, 11, 25, 11], ["~", 0, 12, 25, 18], ["r", 0, 19, 25, 19],
+					["_", 5, 22, 20, 30], ["T", 0, 33, 25, 34]], [], 35)
 			rows = _scatter(rows, "T", ".", 0.05, 1)
 			var band := []
 			var names := [["Hrefna", "#7a3a3a"], ["Sigrun", "#3a5a7a"], ["Torvi", "#6a6a3a"], ["Egil", "#5a3a6a"], ["Ulf", "#3a6a4a"], ["Asa", "#7a5a2a"]]
-			var xs := [9, 8, 10, 16, 15, 17]
+			var at := [[7, 22], [10, 23], [12, 21], [16, 10], [15, 10], [17, 10]]
 			for i in 6:
 				var kit := [{"item": "spear", "qty": 1}, {"item": "shield", "qty": 1}]
-				if i in [0, 1, 2, 3]:
+				if i != 5:
 					kit.append({"item": "torch", "qty": 1})
-				band.append({"name": names[i][0], "colour": names[i][1], "pos": [xs[i], 10], "skills": {"construction": 5, "melee": 4, "hunting": 3},
+				band.append({"name": names[i][0], "colour": names[i][1], "pos": at[i], "skills": {"construction": 5, "melee": 4, "hunting": 3},
 						"traits": ["bold", "curious"], "kit": kit, "age": 24 + i * 3})
-			# the helms: aboard, the crew seated, across to the far reeds, and off
-			for h in [[0, 1, 2, [9, 11], 2, [9, 28]], [3, 4, 5, [16, 11], 3, [16, 28]]]:
-				band[h[0]]["do"] = [{"at": h[4], "type": "board", "raft": h[3]}, {"at": h[4] + 2, "type": "_seat", "of": band[h[1]].name},
-						{"at": h[4] + 3, "type": "_seat", "of": band[h[2]].name}, {"at": h[4] + 4, "type": "walk_to", "x": h[5][0], "y": h[5][1]},
-						{"at": h[4] + 5, "type": "leave_raft"}]
-			# ashore: three to the houses with torches, one to the store, two keeping watch
-			var ashore := [[[7, 31], [6, 32]], [[10, 33], [11, 36]], [[12, 30], [11, 31]], [[17, 31], [16, 32]], [[14, 30], []], [[15, 35], []]]
-			for i in 6:
-				var to: Array = ashore[i]
-				var d: Array = band[i].get("do", [])
-				d.append({"at": 12, "type": "walk_to", "x": to[0][0], "y": to[0][1]})
-				if not (to[1] as Array).is_empty():
-					d.append({"at": 13, "type": "set_alight", "structure": to[1]})
-				band[i]["do"] = d
+			# ashore already: one has fired the first house, one fires the next, one goes on to the store
+			band[0]["do"] = [{"at": 3, "type": "walk_to", "x": 10, "y": 26}]
+			band[1]["do"] = [{"at": 3, "type": "walk_to", "x": 10, "y": 27}, {"at": 4, "type": "set_alight", "structure": [11, 27]}]
+			band[2]["do"] = [{"at": 0, "type": "set_alight", "structure": [11, 22]}, {"at": 2, "type": "walk_to", "x": 14, "y": 21}]
+			# the second crew: aboard, seated, across to the far reeds, and off; then the house by the shore
+			band[3]["do"] = [{"at": 0, "type": "board", "raft": [16, 11]}, {"at": 1, "type": "_seat", "of": "Ulf"}, {"at": 1, "type": "_seat", "of": "Asa"},
+					{"at": 2, "type": "walk_to", "x": 16, "y": 19}, {"at": 3, "type": "leave_raft"},
+					{"at": 4, "type": "walk_to", "x": 17, "y": 22}, {"at": 5, "type": "set_alight", "structure": [16, 23]}]
+			band[4]["do"] = [{"at": 7, "type": "walk_to", "x": 15, "y": 24}]
+			band[5]["do"] = [{"at": 7, "type": "walk_to", "x": 15, "y": 27}]
 			var folk := band
-			for v in [["Brin", [8, 35], [3, 43], "#5a5a3a"], ["Maddy", [14, 35], [12, 43], "#6a4a5a"], ["Oswin", [10, 38], [21, 43], "#4a5a6a"]]:
+			for v in [["Brin", [8, 26], [3, 34], "#5a5a3a"], ["Maddy", [14, 26], [12, 34], "#6a4a5a"], ["Oswin", [10, 29], [21, 34], "#4a5a6a"]]:
 				folk.append({"name": v[0], "pos": v[1], "colour": v[3], "home_place": "other", "watch": false, "skills": {"farming": 4},
-						"do": [{"at": 9, "type": "walk_to", "x": v[2][0], "y": v[2][1]}], "keep": {}})
-			return {"id": id, "rows": rows, "area": [6, 4, 14, 5], "other_area": [5, 31, 16, 9], "place": "", "watch": [1, 3],
-					"rate": 150.0, "rates": [[27, 320.0]], "minutes": 85,   # (quicker once the fires are set: the raiders stand and watch them catch)
+						"do": [{"at": 1, "type": "walk_to", "x": v[2][0], "y": v[2][1]}], "keep": {}})
+			return {"id": id, "rows": rows, "area": [6, 4, 14, 5], "other_area": [5, 22, 16, 9], "place": "", "watch": [1, 3],
+					"rate": 150.0, "rates": [[24, 320.0]], "minutes": 85,   # (quicker once the fires are set: the raiders stand and watch them catch)
+					"alight": [{"by": "Hrefna", "structure": [6, 23], "ago": LIT_AGO}],
 					"structures": [{"type": "hut", "pos": [7, 4]}, {"type": "hut", "pos": [11, 4]}, {"type": "hut", "pos": [15, 4]}, {"type": "drying_rack", "pos": [8, 8]},
-						{"type": "longship", "pos": [9, 11]}, {"type": "longship", "pos": [16, 11]},
-						{"type": "hut", "pos": [6, 32]}, {"type": "hut", "pos": [11, 31]}, {"type": "hut", "pos": [16, 32]}, {"type": "storehouse", "pos": [11, 36]},
-						{"type": "field", "pos": [6, 37]}, {"type": "pen", "pos": [16, 37]}, {"type": "drying_rack", "pos": [8, 36]}],
-					"animals": [{"kind": "goat", "pos": [17, 38]}, {"kind": "goat", "pos": [16, 38]}],
+						{"type": "longship", "pos": [9, 19]}, {"type": "longship", "pos": [16, 11]},
+						{"type": "hut", "pos": [6, 23]}, {"type": "hut", "pos": [11, 22]}, {"type": "hut", "pos": [16, 23]}, {"type": "storehouse", "pos": [11, 27]},
+						{"type": "field", "pos": [6, 28]}, {"type": "pen", "pos": [16, 28]}, {"type": "drying_rack", "pos": [8, 27]}],
+					"animals": [{"kind": "goat", "pos": [17, 29]}, {"kind": "goat", "pos": [16, 29]}],
 					"folk": folk}
 		"oaksong":
 			# 1.1 (vision4_livelier; the designer: "Vision 4 is a bit boring. I'll let you figure that one
@@ -908,6 +1060,8 @@ static func _plan(defs, id: String) -> Dictionary:
 					"animals": [{"kind": "deer", "pos": [14, 15], "kept": false}, {"kind": "rabbit", "pos": [11, 13], "kept": false},
 						{"kind": "rabbit", "pos": [10, 12], "kept": false}]}
 		"explorer":
+			# 1.7 (npe_vision_winter; the designer: "Make vision 5 in winter and make sure the character is
+			# dressed warmly, and make it snowing")
 			var rows := _draw(".", [["T", 0, 0, 3, 19], ["T", 22, 0, 25, 19]], [[",", 8, 14, 4.0]])
 			rows = _scatter(rows, "T", ".", 0.06, 3)
 			rows = _scatter(rows, "b", "T", 0.1, 4)
@@ -915,10 +1069,11 @@ static func _plan(defs, id: String) -> Dictionary:
 			for y in range(6, 13):   # clear ground about the camp and the ruin
 				var s: String = r[y]
 				r[y] = s.substr(0, 7) + ".".repeat(12) + s.substr(19)
-			return {"id": id, "rows": r, "area": [25, 0, 1, 1], "place": "", "watch": [0, 19],
+			return {"id": id, "rows": r, "area": [25, 0, 1, 1], "place": "", "watch": [0, 19], "season": 3, "sky": "snow",
 					"structures": [{"type": "ruin", "pos": [14, 7]}, {"type": "tent", "pos": [9, 9]}, {"type": "campfire", "pos": [11, 10]}],
 					"folk": [{"name": "Fenna", "pos": [11, 9], "colour": "#6a5a3a", "skills": {"foraging": 5, "hunting": 4, "cooking": 3}, "home": false,
-						"traits": ["curious", "bold"], "kit": [{"item": "raw_meat", "qty": 2}, {"item": "hide_cloak", "qty": 1}, {"item": "sling", "qty": 1}],
+						"traits": ["curious", "bold"], "kit": [{"item": "raw_meat", "qty": 2}, {"item": "lined_cloak", "qty": 1}, {"item": "quilted_jerkin", "qty": 1},
+							{"item": "fur_hood", "qty": 1}, {"item": "hide_gloves", "qty": 1}, {"item": "hide_boots", "qty": 1}, {"item": "sling", "qty": 1}],
 						"do": [{"at": 2, "type": "work", "process": "cook_meat", "repeat": false}, {"at": 14, "type": "walk_to", "x": 13, "y": 9},
 							{"at": 18, "type": "work", "process": "search_ruin", "repeat": false}], "keep": {}}],
 					"animals": [{"kind": "dog", "pos": [10, 9], "with": "Fenna", "kept": false, "name": "Burr"}]}
@@ -1037,6 +1192,7 @@ static func _plan(defs, id: String) -> Dictionary:
 					{"type": "stone_house", "pos": [8, 21]}, {"type": "stone_house", "pos": [15, 21]},
 					{"type": "stone_storehouse", "pos": [4, 13]}, {"type": "stone_granary", "pos": [4, 17]}, {"type": "stone_watchtower", "pos": [20, 22]},
 					{"type": "stone_watchtower", "pos": [4, 23]},   # 1.1 (vision_stonebarrow_tower: "bottom left so it doesn't obscure anything")
+					{"type": "smelter", "pos": [8, 13]},   # 1.7 (npe_vision_smelter: "Add a glowing smelter"): set charring as the scene opens
 					{"type": "well", "pos": [10, 14]}, {"type": "god_shrine", "pos": [9, 18]},
 					{"type": "standing_lantern", "pos": [11, 11]}, {"type": "standing_lantern", "pos": [13, 15]}, {"type": "standing_lantern", "pos": [7, 15]},
 					{"type": "standing_lantern", "pos": [18, 11]}, {"type": "standing_lantern", "pos": [11, 19]}, {"type": "standing_lantern", "pos": [13, 24]}]
@@ -1060,9 +1216,10 @@ static func _plan(defs, id: String) -> Dictionary:
 			var f0 := _folk_of(kind, 0)
 			var f1 := _folk_of(kind, 1)
 			var f2 := _folk_of(kind, 0)
-			f0.merge({"name": "Brunhald", "pos": [16, 14], "colour": "#6a3a2a", "do": [{"at": 2, "type": "work", "process": "forge_knife", "repeat": true}]})
-			f0["kit"] = (f0.kit as Array) + [{"item": "iron", "qty": 4}]
-			f1.merge({"name": "Kelda", "pos": [13, 6], "colour": "#5a5a5a", "do": [{"at": 3, "type": "work", "process": "quarry_stone", "repeat": true}]})
+			f0.merge({"name": "Brunhald", "pos": [9, 15], "colour": "#6a3a2a", "do": [{"at": 0, "type": "char", "structure": [8, 13], "load": 8},
+					{"at": 1, "type": "walk_to", "x": 16, "y": 14}, {"at": 2, "type": "work", "process": "forge_knife", "repeat": true}]})
+			f0["kit"] = (f0.kit as Array) + [{"item": "iron", "qty": 4}, {"item": "firewood", "qty": 8}]
+			f1.merge({"name": "Kelda", "pos": [15, 5], "colour": "#5a5a5a", "do": [{"at": 3, "type": "work", "process": "quarry_stone", "repeat": true}]})
 			f2.merge({"name": "Ormstok", "pos": [10, 5], "colour": "#4a3a2a", "do": [{"at": 4, "type": "work", "process": "mine_ore", "repeat": true}]})
 			return {"id": id, "rows": rows, "area": [3, 6, 21, 21], "place": "", "watch": [24, 27], "pad_foot": 14,
 					"structures": st, "paths": paths, "folk": [f0, f1, f2]}
@@ -1219,6 +1376,8 @@ static func _plan(defs, id: String) -> Dictionary:
 					{"type": "standing_torch", "pos": [11, 8]}, {"type": "standing_torch", "pos": [13, 15]}]
 			for x in [2, 5, 8, 14, 17, 20]:
 				st.append({"type": "stone_wall", "pos": [x, 17]})
+			for x in [2, 10, 14, 22]:   # 1.7 (npe_vision_wall_ends: "Add end caps to the walls"): a post on each end, either side of the lane too
+				st.append({"type": "stone_turret", "pos": [x, 17]})
 			var paths := [["earth_path", [[2, 9], [23, 9]]], ["earth_path", [[12, 0], [12, 25]]], ["earth_path", [[4, 6], [4, 9]]], ["earth_path", [[8, 6], [8, 9]]],
 					["earth_path", [[14, 6], [14, 9]]], ["earth_path", [[17, 6], [17, 9]]]]
 			rows = _settle(defs, rows, st, paths, ",")

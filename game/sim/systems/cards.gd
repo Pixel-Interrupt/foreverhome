@@ -471,7 +471,7 @@ static func _act(world, defs, e, act: String, subj, r: Dictionary, candidates: A
 					if spell == "" or Magic.warded(world, who):
 						return false
 				"treat":
-					if float(e.skills.get("medicine", 0.0)) < 1.0 or Injuries.treatable(world, defs, who).is_empty():
+					if float(e.skills.get("medicine", 0.0)) < 1.0 or Injuries.treatable_by(world, defs, e, who).is_empty():
 						return false
 				"remedy":
 					item = _remedy_for(world, defs, e, who)

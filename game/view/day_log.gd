@@ -150,6 +150,7 @@ func reset() -> void:
 	_short = {}
 	_went = {}
 	_levels = {}
+	_job = {}
 	Why.did = {}
 
 
@@ -165,7 +166,7 @@ func tick(world, defs) -> Array:
 		watch(world, defs)
 	var h: int = world.time / Clock.HOUR
 	if h == _hour:
-		return []
+		return _step(world, defs) if not _job.is_empty() else []
 	if _hour < 0:   # (the first look after a load: the day's count starts here)
 		_hour = h
 		_day = Clock.day(world.time)
@@ -180,22 +181,56 @@ func tick(world, defs) -> Array:
 	var d := Clock.day(world.time)
 	if d == _day:
 		return []
-	var t0 := Time.get_ticks_usec()
-	var out := lines(world, defs, _mark, world.time, d - 1, d - _day)
-	var par := parity_line(world, defs, _mark, world.time, d - 1, d - _day)
-	if not par.is_empty():
-		out.append(par)
-	if AI.why_on:
-		out.append_array(had_lines(world, defs, d - 1))
-		out.append(seek_line(world, defs, d - 1, d - _day))
+	_finish(world, defs)   # (a day's lines still being made as the next one turned)
+	_job = {"at": 0, "from": _mark, "to": world.time, "day": d - 1, "span": d - _day, "tally": tally, "far": AI.why_far, "out": []}
 	AI.why_far = {}
-	AI.why_who = {}
-	_prune(world)
 	_day = d
 	_mark = world.time
 	tally = {}
-	if enabled:
-		write(out)
+	return [] if spread else _finish(world, defs)
+
+
+## 1.7 (village_stutter): the day's lines made a piece a look (`spread`, the phone's: the whole of them at midnight
+## was a pause of 50 ms and more): what happened first, a village at a time as it stands, the rest, and the file.
+var spread := false
+var _job := {}
+
+func _step(world, defs) -> Array:
+	var t0 := Time.get_ticks_usec()
+	var j: Dictionary = _job
+	var vs: Array = villages(world)
+	var at: int = j.at
+	j.at = at + 1
+	var n: int = vs.size()
+	if at == 0:
+		j["parts"] = day_events(world, defs, j.from, j.to, _homes)
+	elif at <= n:
+		j.out.append(village_line(world, defs, String(vs[at - 1]), j))
+	elif at == n + 1:
+		j.out.append_array(last_lines(world, j))
+		var par := parity_line(world, defs, j.from, j.to, j.day, j.span)
+		if not par.is_empty():
+			j.out.append(par)
+	elif at == n + 2:
+		if AI.why_on:
+			j.out.append_array(had_lines(world, defs, j.day))
+			j.out.append(seek_line(world, defs, j.day, j.span))
+		AI.why_who = {}
+		_prune(world)
+	else:
+		_job = {}
+		if enabled:
+			write(j.out)
+		last_usec = Time.get_ticks_usec() - t0
+		return j.out
+	return []
+
+
+func _finish(world, defs) -> Array:
+	var t0 := Time.get_ticks_usec()
+	var out := []
+	while not _job.is_empty():
+		out = _step(world, defs)
 	last_usec = Time.get_ticks_usec() - t0
 	return out
 
@@ -758,37 +793,48 @@ static func villages(world) -> Array:
 
 ## The day's lines: events with t in (from, to], the villages as they stand now, the hourly tally.
 func lines(world, defs, from: int, to: int, day: int, span := 1) -> Array:
-	var ev_parts := day_events(world, defs, from, to, _homes)
-	var per: float = Raids.per_day_food(defs)
-	var staples: Array = defs.config.get("news", {}).get("price_items", []).duplicate()
-	staples.append("coin")
+	var job := {"day": day, "span": span, "tally": tally, "far": AI.why_far, "parts": day_events(world, defs, from, to, _homes)}
 	var out := []
 	for pid in villages(world):
-		var line := {"v": 1, "w": int(world.world_seed), "c": String(world.cell), "d": day, "s": span, "p": pid}
-		line.merge(snapshot(world, defs, pid, per, staples))
-		line.merge(ev_parts.get(pid, {}))
-		var b: Dictionary = tally.get(pid, {})
-		for k in ["ns", "nc", "gn", "rk"]:
-			if not b.get(k, {}).is_empty():
-				line[k] = b[k]
-		for k in ["rs", "rm", "gs", "wp", "lp"]:
-			if not b.get(k, {}).is_empty():
-				line[k] = _top(b[k], TOP_R if k == "rs" else TOP)
-		var fw: Dictionary = AI.why_far.get(pid, {})
-		if not fw.is_empty():
-			var fr := {}
-			for k in fw:
-				fr[k] = _r1(float(fw[k]))
-			line["fw"] = _top_f(fr, TOP_R)
-		out.append(line)
-	if ev_parts.has("band"):
-		var bl := {"v": 1, "w": int(world.world_seed), "c": String(world.cell), "d": day, "s": span, "p": "bands"}
-		bl.merge(ev_parts.band)
+		out.append(village_line(world, defs, String(pid), job))
+	out.append_array(last_lines(world, job))
+	return out
+
+
+## One village's line of the day `job` tells of.
+static func village_line(world, defs, pid: String, job: Dictionary) -> Dictionary:
+	var staples: Array = defs.config.get("news", {}).get("price_items", []).duplicate()
+	staples.append("coin")
+	var line := {"v": 1, "w": int(world.world_seed), "c": String(world.cell), "d": job.day, "s": job.span, "p": pid}
+	line.merge(snapshot(world, defs, pid, Raids.per_day_food(defs), staples))
+	line.merge(job.parts.get(pid, {}))
+	var b: Dictionary = job.tally.get(pid, {})
+	for k in ["ns", "nc", "gn", "rk"]:
+		if not b.get(k, {}).is_empty():
+			line[k] = b[k]
+	for k in ["rs", "rm", "gs", "wp", "lp"]:
+		if not b.get(k, {}).is_empty():
+			line[k] = _top(b[k], TOP_R if k == "rs" else TOP)
+	var fw: Dictionary = job.far.get(pid, {})
+	if not fw.is_empty():
+		var fr := {}
+		for k in fw:
+			fr[k] = _r1(float(fw[k]))
+		line["fw"] = _top_f(fr, TOP_R)
+	return line
+
+
+## The bands' line, if they did anything, and the player's.
+static func last_lines(world, job: Dictionary) -> Array:
+	var out := []
+	if job.parts.has("band"):
+		var bl := {"v": 1, "w": int(world.world_seed), "c": String(world.cell), "d": job.day, "s": job.span, "p": "bands"}
+		bl.merge(job.parts.band)
 		out.append(bl)
 	var pc = world.pc_entity()
-	var pl := {"v": 1, "w": int(world.world_seed), "c": String(world.cell), "d": day, "s": span, "p": "pc",
+	var pl := {"v": 1, "w": int(world.world_seed), "c": String(world.cell), "d": job.day, "s": job.span, "p": "pc",
 			"home": Places.home_id(world, pc) if pc != null else "", "alive": 1 if pc != null and pc.alive else 0}
-	var pb: Dictionary = tally.get("pc", {})
+	var pb: Dictionary = job.tally.get("pc", {})
 	for k in ["ns", "nc"]:
 		if not pb.get(k, {}).is_empty():
 			pl[k] = pb[k]
@@ -821,7 +867,8 @@ static func snapshot(world, defs, pid: String, per: float, staples: Array) -> Di
 			pl += 1
 	var sev: float = Strain.severity(world, defs, pid)
 	return {"n": int(fd.people), "fd": _r1(float(fd.days)), "fu": _r1(fuel / burn) if burn > 0.0 else -1, "st": st,
-			"bl": bl, "pl": pl, "sv": roundi(sev * 100.0), "sk": roundi(Strain.strain_of(world, pid))}
+			"bl": bl, "pl": pl, "sv": roundi(sev * 100.0), "sk": roundi(Strain.strain_of(world, pid)),
+			"sp": roundi(load("res://sim/systems/spoil.gd").coming(world, defs, pid))}   # 1.7: the strain its dug ground alone will hold it at
 
 
 static func _part(parts: Dictionary, pid: String) -> Dictionary:
@@ -844,11 +891,32 @@ static func _sub(p: Dictionary, k: String) -> Dictionary:
 	return d
 
 
+## What the counts of `day_events` are called where they are drawn over time (the report's `metric_words`).
+const METRIC_WORDS := {"il": "Fell ill", "ij": "Injured", "aa": "Set upon by animals", "pa": "Set upon by people",
+		"mi": "People who came", "mo": "People who left", "fc": "Fires caught", "bd": "Buildings burned down", "th": "Thefts",
+		"rj": "Raids for a grudge", "rg": "Raids for greed, by bands", "wl": "Robberies on the road"}
+
+
+## The village someone belongs to, the dead too ("" for none, or a band).
+static func _home_of(world, homes: Dictionary, who: int) -> String:
+	var home := String(homes.get(who, ""))
+	if home == "" and not homes.has(who):
+		var e = world.entities.get(who)
+		if e == null or not e.kind in ["person", "child"]:
+			return ""
+		home = Places.home_id(world, e)
+	return home if world.place_ids.has(home) else ""
+
+
 ## The day's events (t in (from, to]: the day step records a day's at its first second), by village:
-## made, built, traded, raided, born, died. `homes` (person id -> home
+## made, built, traded, raided, born, died; 1.7 (report_metrics) also fell ill (`il`), were hurt (`ij`), were set
+## upon by animals (`an`) or people (`pa`), came (`mi`) and went (`mo`), and fires caught (`fc`), buildings burned
+## down (`bd`), and thefts (`th`). `homes` (person id -> home
 ## id) tells who belonged where, for the dead too; anyone else is looked up.
 static func day_events(world, defs, from: int, to: int, homes := {}) -> Dictionary:
 	var parts := {}
+	var struck := {}   # who was last struck by whom ("animal" or "person"): what wounds somebody died of
+	var set_on := {}   # "who|kind" already counted today
 	var i: int = world.events.size() - 1
 	while i >= 0 and int(world.events[i].t) > from:
 		i -= 1
@@ -880,7 +948,36 @@ static func day_events(world, defs, from: int, to: int, homes := {}) -> Dictiona
 					if not bool(sd.get("grave", false)) and not sd.has("grows") and not bool(sd.get("loose", false)):
 						_inc(p, "bu")   # (a grave or a planting isn't a building)
 				else:
-					_inc(_sub(p, "di"), String(data.get("cause", "?")))
+					var cause := String(data.get("cause", "?"))
+					_inc(_sub(p, "di"), "animals" if cause == "wounds" and String(struck.get(who, "")) == "animal" else cause)
+			"attacked":
+				if ev.who.size() < 2:
+					continue
+				var by = world.entities.get(int(ev.who[0]))
+				var what := "animal" if by != null and by.kind == "animal" else "person"
+				struck[int(ev.who[1])] = what
+				var hurt := _home_of(world, homes, int(ev.who[1]))
+				var once := "%d|%s" % [int(ev.who[1]), what]
+				if hurt != "" and not set_on.has(once):
+					set_on[once] = true
+					_inc(_part(parts, hurt), "aa" if what == "animal" else "pa")   # (not "an": the animals a village had, HAD_KEYS)
+			"fell_ill", "injured":
+				var ill := "" if ev.who.is_empty() else _home_of(world, homes, int(ev.who[0]))
+				if ill != "":
+					_inc(_sub(_part(parts, ill), "il" if k == "fell_ill" else "ij"), String(data.get("disease" if k == "fell_ill" else "injury", "?")))
+			"moved", "exodus":
+				var many: int = 1 if k == "moved" else ev.who.size()
+				var left := String(data.get("from" if k == "moved" else "place", ""))
+				if world.place_ids.has(left):
+					_inc(_part(parts, left), "mo", many)
+				if world.place_ids.has(String(data.get("to", ""))):
+					_inc(_part(parts, String(data.to)), "mi", many)
+			"joined", "left":
+				if world.place_ids.has(String(data.get("place", ""))):
+					_inc(_part(parts, String(data.place)), "mi" if k == "joined" else "mo")
+			"fire_caught", "burned_down", "theft":
+				if world.place_ids.has(String(data.get("place", ""))):
+					_inc(_part(parts, String(data.place)), {"fire_caught": "fc", "burned_down": "bd", "theft": "th"}[k])
 			"round_set":
 				_inc(_part(parts, String(data.get("from", ""))), "ro")
 			"round_dealt":
@@ -899,12 +996,16 @@ static func day_events(world, defs, from: int, to: int, homes := {}) -> Dictiona
 			"raided":
 				var raider := String(data.get("place", ""))
 				if world.place_ids.has(raider):
-					_inc(_part(parts, raider), "rw" if data.has("war") or data.has("led") else "ra")
-				elif Places.is_group_home(raider):
-					_inc(_part(parts, "band"), "ra")
+					_inc(_part(parts, raider), "rw" if data.has("war") or data.has("led") else ("rj" if data.has("grudge") else "ra"))
+				elif Places.is_group_home(raider) or raider == "":   # (or a band the news told of: Story._told_raid)
+					_inc(_part(parts, "band"), "ra")   # (all of them; of those, `rg` for greed and `rj` for a grudge)
+					if data.has("greed") or data.has("grudge"):
+						_inc(_part(parts, "band"), "rg" if data.has("greed") else "rj")
 				var victim := String(data.get("from", ""))
 				if victim != "":
 					_inc(_part(parts, victim), "rv")
+			"waylaid":   # 1.7 (raids_by_kind): traders stopped on the road by a band
+				_inc(_part(parts, "band"), "wl")
 			"born":
 				_inc(_part(parts, String(data.get("place", ""))), "bo")
 	for pid in parts:

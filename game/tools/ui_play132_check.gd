@@ -876,6 +876,7 @@ func realm_home_tidy() -> void:
 	check("You first in the Grown list", not names.is_empty() and String(names[0]).begins_with("You"), str(names))
 	check("nobody under Can't do now", not "Can't do now" in _text() and _heads().size() >= 1 and names.size() == Places.members(w, home).size() + int(_kids(home)), "%s of %d" % [names, Places.members(w, home).size()])
 	await _shot("realm_people")
+	await _at_a_glance(home)
 	# with a pact, as head, and with nobody at the head
 	var far: String = _others(home)[0]
 	Pacts.make(w, m.defs, "alliance", home, far, 0, false, "allied")
@@ -1164,3 +1165,37 @@ func toasts_wait_dream() -> void:
 	home.ai.erase(HelpDreams.KEY)
 	# a night with no dream due says its piece at once
 	home.ai["almanac"] = {}
+
+
+## 1.7 (everyone_at_a_glance): out of sight, a row says so; in sight, what they're doing; what they're best at is on it,
+## and the nature only of those you know. (stall_overview): the stall at home says what is yours elsewhere.
+func _at_a_glance(home: String) -> void:
+	var w = m.world
+	var pc = w.pc_entity()
+	var other = Places.members(w, home).filter(func(x): return x.id != pc.id)[0]
+	other.skills["medicine"] = 77.0
+	m._open_roster(home)
+	await _frames(6)
+	var t := _text()
+	check("glance: the best skill's level", "77" in t, t.left(600))
+	check("glance: what somebody in sight is doing, or that they're out of sight", m._doing_now(other) in t or "Out of sight" in t, t.left(600))
+	check("glance: a stranger's nature isn't told", m._nature_words(other, false).is_empty() or m._knows_how_they_fight(other))
+	var far: String = _others(home)[0]
+	var Consign = load("res://sim/systems/consign.gd")
+	var pe = Consign._pe(w, far)
+	m.sheet.open("Market stall")
+	check("stall: nothing elsewhere, and it says so", m._stalls_elsewhere(pc, home) == 0 and "Nothing of yours is for sale anywhere else" in _text(), _text().left(400))
+	pe.ai["consign"] = {"%d|wool_cloak" % pc.id: 2}
+	pe.ai["owed"] = {str(pc.id): 31}
+	pe.ai["sold"] = {"knife": 1}
+	m.sheet.open("Market stall")
+	var n: int = m._stalls_elsewhere(pc, home)
+	m.sheet.fit()
+	await _frames(6)
+	t = _text()
+	check("stall: what is where, what has sold, and the coin", n == 1 and "31" in t and "Sold 1" in t and "still for sale: 2" in t, t.left(500))
+	await _shot("stall_elsewhere")
+	for k in ["consign", "owed", "sold"]:
+		pe.ai.erase(k)
+	m._open_roster(home)
+	await _frames(6)

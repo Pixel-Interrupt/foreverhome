@@ -7,6 +7,7 @@ extends SceneTree
 
 const Defs := preload("res://sim/defs/defs.gd")
 const World := preload("res://sim/state/world.gd")
+const Codec := preload("res://sim/save/codec.gd")
 const Commands := preload("res://sim/core/commands.gd")
 const Clock := preload("res://sim/core/clock.gd")
 const Sim := preload("res://sim/sim.gd")
@@ -33,7 +34,8 @@ func _initialize() -> void:
 	var only := String(Args.parse().get("only", ""))
 	for name in ["a_night_is_a_night", "a_friend_comes_when_called", "a_stranger_ignores_the_call",
 			"a_friend_comes_over_with_a_lesson", "declining_costs_a_little", "three_declines_put_a_lesson_to_rest", "a_hand_with_theirs_is_a_promise",
-			"a_torch_lights_and_burns_away", "no_offer_mid_lesson_nor_straight_after_another", "one_comes_and_calls_from_outside", "nobody_follows_you_for_ever_to_ask"]:
+			"a_torch_lights_and_burns_away", "no_offer_mid_lesson_nor_straight_after_another", "one_comes_and_calls_from_outside", "nobody_follows_you_for_ever_to_ask",
+			"lessons_turned_down_for_you", "nobody_asleep_is_asked"]:
 		if only != "" and name != only:
 			continue
 		var msg: String = call(name)
@@ -430,3 +432,61 @@ func nobody_follows_you_for_ever_to_ask() -> String:
 		return "and it should be let go of: %s" % [hale.ai.get("asking")]
 	w.time = int(pc.ai.offer_quiet) + 1
 	return "" if not Offers.candidates(w, defs, hale).is_empty() or w.time % Clock.DAY > 18 * Clock.HOUR or maxi(absi(hale.pos.x - pc.pos.x), absi(hale.pos.y - pc.pos.y)) > Offers.NEAR else "later on Hale may ask again"
+
+
+## 1.7 (no_lessons_toggle; the designer: "add a toggle to auto-reject offers of teaching ... toggle off by default. Make
+## sure there's a toast, dont silently reject, and auto reject doesn't avoid the rep penalty"): off, an offer waits; on,
+## a lesson is turned down at once, at the same cost and put to rest after three; any other offer still waits; a save
+## keeps the switch.
+func lessons_turned_down_for_you() -> String:
+	var w := _world()
+	var pc := w.pc_entity()
+	var hale = _who(w, "Hale")
+	w.opinions[Vector2i(hale.id, pc.id)] = 60.0
+	hale.pos = pc.pos + Vector2i(1, 0)
+	Offers.make(w, defs, hale, {"what": "teach", "skill": "construction"})
+	if not pc.ai.has("offer"):
+		return "off to begin with: the offer waits for an answer"
+	Commands.apply(w, defs, {"type": "answer", "accept": false})
+	var by_hand: float = 60.0 - Social.opinion(w, hale.id, pc.id)
+	if int(w.events[-1].data.get("auto", 0)) != 0:
+		return "turned down by hand isn't said to be the switch's"
+	if Commands.apply(w, defs, {"type": "no_lessons", "on": true}) != "":
+		return "the switch turns on"
+	var was := Social.opinion(w, hale.id, pc.id)
+	Offers.make(w, defs, hale, {"what": "teach", "skill": "construction"})
+	if pc.ai.has("offer") or hale.ai.has("commit"):
+		return "on: turned down at once (%s)" % [pc.ai.get("offer")]
+	var said: Dictionary = w.events[-1]
+	if String(said.kind) != "offer_declined" or int(said.data.get("auto", 0)) != 1 or String(said.data.skill) != "construction":
+		return "and told, for the toast: %s" % [said]
+	if not is_equal_approx(was - Social.opinion(w, hale.id, pc.id), by_hand) or by_hand <= 0.0:
+		return "at the same cost: %s by hand, %s by the switch" % [by_hand, was - Social.opinion(w, hale.id, pc.id)]
+	Offers.make(w, defs, hale, {"what": "teach", "skill": "construction"})
+	if not Offers.resting(w, hale, "teach:construction"):
+		return "the third time running, they let it be for a while"
+	var w2 = Codec.from_dict(JSON.parse_string(JSON.stringify(Codec.to_dict(w, defs, "2026-01-02T00:00:00Z"))), defs).world
+	if not w2.pc_entity().ai.has("no_lessons"):
+		return "a save keeps the switch"
+	Offers.make(w, defs, hale, {"what": "learn", "skill": "construction", "key": "skill:construction"})
+	if not pc.ai.has("offer"):
+		return "any other offer still waits for an answer"
+	Commands.apply(w, defs, {"type": "answer", "accept": false})
+	Commands.apply(w, defs, {"type": "no_lessons", "on": false})
+	Offers.make(w, defs, hale, {"what": "teach", "skill": "construction"})
+	return "" if pc.ai.has("offer") else "off again: the offer waits"
+
+
+## 1.7 (sleepers_not_asked): what's new, and keeping apart, asked of someone asleep: no; awake: as ever.
+func nobody_asleep_is_asked() -> String:
+	var w := _world()
+	var pc := w.pc_entity()
+	var hale = _who(w, "Hale")
+	hale.pos = pc.pos + Vector2i(1, 0)
+	hale.action = {"type": "sleep", "since": w.time, "forced": false}
+	for cmd in [{"type": "ask_news", "of": hale.id}, {"type": "keep_apart", "of": hale.id}, {"type": "ask_lore", "of": hale.id}]:
+		if Commands.apply(w, defs, cmd) != "Hale is asleep.":
+			return "%s of a sleeper: \"%s\"" % [cmd.type, Commands.apply(w, defs, cmd)]
+	hale.action = null
+	var why: String = Commands.apply(w, defs, {"type": "ask_news", "of": hale.id})
+	return "" if why == "" else "awake, asked what's new: \"%s\"" % why

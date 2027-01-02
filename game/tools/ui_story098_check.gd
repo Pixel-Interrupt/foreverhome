@@ -114,8 +114,8 @@ func _run() -> void:
 	var healer = folk[0]
 	var a = folk[1]
 	var b = folk[2]
-	healer.skills["medicine"] = 3.0
-	pc.skills["medicine"] = 3.0
+	healer.skills["medicine"] = 5.0
+	pc.skills["medicine"] = 5.0
 	var inj := ""
 	for id in defs.ids("injuries"):
 		if float(defs.get_def("injuries", id).get("treat_within_hours", 0.0)) > 0.0:

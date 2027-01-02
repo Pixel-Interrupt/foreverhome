@@ -3,7 +3,8 @@ extends RefCounted
 ## newborn (`pc.ai.newborn`); `watch` opens this over nothing else, once. Modal (the 0.72 card rule):
 ## time stops, a tap outside does nothing; it closes by naming them. Few words (0.82): the baby's
 ## picture, who they were born to, a name line filled with the name they were given, "Suggest
-## another" (no chance in the world spent on it), "Name them <name>", and "Keep <name>".
+## another" (no chance in the world spent on it), and one button, "Name them <name>", which follows
+## what is typed (1.7, baby_one_button); with nothing typed it's the name they were given.
 ## A birth at home that isn't the player's own child is a toast (main._mine), not this card.
 
 const Children := preload("res://sim/systems/children.gd")
@@ -16,7 +17,6 @@ var m   # view/main.gd
 var k := 0          # how many times "Suggest another" has been pressed
 var shown := -1     # the child last shown (so it opens once)
 var edit: LineEdit = null
-var name_button: Button = null
 var child_id := -1
 
 
@@ -92,22 +92,25 @@ func open() -> void:
 	another.custom_minimum_size.x = 150
 	line.add_child(another)
 	m.sheet.add(line)
-	name_button = m.sheet.action(_name_words(), "", true, func(): _name())
 	edit.text_changed.connect(func(_t): _relabel())
 	edit.text_submitted.connect(func(_t): _keyboard_down())
-	_relabel()
-	m.sheet.back_to("Keep %s" % String(e.name), func(): _keep(), false)   # (modal: a tap outside does nothing; closing is the answer)
+	m.sheet.back_to(_name_words(), func(): _name(), false)   # (modal: a tap outside does nothing; naming them is the answer)
 	m.sheet.fit()
 
 
 func _name_words() -> String:
-	var n := Children.clean_name(edit.text) if edit != null else ""
-	return ("Name them %s" % n) if n != "" else "Name them"
+	return "Name them %s" % _chosen()
+
+
+## The name typed, or, with none, the one they were given.
+func _chosen() -> String:
+	var n: String = Children.clean_name(edit.text) if edit != null else ""
+	var kid = m.world.entities.get(child_id)
+	return n if n != "" or kid == null else String(kid.name)
 
 
 func _relabel() -> void:
-	if name_button != null and is_instance_valid(name_button):
-		name_button.text = _name_words()
+	m.sheet.close_button.text = _name_words()
 
 
 func _keyboard_down() -> void:
@@ -119,18 +122,10 @@ func _keyboard_down() -> void:
 
 func _name() -> void:
 	_keyboard_down()
-	var raw := edit.text if edit != null else ""
-	if m._command({"type": "name_child", "child": child_id, "name": raw}):
+	if m._command({"type": "name_child", "child": child_id, "name": _chosen()}):
 		var kid = m.world.entities.get(child_id)
 		m.sheet.close()
 		if kid != null:
 			m.hud.toast("Welcome, %s." % String(kid.name), Palette.GOOD, 5.0)
 		m.map_view.refresh_names([child_id])
 
-
-func _keep() -> void:
-	_keyboard_down()
-	var kid = m.world.entities.get(child_id)
-	if kid != null:
-		m._command({"type": "name_child", "child": child_id, "name": String(kid.name)})
-	m.sheet.close()

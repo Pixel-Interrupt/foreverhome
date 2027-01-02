@@ -7,12 +7,16 @@ extends SceneTree
 ##   2. The new beats seen on the screen: the raiders' houses alight (a fire caught, in view), the
 ##      traders trading at the market (a trade made, the traders in view), the wolf hunters sitting by
 ##      their campfire (both sat, the fire in view); each village's homes in view at the opening.
+##      1.7: the caravan's hurt mended by its healers, the fire and a tent in view; the explorer's snow
+##      falling; Stonebarrow's smelter drawn aglow. And on no frame of any scene is there a walking
+##      line or a ring at its end (npe_vision_no_line).
 ##   3. The camera on each scene's folk at its end; the last Go on: "The dream fades".
 ## Screenshots to --shots (one a new beat and one a village).
 ##   xvfb-run -a godot --path game --rendering-driver opengl3 --resolution 411x888 --fixed-fps 60 \
 ##       --script res://tools/ui_vision100_check.gd -- --world-dir /abs/dir --no-new-world [--shots /abs/dir]
 
 const Vision := preload("res://sim/systems/vision.gd")
+const Clock := preload("res://sim/core/clock.gd")
 const Apprentice := preload("res://sim/systems/apprentice.gd")
 
 const PHONE_W := 411.0
@@ -161,10 +165,15 @@ func _run() -> void:
 		var shot_beat := false
 		var beat := ""
 		var opening_homes := -1
+		var lines := 0   # 1.7 (npe_vision_no_line): frames a walking line or its ring was drawn
 		var held := 0
 		while held < 10 and frames < 6000:
 			await process_frame
 			frames += 1
+			if m.map_view._route.visible or m.map_view._goal.visible:
+				lines += 1
+				if lines == 1:
+					_shot("vision100_%02d_%s_line" % [i + 1, id])
 			var pe := _past_edge()
 			if float(pe[0]) > worst:
 				worst = float(pe[0])
@@ -181,8 +190,9 @@ func _run() -> void:
 				held += 1
 		worst_all = maxf(worst_all, worst)
 		check("%s: no frame past the land's edge (%d frames, %dx%d land)" % [id, frames, w.map.width, w.map.height], worst <= EDGE, "%.1f px past at %s" % [worst, worst_at])
+		check("%s: no walking line or ring" % id, lines == 0, "%d frames of %d" % [lines, frames])
 		check("%s: ran to its end" % id, w.time >= Vision.end_of(sc, t0), "%d of %d" % [w.time - t0, Vision.end_of(sc, t0) - t0])
-		if id in ["longships", "traders", "wizard"]:
+		if id in ["longships", "traders", "wizard", "shieldwall", "explorer", "smiths"]:
 			check("%s: the new beat seen on the screen (%s)" % [id, beat], beat != "", "never in view")
 		if opening_homes >= 0:
 			check("%s: three homes or more in view as it opens (%d)" % [id, opening_homes], opening_homes >= 3, "")
@@ -221,6 +231,26 @@ func _beat(id: String, w, sc: Dictionary, vp) -> String:
 			for st in w.structures:
 				if st.has("fire") and int(st.fire.get("c", 0)) == 1 and _in_view(Vector2i(int(st.pos[0]) + 1, int(st.pos[1]) + 1), vp):
 					return "a house of the far village alight, in view"
+		"shieldwall":
+			if not sc.has("over_at"):
+				return ""
+			var camp := 0
+			for st in w.structures:
+				if String(st.type) in ["campfire", "tent", "oxcart"] and _in_view(Vector2i(int(st.pos[0]), int(st.pos[1])), vp):
+					camp += 1
+			for ev in w.events:
+				if int(ev.t) >= int(sc.over_at) and String(ev.kind) == "mended" and int(ev.data.hp) > 0:
+					var a = w.entities[int(ev.who[0])]
+					var b = w.entities[int(ev.who[1])]
+					if _in_view(a.pos, vp) and _in_view(b.pos, vp) and camp >= 3:
+						return "%s mending %s by the camp, in view" % [a.name, b.name]
+		"explorer":
+			if String(w.weather.get("sky", "")) == "snow" and Clock.season(w.time, m.defs.config.calendar) == "winter":
+				return "the explorer's camp under falling snow"
+		"smiths":
+			for st in w.structures:
+				if String(st.type) == "smelter" and String(m.map_view._fx.smelters_drawn.get(int(st.id), "")) == "glow" and _in_view(Vector2i(int(st.pos[0]), int(st.pos[1]) + 1), vp):
+					return "the smelter aglow, in view"
 		"traders":
 			for ev in w.events:
 				if String(ev.kind) == "traded":

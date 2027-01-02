@@ -196,7 +196,8 @@ static func act(world, defs, e) -> void:
 		return
 	var to := Vector2i(int(s.x), int(s.y))
 	var spot: Vector2i = Places.free_beside(world, Rect2i(to, Vector2i.ONE), e.pos)
-	if not AI._walk(world, defs, e, spot if spot.x >= 0 else to) and not AI.kept_from(world, defs, spot if spot.x >= 0 else to):
+	var kept: bool = AI.kept_from(world, defs, spot if spot.x >= 0 else to)   # (asked first: the walk refused forgets it)
+	if not AI._walk(world, defs, e, spot if spot.x >= 0 else to) and not kept:
 		e.ai.erase("scout")   # (no way there)
 
 

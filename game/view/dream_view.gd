@@ -29,6 +29,7 @@ const MapView := preload("res://view/map_view.gd")
 const Explore := preload("res://sim/systems/explore.gd")
 const Palette := preload("res://view/palette.gd")
 const UI := preload("res://view/ui_theme.gd")
+const Dress := preload("res://view/dress.gd")
 const Pictures := preload("res://view/pictures.gd")   # 0.99: Wake up wears the moon, not the spade
 const AimText := preload("res://view/aim_text.gd")
 const ApprenticeCard := preload("res://view/apprentice_card.gd")
@@ -200,14 +201,20 @@ func _reset_memory(d) -> void:
 func watch() -> void:
 	if not active() or night == "vision":
 		return
+	Dreaming.look(m.world, m.defs)
 	var s: Dictionary = Dreaming.current(m.world)
+	if String(s.get("id", "")) == "worn" and m.sheet.fold_open("pack:equipped"):   # 1.7 (npe_hood_worn): seen on the sheet, which only the screen knows
+		Dreaming.mark(m.world, "worn")
+		s = Dreaming.current(m.world)
 	if guide != null:
-		guide.set_step(s, Dreaming.words(m.world, m.defs, s) if not s.is_empty() else "", Dreaming.progress(m.world))
+		guide.set_step(s, Dreaming.words(m.world, m.defs, s) if not s.is_empty() else "", Dreaming.progress(m.world), Dreaming.tally(m.world, s),
+				UI.icon(m.defs, String(s.count)) if s.has("count") else null)
 	var id := String(s.get("id", ""))
 	if id != _last_step:
 		if _last_step != "":
 			m.hud.toast("Done.", Palette.GOOD, 2.0)
 		_last_step = id
+		m.map_view.refresh_flags()   # 1.7 (npe_arrow_to_things): the new step's flag at once
 	if s.is_empty() and not _ending and not m._sleeping and m._night.is_empty() and not m.sheet.visible:
 		_ending = true
 		_night_over.call_deferred()
@@ -230,7 +237,8 @@ func _night_over() -> void:
 	elif night == "hearth":
 		m.sheet.open(Dreaming.passes_words(m.world, m.defs))
 		m.sheet.half()
-		m.sheet.note("You've done a good turn, answered someone, had a lesson, chosen what you live for, and tried what you know. The village fades.", Palette.TEXT)
+		m.sheet.note("You've done a good turn, answered someone, had a lesson, %sand tried what you know. The village fades." % (
+				"" if int(m.world.dreaming.get("aimed", 0)) == 1 else "chosen what you live for, "), Palette.TEXT)
 		m.sheet.note("One more dream, only to watch: what the wide world holds.", Palette.MUTED)
 		m.sheet.back_to("Go on", func():
 			m.sheet.close()
@@ -400,8 +408,47 @@ func _open_end() -> void:
 	m.sheet.open("The dream fades")
 	m.sheet.note(Vision.LAST_WORDS, Palette.TEXT)
 	m.sheet.note(_learned_words(), Palette.MUTED)
+	_portrait()
 	m.sheet.back_to("Wake", func(): wake(), false)   # (modal: waking is the only way on)
 	m.sheet.fit()
+
+
+## 1.7 (npe_arrow_to_things): where the banner ends, down the screen (0 when it isn't up): arrows and names keep under it.
+func banner_end() -> float:
+	return guide.banner.get_global_rect().end.y if guide != null and guide.is_visible_in_tree() else 0.0
+
+
+## 1.7 (npe_fades_portrait; the designer: "on that sheet, we have lots of whitespace. Show a picture of the
+## character they've created"): the real character as the map draws them, in what they have on, large with
+## crisp pixels and their name under it, in the middle of the room between the words and Wake.
+const PORTRAIT_K := 12   # screen pixels to one of the figure's
+
+func _portrait() -> void:
+	var pc = real.pc_entity()
+	if pc == null:
+		return
+	var tex: Texture2D = Pictures.dressed(real, m.defs, pc, Dress.of(real, m.defs, pc))
+	if tex == null:
+		return
+	var box := VBoxContainer.new()
+	box.name = "DreamPortrait"
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 6)
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr := TextureRect.new()
+	tr.texture = tex
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(tex.get_size()) * PORTRAIT_K
+	tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(tr)
+	var who := UI.label(String(pc.name), 20, Palette.HEARTH)
+	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(who)
+	m.sheet.add_filling(box)
 
 
 func _learned_words() -> String:
@@ -493,10 +540,15 @@ class Guide extends Control:
 	var count: Label
 	var wake_button: Button
 	var step_button: Button
+	var tally_row: HBoxContainer   # 1.7 (npe_second_rabbit): a step's count, its picture and "1/3"
+	var tally_pic: TextureRect
+	var tally_words: Label
+	var _over: Control             # 1.7: what is drawn over the banner: its button's glow
 	var target := ""
 	var _t := 0.0
 
 	func build() -> void:
+		theme = UI.make()   # 1.7 (npe_step_buttons_glow): the game's own type and buttons (a panel straight on the layer has the engine's)
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		banner = PanelContainer.new()
@@ -515,8 +567,25 @@ class Guide extends Control:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 2)
 		row.add_child(col)
-		count = UI.label("", 11, Palette.MUTED)
-		col.add_child(count)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 6)
+		col.add_child(head)
+		count = UI.label("", 12, Palette.MUTED)
+		count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(count)
+		tally_row = HBoxContainer.new()
+		tally_row.name = "DreamTally"
+		tally_row.add_theme_constant_override("separation", 4)
+		tally_row.visible = false
+		head.add_child(tally_row)
+		tally_pic = TextureRect.new()
+		tally_pic.custom_minimum_size = Vector2(24, 24)
+		tally_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tally_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tally_row.add_child(tally_pic)
+		tally_words = UI.label("", 15, Palette.TEXT)
+		tally_words.autowrap_mode = TextServer.AUTOWRAP_OFF
+		tally_row.add_child(tally_words)
 		words = UI.label("", 14, Palette.TEXT)
 		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -528,20 +597,40 @@ class Guide extends Control:
 		step_button = UI.button("Choose", func(): step_pressed.emit())
 		step_button.name = "DreamStep"
 		step_button.visible = false
+		_blue(step_button)
 		buttons.add_child(step_button)
 		# 0.99.1 (the designer, NPE notes: it squashed the words): no Wake up here; it is the Menu's,
 		# and the first step says so
 		wake_button = UI.button("Wake up", func(): wake_pressed.emit())
 		wake_button.name = "WakeUp"
 		wake_button.visible = false
+		_over = Control.new()
+		_over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_over.draw.connect(_draw_button_glow)
+		add_child(_over)
 
-	func set_step(s: Dictionary, text: String, progress: Array) -> void:
+	## 1.7 (npe_step_buttons_glow; the designer: "Make those panel buttons a glowy blue to attract attention,
+	## not grey"): the banner's button in the blue of the outline round what to tap, in the game's button shape.
+	func _blue(b: Button) -> void:
+		b.custom_minimum_size.x = 76.0
+		for state in ["normal", "hover", "pressed", "focus"]:
+			var sb: StyleBoxFlat = theme.get_stylebox(state, "Button").duplicate()
+			sb.bg_color = HIGHLIGHT if state == "pressed" else BUTTON_BLUE
+			sb.border_color = BUTTON_EDGE
+			b.add_theme_stylebox_override(state, sb)
+
+	func set_step(s: Dictionary, text: String, progress: Array, tally := [], tally_icon: Texture2D = null) -> void:
 		target = String(s.get("target", ""))
 		words.text = text if text != "" else "That's everything. The dream moves on..."   # 1.3 (dream_time_words): whatever the hour
 		count.text = "Dreaming · step %d of %d" % [mini(int(progress[0]) + 1, int(progress[1])), int(progress[1])] if not s.is_empty() else "Dreaming"
 		step_button.visible = s.has("button")
 		if s.has("button"):
 			step_button.text = String(s.button)
+		tally_row.visible = tally.size() == 2
+		if tally.size() == 2:
+			tally_pic.texture = tally_icon
+			tally_words.text = "%d/%d" % tally
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -552,7 +641,10 @@ class Guide extends Control:
 		banner.position = Vector2(10.0, top)
 		banner.size = Vector2(maxf(0.0, w - 20.0), 0.0)
 		queue_redraw()
+		_over.queue_redraw()
 
+	const BUTTON_BLUE := Color("62bdff")      # 1.7: the banner's button: the highlight's blue, light enough for ink words
+	const BUTTON_EDGE := Color("0f5f9e")
 	const HIGHLIGHT := Color("1e9bff")        # 0.99.1: bright blue (was the hearth's orange)
 	const HIGHLIGHT_GLOW := Color("7cc8ff")   # ...and its glow
 
@@ -569,16 +661,23 @@ class Guide extends Control:
 		var c := target_control()
 		if c == null:
 			return
-		var r: Rect2 = get_global_transform().affine_inverse() * c.get_global_rect()
+		_glow(self, get_global_transform().affine_inverse() * c.get_global_rect())
+
+	## The banner's button glows as the outline does, over the banner (nothing while a sheet covers them).
+	func _draw_button_glow() -> void:
+		if step_button.is_visible_in_tree() and not (sheet != null and sheet.visible):
+			_glow(_over, _over.get_global_transform().affine_inverse() * step_button.get_global_rect(), 0.0)
+
+	func _glow(on: Control, r: Rect2, out := 3.0) -> void:
 		# 0.99.1 (the designer, NPE notes: "make the pulsing highlight square a bright blue, and make it
 		# glow a bit. The dull orange is really hard to see against the rest of the UI"): a bright blue
 		# frame with a soft glow round it, both breathing
 		var pulse := 0.5 + 0.5 * sin(_t * 5.0)
-		var grow := 3.0 + 4.0 * pulse
+		var grow := out + 4.0 * pulse
 		for k in range(6, 0, -1):   # the glow: wider, fainter rings outside the frame
-			draw_rect(r.grow(grow + 2.0 * k), Color(HIGHLIGHT_GLOW, (0.10 + 0.10 * pulse) * (1.0 - float(k) / 7.0)), false, 3.0)
-		draw_rect(r.grow(grow), Color(HIGHLIGHT, 0.75 + 0.25 * pulse), false, 3.0)
-		draw_rect(r.grow(grow - 2.0), Color(1, 1, 1, 0.35 + 0.35 * pulse), false, 1.0)   # a bright edge inside it
+			on.draw_rect(r.grow(grow + 2.0 * k), Color(HIGHLIGHT_GLOW, (0.10 + 0.10 * pulse) * (1.0 - float(k) / 7.0)), false, 3.0)
+		on.draw_rect(r.grow(grow), Color(HIGHLIGHT, 0.75 + 0.25 * pulse), false, 3.0)
+		on.draw_rect(r.grow(grow - 2.0), Color(1, 1, 1, 0.35 + 0.35 * pulse), false, 1.0)   # a bright edge inside it
 
 
 ## 0.99 (npe_vision_scenes): the Vision's own screen, in place of the HUD: "A vision · n of N" and

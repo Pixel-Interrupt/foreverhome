@@ -82,6 +82,28 @@ func _run() -> void:
 	var o0: Vector2i = mv._atlas_at.values()[0]
 	check("the atlas on the screen is the one drawn into", on_gpu.get_pixel(o0.x + 3, o0.y + 3) == mv._atlas_img.get_pixel(o0.x + 3, o0.y + 3), "")
 	check("plain tiles not made for the atlas are drawn as before", TileArt.source_image(ImageTexture.new()) == null, "")
+	# 1.7.2 (paths_in_patches): one tile changed, or a walk of eight tiles, draws a few patches again and not the
+	# whole layer, and ends with every patch in reach as it would be drawn afresh
+	await _frames(200)   # (the round begun above, a patch a frame)
+	var drawn := []
+	for k in mv._patches:
+		mv._patches[k][0].draw.connect(func(): drawn.append(k))
+	var one: Vector2i = pc.pos + Vector2i(2, 0)
+	w.paths[one.y * w.map.width + one.x] = "worn_path" if w.paths.get(one.y * w.map.width + one.x) != "worn_path" else "stone_path"
+	w.paths_rev += 1
+	await _frames(200)
+	check("a path laid draws again only the patches it shows in", drawn.size() >= 1 and drawn.size() <= 4 and one / mv.PATCH in drawn, str(drawn))
+	drawn.clear()
+	pc.pos += Vector2i(8, 0)
+	await _frames(300)
+	check("eight tiles on, none of those already drawn is drawn again", drawn.is_empty(), "%d of %d" % [drawn.size(), mv._patches.size()])
+	var stale := []
+	for k in mv._patches:
+		if mv._patches[k][1] != mv._patch_key(Rect2i(k * mv.PATCH, Vector2i(mv.PATCH, mv.PATCH)).intersection(Rect2i(0, 0, w.map.width, w.map.height))):
+			stale.append(k)
+	check("every patch shows the land as it is", stale.is_empty() and mv._patches.size() >= 60, "%s of %d" % [stale, mv._patches.size()])
+	pc.pos -= Vector2i(8, 0)
+	await _frames(20)
 	var season_was: String = mv._atlas_season
 	mv._atlas_season = "not a season"
 	mv._paths.queue_redraw()

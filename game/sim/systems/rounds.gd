@@ -153,14 +153,14 @@ const ASK_HOURS := 24           # 0.88: an asked round's petition waits this lon
 const KIND := "round"           # 0.88: the petition's kind
 const WANTS := ["buy", "fuel", "seed", "arms", "plan", "stone", "remedy", "tool", "wish"]   # 0.88: the reasons that are a lack, not a glut
 const BUSY := ["trader", "undead", "raid", "sally", "follow", "abroad", "tithe", "round", "trip_goods", "calling",
-		"visit", "commit", "wandering", "order", "summon", "escort"]
+		"visit", "commit", "wandering", "order", "summon", "escort", "cure"]
 const NONE := {}
 
 
 # --- the day's decisions -------------------------------------------------------------------------
 
 ## Live, once a game hour (Sim.step): rounds past their time settled at once; at SET_HOUR the day's.
-static func hour(world, defs) -> void:
+static func hour(world, defs, spread := false) -> void:   # 1.7 (`spread`, as played): the villages a minute each after it (`minute`), not all at once
 	if world.skipping:
 		return
 	Lazy.l(WAYLAY).hour(world, defs)   # 1.6: before anyone overdue is settled
@@ -169,7 +169,46 @@ static func hour(world, defs) -> void:
 	if Clock.hour(world.time) == SET_HOUR:
 		Ways.tell(world, defs)   # 1.5 (travel_time_shown)
 		Haul.day(world, defs)
-		_day(world, defs, false)
+		if not spread:
+			_day(world, defs, false)
+
+
+## 1.7 (village_stutter), as played: at SET_HOUR the talk of prices on a market day, then each village's morning at a
+## minute of its own, in the map's order, and last what the player's village asks for (all of it in one instant was a
+## pause of up to half a second on a market day). Each weighs the stores as they are at its minute.
+static func minute(world, defs) -> void:
+	if world.skipping or Clock.hour(world.time) != SET_HOUR or world.map == null:
+		return
+	var k := int(world.time % Clock.HOUR / Clock.MINUTE)
+	var places: Array = world.map.places
+	if k > places.size() + 1:
+		return
+	var i := k - 1
+	if i >= 0 and i < places.size() and (String(places[i].id) == Places.home_id(world, world.pc_entity()) if world.pc_entity() != null else false):
+		return   # (theirs is asked last)
+	var ms := markets(world, defs)
+	var hm := home_market(world, defs)
+	if ms.size() + (0 if hm.is_empty() else 1) < 2:
+		return
+	var all: Array = ms + ([] if hm.is_empty() else [hm])
+	if i < 0:
+		Merc.market_talk(world, defs, all)
+	elif i == places.size():
+		if not hm.is_empty() and not _out(world).has(String(hm.id)):
+			ask_home(world, defs, ms, hm, Clock.day(world.time))
+	else:
+		for m in ms:
+			if String(m.id) == String(places[i].id) and not _out(world).has(String(m.id)):
+				_morning(world, defs, m, ms, hm, all, Clock.day(world.time), [SettingOut.LATE], false)
+
+
+## The villages with a carrier out, {id: true}.
+static func _out(world) -> Dictionary:
+	var out := {}
+	for e in world.living_people():
+		if e.ai.has("round"):
+			out[String(e.ai.round.get("from", ""))] = true
+	return out
 
 
 ## The day step (Chronicle.day): any round on the road settled at once, then the day's, each whole.
@@ -237,11 +276,42 @@ static func _market(world, defs, pid: String, per: float) -> Dictionary:
 	if _wares_piled(world, defs, pid, area):
 		m["wares"] = true   # 1.2 (sell_to_eat): what it made to sell waits in its stores: the caravan takes it out for food
 	if float(fd.days) < maxf(SHORT_DAYS, target):
-		m["forage"] = forage(world, defs, area, pid)   # (read only when short: the land isn't asked otherwise)
+		m["forage"] = forage_kept(world, defs, area, pid)   # (read only when short: the land isn't asked otherwise)
 	elif Clock.season(world.time, defs.config.calendar) == "winter" and float(fd.days) > float(m.keep) + SPARE_LEAST \
 			and Lazy.l(MERC).hoard_mult(world, defs, pid) > 1.0:
 		m["hoard"] = true   # 1.3 (warehouse): what it put by at harvest goes to market late in winter, when food is dear
 	return m
+
+
+## 1.7 (village_stutter; the designer agreed): `forage`, looked over once in FORAGE_DAYS and remembered between
+## (the place's `ai.forage`: [day, thousandths, asked since]): every village short of food had its land looked
+## over every morning at seven, the longest pause of the phone's day.
+const FORAGE := "forage"
+const FORAGE_DAYS := 3
+
+static func forage_kept(world, defs, area: Rect2i, pid: String) -> float:
+	var pe = world.entities.get(int(world.place_ids.get(pid, -1)))
+	if pe == null:
+		return forage(world, defs, area, pid)
+	var kept = pe.ai.get(FORAGE)
+	if kept == null or Clock.day(world.time) - int(kept[0]) >= FORAGE_DAYS or Clock.season(world.time, defs.config.calendar) != Clock.season(int(kept[0]) * Clock.DAY, defs.config.calendar):
+		kept = [Clock.day(world.time), roundi(1000.0 * forage(world, defs, area, pid)), 1]
+		pe.ai[FORAGE] = kept
+	kept[2] = 1
+	return float(kept[1]) / 1000.0
+
+
+## In the village's own part of the night: its land looked over again before the morning asks, if it was asked of
+## lately; else forgotten.
+static func forage_night(world, defs, pid: String) -> void:
+	var pe = world.entities.get(int(world.place_ids.get(pid, -1)))
+	if pe == null or not pe.ai.has(FORAGE) or Clock.day(world.time) - int(pe.ai[FORAGE][0]) < FORAGE_DAYS:
+		return
+	var asked: bool = int(pe.ai[FORAGE][2]) > 0
+	pe.ai.erase(FORAGE)
+	if asked:
+		forage_kept(world, defs, Places.area(world, pid), pid)
+		pe.ai[FORAGE][2] = 0
 
 
 ## 0.97: how well the land round a village gives wild food now (gathering and hunting that make food,
@@ -308,31 +378,30 @@ static func _day(world, defs, abstract: bool) -> void:
 	var hm := NONE if abstract else home_market(world, defs)   # 0.88: the player's village (live only)
 	if ms.size() + (0 if hm.is_empty() else 1) < 2:
 		return
-	Merc.market_talk(world, defs, ms + ([] if hm.is_empty() else [hm]))   # 1.3: word of prices passes at a market
-	var out := {}
-	for e in world.living_people():
-		if e.ai.has("round"):
-			out[String(e.ai.round.get("from", ""))] = true
+	var all: Array = ms + ([] if hm.is_empty() else [hm])
+	Merc.market_talk(world, defs, all)   # 1.3: word of prices passes at a market
+	var out := _out(world)
 	var today: int = Clock.day(world.time)
 	var late := [1 << 30 if abstract else SettingOut.LATE]
 	for m in ms:
-		var pid := String(m.id)
-		if out.has(pid):
-			continue
-		var pe = world.entities.get(int(world.place_ids[pid]))
-		if pe == null:
-			continue
-		var calls: bool = not hm.is_empty() and _calls_home(world, m)
-		var trip: Dictionary = SettingOut.this_morning(world, defs, pe, m, ms, hm, today, late)   # 1.6 (ordinary_day_trade): what it weighed, and thought worth the going (systems/setting_out.gd)
-		var near := _markets_near(world, defs, m, ms + ([] if hm.is_empty() else [hm]))   # 1.3 (market_day): a market in reach today
-		if near.today and not (String(trip.get("why", "")) in WANTS and not near.open.any(func(o): return String(o.id) == String(trip.to))) \
-				and _to_market(world, defs, m, near.open, hm, abstract):   # (a lack that only somebody else can meet comes first)
-			out[pid] = true   # 1.3.2 (market_day_draws): weighed as it opens
-			continue
-		if not trip.is_empty() and _go(world, defs, m, trip, ms, hm if calls else NONE, abstract):
-			out[pid] = true
+		if not out.has(String(m.id)) and _morning(world, defs, m, ms, hm, all, today, late, abstract):
+			out[String(m.id)] = true
 	if not hm.is_empty() and not out.has(String(hm.id)):
 		ask_home(world, defs, ms, hm, today)
+
+
+## Village `m`'s morning: its carrier out to a market in reach today, or on the trip it weighed. True when one set out.
+static func _morning(world, defs, m: Dictionary, ms: Array, hm: Dictionary, all: Array, today: int, late: Array, abstract: bool) -> bool:
+	var pe = world.entities.get(int(world.place_ids[String(m.id)]))
+	if pe == null:
+		return false
+	var calls: bool = not hm.is_empty() and _calls_home(world, m)
+	var trip: Dictionary = SettingOut.this_morning(world, defs, pe, m, ms, hm, today, late)   # 1.6 (ordinary_day_trade): what it weighed, and thought worth the going (the hour before)
+	var near := _markets_near(world, defs, m, all)   # 1.3 (market_day): a market in reach today
+	if near.today and not (String(trip.get("why", "")) in WANTS and not near.open.any(func(o): return String(o.id) == String(trip.to))) \
+			and _to_market(world, defs, m, near.open, hm, abstract):   # (a lack that only somebody else can meet comes first)
+		return true   # 1.3.2 (market_day_draws): weighed as it opens
+	return not trip.is_empty() and _go(world, defs, m, trip, ms, hm if calls else NONE, abstract)
 
 
 ## 1.6 (ordinary_day_trade): `m`'s carrier out on the trip it decided on (SettingOut.look), if what sent them still
@@ -609,7 +678,7 @@ static func want_of(world, defs, m: Dictionary) -> Dictionary:
 	var tw := tool_want(world, defs, pid)   # 1.2 (tools_wear; the plan: "so smiths always have buyers"): a tool its work wants that none of it can make
 	if tw != "":
 		return {"k": "tool", "item": tw, "n": 1}
-	if season in ["autumn", "winter"]:   # 0.89 (systems/remedies.gd): nobody at home to brew, and short of the doses kept for winter
+	if season in ["autumn", "winter"] or Places.members(world, pid).any(func(m): return m.alive and (not m.conditions.is_empty() or not m.injuries.is_empty())):   # (1.7, medicine_for_sale: or somebody ill or hurt now)   # 0.89 (systems/remedies.gd): nobody at home to brew, and short of the doses kept for winter
 		var rn: int = Lazy.l(REMEDIES).winter_short(world, defs, pid, stacks)
 		if rn > 0:
 			return {"k": "remedy", "item": "", "n": rn}
@@ -762,6 +831,7 @@ static func aways(world, m: Dictionary, ms: Array) -> void:
 		if String(o.id) != String(m.id) and world.place_ids.has(String(o.id)) and world.place_ids.has(String(m.id)):
 			out[String(o.id)] = Ways.between(world, String(m.id), String(o.id))
 	m["away"] = out
+	m["shown"] = Lazy.l("res://sim/systems/cartography.gd").shown(world, world._defs, String(m.id)).get("places", NONE)   # 1.7
 
 
 ## The day's chance for a village, 0..1: a hash of its id, the day and what for (no draw on
@@ -821,8 +891,8 @@ static func target(m: Dictionary, why: String, ms: Array) -> String:
 		if o.id == m.id or o.get("lone", false):
 			continue
 		var d: float = m.away[String(o.id)] if m.get("away", NONE).has(String(o.id)) else (o.mid as Vector2).distance_to(m.mid)   # 1.5: by the way there is (aways)
-		if d > reach:
-			continue
+		if d > reach and not (d <= FAR_REACH and m.get("shown", NONE).has(String(o.id))):
+			continue   # (1.7, tower_maps_used: further, to a village on their watchtower's maps; the way still counts against it below)
 		var s := 0.0
 		match why:
 			"sell":   # to the short, likelier those who can pay
@@ -910,7 +980,7 @@ static func glut(world, defs, m: Dictionary, ms: Array) -> bool:
 		if String(o.id) == pid or o.get("lone", false) or o.get("pc", false):
 			continue
 		var d: float = m.away[String(o.id)] if m.get("away", NONE).has(String(o.id)) else (o.mid as Vector2).distance_to(m.mid)
-		var folk: Array = Places.members(world, String(o.id)) if d <= REACH else []
+		var folk: Array = Places.members(world, String(o.id)) if d <= REACH or (d <= FAR_REACH and m.get("shown", NONE).has(String(o.id))) else []
 		if folk.is_empty():
 			continue
 		var t := 0.0
@@ -1076,7 +1146,7 @@ static func _set_out(world, defs, c, from: String, to: String, why: String, good
 		data["guards"] = guards
 	world.record("round_set", [c.id], data, not goods_in.is_empty())
 	if guards == 0:
-		Lazy.l(WAYLAY).sent(world, from, to, Lazy.l(WAYLAY).worth_of(defs, goods))   # 1.6: a road loads go down
+		Lazy.l(WAYLAY).sent(world, from, to, Lazy.l(WAYLAY).worth_of(defs, goods) + (Lazy.l("res://sim/systems/rustle.gd").value(defs, [beast]) if beast != null else 0.0))   # 1.6: a road loads go down
 	return true
 
 
@@ -1312,7 +1382,7 @@ static func words(world, defs, p: Dictionary) -> String:
 			lack = "Wolves are about, and not all of us have anything to fight with"
 			get = "for a weapon or two"
 		"remedy":
-			lack = "Winter's coming, nobody here can brew a remedy, and there are few in the stores"
+			lack = "Nobody here can brew a remedy, and there are few in the stores"
 			get = "for a few remedies"
 		"plan", "stone":
 			lack = "The building at home waits on %s, and there's none in the stores" % Trade.key_words(defs, item, 2)

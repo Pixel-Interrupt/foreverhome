@@ -240,6 +240,14 @@ func reach_grows_and_shrinks() -> String:
 	Inventory.take(st.storage, "dried_meat", 300)
 	w.ledger_change("dried_meat", -300)
 	Culture.note_wealth(w, pid, 0.0)
+	# 1.7 (village_stutter): the draw is worked out once in DRAW_DAYS days, the border creeping between
+	var had := Culture.draw(w, pid)
+	while Clock.day(w.time + Clock.DAY) % Culture.DRAW_DAYS != 0:
+		w.time += Clock.DAY
+		Culture.day(w, defs)
+		if Culture.draw(w, pid) != had or Culture.reach(w, pid) != int(rs[-1]):
+			return "weighed between its days: draw %d, was %d" % [Culture.draw(w, pid), had]
+	w.time += Clock.DAY
 	var down := []
 	for i in 4:
 		Culture.day(w, defs)

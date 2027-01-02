@@ -345,6 +345,24 @@ static func spell_fallback(defs, id: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
+## 1.7 (explore_rumours): a place only heard of: the map's own mark for one (view/minimap.gd `rumour_mark`: its colour
+## and its square frame), as a picture.
+static func rumour() -> Texture2D:
+	if not _stats.has("rumour"):
+		var img := Image.create(34, 34, false, Image.FORMAT_RGBA8)
+		var ink := Color("2c4c8a")
+		_shape(img, [Vector2(3, 3), Vector2(31, 3), Vector2(31, 31), Vector2(3, 31)], ink)
+		_shape(img, [Vector2(6, 6), Vector2(28, 6), Vector2(28, 28), Vector2(6, 28)], Color("f7ecd0"))
+		_rod(img, Vector2(12, 13), Vector2(14, 10), 1.9, ink)
+		_rod(img, Vector2(14, 10), Vector2(19, 10), 1.9, ink)
+		_rod(img, Vector2(19, 10), Vector2(21, 13), 1.9, ink)
+		_rod(img, Vector2(21, 13), Vector2(17, 17), 1.9, ink)
+		_rod(img, Vector2(17, 17), Vector2(17, 20), 1.9, ink)
+		_disc(img, 17, 24.5, 2.2, ink)
+		_stats["rumour"] = ImageTexture.create_from_image(img)
+	return _stats["rumour"]
+
+
 static func _disc(img: Image, cx: float, cy: float, r: float, c: Color) -> void:
 	for y in range(maxi(0, int(cy - r) - 1), mini(img.get_height(), int(cy + r) + 2)):
 		for x in range(maxi(0, int(cx - r) - 1), mini(img.get_width(), int(cx + r) + 2)):

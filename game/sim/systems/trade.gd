@@ -467,6 +467,29 @@ static func sources(world, defs, target) -> Array:
 	return out
 
 
+## 1.7 (own_gear_not_for_sale; the designer: "Maybe don't sell stuff you're short of mate, just bring the stuff you
+## have plenty of"): what somebody out trading has on them for themselves, {key: n}: what they set out with that isn't
+## goods (`kit`: the sling in hand, the shield, their cloak, the food for the road), the finest of it first. The stalls they call
+## at never see it (Far, Rounds); nor do you. Coin is for dealing with. {} for anybody not on a trading round.
+static func own_kit(defs, target) -> Dictionary:
+	var kit: Dictionary = target.ai.get("round", target.ai.get("trader", {})).get("kit", {})
+	if kit.is_empty():
+		return {}
+	var left := {}
+	for item in kit:
+		if not COIN_TAG in defs.get_def("items", String(item)).get("tags", NO_TAGS):
+			left[String(item)] = int(kit[item])
+	var stacks: Array = target.inventory.filter(func(st): return int(left.get(String(st.item), 0)) > 0)
+	stacks.sort_custom(func(a, b): return Inventory.grade(a) > Inventory.grade(b) if Inventory.grade(a) != Inventory.grade(b) else Inventory.stack_key(a) < Inventory.stack_key(b))
+	var out := {}
+	for st in stacks:
+		var n := mini(int(st.qty), int(left[String(st.item)]))
+		if n > 0:
+			out[Inventory.stack_key(st)] = int(out.get(Inventory.stack_key(st), 0)) + n
+			left[String(st.item)] = int(left[String(st.item)]) - n
+	return out
+
+
 ## What `target` has to offer, pack and store together: [{item, qty}] sorted by id.
 ## 0.30: a graded thing is its own line, `item` being its key ("spear+2").
 static func on_offer(world, defs, target) -> Array:
@@ -475,6 +498,11 @@ static func on_offer(world, defs, target) -> Array:
 		for st in src:
 			var k := Inventory.stack_key(st)   # (0.64: an enchanted one its own line; 0.68: a plan of each thing its own)
 			counts[k] = int(counts.get(k, 0)) + int(st.qty)
+	var own := own_kit(defs, target)
+	for k in own:
+		counts[k] = int(counts.get(k, 0)) - int(own[k])
+		if int(counts[k]) <= 0:
+			counts.erase(k)
 	var ids: Array = counts.keys()
 	ids.sort()
 	var out := []
@@ -493,7 +521,7 @@ static func count_on_offer(world, defs, target, item: String) -> int:
 	var n := 0
 	for src in sources(world, defs, target):
 		n += count_key(src, item)
-	return n
+	return maxi(0, n - int(own_kit(defs, target).get(item, 0)))
 
 
 ## How many of a key are in the stacks: exactly that grade.

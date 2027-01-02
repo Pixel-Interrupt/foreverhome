@@ -54,7 +54,8 @@ const WATER_DAYS := 1.0           # 1.2: and a day's water (the water need's day
 const WATER_KEEP_DAYS := 1.0      # ...leaving a day's a head at home for those staying
 const WORN_SLOWS := 0.5           # 1.6: a load-carrier that slows less than this, full, is worn on the back (`packs`)
 const NO_PACK := ["patrol", "defend", "tend"]   # trips that only fight or tend: nothing to bring home
-const STAY_HOURS := {"raid": 4.0, "trade": 2.0, "hunt": 8.0, "forage": 8.0, "fish": 8.0, "patrol": 3.0, "explore": 8.0, "prospect": 3.0, "quarry": 20.0}   # (1.2: the longer stays, Trip.HUNT_HOURS, ExploreTrip.HOURS)
+const STAY_HOURS := {"raid": 4.0, "trade": 2.0, "hunt": 8.0, "forage": 8.0, "fish": 8.0, "patrol": 3.0, "explore": 8.0, "prospect": 3.0, "quarry": 20.0, "settle": 72.0}   # (1.2: the longer stays, Trip.HUNT_HOURS, ExploreTrip.HOURS)
+# (1.7: settle, three days of its own to live on: systems/settlers.gd)
 const FIGHTS := ["raid", "patrol"]
 const OVERNIGHT_HOURS := 12.0     # 0.94: a trip this long (or beyond a gate) sleeps out: a tent from home
 const NO_TENT := ["raid", "defend"]   # those press on through the night (Orders.NPC_PRESS_ON)

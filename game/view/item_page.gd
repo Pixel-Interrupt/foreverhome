@@ -116,11 +116,13 @@ static func figures(m, item: String, st: Dictionary) -> Array:
 		out.append(_fig("warmth", "%d warmth" % warm))
 	if Finery.piece(defs, item, q) > 0:   # (fine_clothes_social)
 		out.append(_fig("esteem", "%d finery" % Finery.piece(defs, item, q)))
-	var arm := maxi(int(d.get("armour", 0)), int(d.get("block", 0)))
+	var arm := maxi(int(d.get("armour", 0)), Arms.block_of(defs, item, q))
 	if arm > 0 and not ench.is_empty():
 		arm += Enchant.armour(defs, ench)
 	if arm > 0:
 		out.append(_fig("block" if int(d.get("block", 0)) > 0 else "armour", "%d armour" % arm))
+	if float(d.get("block_shot", 0.0)) > 0.0:   # 1.7 (fine_shields): what its grade does for it
+		out.append(_fig("block", "Stops %d in 100 shots" % roundi(Arms.shot_block(defs, item, q) * 100.0)))
 	if float(props.get("nutrition", 0.0)) > 0.0:
 		out.append(_fig("food", "%s food" % m._num(float(props.nutrition))))
 	if float(props.get("hydration", 0.0)) > 0.0:
@@ -282,6 +284,9 @@ static func grade_words(defs, item: String, q: int) -> String:
 		bits.append("hits %d harder than a plain one" % (Quality.DAMAGE_PER_GRADE * q))
 	if String(d.get("slot", "")) != "":
 		bits.append("is %d warmer than a plain one" % roundi(Quality.INSULATION_PER_GRADE * q))
+	if int(d.get("block", 0)) > 0:   # 1.7 (fine_shields)
+		var more := Arms.block_of(defs, item, q) - int(d.block)
+		bits.append("stops more shots than a plain one" + (", and turns %d more of every blow" % more if more > 0 else ""))
 	if d.has("remedy"):
 		bits.append("works %d%% better than a plain one" % roundi(Remedies.GRADE_POTENCY * 100.0 * q))
 	if not Quality.gradable(defs, item):   # (seed: bred, not made: systems/seeds.gd)

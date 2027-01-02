@@ -137,7 +137,7 @@ static func nothing(world, e) -> void:
 	if off or not e.ai.has(SEEN):
 		return
 	for pid in e.ai[SEEN].keys():
-		if int(e.ai[SEEN][pid]) > 0:
+		if int(e.ai.get(SEEN, NONE).get(pid, 0)) > 0:
 			for o in Places.members(world, Places.home_id(world, e)):
 				if o.tier == 1 and o.id != world.pc and o.kind == "person" and o.alive:
 					saw(world, o, String(pid), -EMPTY)

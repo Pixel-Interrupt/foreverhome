@@ -83,6 +83,10 @@ const KEY := "raft"
 const LAP := "lap"              # 1.0.2: on a companion's ai, its keeper's id while it rides aboard in their lap (`lap_on`)
 const LAP_REACH := 6            # 1.0.2: tiles from its keeper a companion comes aboard from (at heel, or about them)
 const CREW := "crew"            # 0.77: on a crew member's ai, the helm's id; on a ridden boat, the crew's ids
+const RIDES := "rides"          # 1.7: on somebody asked aboard, when they have ridden along long enough (`_rides_on`)
+const RIDE_ALONG := 4 * 3600    # ...this long after they were asked
+const RIDER_EATS := 55.0        # 1.7: a rider this hungry or thirsty eats and drinks as they go (as one of a band out: Trip.follower_minute)
+const RIDER_BEARS := 25.0       # ...and this far gone, with nothing aboard for it, they want off
 const FACE := "face"            # 0.82: on a long boat's dict, the way it lies: [dx, dy], the direction of its last step
 const LONG_CREW := 3            # 0.82: a boat that carries this many is three tiles long (drawn: `hull_tiles`)
 const FACE_DEFAULT := Vector2i(1, 0)   # 0.82: a long boat with no facing yet (built, or from an older save) lies east-west
@@ -484,6 +488,8 @@ static func seat(world, defs, h, o, asked := true) -> String:
 	if why != "":
 		return why
 	_seat_now(world, h, o)
+	if asked:
+		o.ai[RIDES] = world.time + RIDE_ALONG
 	return ""
 
 
@@ -579,6 +585,7 @@ static func moved(world, defs, h, from: Vector2i) -> void:
 ## nearest ground when forced).
 static func _crew_off(world, h, o, at: Vector2i) -> void:
 	o.ai.erase(CREW)
+	o.ai.erase(RIDES)
 	if h != null and h.ai.has(KEY):
 		var s: Dictionary = h.ai[KEY]
 		s[CREW] = crew_ids(s).filter(func(i): return int(i) != o.id)
@@ -644,8 +651,57 @@ static func crew_tick(world, defs, e) -> void:
 	var h = helm_of(world, e)
 	if h == null or not h.alive or not crew_ids(h.ai[KEY]).has(e.id):
 		land(world, defs, e)
-	elif e.pos != h.pos:
+		return
+	if e.pos != h.pos:
 		e.pos = h.pos
+	_rider_minute(world, defs, h, e)
+
+
+## 1.7 (riders_get_off; the designer: "My guard wanted to leave but was trapped on the oxcart until I let them off - NPCs
+## should be able to get off the oxcart on their own if they want. Make that a rule for transportation"): a rider eats and
+## drinks from their pack and the hold as they go, and steps off by themselves once they have no reason to ride, or a hunger,
+## thirst, or weariness nothing aboard will see to, as soon as there is ground to step onto. Nobody does it mid-water.
+## Driven by: the rider's own needs, and whom they follow. Over-optimised: nothing to gain by it; a helm who keeps people
+## aboard past their needs loses them at the next bank.
+static func _rider_minute(world, defs, h, e) -> void:
+	if e.id == world.pc or e.ai.has("vision") or e.ai.has("raid") or not e.combat.is_empty() or not h.combat.is_empty() \
+			or (e.action != null and String(e.action.type) == "sleep"):
+		return
+	var wants := false
+	for need in ["water", "food"]:
+		if e.needs.has(need) and float(e.needs[need]) < RIDER_EATS:
+			if Lazy.l("res://sim/core/commands.gd").apply(world, defs, {"type": "satisfy", "need": need, "who": e.id, "ai": true}) != "" and float(e.needs[need]) < RIDER_BEARS:
+				wants = true
+	if float(e.needs.get("rest", 100.0)) < RIDER_BEARS:
+		wants = true
+	if not wants and _rides_on(world, h, e):
+		return
+	var at := _step_down(world, defs, h)
+	if at.x < 0:
+		return
+	_crew_off(world, h, e, at)
+	world.record("left_raft", [e.id], {"x": e.pos.x, "y": e.pos.y, "own": 1, "from": int(h.id)}, h.id == world.pc)
+
+
+## Whether `e` has reason to go on riding with `h`: of their band or following them, or asked aboard within the last
+## RIDE_ALONG (asked again, they stay on).
+static func _rides_on(world, h, e) -> bool:
+	if int(e.ai.get("follow", NONE).get("l", -1)) == h.id:
+		return true
+	var g = Lazy.l("res://sim/systems/groups.gd").group_of(world, e)
+	if g != null and g == Lazy.l("res://sim/systems/groups.gd").group_of(world, h):
+		return true
+	return world.time < int(e.ai.get(RIDES, 0))
+
+
+## Ground somebody could step down onto beside what `h` has the helm of; (-1, -1) for none.
+static func _step_down(world, defs, h) -> Vector2i:
+	if h.pos == null or under_bridge(world, h.pos):
+		return Vector2i(-1, -1)
+	if Cart.driving(h) or not water(world, h.pos):
+		var p := _off_beside(world, h.pos, [h.pos])
+		return p if p != h.pos else Vector2i(-1, -1)
+	return leave_spot(world, defs, h)
 
 
 ## Where `e` would stand stepping off: where they are on land; else the first open bank beside

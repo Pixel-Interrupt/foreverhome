@@ -419,6 +419,11 @@ func _card() -> void:
 	var tabs: Array = sh.find_children("*", "Button", true, false).filter(func(b): return b.toggle_mode and String(b.text) in ["Craft", "Build"] and b.is_visible_in_tree())
 	check("the Build sheet shows its tabs, title and Close", not tabs.is_empty() and sh._title.is_visible_in_tree() and sh.close_button.is_visible_in_tree(), "%d tabs" % tabs.size())
 	var held := _held_row()
+	while held == null and sc.scroll_vertical + sc.size.y < bar.max_value - 1.0:   # (1.7.1: in some worlds nothing in the first sheetful can be built: further down)
+		sc.scroll_vertical += int(sc.size.y * 0.6)
+		await _frames(3)
+		held = _held_row()
+		at = sc.scroll_vertical
 	if held == null:
 		check("a row with more to say on Build", false, "none")
 		sh.close()

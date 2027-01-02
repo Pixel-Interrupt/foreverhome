@@ -2,8 +2,8 @@ extends RefCounted
 ## 1.6 (village_whereabouts; the designer: "I think the knowledge of where villages are needs to propagate"):
 ## where the villages are is something people know and pass on, as they do the ruins.
 ##
-## Who knows the way (`knows_way`): a grown person knows their own village, the A_NEIGHBOUR nearest to it, and
-## the ones it trades with regularly; anyone knows the places they have been to or been told of (`ai.ways`: place
+## Who knows the way (`knows_way`): a grown person knows their own village, the A_NEIGHBOUR nearest to it,
+## the ones it trades with regularly, and (1.7) those on its watchtower's maps; anyone knows the places they have been to or been told of (`ai.ways`: place
 ## ids, sorted). A trader off the road knows them all. Been to: a round's carrier, a band, and somebody who has
 ## moved away. Told: a chat or a deal passes one place each way, and a household shares them of an evening.
 ##
@@ -95,6 +95,10 @@ static func _neighbours(world, home: String) -> Array:
 	var out := _by_distance(world, others, Places.area(world, home).get_center()).slice(0, A_NEIGHBOUR)
 	for pid in Lazy.l("res://sim/systems/mercantile.gd").partners_of(world, home):
 		if world.place_ids.has(String(pid)) and not String(pid) in out:
+			out.append(String(pid))
+	var on_tower: Dictionary = Lazy.l("res://sim/systems/cartography.gd").shown(world, world._defs, home).get("places", NONE)
+	for pid in on_tower:   # 1.7 (tower_maps_used): and those on their watchtower's maps
+		if not String(pid) in out:
 			out.append(String(pid))
 	return out
 

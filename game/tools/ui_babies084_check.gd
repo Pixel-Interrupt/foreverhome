@@ -155,11 +155,16 @@ func _run() -> void:
 		sa.pressed.emit()
 		await _frames(3)
 	check("2: another name", edit.text != first and edit.text != "", "%s -> %s" % [first, edit.text])
-	check("2: Name them <the suggestion>", _button("Name them " + edit.text) != null, edit.text)
+	check("2: Name them <the suggestion>", m.sheet.close_button.text == "Name them " + edit.text, edit.text)
+	# 1.7 (baby_one_button; the designer: "We only need one button ... Remove 'keep sigra'")
+	check("2: one button names them, at the foot, and there's no Keep", m.sheet.close_button.text == "Name them " + edit.text and _button("Keep ") == null, m.sheet.close_button.text)
+	edit.text = ""
+	edit.text_changed.emit("")
+	check("2: with nothing typed it's the name they were given", m.sheet.close_button.text == "Name them " + String(kid.name), m.sheet.close_button.text)
 	edit.text = "  wenna  "
 	edit.text_changed.emit(edit.text)
 	await _frames(2)
-	var nb = _button("Name them Wenna")
+	var nb = m.sheet.close_button if m.sheet.close_button.text == "Name them Wenna" else null
 	check("2: typing relabels it, tidied", nb != null)
 	if nb != null:
 		nb.pressed.emit()

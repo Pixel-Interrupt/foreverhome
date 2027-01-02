@@ -177,8 +177,9 @@ static func open_near(world, defs, e, key: String) -> Array:
 	if e.pos == null:
 		return out
 	var home := Places.home_id(world, e)
+	var lies: String = Lazy.l("res://sim/systems/cure.gd").at(e) if e.ai.has("cure") else ""   # 1.7: the village whose sick they lie among beds and feeds them
 	for s in world.structures:
-		if not is_on(s, key):
+		if not is_on(s, key) and (lies == "" or not key in keys_for(defs, s) or place_of(world, s) != lies):
 			continue
 		var d := Vector2(int(s.pos[0]), int(s.pos[1])) - Vector2(e.pos)
 		if d.length() > REACH:

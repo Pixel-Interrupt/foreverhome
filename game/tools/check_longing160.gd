@@ -44,7 +44,7 @@ const UTC := "2026-12-28T00:00:00Z"
 const HEART := ["purpose", "esteem", "comfort", "belonging", "safety"]
 
 const SCENARIOS := [
-	"the_pull_runs_evenly_and_stays_in_its_place", "a_fed_smith_goes_to_the_forge", "the_content_only_fill_a_spare_hour",
+	"the_pull_runs_evenly_and_stays_in_its_place", "a_fed_smith_goes_to_the_forge", "the_content_only_fill_a_spare_hour", "the_lazy_get_up_for_what_they_want",
 	"the_unhappy_go_before_the_water", "hunger_comes_before_the_forge", "nobody_makes_a_hundred_axes", "the_shelves_are_for_food_first",
 	"the_work_eases_what_sent_them", "a_new_dish_for_someone_tired_of_the_old", "no_dish_of_the_hens_winter_grain", "no_offering_of_the_hens_winter_grain", "the_hourly_tier_makes_it_too",
 	"the_day_step_gives_spare_hours_to_the_forge", "hours_saved_for_the_craft_are_worked", "the_unhappy_keep_back_a_share_of_the_day", "the_player_is_never_moved",
@@ -309,6 +309,31 @@ func the_content_only_fill_a_spare_hour() -> String:
 	if p.is_empty() or absf(float(p.score) - Longing.LOW) > 0.001:
 		return "a spare hour's craft pulls at %s" % p.get("score", 0.0)
 	return "" if Longing.first_share(w, defs, r[2]) == 0.0 else "wanting nothing, they keep back a share of the day"
+
+
+## 1.7 (village_idles_in_plenty): a lazy smith short of a purpose gets up for the forge, just sooner than they'd idle;
+## nearer content they laze as before; and the chores they'd have done still come before it.
+func the_lazy_get_up_for_what_they_want() -> String:
+	var r := _smiths()
+	var w: World = r[0]
+	var e = r[2]
+	e.ai["traits"] = ["lazy", "caring"]
+	e.ai.erase("asked")
+	var free := func(_s): return false
+	var idle: float = AI.idle_pull(w, defs, e)
+	if idle <= Longing.strength(1.0, 0.0, 1.0):
+		return "the lazy idle at %.3f: nothing to get up over" % idle
+	e.needs["purpose"] = 100.0 - 50.0 * Longing.LIFT_FROM
+	var near := float(Longing.option(w, defs, e, true, free).get("score", 0.0))
+	e.needs["purpose"] = 20.0
+	Longing.forget(w)
+	var short := float(Longing.option(w, defs, e, true, free).get("score", 0.0))
+	print("    idling %.3f; near content %.3f, short of a purpose %.3f" % [idle, near, short])
+	if near >= idle:
+		return "near content, they no longer laze"
+	if short <= idle or short > idle + 0.01:
+		return "short of a purpose, it pulls at %.3f against idling at %.3f" % [short, idle]
+	return "" if Longing.option(w, defs, e, true, func(s): return s <= idle + 0.02).is_empty() else "it comes before a chore they'd have got up for"
 
 
 ## Water wanted at home: the content fetch it, the unhappy smith goes to the forge.

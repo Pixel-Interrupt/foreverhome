@@ -134,6 +134,7 @@ const HIGH := 0.207       # ...to above a life's aim and the village's project (
 const LIFT := 0.118       # low spirits: over water, wood, and building (0.27 to 0.32), under laying by (0.33) and any need (0.35)
 const LIFT_SPREAD := 10.0 # points of mood either side of where people begin to break: none of it above, all below
 const LIFT_FROM := 0.2    # ...in full for someone this short of what they want
+const STIR := 0.005      # 1.7: ...and for the lazy, this much over idling
 const FIRST_MOST := 0.5   # the day step: the most of a day the unhappy keep back for themselves
 const SHORT_DAYS := 6.0   # days of food a head under which home comes first (Rounds.SHORT_DAYS)
 const SMALL := 3          # a home of so many or fewer is fed before anything here moves its people
@@ -223,6 +224,14 @@ static func strength(short: float, low: float, well_fed: float) -> float:
 ## What low spirits add, all of it from LIFT_FROM short: nobody goes before the chores to an idle pastime.
 static func _lift(short: float, low: float) -> float:
 	return LIFT * low * minf(1.0, short / LIFT_FROM)
+
+
+## 1.7 (village_idles_in_plenty): five of one village's eleven were lazy, and idling (AI.idle_pull) outbid all they wanted for themselves, so they sat about for
+## want of a purpose. The lazy shirk the household's work, not their own: LIFT_FROM short of what they want
+## or more, they are up just sooner than they'd idle. The chores they'd do anyway still come first, and
+## nearer content they laze as before.
+static func _stirs(world, defs, e, short: float) -> float:
+	return Lazy.l("res://sim/systems/ai.gd").idle_pull(world, defs, e) + STIR if short >= LIFT_FROM else 0.0
 
 
 # --- after what ----------------------------------------------------------------------------------
@@ -517,7 +526,8 @@ static func option(world, defs, e, light: bool, beaten: Callable, asked := 0.0) 
 	var hid := Places.home_id(world, e)
 	var low := unhappy(defs, e)
 	var well_fed := fed(world, defs, hid)
-	if beaten.call(maxf(asked, strength(float(rows[0][0]), low, well_fed))):
+	var least := maxf(asked, _stirs(world, defs, e, float(rows[0][0])) * well_fed)
+	if beaten.call(maxf(least, strength(float(rows[0][0]), low, well_fed))):
 		return EMPTY
 	var hour: int = world.time / Clock.HOUR
 	var key := "%d|%d" % [world.get_instance_id(), e.id]
@@ -544,6 +554,7 @@ static func option(world, defs, e, light: bool, beaten: Callable, asked := 0.0) 
 	var o: Dictionary = way.duplicate()
 	o["score"] = maxf(asked, strength(float(way.short), low, well_fed))
 	o["lift"] = roundi(100.0 * _lift(float(way.short), low) * well_fed / float(o.score)) if asked <= 0.0 else 0
+	o["score"] = maxf(float(o.score), _stirs(world, defs, e, float(way.short)) * well_fed)
 	if way.has("p"):
 		if c.is_empty():
 			c = _look(world, defs, e, hid, light, null)
@@ -627,70 +638,114 @@ static func first_share(world, defs, e) -> float:
 
 ## Up to `hours` of `d`'s member's day (Chronicle.Day) at what they want for themselves. The hours used.
 static func member_day(world, defs, d, hours: float) -> float:
+	var s := day_begin(world, defs, d, hours)
+	while not day_step(world, defs, d, s):
+		pass
+	return float(s.got)
+
+
+## 1.7 (speed): `member_day` a step at a time (Chronicle's part of a far villager's day, a step a frame): a look
+## at what there is, or one thing chosen and done. `s.got` is the hours used, once `day_step` says it's over.
+static func day_begin(world, defs, d, hours: float) -> Dictionary:
 	var e = d.e
+	var s := {"at": 0, "got": 0.0, "hours": hours}
 	if hours <= 0.0 or d.store == null or not free_to(world, defs, e):
-		return 0.0
+		s.at = OVER
+		return s
 	var had: Dictionary = e.ai.get(KEY, EMPTY)
 	var begun := float(had.get("b", 0)) / 100.0   # done of a round too long for the day before, or saved for it
 	var src := source(String(had.get("src", "")))
 	if String(had.get("at", "")) != "" and not src.is_empty() and (Clock.day(world.time) + e.id) % OWN_DAYS != 0 and begun + hours <= SAVED_MOST:
 		had["b"] = roundi((begun + hours) * 100.0)   # (speed: the hours of a day between go to the same craft, and are worked together)
 		_tally(world, e, {"need": src.need, "src": src.id}, hours)
-		return hours
-	var told := begun   # (hours the report has had already)
-	var all := hours + begun
-	var used := 0.0
-	var way := _in_hand(world, defs, d)
-	if not way.is_empty():
-		used = _make_day(world, defs, d, way, all)
-		_tally(world, e, way, used - told)
-		_after(world, defs, d, way)
-		told = maxf(0.0, told - used)
-	if used <= 0.0:   # nothing in hand, or it can't be gone on with: weighed afresh
-		way = EMPTY
-		var not_now := {}   # what couldn't be done after all: not weighed again today
-		var c := _look(world, defs, e, Places.home_id(world, e), true, _left_in_land(world, defs, d))
-		c["not_now"] = not_now
-		for i in 5:
-			c["most"] = all - used
-			way = pick(world, defs, e, c)
-			if way.is_empty():
-				break
-			var u := 0.0
-			if way.has("p"):
-				u = _make_day(world, defs, d, way, minf(all - used, float(way.hours) + 0.01) if source(String(way.src)).has("still") else all - used)   # (one of a thing somebody wants one of)
-			else:
-				var s := source(String(way.src))
-				u = _at(s).call(String(s.day), world, defs, d, way, all - used)
-			if u <= 0.0:
-				not_now[String(way.get("p", way.src))] = true
-				continue
-			used += u
-			_tally(world, e, way, u - told)
+		s.at = OVER
+		s.got = hours
+		return s
+	s["begun"] = begun
+	s["told"] = begun   # (hours the report has had already)
+	s["all"] = hours + begun
+	s["used"] = 0.0
+	s["way"] = EMPTY
+	return s
+
+
+const OVER := 99
+const TRIES := 5   # things chosen and done, or found they couldn't be, in a day
+
+static func day_step(world, defs, d, s: Dictionary) -> bool:
+	var e = d.e
+	if s.at == OVER:
+		return true
+	if s.at == 0:   # the craft in hand
+		s.at = 1
+		s.way = _in_hand(world, defs, d)
+		if not s.way.is_empty():
+			s.used = _make_day(world, defs, d, s.way, s.all)
+			_tally(world, e, s.way, s.used - s.told)
+			_after(world, defs, d, s.way)
+			s.told = maxf(0.0, s.told - s.used)
+		if s.used > 0.0:
+			s.at = OVER - 1
+		return false
+	if s.at == 1:   # nothing in hand, or it can't be gone on with: weighed afresh
+		s.at = 2
+		s.way = EMPTY
+		s["tries"] = 0
+		s["not_now"] = {}   # what couldn't be done after all: not weighed again today
+		s["c"] = _look(world, defs, e, Places.home_id(world, e), true, _left_in_land(world, defs, d))
+		s.c["not_now"] = s.not_now
+		return false
+	if s.at == 2:
+		s.c["most"] = s.all - s.used
+		s.way = pick(world, defs, e, s.c)
+		s.at = 4 if s.way.is_empty() else 3
+		return false
+	if s.at == 3:
+		s.tries += 1
+		var way: Dictionary = s.way
+		var left: float = s.all - s.used
+		var u := 0.0
+		if way.has("p"):
+			u = _make_day(world, defs, d, way, minf(left, float(way.hours) + 0.01) if source(String(way.src)).has("still") else left)   # (one of a thing some homes have enough of)
+		else:
+			var at := source(String(way.src))
+			u = _at(at).call(String(at.day), world, defs, d, way, left)
+		if u <= 0.0:
+			s.not_now[String(way.get("p", way.src))] = true
+		else:
+			s.used += u
+			_tally(world, e, way, u - s.told)
 			_after(world, defs, d, way)
-			told = maxf(0.0, told - u)
-			if all - used < 1.0:
-				break   # (the last of the day begins what it can of what was seen before)
-			var can: Dictionary = c.can
-			c = _look(world, defs, e, c.hid, true, _left_in_land(world, defs, d))
-			c["not_now"] = not_now
-			c["can"] = can
-		if way.is_empty() or not way.has("p"):   # (too long for what is left of the day, or for a whole one)
-			c.erase("not_now")
-			c.erase("most")
-			c["folk"] = []   # (a craft can be begun in what is left; a call on somebody can't: systems/company.gd)
-			way = pick(world, defs, e, c)
-	# what is left goes into beginning a round, to be finished another day
+			s.told = maxf(0.0, s.told - u)
+			if s.all - s.used < 1.0:   # (the last of the day begins what it can of what was seen before)
+				s.at = 4
+				return false
+			var can: Dictionary = s.c.can
+			s["c"] = _look(world, defs, e, s.c.hid, true, _left_in_land(world, defs, d))
+			s.c["not_now"] = s.not_now
+			s.c["can"] = can
+		s.at = 4 if s.tries >= TRIES else 2
+		return false
+	if s.at == 4:
+		s.at = OVER - 1
+		if s.way.is_empty() or not s.way.has("p"):   # (too long for what is left of the day, or for a whole one)
+			s.c.erase("not_now")
+			s.c.erase("most")
+			s.c["folk"] = []   # (a craft can be begun in what is left; a call on somebody can't: systems/company.gd)
+			s.way = pick(world, defs, e, s.c)
+		return false
+	s.at = OVER   # what is left goes into beginning a round, to be finished another day
 	var kept := 0.0
-	if all - used > 0.05 and way.has("p"):
-		kept = minf(all - used, BEGUN_MOST)
-		_tally(world, e, way, kept - told)
-	if begun > 0.0 or kept > 0.0 or way.has("p"):
-		var s := _state(e)
-		s["b"] = roundi(kept * 100.0)
-		s["at"] = String(way.get("p", ""))
-		s["src"] = String(way.get("src", ""))
-	return clampf(used + kept - begun, 0.0, hours)
+	if s.all - s.used > 0.05 and s.way.has("p"):
+		kept = minf(s.all - s.used, BEGUN_MOST)
+		_tally(world, e, s.way, kept - s.told)
+	if s.begun > 0.0 or kept > 0.0 or s.way.has("p"):
+		var st := _state(e)
+		st["b"] = roundi(kept * 100.0)
+		st["at"] = String(s.way.get("p", ""))
+		st["src"] = String(s.way.get("src", ""))
+	s.got = clampf(s.used + kept - s.begun, 0.0, s.hours)
+	return true
 
 
 ## The craft they had in hand the day before, gone on with while it still answers a want and more of it is

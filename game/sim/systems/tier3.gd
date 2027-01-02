@@ -46,7 +46,7 @@ const Invariants := preload("res://sim/systems/invariants.gd")
 const TIER := 3
 const KEY := "t3"   # on t2: the game second their time has been lived to; on a place entity's ai: {day, taken}
 ## ai keys that keep someone in tier 2 while they are set (an errand, or the hour's detail).
-const HELD_BY := ["raid", "calling", "commit", "undead", "trader", "visit", "wandering", "round", "scout", "escort"]   # (0.85: a village's trader on the road)
+const HELD_BY := ["raid", "calling", "commit", "undead", "trader", "visit", "wandering", "round", "scout", "escort", "cure"]   # (0.85: a village's trader on the road)
 const FIRST_HOUR := 3     # households' days fall between 03:00...
 const HOURS := 16         # ...and 18:59, and their members' within the hour after (not the day's turn, nor the raiders' night)
 

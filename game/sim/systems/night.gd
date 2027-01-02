@@ -31,8 +31,8 @@ const Places := preload("res://sim/systems/places.gd")
 
 const REST := "@rest"        # the part for those of no village (bands, the homeless, travellers) and the world-wide steps
 const PLACES_FROM := 60      # minute of the night the rest's part begins (01:00); place i's at PLACES_FROM + GROUPS x (1 + i)
-const GROUPS := 4            # a part is four minutes, a group of the systems each (`place_day`)
-const SLOTS := 30            # the rest and 29 places in 01:00..02:59; past that, two or more places share a slot
+const GROUPS := 8            # a part is eight minutes, a group of the systems each (`place_day`); 1.7: four until then, each a pause on the phone
+const SLOTS := 15            # the rest and 14 places in 01:00..02:59; past that, two or more places share a slot
 const KEY := "night"         # on the homestead entity's ai: the day being worked through
 ## 0.58 (the 0.57 perf pass's "left to do": 01:00 was one step carrying the rest's first group and
 ## the hour's own turn): the rest's first group (the land, regard, sickness, stores, fields and
@@ -50,8 +50,13 @@ const AT := {
 	6: "magic", 7: "births", 8: "old_age", 9: "arrivals", 10: "alms", 11: "provide_rumours_poison", 12: "settling",
 	13: "culture",   # 0.78: each village's draw and border, and the choices they bring (systems/culture.gd)
 	14: "surplus",   # 1.0: villages past enough send for lessons and trade their food (systems/surplus.gd)
+	37: "habits", 38: "wilding", 39: "rest_land",
 	40: "paths",
+	58: "snares",
 }
+## 1.7 (village_stutter): jobs done a village at a time, the i-th place's at the i-th minute from the first
+## (past the count, two or more share one): all the villages' at once were a pause on the phone.
+const BY_PLACE := [["project", 15, 22], ["lines", 41, 17]]   # [job, first minute, minutes]
 const MOVED := "@moved"      # someone who moved home tonight in a place's part: done for the night
 
 ## Benchmarks and the exact changes' fingerprints only: false turns the whole day at 00:00 and
@@ -116,6 +121,11 @@ static func minute(world, defs) -> void:
 static func _run_minute(world, defs, m: int) -> void:
 	if AT.has(m):
 		_job(world, defs, String(AT[m]))
+	elif m < REST_FIRST:
+		for job in BY_PLACE:
+			if m >= int(job[1]) and m < int(job[1]) + int(job[2]):
+				for i in range(m - int(job[1]), world.map.places.size(), int(job[2])):
+					_place_job(world, defs, String(job[0]), String(world.map.places[i].id))
 	elif m == REST_FIRST:
 		_rest_first(world, defs)
 	elif m >= PLACES_FROM and m <= _last_minute():
@@ -274,9 +284,8 @@ static func whole() -> bool:
 
 
 ## The people's and the land's day for one part, in the old turn's order, a group a minute
-## (`group` 0..3; -1 all four at once): 0 the land, regard, sickness, stores, fields and herds;
-## 1 friendships and lessons, beds, the body, aims, news; 2 stances, wear, shares, the ways;
-## 3 moving and leaving.
+## (`group` 0..7; -1 all at once): 0 the land, regard; 1 sickness, stores, fields and herds; 2 friendships
+## and lessons; 3 beds, the body, aims; 4 gods, news; 5 stances, wear, shares; 6 the ways; 7 moving and leaving.
 static func place_day(world, defs, key: String, group := -1) -> void:
 	_key_of = {}
 	_places = {}
@@ -296,69 +305,80 @@ static func place_day(world, defs, key: String, group := -1) -> void:
 	var prof: bool = Sim.profiling
 	var t := Time.get_ticks_usec() if prof else 0
 	var Work = Lazy.l("res://sim/systems/work.gd")
-	if group <= 0:
-		_group0(world, defs, Sim, Work, prof, t)
-	if group < 0 or group == 1:
-		_group1(world, defs, Sim, prof, t)
-	if group < 0 or group == 2:
-		_group2(world, defs, Sim, Work, prof, t)
-	if group < 0 or group == 3:
-		_group3(world, defs, Sim, prof, t)
+	for g in GROUPS:
+		if group < 0 or group == g:
+			_group(world, defs, g, Sim, Work, prof, t)
+			if prof: t = Time.get_ticks_usec()
 	part = ""
 	_key_of = {}
 
 
-static func _group0(world, defs, Sim, Work, prof: bool, t: int) -> void:
-	Work.Land.day(world, defs)   # yesterday's taking laid on the ground each household worked
-	if prof: t = Sim._lap("night land", t)
-	Lazy.l("res://sim/systems/social.gd").drift(world, defs)   # (each one's regard of others)
-	if prof: t = Sim._lap("night drift", t)
-	Lazy.l("res://sim/systems/injuries.gd").day(world, defs)
-	Lazy.l("res://sim/systems/disease.gd").day(world, defs)
-	if prof: t = Sim._lap("night disease", t)
-	Lazy.l("res://sim/systems/vermin.gd").day(world, defs)
-	Lazy.l("res://sim/systems/hardening.gd").day(world, defs)
-	if prof: t = Sim._lap("night vermin, hardening", t)
-	Lazy.l("res://sim/systems/farming.gd").day(world, defs)
-	if prof: t = Sim._lap("night farming", t)
-	Lazy.l("res://sim/systems/livestock.gd").day_change(world, defs)
-	if prof: t = Sim._lap("night livestock", t)
+static func _group(world, defs, g: int, Sim, Work, prof: bool, t: int) -> void:
+	match g:
+		0:
+			Work.Land.day(world, defs)   # yesterday's taking laid on the ground each household worked
+			if prof: t = Sim._lap("night land", t)
+			Lazy.l("res://sim/systems/social.gd").drift(world, defs)   # (each one's regard of others)
+			if prof: t = Sim._lap("night drift", t)
+		1:
+			Lazy.l("res://sim/systems/injuries.gd").day(world, defs)
+			Lazy.l("res://sim/systems/disease.gd").day(world, defs)
+			if prof: t = Sim._lap("night disease", t)
+			Lazy.l("res://sim/systems/vermin.gd").day(world, defs)
+			Lazy.l("res://sim/systems/hardening.gd").day(world, defs)
+			if prof: t = Sim._lap("night vermin, hardening", t)
+			Lazy.l("res://sim/systems/farming.gd").day(world, defs)
+			if prof: t = Sim._lap("night farming", t)
+			Lazy.l("res://sim/systems/livestock.gd").day_change(world, defs)
+			if prof: t = Sim._lap("night livestock", t)
+		2:
+			Lazy.l("res://sim/systems/fellowship.gd").day(world, defs)
+			if prof: t = Sim._lap("night fellowship", t)
+		3:
+			Sim._beds_day(world, defs)
+			if prof: t = Sim._lap("night beds, tidy", t)
+			Lazy.l("res://sim/systems/body.gd").day(world, defs)
+			Lazy.l("res://sim/systems/cartography.gd").day(world, defs)   # 1.3: each village with a watchtower marks its cartographer (Maps.day lets them roam) and shares its posted maps
+			Lazy.l("res://sim/systems/purpose.gd").day(world, defs)
+			if prof: t = Sim._lap("night body, purpose", t)
+		4:
+			Lazy.l("res://sim/systems/gods.gd").day(world, defs)   # 0.81: faith weighed, offerings from the stores, answered prayers
+			Lazy.l("res://sim/systems/parity.gd").day(world, defs)   # 0.94: villagers experiment and poison by the player's rules
+			Lazy.l("res://sim/systems/hollow.gd").day(world, defs)   # 0.86: the hollow mark, and coming round to it
+			if prof: t = Sim._lap("night gods", t)
+			Lazy.l("res://sim/systems/news.gd").day(world, defs)
+			if prof: t = Sim._lap("night news", t)
+		5:
+			Lazy.l("res://sim/systems/stances.gd").day(world, defs)
+			Lazy.l("res://sim/systems/casting.gd").day(world, defs)   # 0.58: casters read a staff-maker's writing, imbue their staff or idol
+			Lazy.l("res://sim/systems/calligraphy.gd").day(world, defs)   # 0.68: a household reads a plan of something none of them knows
+			Lazy.l("res://sim/systems/dyes.gd").day(world, defs)   # 1.3: a household hangs a wall hanging from its stores on a bare wall
+			Lazy.l("res://sim/systems/enchant.gd").day(world, defs)   # 0.64: enchantments whose time is up fade
+			Lazy.l("res://sim/systems/wear.gd").day(world, defs)
+			Work.Share.day(world, defs)
+			if prof: t = Sim._lap("night stances, wear, share", t)
+		6:
+			Lazy.l("res://sim/systems/bent.gd").day(world, defs, true)   # its ways, and how each fits them (before they weigh moving)
+			if prof: t = Sim._lap("night bent", t)
+		7:
+			Lazy.l("res://sim/systems/moving.gd").day(world, defs)   # now and then someone moves to where life is better
+			Lazy.l("res://sim/systems/exodus.gd").day(world, defs)   # a crowded village sends a group away
+			if part != REST and part != "":
+				Lazy.l("res://sim/systems/rounds.gd").forage_night(world, defs, part)   # 1.7: its land looked over for wild food, every few days
+			if prof: t = Sim._lap("night moving, exodus", t)
 
 
-static func _group1(world, defs, Sim, prof: bool, t: int) -> void:
-	Lazy.l("res://sim/systems/fellowship.gd").day(world, defs)
-	if prof: t = Sim._lap("night fellowship", t)
-	Sim._beds_day(world, defs)
-	if prof: t = Sim._lap("night beds, tidy", t)
-	Lazy.l("res://sim/systems/body.gd").day(world, defs)
-	Lazy.l("res://sim/systems/cartography.gd").day(world, defs)   # 1.3: each village with a watchtower marks its cartographer (Maps.day lets them roam) and shares its posted maps
-	Lazy.l("res://sim/systems/purpose.gd").day(world, defs)
-	if prof: t = Sim._lap("night body, purpose", t)
-	Lazy.l("res://sim/systems/gods.gd").day(world, defs)   # 0.81: faith weighed, offerings from the stores, answered prayers
-	Lazy.l("res://sim/systems/parity.gd").day(world, defs)   # 0.94: villagers experiment and poison by the player's rules
-	Lazy.l("res://sim/systems/hollow.gd").day(world, defs)   # 0.86: the hollow mark, and coming round to it
-	if prof: t = Sim._lap("night gods", t)
-	Lazy.l("res://sim/systems/news.gd").day(world, defs)
-	if prof: t = Sim._lap("night news", t)
-
-
-static func _group2(world, defs, Sim, Work, prof: bool, t: int) -> void:
-	Lazy.l("res://sim/systems/stances.gd").day(world, defs)
-	Lazy.l("res://sim/systems/casting.gd").day(world, defs)   # 0.58: casters read a staff-maker's writing, imbue their staff or idol
-	Lazy.l("res://sim/systems/calligraphy.gd").day(world, defs)   # 0.68: a household reads a plan of something none of them knows
-	Lazy.l("res://sim/systems/dyes.gd").day(world, defs)   # 1.3: a household hangs a wall hanging from its stores on a bare wall
-	Lazy.l("res://sim/systems/enchant.gd").day(world, defs)   # 0.64: enchantments whose time is up fade
-	Lazy.l("res://sim/systems/wear.gd").day(world, defs)
-	Work.Share.day(world, defs)
-	if prof: t = Sim._lap("night stances, wear, share", t)
-	Lazy.l("res://sim/systems/bent.gd").day(world, defs)   # its ways, and how each fits them (before they weigh moving)
-	if prof: t = Sim._lap("night bent", t)
-
-
-static func _group3(world, defs, Sim, prof: bool, t: int) -> void:
-	Lazy.l("res://sim/systems/moving.gd").day(world, defs)   # now and then someone moves to where life is better
-	Lazy.l("res://sim/systems/exodus.gd").day(world, defs)   # a crowded village sends a group away
-	if prof: t = Sim._lap("night moving, exodus", t)
+## One village's own (BY_PLACE).
+static func _place_job(world, defs, job: String, pid: String) -> void:
+	var Sim = Lazy.l("res://sim/sim.gd")
+	var t := Time.get_ticks_usec() if Sim.profiling else 0
+	match job:
+		"project":
+			Lazy.l("res://sim/systems/projects.gd").day(world, defs, pid)   # 1.0: its project, from the draw kept
+		"lines":
+			Lazy.l("res://sim/systems/snares.gd")._lines(world, defs, pid)   # 0.96: its people round their snares
+	if Sim.profiling:
+		Sim._lap("night " + job, t)
 
 
 # --- the world-wide jobs ----------------------------------------------------------------------
@@ -377,8 +397,6 @@ static func _job(world, defs, job: String) -> void:
 			Lazy.l("res://sim/systems/strain.gd").day(world, defs)
 			Lazy.l("res://sim/systems/hollow.gd").land_day(world, defs)   # 0.86: the land's taint fades; game drifts off it
 			Lazy.l("res://sim/systems/saplings.gd").day(world, defs)
-			Lazy.l("res://sim/systems/wilding.gd").day(world, defs)   # 0.95: the woods creep, the abandoned goes back
-			Lazy.l("res://sim/systems/snares.gd").day(world, defs)   # 0.96: the snares' catch, the villagers' lines
 			Lazy.l("res://sim/systems/piles.gd").weather(world, defs)   # 0.96: what lies in a pile weathers (not iron or stone)
 			Lazy.l("res://sim/systems/sward.gd").day(world, defs)   # 0.68: fescue in the pens (as in Sim.step)
 			Lazy.l("res://sim/systems/wildlife.gd").day(world, defs)   # 0.57: the rabbits and deer at the crops and young plantings
@@ -408,7 +426,7 @@ static func _job(world, defs, job: String) -> void:
 			Lazy.l("res://sim/systems/explore.gd").rumours(world, defs)
 			Lazy.l("res://sim/systems/poison.gd").day(world, defs)
 		"bent":
-			Lazy.l("res://sim/systems/bent.gd").day(world, defs)
+			Lazy.l("res://sim/systems/bent.gd").day(world, defs, true)
 		"moving":
 			Lazy.l("res://sim/systems/moving.gd").day(world, defs)
 		"exodus":
@@ -418,7 +436,15 @@ static func _job(world, defs, job: String) -> void:
 		"settling":
 			Lazy.l("res://sim/systems/settling.gd").day(world, defs)   # 0.56: settling in, and partners apart
 		"culture":
-			Lazy.l("res://sim/systems/culture.gd").day(world, defs)   # 0.78: draw, borders, eating a village
+			Lazy.l("res://sim/systems/culture.gd").day(world, defs, false)   # 0.78: draw, borders, eating a village
+		"habits":
+			Lazy.l("res://sim/systems/habits.gd").day(world, defs)   # 1.6: habits nobody keeps up wear off
+		"wilding":
+			Lazy.l("res://sim/systems/wilding.gd").day(world, defs)   # 0.95: the woods creep, the abandoned goes back
+		"rest_land":
+			Lazy.l("res://sim/systems/culture.gd")._rest_land(world, defs)   # 0.78: worked ground inside a border rests
+		"snares":
+			Lazy.l("res://sim/systems/snares.gd").catches(world, defs)   # 0.96: the snares' catch, after the villagers' lines
 		"surplus":
 			Lazy.l("res://sim/systems/surplus.gd").day(world, defs)   # 1.0: lessons sent for, food traded (systems/surplus.gd)
 	if Sim.profiling:

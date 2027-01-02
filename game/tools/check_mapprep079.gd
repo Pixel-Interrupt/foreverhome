@@ -136,8 +136,10 @@ func _run() -> void:
 	if fire == null:   # (none in sight: one made beside the player)
 		fire = w.add_structure(m.defs, "campfire", pc.pos + Vector2i(1, 1))
 		mv._sig_key = []
-		await process_frame
-		await process_frame
+		for i in 200:   # (1.7: shown at once, and the whole made again behind it)
+			await process_frame
+			if i > 1 and mv._owed == 0:
+				break
 		st0 = mv._built_drawn
 	fire["fuel"] = 0.0 if float(fire.get("fuel", 0.0)) > 0.0 else 5.0
 	for pl in w.plans:
@@ -148,6 +150,46 @@ func _run() -> void:
 	var want_now := _whole(mv, mv._built_rect)
 	check("...and the picture is what a whole redraw makes", _form(mv._built) == want_now[0], "%d nodes against %d" % [_form(mv._built).size(), want_now[0].size()])
 	check("...and the signature is the world's", mv._built_sig == mv._built_signature(), "")
+	# 1.7 (village_stutter): something built is shown the next frame, on the picture as it is, and the whole made
+	# again a slice a frame; then it is what a whole redraw makes. Taken down, it is gone the next frame.
+	# (a made world has few things in sight: some three slices' worth of fires, so that the whole takes more than a frame)
+	for k in 3 * mv.PREP_NODES:
+		w.add_structure(m.defs, "campfire", pc.pos + Vector2i(4 + k % 20, 4 + k / 20))
+	mv._sig_key = []
+	for i in 400:
+		await process_frame
+		if i > 5 and mv._owed == 0 and mv._prep == null and mv._built_rect.encloses(mv._view_tiles().grow(mv.BUILT_SLACK + mv.PREP_AHEAD)):
+			break
+	var old = mv._built
+	var at: Vector2i = pc.pos + Vector2i(2, 2)
+	var made = w.add_structure(m.defs, "campfire", at)
+	mv._sig_key = []
+	await process_frame
+	check("something built is shown at once, without the whole drawn again", mv._built == old and mv._owed == 1 and mv._built_drawn.sprite_of.has(made.id), "owed %d" % mv._owed)
+	var most := 0
+	for i in 200:
+		if mv._owed == 0:
+			break
+		if mv._prep != null:
+			var n0: int = mv._prep.node.get_child_count()
+			var pr = mv._prep
+			await process_frame
+			most = maxi(most, pr.node.get_child_count() - n0 if is_instance_valid(pr.node) and mv._prep == pr else 0)
+		else:
+			await process_frame
+	want_now = _whole(mv, mv._built_rect)
+	check("...then the whole is made again behind it, a slice a frame", mv._owed == 0 and mv._built != old and most <= mv.PREP_NODES + 2, "owed %d, %d in a frame" % [mv._owed, most])
+	check("...and is what a whole redraw makes", _form(mv._built) == want_now[0], "%d nodes against %d" % [_form(mv._built).size(), want_now[0].size()])
+	old = mv._built
+	w.structures.erase(made)
+	w.index_structures(m.defs)
+	mv._sig_key = []
+	await process_frame
+	check("something taken down is gone at once", mv._built == old and not mv._built_drawn.sprite_of[made.id].visible, "")
+	for i in 200:
+		await process_frame
+		if mv._owed == 0:
+			break
 	# (what each costs, for the record: a change drawn in, and the whole redraw it replaces)
 	fire["fuel"] = 0.0 if float(fire.get("fuel", 0.0)) > 0.0 else 5.0
 	var tp := Time.get_ticks_usec()

@@ -721,7 +721,7 @@ static func shot_block_of(world, defs, target, weapon: Dictionary = UNARMED) -> 
 	var sh: Dictionary = Arms.shield(defs, target)
 	if sh.is_empty():
 		return 0.0
-	var p := float(defs.get_def("items", String(sh.item)).get("block_shot", 0.0))
+	var p: float = Arms.shot_block(defs, String(sh.item), int(sh.get("q", 0)))   # 1.7: more of them, a finer one
 	if p <= 0.0:
 		return 0.0
 	var method: String = effective_method(world, defs, target) if world != null else String(target.stance.get("method", "melee"))

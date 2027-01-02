@@ -144,6 +144,8 @@ static func words(world, defs, it: Dictionary, hearer) -> String:
 				if s == "found":
 					return "%s of %s went to look for the ore told of %s and found it." % [nm, at, String(it.get("wn", "out in the wilds"))]
 				return "%s's prospector, %s, found nothing %s: the tale of ore was only a tale." % [at.substr(0, 1).to_upper() + at.substr(1), nm, String(it.get("wn", "out in the wilds"))]
+			if s == "nothing" and String(it.get("o", "")) in ["explore", "patrol"]:   # 1.7 (explore_rumours)
+				return "%s of %s led a band out to a tale's %s and found none there." % [nm, at, String(it.get("wn", "ruin"))]
 			return "%s of %s led %s to %s: %s." % [nm, at, preload("res://sim/systems/trip.gd").kind_words(String(it.get("o", ""))),
 					String(it.get("wn", "somewhere")), EventText.trip_outcome_words(s)]
 		"sally":   # 0.66: out against a band (sim/systems/sally.gd)

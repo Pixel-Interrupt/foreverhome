@@ -89,25 +89,61 @@ static func bare(e, kind: String) -> bool:
 
 
 ## The shield on their arm: the one chosen (`chosen`), none when it is taken off, else the best
-## carried: {"item", "block"}, or {} with none.
+## carried: {"item", "q", "block"}, or {} with none.
 static func shield(defs, e) -> Dictionary:
 	var pick := chosen(e, "shield")
 	if not pick.is_empty():
 		if String(pick[0]) == "":
 			return NONE
-		var b := int(defs.get_def("items", String(pick[0])).get("block", 0))
-		if b > 0:
-			return {"item": String(pick[0]), "block": b}
+		var mine := {}   # (1.7: the very piece chosen, its grade and its ward with it)
+		for s in e.inventory:
+			if String(s.item) == String(pick[0]) and int(s.get("q", 0)) == int(pick[1]):
+				var on := _shield_of(defs, s)
+				if int(on.get("block", 0)) > int(mine.get("block", 0)):
+					mine = on
+		if not mine.is_empty():
+			return mine
 	var best := {}
 	for s in e.inventory:
-		var b := int(defs.get_def("items", s.item).get("block", 0))
-		if b > 0 and s.has("en"):   # 0.64: a warded shield (systems/enchant.gd)
-			b += Lazy.l("res://sim/systems/enchant.gd").armour(defs, s)
-		if b > int(best.get("block", 0)):
-			best = {"item": String(s.item), "block": b}
-			if s.has("en"):
-				best["en"] = s.en
+		if int(defs.get_def("items", s.item).get("block", 0)) <= 0:
+			continue
+		var on := _shield_of(defs, s)
+		if int(on.block) > int(best.get("block", 0)) or (int(on.block) == int(best.get("block", 0)) and String(on.item) == String(best.item) and int(on.q) > int(best.q)):
+			best = on
 	return best
+
+
+## A stack as the shield it would be on the arm: {"item", "q", "block", "en"?}, {} for what isn't one.
+static func _shield_of(defs, s: Dictionary) -> Dictionary:
+	var b := block_of(defs, String(s.item), int(s.get("q", 0)))
+	if b <= 0:
+		return NONE
+	var out := {"item": String(s.item), "q": int(s.get("q", 0)), "block": b}
+	if s.has("en"):   # 0.64: a warded shield (systems/enchant.gd)
+		out["block"] = b + Lazy.l("res://sim/systems/enchant.gd").armour(defs, s)
+		out["en"] = s.en
+	return out
+
+
+## 1.7 (fine_shields; the designer: "make sure it's both shields and tower shields and any future shields"): what
+## a shield of grade `q` turns of every blow: its `block`, and a point more if it is fine. Good and fine ones
+## each stop more shots too (`shot_block`). Whatever has a `block` is a shield; 0 for what hasn't.
+## (Half a point a grade, and not a whole one: a fine tower shield would reach ARMOUR_MAX nearly by itself.)
+## Driven by: what sends anybody for a shield (`want`: the shield-minded, and bands arming); one finer than the one
+## on their arm is fetched from home.
+## Over-optimised: a fine one is no lighter and wears out as soon, and its maker's good hours went into it.
+## Ties and cost: Quality (the grade), Combat (`shot_block`), Trade (a grade's worth). One sum where the block was read.
+const GRADES_A_POINT := 2
+const GRADE_SHOTS := 1.0 / 3.0   # it stops this share more of the shots a plain one would, a grade
+
+static func block_of(defs, item: String, q := 0) -> int:
+	var b := int(defs.get_def("items", item).get("block", 0))
+	return b + maxi(0, q) / GRADES_A_POINT if b > 0 else 0
+
+
+## The chance a shot that would land is taken on it (Combat.shot_block_of).
+static func shot_block(defs, item: String, q := 0) -> float:
+	return minf(0.9, float(defs.get_def("items", item).get("block_shot", 0.0)) * (1.0 + GRADE_SHOTS * maxi(0, q)))
 
 
 ## How much a weapon is worth in someone's hands, by their grip: its average blow, a grade's
@@ -589,6 +625,9 @@ static func want(defs, e, avail: Array = NO_LIST, season := "") -> Dictionary:  
 		var best: Array = _best_in(defs, e, avail, "melee")
 		if String(best[0]) != "" and float(best[1]) >= now_v + UPGRADE_BY:
 			return {"item": String(best[0]), "pid": "", "lesser": true}
+	var on_arm := shield(defs, e)   # 1.7 (fine_shields): a finer one of the shield they carry
+	if not on_arm.is_empty() and not on_arm.has("en") and finest(avail, String(on_arm.item)) > int(on_arm.q):
+		return {"item": String(on_arm.item), "pid": "", "lesser": true}
 	return NONE
 
 
@@ -786,4 +825,7 @@ static func take_from(world, defs, e, store) -> void:
 		var from = Places.store_with(world, defs, home, String(w.item), null, store, q) if home.size != Vector2i.ZERO else store
 		if from == null or Inventory.move(from.storage, e.inventory, String(w.item), 1, q).qty <= 0:
 			return
+		var twice: int = Inventory.count(e.inventory, String(w.item)) - 1
+		if twice > 0 and int(defs.get_def("items", String(w.item)).get("block", 0)) > 0:
+			Inventory.move(e.inventory, from.storage, String(w.item), twice)   # 1.7: the plainer shield hung up where the finer one was
 		stock = Places.stock_from(world, defs, home, store) if home.size != Vector2i.ZERO else store.storage

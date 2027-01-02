@@ -65,7 +65,7 @@ func _process(_delta: float) -> bool:
 			var bree = _who(w, "Bree")
 			var orrin = _who(w, "Orrin")
 			Disease.fall_ill(w, defs, bree, "fever")
-			pc.skills["medicine"] = 3.0
+			pc.skills["medicine"] = 6.0   # (1.7: a fever wants a practised healer)
 			pc.skills["construction"] = 3.0
 			_beside(w, orrin)
 			m._open_talk(orrin)

@@ -306,8 +306,9 @@ static func take_arms(world, defs, store: Dictionary, e) -> Dictionary:
 				best_w = item
 				best_die = die
 		elif int(d.get("block", 0)) > 0 and not slots.has("shield"):
-			if not armour.has("shield") or int(d.block) > int(armour.shield[0]):
-				armour["shield"] = [int(d.block), item]
+			var turns: int = Lazy.l("res://sim/systems/arms.gd").block_of(defs, item, int(sk.get("q", 0)))   # 1.7: as good as it is
+			if not armour.has("shield") or turns > int(armour.shield[0]):
+				armour["shield"] = [turns, item]
 		elif int(d.get("armour", 0)) > 0 and "clothing" in d.get("tags", NO_LIST):
 			var slot := String(d.get("slot", ""))
 			if not slots.has(slot) and (not armour.has(slot) or int(d.armour) > int(armour[slot][0])):
@@ -394,6 +395,7 @@ static func day(world, defs) -> void:
 		var people := Groups.members(world, g)
 		if people.is_empty():
 			continue
+		Lazy.l("res://sim/systems/rustle.gd").day(world, defs, g, people)   # 1.7: an animal taken on the road, eaten when they're short
 		if not world.skipping and far_daily and _is_far(people):
 			_far_life(world, defs, g, people)
 			people = Groups.members(world, g)

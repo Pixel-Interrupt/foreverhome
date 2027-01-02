@@ -74,6 +74,8 @@ func _pe(w: World, pid: String):
 
 func _keep_no_felling(w: World, pid: String) -> void:
 	var head = Trouble.decider(w, defs, pid)
+	if head != null:
+		head.skills["medicine"] = 1.0   # (1.7, healers_open_doors: a head who heals would come round to a covenant of their own)
 	_pe(w, pid).ai[Covenant.KEY] = {"id": "no_felling", "by": head.id if head != null else -1}
 
 

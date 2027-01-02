@@ -78,6 +78,7 @@ const LIST := {
 	"spring_hunt": {"theme": "hunting", "act": "hunt", "season": "spring", "words": "no one hunts in spring, while the young are small"},
 	"winter_roof": {"theme": "hearth", "act": "sleep_out", "season": "winter", "words": "no one sleeps outside in winter"},
 	"no_blows": {"theme": "hearth", "act": "blade", "words": "no one raises a hand against a neighbour"},
+	"no_turning": {"theme": "hearth", "act": "turn_away", "words": "no one sick is turned away"},   # 1.7 (healers_open_doors): kept where somebody can heal (systems/cure.gd)
 	"no_casting": {"theme": "anti_magic", "act": "cast", "words": "no one casts within the bounds"},
 	"no_stones": {"theme": "anti_magic", "act": "stones", "words": "no standing stones are raised"},
 	"no_iron": {"theme": "magic", "act": "smith", "words": "no iron is worked within the bounds"},
@@ -103,7 +104,7 @@ const LIST := {
 	# the hollow art (no way's theme: `pick` never draws it by lean); nothing breaks it
 	"hollow_way": {"theme": "hollow", "act": "", "words": "the old ways are kept, and the willing give a little to the hollow art"},
 }
-const ORDER := ["no_felling", "no_grubbing", "spring_hunt", "winter_roof", "no_blows", "no_casting", "no_stones",
+const ORDER := ["no_felling", "no_grubbing", "spring_hunt", "winter_roof", "no_blows", "no_turning", "no_casting", "no_stones",
 		"no_iron", "no_dark", "holy_ground", "true_word", "no_running", "oath", "bargain", "no_theft", "debts",
 		"made_things", "spring_beasts", "stores", "spawning", "catch", "at_foot", "beast_given", "thread", "cloth", "hollow_way"]
 
@@ -177,7 +178,25 @@ static func pick(world, defs, pid: String, head) -> String:
 	if best == "" or best_v <= 0.0:
 		return ""
 	var opts := of_theme(best)
+	if best == "hearth":   # 1.7 (healers_open_doors): a head who heals turns nobody sick away; where nobody can, it isn't theirs to promise
+		if head != null and _heals(defs, head):
+			return "no_turning"
+		if not Places.members(world, pid).any(func(m): return m.kind == "person" and m.alive and _heals(defs, m)):
+			opts.erase("no_turning")
 	return String(opts[posmod(hash([int(world.world_seed), int(head.id) if head != null else -1, best, "cov"]), opts.size())])
+
+
+## Whether `e` can treat what takes a practised healer.
+static func _heals(defs, e) -> bool:
+	return float(e.skills.get("medicine", 0.0)) >= float(Lazy.l("res://sim/systems/disease.gd").level_for(defs.get_def("diseases", "fever")))
+
+
+## What a head comes round to, whatever they chose before: the hollow art's way, or (1.7) a healer's, whose people care most for looking after others. "" for neither.
+static func _comes_to(world, defs, pid: String, head) -> String:
+	var hw: String = Lazy.l("res://sim/systems/hollow.gd").head_covenant(defs, head)
+	if hw != "" or not _heals(defs, head):
+		return hw
+	return "no_turning" if pick(world, defs, pid, head) == "no_turning" else ""
 
 
 ## A theme's covenants, in ORDER.
@@ -212,7 +231,7 @@ static func day(world, defs) -> void:
 			head = Trouble.decider(world, defs, pid)
 		var cur = pe.ai.get(KEY)
 		var had := String(cur.get("id", "")) if cur is Dictionary else ""
-		var hw: String = Lazy.l("res://sim/systems/hollow.gd").head_covenant(defs, head) if head.id != world.pc else ""
+		var hw: String = _comes_to(world, defs, pid, head) if head.id != world.pc else ""
 		if head.id != world.pc and (not cur is Dictionary or int(cur.get("by", -1)) != head.id or (hw != "" and had != hw)):
 			var c := pick(world, defs, pid, head)
 			if c != "":

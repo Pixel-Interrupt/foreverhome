@@ -180,6 +180,8 @@ static func household(world, defs, s: Dictionary, pid: String) -> void:
 	for c in Sight.household_cases(world, defs, pid, members):   # the most urgent need the household can't meet itself
 		if not String(c.k) in ASKABLE or int(c.who) == world.pc or s.asked.has(_key(c)):   # (the player sees to themself)
 			continue
+		if int(c.who) >= 0 and world.entities.has(int(c.who)) and world.entities[int(c.who)].ai.has("cure"):
+			continue   # 1.7: gone to be healed (systems/cure.gd)
 		if _can_itself(world, defs, members, c):
 			continue
 		if pick.is_empty() or float(c.u) > float(pick.u):
@@ -216,7 +218,7 @@ static func _can_itself(world, defs, members: Array, c: Dictionary) -> bool:
 	var others := func(ids: Array) -> bool: return ids.any(func(id): return id != who)
 	match k:
 		"sick", "hurt", "wounded":
-			if int(c.get("treatable", 0)) == 1 and k != "wounded" and others.call(h.treat):
+			if int(c.get("treatable", 0)) == 1 and k != "wounded" and others.call(h.treat if int(c.get("med", 1)) <= 1 else h.treat.filter(func(id): return Sight.can_treat(world.entities.get(id), int(c.med)))):
 				return true
 			if k != "sick" and (others.call(h.mend) or (k == "hurt" and int(c.get("treatable", 0)) == 0 and others.call(h.knit))):
 				return true
@@ -429,7 +431,16 @@ static func _walk_over(world, asker) -> void:
 static func _npc_answer(world, defs, asker, helper, c: Dictionary, how: String) -> void:
 	var yes: bool = world.rng.randf() < Social.honour_chance(world, helper.id, asker.id)
 	var data := {"k": String(c.k), "place": String(c.home), "for": int(c.who), "yes": 1 if yes else 0, "how": how}
-	if yes and not help(world, defs, helper, c, how):
+	if yes and how == "treat" and not world.skipping and helper.tier != 3:   # 1.7 (healers_sent_out): they walk there, and treat them when they come
+		if Lazy.l("res://sim/systems/tend.gd").sent_for(world, defs, helper, String(c.home)):
+			data["coming"] = 1
+			world.record("asked_help", [asker.id, helper.id], data, helper.id == world.pc or asker.id == world.pc)
+			Social.shift(world, asker.id, helper.id, WARM_KEPT)
+			return
+		data["could"] = 0
+		yes = false
+		data["yes"] = 0
+	elif yes and not help(world, defs, helper, c, how):
 		data["yes"] = 0
 		data["could"] = 0
 		yes = false

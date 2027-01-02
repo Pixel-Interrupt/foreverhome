@@ -40,7 +40,7 @@ func _initialize() -> void:
 	var only: String = Args.parse().get("only", "")   # 0.54.1: -- --only a,b runs just those
 	var failed := 0
 	for name in ["the_data", "both_kinds_are_laid", "they_are_quicker_underfoot", "the_route_grid_is_patched_in_place",
-			"a_building_stands_on_a_path_and_a_path_runs_under_one", "taking_either_down_leaves_the_other",
+			"a_building_stands_on_a_path_and_a_path_runs_under_one", "taking_either_down_leaves_the_other", "a_trodden_path_is_dug_out",
 			"an_old_road_is_taken_up", "a_path_laid_as_you_walk", "a_desire_line_forms_and_fades", "laid_paths_never_fade",
 			"villagers_lay_paths_as_a_chore", "villagers_away_lay_them_too",
 			"villagers_pave_the_way_to_stone_buildings", "outlying_buildings_are_joined", "saved_and_loaded", "the_autosave_has_them",
@@ -346,8 +346,46 @@ func taking_either_down_leaves_the_other() -> String:
 		return "half a stone path's stone back, through the ledger"
 	Paths.set_kind(w, defs, run[2], "worn_path")
 	pc.pos = run[2]
-	if Commands.apply(w, defs, {"type": "take_up_path"}).find("grass") < 0:
-		return "a trodden path is not taken up"
+	# 1.7.1 (the designer: "partially worn ground counts as a path, but I can't remove it with the remove path button")
+	w.footfall[Paths.index(w, run[2])] = 60
+	w.trodden[Paths.index(w, run[2])] = 10
+	why = Commands.apply(w, defs, {"type": "take_up_path"})
+	if why != "" or Paths.at(w, run[2]) != "" or w.footfall.has(Paths.index(w, run[2])) or w.trodden.has(Paths.index(w, run[2])):
+		return "a trodden path is taken up, and its steps with it: " + why
+	Paths.settle(w, defs)
+	if Paths.at(w, run[2]) != "":
+		return "a trodden path taken up is back the next morning"
+	if Commands.apply(w, defs, {"type": "take_up_path"}) == "":
+		return "bare grass taken up as a path"
+	return _problems(w)
+
+
+## 1.7.1 (the designer: "dig out the ground doesn't work on paths"): a path feet wore is dug out like the ground it is;
+## a laid one is taken up first, and says so; a village choosing its own ground keeps off both.
+func a_trodden_path_is_dug_out() -> String:
+	var Spoil = load("res://sim/systems/spoil.gd")
+	var Work = load("res://sim/systems/work.gd")
+	var w := _world()
+	var pc := w.pc_entity()
+	var run := _grass_run(w, 4)
+	pc.pos = run[1]
+	Inventory.add(pc.inventory, "pickaxe", 1)
+	w.ledger_change("pickaxe", 1)
+	Paths.set_kind(w, defs, run[1], "stone_path")
+	var c: Dictionary = Work.check(w, defs, pc, "dig_out_ground")
+	if not String(c.why).begins_with("Take up the stone path first"):
+		return "on a laid path it says to take that up: '%s'" % c.why
+	Paths.set_kind(w, defs, run[1], "")
+	Paths.set_kind(w, defs, run[1], "worn_path")
+	w.footfall[Paths.index(w, run[1])] = 60
+	if Spoil.refusal(w, defs, run[1]) == "":
+		return "a village digs up the ways it walks"
+	c = Work.check(w, defs, pc, "dig_out_ground")
+	if String(c.why) != "" or c.source != run[1]:
+		return "the trodden path underfoot is what's dug: '%s' at %s, not %s" % [c.why, c.source, run[1]]
+	Work._complete(w, defs, pc, "dig_out_ground", run[1])
+	if w.map.terrain_at(run[1]) != "spoil" or Paths.at(w, run[1]) != "" or w.footfall.has(Paths.index(w, run[1])):
+		return "dug out, no path is left over the pit: %s, '%s'" % [w.map.terrain_at(run[1]), Paths.at(w, run[1])]
 	return _problems(w)
 
 

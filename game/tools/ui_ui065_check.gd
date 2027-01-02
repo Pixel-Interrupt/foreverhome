@@ -285,6 +285,10 @@ func _run() -> void:
 			and not _live(hut.get_parent().find_children("*", "Label", false, false)).any(func(l): return String(l.text).begins_with("Needs ")), "")
 	check("the old fold is gone", not folds.any(func(f): return f.begins_with("Can't build yet")), str(folds))
 	m.sheet.close()
+	# 1.7.1 (last_building_first): the last one placed is the first row under Buildings, its materials at hand or not
+	await _last_placed(hut.text if hut != null else "")
+	await _trodden_taken_up()
+	await _says_real_time()
 
 	# --- Rest ---
 	pc.needs["rest"] = 30.0
@@ -310,3 +314,126 @@ func _run() -> void:
 
 	print("ALL PASS" if failed == 0 else "FAILED %d" % failed)
 	quit(0 if failed == 0 else 1)
+
+
+## 1.7.1 (last_building_first): with an empty pack, place a hut and then another kind from the sheet by the player's
+## own taps; each is the first row under Buildings when Build is opened again, and in no fold.
+func _last_placed(_hut_row: String) -> void:
+	var w = m.world
+	var pc = w.pc_entity()
+	var Building = load("res://sim/systems/building.gd")
+	var Plans = load("res://sim/systems/plans.gd")
+	var kinds := ["hut"]
+	for id in m.defs.listed("structures"):
+		var d: Dictionary = m.defs.get_def("structures", id)
+		if kinds.size() < 2 and id != "hut" and d.has("build") and not d.build.get("inputs", []).is_empty() and not d.has("bridge") and not d.has("grows") and not d.has("god_shrine") \
+				and not bool(d.get("chest", false)) and not bool(d.get("grave", false)) and Plans.place_refusal(m.defs, pc, id) == "" and not (Plans.needs_plan(m.defs, id) and not Plans.knows(pc, id)):
+			kinds.append(id)
+	check("two kinds to place in turn", kinds.size() == 2, str(kinds))
+	for id in m.defs.listed("structures"):
+		var t := String(m.defs.get_def("structures", id).get("turned", ""))
+		if t != "":
+			check("%s and %s go together, either placed" % [id, t], m._turned_pair(id).has(t) and m._turned_pair(t).has(id) and m._turned_pair(id).size() == 2 and m._turned_pair(t).size() == 2, str([m._turned_pair(id), m._turned_pair(t)]))
+	for id in kinds:
+		var at := Vector2i(-1, -1)
+		for r in range(3, 24):
+			for dx in range(-r, r + 1):
+				for dy in [-r, r]:
+					var p: Vector2i = pc.pos + Vector2i(dx, dy)
+					if at.x < 0 and Building.placement_problem(w, m.defs, id, p) == "":
+						at = p
+		var before: int = w.plans.size()
+		m._open_build_list()
+		await _frames(2)
+		m.sheet.close()
+		m._stop_placing()
+		m._placing = id
+		m._on_map_tapped(at)
+		await _frames(1)
+		m._on_map_tapped(at)
+		await _frames(2)
+		check("a %s is planned with nothing in the pack" % id, w.plans.size() == before + 1, "at %s" % at)
+		m._open_build_list()
+		await _frames(3)
+		var label := String(m.defs.get_def("structures", id).label)
+		var rows := _buttons().filter(func(b): return b.has_meta("compact") and not b.disabled).map(func(b): return String(b.text))
+		var mine := rows.filter(func(t): return t.begins_with(label + " · "))
+		var first := ""
+		var seen := false
+		for c in _live(m.sheet._rows.find_children("*", "", true, false)):
+			if c is Label and String(c.text) == "Buildings":
+				seen = true
+			elif seen and c is Button and c.has_meta("compact"):
+				first = String(c.text)
+				break
+		check("the last one placed comes first under Buildings (%s)" % id, seen and first.begins_with(label + " · "), "%s: first %s, rows %s" % [seen, first, rows])
+		check("and is listed once (%s)" % id, mine.count(first) == 1, str(mine))   # (a palisade has a row each way it runs)
+		var twins: Array = m._turned_pair(id)
+		if twins.size() > 1:
+			var top := rows.slice(rows.find(first), rows.find(first) + twins.size())
+			check("both ways it runs come first together (%s)" % id, top.size() == twins.size() and top.all(func(t): return t.begins_with(label + " · ")) and top[0] != top[1], str(top))
+		m.sheet.close()
+
+
+## 1.7.1 (worn_path_taken_up): standing on a path feet wore, Build's Paths takes it up, as it does a laid one.
+func _trodden_taken_up() -> void:
+	var Paths = load("res://sim/systems/paths.gd")
+	var w = m.world
+	var pc = w.pc_entity()
+	var was: Vector2i = pc.pos
+	for r in range(1, 30):
+		var p: Vector2i = was + Vector2i(r, 0)
+		if w.map.in_bounds(p) and w.map.terrain_at(p) in ["grass", "meadow"] and w.structure_at(p) == null and Paths.at(w, p) == "" and Paths.take_up_refusal(w, m.defs, pc, p) == "There's no path here.":
+			pc.pos = p
+			break
+	Paths.set_kind(w, m.defs, pc.pos, "worn_path")
+	w.footfall[Paths.index(w, pc.pos)] = 60
+	m._open_build_list()
+	await _frames(2)
+	_open_fold("Paths (")
+	await _frames(2)
+	var b := _button("Take up the trodden path here")
+	check("a trodden path can be taken up", b != null and not b.disabled, str(_buttons().map(func(x): return x.text)).left(600))
+	if b != null:
+		b.pressed.emit()
+		await _frames(2)
+	check("and it is gone, with its steps", Paths.at(w, pc.pos) == "" and not w.footfall.has(Paths.index(w, pc.pos)), Paths.at(w, pc.pos))
+	check("and the toast says so", m.hud._toast.text.contains("You take up the trodden path"), m.hud._toast.text)
+	pc.pos = was
+	m.sheet.close()
+
+
+## 1.7.1 (button_says_real_time; the designer: "the stated duration is about 5h but it only takes about 3h"): a work
+## button says how long it will take them: their strength, how they feel, their tool, and a quarry near by all counted.
+func _says_real_time() -> void:
+	var Work = load("res://sim/systems/work.gd")
+	var w = m.world
+	var pc = w.pc_entity()
+	var was: Dictionary = pc.attributes.duplicate()
+	for a in pc.attributes:
+		pc.attributes[a] = 17
+	Inventory.add(pc.inventory, "steel_pickaxe", 1)
+	w.ledger_change("steel_pickaxe", 1)
+	m.row_memo = false
+	var off := []
+	for id in m.defs.ids("processes"):
+		var d: Dictionary = m.defs.get_def("processes", id)
+		var real: int = roundi(Work.labour_seconds(m.defs, pc, id, w) / 60.0)
+		if absi(m._minutes_of(pc, id, d) - real) > 1:
+			off.append("%s %d not %d" % [id, m._minutes_of(pc, id, d), real])
+	check("every work's button says how long it will really take", off.is_empty(), str(off.slice(0, 8)))
+	var dig: Dictionary = m.defs.get_def("processes", "dig_out_ground")
+	var plain: int = roundi(float(dig.labour_minutes) * 0.64)
+	var mins: int = m._minutes_of(pc, "dig_out_ground", dig)
+	check("the strong dig quicker, and the button knows (%d min, not %d)" % [mins, plain], mins < plain * 0.95, "")
+	m.sheet.open("Here")
+	m._work_rows([["dig_out_ground", "", 1]])
+	await _frames(2)
+	var b: Button = null
+	for x in _buttons():
+		if x.has_meta("compact") and String(x.text).contains("Dig the ground out"):
+			b = x
+	check("the row says it", b != null and String(b.text).contains(m._duration(mins)), b.text if b != null else str(_buttons().map(func(x): return x.text)))
+	m.row_memo = true
+	m.sheet.close()
+	pc.attributes = was

@@ -135,7 +135,7 @@ func _run() -> void:
 	m.lay_most_ms = m.FINISH_MOST_MS + 2000   # 0.85: a tile being laid finishes for lay_most_ms (30 s on the phone), not FINISH_MOST_MS
 	var waited := 0
 	var t_lay := Time.get_ticks_msec()
-	while m.runaways == before and waited < 6000:
+	while m.runaways == before and Time.get_ticks_msec() - t_lay < m.lay_most_ms * 3:   # (the guard reads the wall's clock: on a fast machine 6000 frames were over before it)
 		await process_frame
 		waited += 1
 	var took := Time.get_ticks_msec() - t_lay

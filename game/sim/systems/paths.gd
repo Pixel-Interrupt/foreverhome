@@ -826,13 +826,24 @@ static func old_road(world, p: Vector2i) -> bool:
 	return at(world, p) == "" and world.map.terrain_at(p) == "path"
 
 
+## Whether `kind` is the one feet wear, and nobody lays.
+static func worn(defs, kind: String) -> bool:
+	return kind != "" and not defs.get_def("paths", kind).has("lay")
+
+
+## 1.7.1 (worn_path_taken_up): the path feet wore at `p`, if there is one, gone, and the steps that made it with it.
+static func unwear(world, defs, p: Vector2i) -> void:
+	if not worn(defs, at(world, p)):
+		return
+	set_kind(world, defs, p, "")
+	world.footfall.erase(index(world, p))
+	world.trodden.erase(index(world, p))
+
+
 static func take_up_refusal(world, defs, e, p: Vector2i) -> String:
 	var kind := at(world, p)
 	if kind == "" and not old_road(world, p):
 		return "There's no path here."
-	if kind != "" and not defs.get_def("paths", kind).has("lay"):
-		var d: Dictionary = defs.get_def("paths", kind)
-		return "A %s isn't taken up: left alone, the grass takes it back." % String(d.label).to_lower()
 	var place: Dictionary = world.map.place_at(p)
 	if not place.is_empty() and String(place.id) != Places.home_id(world, e):
 		for m in Places.members(world, String(place.id)):
@@ -857,6 +868,10 @@ static func take_up(world, defs, e) -> String:
 			home.ai["worked"] = list
 		Lazy.l("res://sim/systems/work.gd").work_out(world, defs, p, "grass")
 		world.record("took_up_path", [e.id], {"path": "", "x": p.x, "y": p.y, "back": {}})
+		return ""
+	if worn(defs, kind):   # 1.7.1 (the designer: "partially worn ground counts as a path, but I can't remove it with the remove path button")
+		unwear(world, defs, e.pos)
+		world.record("took_up_path", [e.id], {"path": kind, "x": e.pos.x, "y": e.pos.y, "back": {}})
 		return ""
 	var back := {}
 	for inp in defs.get_def("paths", kind).lay.inputs:
@@ -1762,6 +1777,21 @@ static func roads(world, defs) -> Dictionary:
 		var pid := String(places[k].id)
 		out[pid] = [mini(100, roundi(100.0 * float(pts[k]) / float(PAVED_FULL))), 1 if _joined_by.has(pid) else 0]
 	return out
+
+
+## How well paved the ground about one place is, 0..100, as `roads` has it.
+static func paved_about(world, defs, area: Rect2i) -> int:
+	var box := area.grow(NET_GROW).intersection(Rect2i(0, 0, world.map.width, world.map.height))
+	var worn := String(cfg(defs).worn)
+	var pts := 0
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			var kind = world.paths.get(y * int(world.map.width) + x)
+			if kind != null and String(kind) != worn:
+				var r := rank(defs, String(kind))
+				if r >= 1:
+					pts += PAVED_STONE if r >= 2 else 1
+	return mini(100, roundi(100.0 * float(pts) / float(PAVED_FULL)))
 
 
 ## The places a road joins to another place: {place id: true}. A walk from every place's ground at

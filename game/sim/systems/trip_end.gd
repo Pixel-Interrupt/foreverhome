@@ -35,6 +35,7 @@ const HOURS := 12              # the petition waits this long; then home
 const BEHIND_HOURS := 24       # a band whose word waits behind another petition waits this long at most
 const ON_NEAR := 12            # tiles: other ground to go on to is at least this far from where they are
 const ON_KINDS := ["hunt", "forage", "fish", "quarry", "explore", "trade", "patrol", "prospect"]
+const NO_STAY := ["trade", "tend", "seek", "prospect"]   # kinds whose errand, done, leaves nothing to stay for
 const NONE := {}
 
 
@@ -159,15 +160,13 @@ static func _can_stay(world, defs, g) -> bool:
 	var e: Dictionary = tr.get(KEY, NONE)
 	if String(e.get("o", "")) == "long":
 		return true
-	if String(e.get("o", "")) == "bridged":   # 1.5: it stands
+	if String(e.get("o", "")) in ["bridged", "nothing"]:   # 1.5: it stands; 1.7: there is nothing there
 		return false
 	match String(tr.get("k", "")):
 		"explore":
 			var r = Lazy.l("res://sim/systems/explore_trip.gd").ruin_of(world, tr)
 			return r != null and not Lazy.l("res://sim/systems/ruins.gd").picked_over(defs, r)
-		"trade", "tend", "seek", "prospect":
-			return false
-	return true
+	return not String(tr.get("k", "")) in NO_STAY
 
 
 static func _stay_hours(tr: Dictionary) -> int:
@@ -187,7 +186,8 @@ static func options(world, defs, p: Dictionary) -> Array:
 	var tr: Dictionary = _trip().state(g)
 	var long: bool = String(tr.get(KEY, NONE).get("o", "")) == "long"
 	var stay := _can_stay(world, defs, g)
-	out.append({"id": "stay", "label": "Keep on" if long else "Stay on", "can": stay,
+	if stay or not String(tr.get("k", "")) in NO_STAY:   # 1.7: never offered where there is never any staying
+		out.append({"id": "stay", "label": "Keep on" if long else "Stay on", "can": stay,
 			"sub": ("A day more before they turn for home." if long else "Another %d hours here." % _stay_hours(tr)) if stay else "Nothing more to do here."})
 	var t := next_target(world, defs, g)
 	out.append({"id": "on", "label": "Go on", "can": not t.is_empty(), "sub": ("On to %s." % String(t.nm)) if not t.is_empty() else "Nowhere else to go from here."})
@@ -229,6 +229,12 @@ static func answered(world, defs, p: Dictionary, choice: String) -> void:
 				l.ai.sally["nm"] = String(t.nm)
 			_said(world, g, "on")
 		_:
+			var e: Dictionary = tr.get(KEY, NONE)
+			if _trip().head_home(world, defs, g, String(e.get("o", "away")), e.get("d", NONE)):   # 1.7: a caravan keeps together till it is home, its guards too
+				tr.erase(KEY)
+				tr["ext"] = int(tr.get("ext", 0)) + 1
+				_said(world, g, "home")
+				return
 			release(world, defs, g)
 
 
@@ -250,6 +256,8 @@ static func words(world, defs, p: Dictionary) -> String:
 	var e: Dictionary = tr.get(KEY, NONE)
 	var d: Dictionary = e.get("d", NONE)
 	var nm := String(tr.get("nm", "there"))
+	if nm.begins_with("The "):
+		nm = "the " + nm.substr(4)
 	var done := ""
 	match String(e.get("o", "")):
 		"hunted":
@@ -261,14 +269,16 @@ static func words(world, defs, p: Dictionary) -> String:
 		"traded":
 			done = "The trading at %s is done." % nm
 		"no_deal":   # 1.3.2 (caravan_alone)
-			done = "The band found nothing to trade at %s." % nm
+			done = "Nothing was traded at %s." % nm
 		"quiet":
 			done = "Nobody to fight at %s." % nm
+		"nothing":   # 1.7 (explore_rumours)
+			done = "The band found no %s here: the tale was only a tale." % nm if String(tr.get("k", "")) != "prospect" else "The band found no ore here: the tale was only a tale."
 		"explored":
 			done = "The band has seen %s." % nm
 		_:
 			done = "The band's errand at %s is done." % nm
-	return done + " Home together, stay on, or go on?"
+	return done + (" Home together, or go on?" if String(tr.get("k", "")) in NO_STAY and not _can_stay(world, defs, g) else " Home together, stay on, or go on?")
 
 
 static func _got(defs, got, none: String) -> String:

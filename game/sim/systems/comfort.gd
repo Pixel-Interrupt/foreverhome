@@ -26,6 +26,21 @@ extends RefCounted
 ## the evening when someone's expectations are unmet, food is plentiful and the last was a
 ## season ago (AI goal `feast`, both tiers; `day_step` in the day step). The home's last
 ## feast is `ai.feasted` on the place's entity. Whole numbers only: no format change.
+##
+## 1.7.1 (feast_when_plenty): whoever missed the home's last feast, and wants one, holds their own
+## (`holds_own`), with food enough that the season's is still whole after it. (A small feast of the
+## player's, held while others slept or were out, used to put off everybody's for AI_EVERY_DAYS.)
+##
+## 1.7.1 (eat_varied): a varied plate. Everyone ate whatever was nearest to spoiling, and with a fresh
+## pot always on that was porridge at every meal beside a dozen other foods. Now whoever Comfort tells
+## to expect more kinds (`looks_for`) has one helping each of what they haven't had lately (`plate`)
+## and fills up on what will spoil soonest, as before: in the day step (Chronicle._take_plate), and in
+## the live tiers from the store that has most of it (`table_stop`), then Commands "satisfy". The
+## player's own plate is the player's.
+## Driven by: Comfort (its variety and feast parts) and Food; home's stores, and the season's target, say when.
+## Over-optimised: the foods that keep go a helping at a time, and a pot left standing spoils sooner; feasts eat
+## the stores, a day's food a head each. A home short of the season's food does neither.
+## Ties and cost: Prosperity's band and Priorities.larder, each kept for the hour, and a look down `ai.ate` a meal.
 
 const Clock := preload("res://sim/core/clock.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
@@ -52,10 +67,13 @@ const AI_FOOD_PUT_BY := 0.75      # of the winter's food put by (Priorities), if
 const AI_SCORE := 0.41
 const RESTLESS := 0.1             # Moving: a stage of Comfort's makes home this much less of a tie
 const ATE_KEEP := 12              # ai.ate is pruned past this many entries
+const HELPINGS := 6               # of one food, taken from a store for a meal
+const TABLE_STOPS := 3            # the most stores gone to for one meal's plate
 const DAY_STEP_EVERY := 3         # the day step weighs a household's feast every this many days
 const BAND_DAYS_SKIPPING := 5     # and a home's prosperity band every this many
 
 static var _due := {}
+static var off := false           # tools: a world without the varied plate and the feast of one's own (1.7.1)
 
 
 # --- what someone has, and expects ---------------------------------------------------------
@@ -237,6 +255,150 @@ static func restless(defs, e) -> float:
 	if st.is_empty():
 		return 0.0
 	return RESTLESS * float(defs.get_def("needs", id).stages.find(st) + 1)
+
+
+# --- a varied plate (eat_varied) -------------------------------------------------------------
+
+## How many kinds more `e` would have with this meal (a cooked dish counting as Comfort counts it): what they
+## expect, less what they've had that will still count when they next sit down. 0 for the player, and where
+## home's stores are short of the season's food: there what spoils soonest is eaten first, and nothing else.
+static func looks_for(world, defs, e) -> float:
+	if off or e.id == world.pc or e.kind != "person" or not e.needs.has("comfort"):
+		return 0.0
+	var c: Dictionary = defs.get_def("needs", "comfort").change
+	var band: int = band_of(world, defs, e)
+	if _by_band(c, "variety", band) <= 0.0:
+		return 0.0
+	var short: float = _by_band(c, "variety_wanted", band)
+	var since := _new_since(world, defs, e, c)
+	var ate: Dictionary = e.ai.get("ate", {})
+	var meals := _meals(defs)
+	for item in ate:
+		if int(ate[item]) >= since:
+			short -= _counts(c, meals, item)
+	if short <= 0.0 or not _well_stocked(world, defs, Places.home_id(world, e)):
+		return 0.0
+	return short
+
+
+## The day from which what they ate will still count at their next meal (a food eaten before it is new to them):
+## as long from now as this meal lasts.
+static func _new_since(world, defs, e, c: Dictionary) -> int:
+	var per: float = 2400.0 / float(defs.get_def("needs", "food").change.empty_after_hours)
+	var lasts: int = roundi((100.0 - float(e.needs.get("food", 100.0))) / maxf(1.0, per))
+	return Clock.day(world.time) - int(c.variety_days) + 1 + clampi(lasts, 0, int(c.variety_days) - 1)
+
+
+static func _counts(c: Dictionary, meals: Dictionary, item: String) -> float:
+	return float(c.get("meal_counts", 2.0)) if int(meals.get(item, 0)) == 1 else 1.0
+
+
+static func _well_stocked(world, defs, home_id: String) -> bool:
+	var memo: Dictionary = Lazy.l("res://sim/systems/longing.gd")._home_hour(world, home_id)
+	if not memo.has("table"):
+		var l: Dictionary = Lazy.l("res://sim/systems/priorities.gd").larder(world, defs, home_id)
+		memo["table"] = float(l.have) >= float(l.want)
+	return memo.table
+
+
+## Of `foods` (items, what spoils soonest first), those `e` has a helping each of for the sake of it, `short`
+## kinds of them (looks_for).
+static func plate(world, defs, e, foods: Array, short: float) -> Array:
+	var c: Dictionary = defs.get_def("needs", "comfort").change
+	var since := _new_since(world, defs, e, c)
+	var ate: Dictionary = e.ai.get("ate", {})
+	var out := []
+	for item in foods:
+		if short <= 0.0:
+			break
+		if int(ate.get(item, -1)) >= since or item in out:
+			continue
+		out.append(String(item))
+		short -= _counts(c, _meals(defs), item)
+	return out
+
+
+## The live tiers: where at home `e` goes for more of a plate before they eat, [store, items], a helping of each:
+## the store with most of what their pack, and what they'd eat anyway (`first`, Places.food_first), leaves them
+## looking for. [] when there is no more to be had, or they are too hungry to be choosy.
+static func table_stop(world, defs, e, home: Rect2i, keep: Dictionary, first: Array) -> Array:
+	var stages: Array = defs.get_def("needs", "food").stages
+	if stages.size() > 1 and float(e.needs.get("food", 0.0)) <= float(stages[1].at_or_below):
+		return []
+	var short := looks_for(world, defs, e)
+	if short <= 0.0:
+		return []
+	var c: Dictionary = defs.get_def("needs", "comfort").change
+	var meals := _meals(defs)
+	var feeds := _feeds(defs)
+	var since := _new_since(world, defs, e, c)
+	var ate: Dictionary = e.ai.get("ate", {})
+	var with_it := {}
+	for st in e.inventory + ([first[1]] if not first.is_empty() else []):
+		var item := String(st.item)
+		if feeds.has(item) and int(st.qty) > 0 and not with_it.has(item) and int(ate.get(item, -1)) < since:
+			with_it[item] = true
+			short -= _counts(c, meals, item)
+	if short <= 0.0:
+		return []
+	var best := []
+	var most := 0.0
+	for s in Places._store_list(world, defs, home):
+		var new := []   # (speed: only what is new to them is looked at any further)
+		var n := 0.0
+		for st in s.storage:
+			var item := String(st.item)
+			if feeds.has(item) and int(st.qty) > 0 and int(ate.get(item, -1)) < since and not with_it.has(item) \
+					and (not keep.has(item) or Places.count_at(world, defs, home, item) > int(keep[item])):
+				if not new.any(func(o): return String(o.item) == item):
+					n += _counts(c, meals, item)
+				new.append(st)
+		if minf(n, short) > most:
+			most = minf(n, short)
+			best = [s, new]
+	if not best.is_empty():
+		best[1] = plate(world, defs, e, _foods(defs, best[1]), short)
+	return best
+
+
+static var _feeds_defs = null
+static var _feeds_cache := {}
+
+## item -> what a helping of it gives, for what is eaten as it is, and is food before it is drink: fixed by the data.
+static func _feeds(defs) -> Dictionary:
+	if not is_same(_feeds_defs, defs):
+		_feeds_cache = {}
+		for id in defs.ids("items"):
+			var v: float = Places.food_value(defs, id, "nutrition")
+			if v > 0.0 and Places.mostly_for(defs, id, "nutrition"):
+				_feeds_cache[id] = v
+		_feeds_defs = defs
+	return _feeds_cache
+
+
+## How many helpings of `item`, from a store, `e` fills up with: as many as ever, or with a plate in their pack only
+## what they have room for after it (what is carried off and not eaten spoils in the pack).
+static func fill(world, defs, e, item: String) -> int:
+	var short := looks_for(world, defs, e)
+	var each: float = float(_feeds(defs).get(item, 0.0))
+	if short <= 0.0 or each <= 0.0:
+		return HELPINGS
+	var room: float = 100.0 - float(e.needs.get("food", 100.0))
+	for i in plate(world, defs, e, _foods(defs, e.inventory), short):
+		room -= float(_feeds(defs)[i])
+	return clampi(ceili(room / each), 1, HELPINGS)
+
+
+## What there is to eat in `stacks`, an item once, what will spoil soonest first.
+static func _foods(defs, stacks: Array) -> Array:
+	var left := {}
+	for st in stacks:
+		var item := String(st.item)
+		if int(st.qty) > 0 and _feeds(defs).has(item):
+			left[item] = minf(float(left.get(item, INF)), Places.spoil_left(defs, st))
+	var out: Array = left.keys()
+	out.sort_custom(func(a, b): return left[a] < left[b] or (left[a] == left[b] and a < b))
+	return out
 
 
 # --- feasts ----------------------------------------------------------------------------------
@@ -424,7 +586,32 @@ static func due(world, defs, e, any_hour := false) -> bool:
 	var home_id := Places.home_id(world, e)
 	if home_id == "" or Places.is_group_home(home_id) or not world.place_ids.has(home_id):
 		return false
-	return household_due(world, defs, home_id) or calls_for_company(world, defs, e, home_id)
+	return household_due(world, defs, home_id) or calls_for_company(world, defs, e, home_id) or holds_own(world, defs, e, home_id)
+
+
+## 1.7.1 (feast_when_plenty): whether `e` holds one of their own: they weren't at home's last, it is as long as
+## Comfort minds since they sat at any, and the season's food would still be whole after it.
+static func holds_own(world, defs, e, home_id: String) -> bool:
+	if off or not missed(world, e, last_feast(world, home_id)):
+		return false
+	var c: Dictionary = defs.get_def("needs", "comfort").change
+	if float(e.needs.get("comfort", 100.0)) > float(defs.get_def("needs", "comfort").stages[0].at_or_below) - AI_WANTED_MARGIN or not parts(world, defs, e, c).has("feast"):
+		return false
+	var memo: Dictionary = Lazy.l("res://sim/systems/longing.gd")._home_hour(world, home_id)
+	if not memo.has("own_feast"):
+		var P = Lazy.l("res://sim/systems/priorities.gd")
+		var people: Array = P.members(world, home_id)
+		var ok := could_hold(world, defs, home_id, people)
+		if ok:
+			var l: Dictionary = P.larder(world, defs, home_id)
+			ok = float(l.have) - FEAST_PER_HEAD * people.size() >= float(l.want)
+		memo["own_feast"] = ok
+	return memo.own_feast
+
+
+## Whether home's last feast (`last`, game seconds) went by without `e`, and the table has been cleared since.
+static func missed(world, e, last: int) -> bool:
+	return last >= 0 and int(e.ai.get("feast", -1)) < last and world.time - last >= FEAST_REST_DAYS * Clock.DAY
 
 
 ## 1.6 (feast_for_company, systems/company.gd): whether `e` calls one because home is short of company.
@@ -498,7 +685,11 @@ static func could_hold(world, defs, home_id: String, people: Array) -> bool:
 static func act(world, defs, e) -> bool:
 	var home := Places.home_area(world, e)
 	if hearth_at(world, defs, home, e.pos) != null:
-		return Lazy.l("res://sim/core/commands.gd").apply(world, defs, {"type": "feast", "who": e.id, "ai": true}) == ""
+		if Lazy.l("res://sim/core/commands.gd").apply(world, defs, {"type": "feast", "who": e.id, "ai": true}) == "":
+			return true
+		if not off:
+			Lazy.l("res://sim/systems/ai.gd")._bench(world, e, "feast")   # (1.7.1: nobody about to sit down with: later)
+		return false
 	var h = hearth(world, defs, home, e.pos)
 	if h == null:
 		return false
@@ -526,7 +717,8 @@ static func day_step(world, defs, place: Dictionary, members: Array) -> void:
 		return
 	if Clock.day(world.time) % DAY_STEP_EVERY != 0:
 		return   # (speed: weighed every few days in a skip; a feast's timing needn't be finer)
-	if feasted_lately(world, String(place.id)):
+	var last := last_feast(world, String(place.id))
+	if feasted_lately(world, String(place.id)) and (off or not members.any(func(m): return missed(world, m, last))):
 		return   # (the cheap tests first: most days end here)
 	var nid := need_id(defs)
 	var stages: Array = defs.get_def("needs", nid).get("stages", []) if nid != "" else []
@@ -542,6 +734,6 @@ static func day_step(world, defs, place: Dictionary, members: Array) -> void:
 		return
 	var at := members.filter(func(m): return m.alive and not m.ai.has("trader") and not m.ai.has("undead"))
 	if at.size() >= FEAST_MIN_GUESTS:
-		if not household_due(world, defs, String(place.id)):
+		if not household_due(world, defs, String(place.id)) and not holds_own(world, defs, host, String(place.id)):
 			Company.feasted_for(world, host)
 		hold(world, defs, host, at)

@@ -359,7 +359,7 @@ func a_wool_garment_for_the_coldest_in_the_bubble() -> String:
 		var first_for: int = int(maker.id)   # (made for themselves, unless it is on its way to someone or was handed over)
 		if not gave.is_empty():
 			first_for = int(gave[0].who[1])
-		elif maker.ai.has(Tailoring.PENDING):
+		elif maker.ai.has(Tailoring.PENDING) and not made[0].data.made.keys().any(func(it): return String(it) in Needs.worn(defs, maker).values()):   # (1.7: made, worn, and the next begun within the hour)
 			first_for = int(maker.ai[Tailoring.PENDING][1])
 		if float(warmth.get(first_for, INF)) > least:   # (the coldest, or one as cold)
 			return "the first garment (%s) went to %s, not the coldest %s" % [made[0].data.process, w.entities[first_for].name, cold.name]

@@ -28,6 +28,7 @@ const WARM := [
 	"res://sim/systems/help_dreams.gd",   # 1.2: help dreams on waking (systems/help_dreams.gd)
 	"res://sim/systems/kill_share.gd",   # 1.1: big game brought home (systems/kill_share.gd); missed from the list in 1.1
 	"res://sim/systems/stone.gd",   # 1.5: rubble that runs out, and a ruin's stone
+	"res://sim/systems/rustle.gd",   # 1.7: animals robbers take (systems/rustle.gd)
 	"res://sim/systems/droving.gd",   # 1.5: animals driven to market
 	"res://sim/systems/seeds.gd",   # 1.5: good seed
 	"res://sim/systems/haulage.gd",   # 1.5: villagers' oxcarts (systems/haulage.gd)
@@ -94,6 +95,7 @@ const WARM := [
 	"res://sim/systems/explore_trip.gd",   # 0.92: the exploring band (systems/explore_trip.gd)
 	"res://sim/systems/trip_kit.gd",       # 0.92: kit drawn for a trip (systems/trip_kit.gd)
 	"res://sim/systems/camp_band.gd",   # 0.92: the permanent band
+	"res://sim/systems/settlers.gd",   # 1.7: a band that strikes out with an oxcart
 	"res://sim/systems/tend.gd",   # 0.92: a healer's trip
 	"res://sim/systems/pacts.gd",   # 0.69: pacts and fealty between villages, tithes (systems/pacts.gd)
 	"res://sim/systems/rounds.gd",   # 0.85: villages' own traders (systems/rounds.gd)
@@ -114,6 +116,7 @@ const WARM := [
 	"res://sim/systems/exodus.gd", "res://sim/systems/land.gd",   # 0.52 (land: exodus reads its yields)
 	"res://sim/systems/paths.gd",   # 0.53
 	"res://sim/systems/layout.gd",   # 0.85: where a village builds
+	"res://sim/systems/cure.gd",   # 1.7: gone to be healed
 	"res://sim/systems/escort.gd",   # 1.6: guards hired for the road
 	"res://sim/systems/waylay.gd",   # 1.6: robbed on the road
 	"res://sim/systems/stand_by.gd",   # 1.6: a defending band, waiting

@@ -408,6 +408,20 @@ static func _all_to_be_had(world, defs, e, d: Dictionary, c: Dictionary) -> bool
 	return true
 
 
+## 1.7 (back_to_targets): whether anybody of the village could do the last of it: knows the way of it, has the skill, and has
+## the forge, the loom, or the vat standing. One may gather what another works, but somebody has to. (Dyed cloth was begun 456
+## times in 20 made worlds of two years and done 5: they picked woad, madder, and weld, and nobody there could dye.)
+static func _somebody_can(world, defs, pid: String, c: Dictionary) -> bool:
+	if not c.has("any"):
+		c["any"] = {}
+	if not c.any.has(pid):
+		var req: Dictionary = defs.get_def("processes", pid).get("requires", NONE)
+		var sk := _skill(defs, pid)
+		c.any[pid] = (not req.has("station") or Places.station_in(world, defs, c.home, String(req.station)) != null) \
+				and _hands(world, String(c.hid)).any(func(m): return float(m.skills.get(sk, 0.0)) >= float(req.get("skill_level", 0.0)) and Lazy.l("res://sim/systems/knowledge.gd").can_make(defs, m, pid))
+	return c.any[pid]
+
+
 ## What `e` would do now toward one more of what `by` make: [the process begun on, whether that is a gathering, the
 ## process aimed at], or []. Of those they can, the thing there are fewest of.
 static func step(world, defs, e, by: Array, c: Dictionary) -> Array:
@@ -426,7 +440,7 @@ static func step(world, defs, e, by: Array, c: Dictionary) -> Array:
 		if String(d.get("kind", "")) == "gather":
 			if c.light and int(c.supply.get(pid, 0)) > 0 and S.Smithing._in_season(world, defs, pid) and S._tool_to_hand(defs, e, d, c.have):
 				got = [pid, true]
-		elif (c.fire or not S._wants_fire(defs, d, Lazy.l(HOME_CRAFTS))) and _all_to_be_had(world, defs, e, d, c):
+		elif _somebody_can(world, defs, pid, c) and (c.fire or not S._wants_fire(defs, d, Lazy.l(HOME_CRAFTS))) and _all_to_be_had(world, defs, e, d, c):
 			got = S.step_toward(world, defs, e, pid, c.have, c.supply, c.home)
 		if not got.is_empty():
 			best = [String(got[0]), bool(got[1]), pid]

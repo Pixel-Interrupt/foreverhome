@@ -1,11 +1,11 @@
 extends SceneTree
 ## 1.6: the tutorial dream's first night, by the commands the screen gives. Names are the ledger's proof:
-##  - water_is_drawn_then_drunk (dream_draw_water): no water in the pack; the stream is a short walk from the
-##    start; drawing from it is the step, and then drinking is;
+##  - water_is_drunk_then_drawn (dream_draw_water; 1.7, npe_drink_then_draw: in that order): no water in the
+##    pack; the stream is a short walk from the start; drinking from it is the step, and then drawing is;
 ##  - the_first_hunt (dream_first_hunt): thatch cut from the reeds by the stream, a sling made of it, a rabbit out on the grass that comes by
 ##    itself and is still there to be had if one gets away, shot with the sling, its meat cooked at the
-##    campfire, eaten (before the berries, however full they were), and its pelt sewn into a hood with the
-##    two carried; each act its own step, in order;
+##    campfire, eaten (before the berries, however full they were), and its pelt sewn into a hood with two
+##    more rabbits' (1.7, npe_second_rabbit); each act its own step, in order;
 ##  - the_woods_come_first (dream_woods_first): they start alone in a clearing in the woods, everything the
 ##    first steps want near by and nobody within sight of it; the path leads to the village, walked for
 ##    real; then a chat and a bed there end the night;
@@ -25,7 +25,7 @@ const Combat := preload("res://sim/systems/combat.gd")
 const Pathing := preload("res://sim/systems/pathing.gd")
 
 const UTC := "2026-12-30T00:00:00Z"
-const NAMES := ["water_is_drawn_then_drunk", "the_first_hunt", "the_woods_come_first", "none_of_it_crosses"]
+const NAMES := ["water_is_drunk_then_drawn", "the_first_hunt", "the_woods_come_first", "none_of_it_crosses"]
 
 var defs
 var _hunted = null
@@ -94,26 +94,26 @@ func _to_water(d) -> int:
 	return best
 
 
-func water_is_drawn_then_drunk() -> String:
+func water_is_drunk_then_drawn() -> String:
 	var d := Dreaming.build(defs, _real(), UTC, "shore")
 	var pc = d.pc_entity()
 	if Inventory.count(pc.inventory, "water") > 0:
 		return "they start with water in the pack"
 	for s in ["wake", "walk", "gather", "eat"]:
 		Dreaming.mark(d, s)
-	if _at(d) != "draw":
+	if _at(d) != "drink":
 		return "after eating comes %s" % _at(d)
 	var away := _to_water(d)
 	if away > 12:
 		return "the stream is %d steps off" % away
-	var why := _cmd(d, {"type": "work", "process": "draw_water", "repeat": false})
+	var why := _cmd(d, {"type": "satisfy", "need": "water"})
+	if why != "" or _at(d) != "draw":
+		return "drinking: %s, step %s" % [why, _at(d)]
+	why = _cmd(d, {"type": "work", "process": "draw_water", "repeat": false})
 	if why != "" or not _until(d, "draw", 1.0):
 		return "drawing water: %s" % why
-	if Inventory.count(pc.inventory, "water") < 1 or _at(d) != "drink":
-		return "after drawing: %d water, step %s" % [Inventory.count(pc.inventory, "water"), _at(d)]
-	why = _cmd(d, {"type": "satisfy", "need": "water"})
 	print("  the stream %d steps off; then %s" % [away, _at(d)])
-	return "" if why == "" and _at(d) == "need" else "drinking: %s, step %s" % [why, _at(d)]
+	return "" if Inventory.count(pc.inventory, "water") > 0 and _at(d) == "need" else "after drawing: %d water, step %s" % [Inventory.count(pc.inventory, "water"), _at(d)]
 
 
 func _hunt(real, print_it := true):
@@ -165,7 +165,7 @@ func _hunt(real, print_it := true):
 	if not d.dreaming.seen.has("rabbit"):
 		return "no rabbit shot in four hours (%d tries, last: %s)" % [shots, why]
 	var took: int = d.time - t0
-	if Inventory.count(pc.inventory, "raw_meat") < 1 or Inventory.count(pc.inventory, "rabbit_pelt") < 3 or _at(d) != "cook":
+	if Inventory.count(pc.inventory, "raw_meat") < 1 or Inventory.count(pc.inventory, "rabbit_pelt") != 1 or _at(d) != "cook":
 		return "the rabbit gave %s, step %s" % [pc.inventory, _at(d)]
 	pc.combat = {}
 	pc.action = null
@@ -179,11 +179,23 @@ func _hunt(real, print_it := true):
 	pc.needs["food"] = 99.5
 	Sim.run(d, defs, 60)
 	why = _cmd(d, {"type": "satisfy", "need": "food"})
-	if why != "" or _at(d) != "hood" or Inventory.count(pc.inventory, "berries") != berries or Inventory.count(pc.inventory, "cooked_meat") >= meat:
+	if why != "" or _at(d) != "pelts" or Inventory.count(pc.inventory, "berries") != berries or Inventory.count(pc.inventory, "cooked_meat") >= meat:
 		return "eating it: %s, step %s, %s" % [why, _at(d), pc.inventory]
+	t0 = d.time   # 1.7 (npe_second_rabbit): two more, for their pelts
+	while not d.dreaming.seen.has("pelts") and d.time < t0 + 8 * 3600:
+		r = Dreaming.nearest_rabbit(d)
+		if r != null and pc.combat.is_empty():
+			_cmd(d, {"type": "stance", "intent": "aggressive", "method": Combat.hunt_method(defs, pc)})
+			_cmd(d, {"type": "attack", "target": r.id})
+		Sim.run(d, defs, 5)
+	pc.combat = {}
+	pc.action = null
+	if Inventory.count(pc.inventory, "rabbit_pelt") != 3 or _at(d) != "hood":
+		return "two more rabbits: %d pelts, step %s" % [Inventory.count(pc.inventory, "rabbit_pelt"), _at(d)]
 	why = _cmd(d, {"type": "work", "process": "sew_fur_hood", "repeat": false})
-	if why != "" or not _until(d, "hood", 3.0) or _at(d) != "village":
+	if why != "" or not _until(d, "hood", 3.0) or _at(d) != "worn":
 		return "the hood: %s, step %s" % [why, _at(d)]
+	Dreaming.mark(d, "worn")   # 1.7 (npe_hood_worn): the screen's, as the pack's Equipped opens (ui_dream170_check)
 	if print_it:
 		print("  a rabbit in %d minutes (%d goes at it); \"%s\"" % [took / 60, shots, said])
 	_hunted = d
@@ -232,7 +244,7 @@ func the_woods_come_first() -> String:
 	o.action = null
 	o.pos = pc.pos + Vector2i(1, 0)
 	why = _cmd(d, {"type": "ask", "of": o.id, "request": "chat"})
-	if why != "" or _at(d) != "sleep":
+	if why != "" or not _until(d, "talk", 2.0) or _at(d) != "sleep":   # 1.7 (npe_steps_wait): had, not agreed
 		return "a chat: %s, step %s" % [why, _at(d)]
 	pc.action = null
 	d.time = Clock.day(d.time) * Clock.DAY + 21 * Clock.HOUR

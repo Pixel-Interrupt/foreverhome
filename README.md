@@ -7,7 +7,7 @@
   the sounds, and the typefaces are all by people. Every artist is credited in
   [CREDITS.md](CREDITS.md), and [every picture](https://assets.pixelinterrupt.nz/) says who made it.
 
-A single-player fantasy homestead RPG for Android phones, played in portrait. You live one
+A medieval village simulator for Android phones, single-player and played in portrait. You live one
 life in a village that outlives you: you farm, build, trade, fight, learn magic, and make
 friends and enemies among villagers who run their own lives by the same rules you do. When
 your character dies, you carry on as someone else in the same world. One world per phone,
@@ -40,11 +40,11 @@ A copy built by someone else won't, and Android will refuse it rather than repla
 
 ### Check it yourself
 
-This release's APK has the SHA-256 `f384b5d18131b8a9021e3dd295aac7d7bb161d7f3463a5cbbce93f6058bc56ab`. Every release is signed by the
+This release's APK has the SHA-256 `efca52126a036de9c618a81c9c4a89e61884459387ec33836e564f9a9f1350e3`. Every release is signed by the
 certificate with this SHA-256 fingerprint, which never changes:
 `c8bd396ac7912882da572399c90354e955296a137f8c94d080efade3f8d1b4ea`.
 
-1. **[VirusTotal](https://www.virustotal.com/)**: [this release's report](https://www.virustotal.com/gui/file/f384b5d18131b8a9021e3dd295aac7d7bb161d7f3463a5cbbce93f6058bc56ab).
+1. **[VirusTotal](https://www.virustotal.com/)**: [this release's report](https://www.virustotal.com/gui/file/efca52126a036de9c618a81c9c4a89e61884459387ec33836e564f9a9f1350e3).
 2. **Permissions and signer**: `aapt dump permissions` on the APK prints only the package name,
    because nothing is requested (on the phone: Settings → Apps → Foreverhome → Permissions).
    Then [`apksigner verify --print-certs`](https://developer.android.com/tools/apksigner) on the

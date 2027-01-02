@@ -69,9 +69,15 @@ def test_a_village_short_most_days_is_red_and_named():
 
 
 def test_a_year_strained_is_red_and_healing_green():
-    long = [_line("a", d, sv=20) for d in range(1, 70)]
-    _, v = world_report.verdicts(_doc(long), EXPECT)
-    assert v["strain"]["verdict"] == "RED", v["strain"]
+    def of(**kw):
+        return world_report.verdicts(_doc([_line("a", d, **kw) for d in range(1, 70)]), EXPECT)[1]["strain"]
+    assert of(sv=20, sk=14, sp=0)["verdict"] == "RED"
+    old = of(sv=20, sk=14)
+    assert old["verdict"] == "AMBER" and "before 1.7" in old["why"], old
+    assert of(sv=20, sk=14, sp=13)["verdict"] == "GREEN"   # its pits hold it there
+    assert of(sv=60, sk=25, sp=24)["verdict"] == "RED"     # dug past where it should have eased off
+    c = json.loads((ROOT / "game" / "data" / "config" / "balance.json").read_text())["balance"]
+    assert EXPECT["strain"]["held_red"] == int(c["felt_from"] + c["restless_from"] * (c["full_at"] - c["felt_from"]))
     short = [_line("a", d, sv=20 if d < 5 else 0) for d in range(1, 70)]
     _, v = world_report.verdicts(_doc(short), EXPECT)
     assert v["strain"]["verdict"] == "GREEN", v["strain"]
@@ -84,6 +90,21 @@ def test_raids_of_plenty_are_red_and_of_hunger_green():
     lean = [_line("a", d, fd=1.0, ra=1 if d % 5 == 0 else 0) for d in range(1, 30)]
     _, v = world_report.verdicts(_doc(lean), EXPECT)
     assert v["raids"]["verdict"] == "GREEN", v["raids"]
+
+
+def test_a_world_with_nobody_raiding_has_no_teeth():
+    def v(days, *more):
+        return world_report.verdicts(_doc([_line("a", d) for d in range(1, days)] + list(more)), EXPECT)[1]["teeth"]
+    assert v(70)["verdict"] == "RED"
+    assert v(30)["verdict"] == "AMBER" and "too short" in v(30)["why"]
+    hunger = _line("a", 3, ra=1)
+    assert v(70, hunger)["verdict"] == "AMBER" and "none for greed" in v(70, hunger)["why"]
+    road = {"v": 1, "d": 4, "s": 1, "p": "bands", "wl": 1}
+    assert v(70, road)["verdict"] == "AMBER" and "none for hunger" in v(70, road)["why"]
+    assert v(70, hunger, road)["verdict"] == "GREEN"
+    hungry_band = {"v": 1, "d": 4, "s": 1, "p": "bands", "ra": 3, "rg": 1, "rj": 1}
+    got = v(70, hungry_band)
+    assert got["verdict"] == "GREEN" and "1 raids for hunger, 1 for greed" in got["why"] and "1 for a grudge" in got["why"], got
 
 
 def test_need_answered_by_its_goals():
@@ -137,3 +158,17 @@ def test_the_deploy_pulls_the_day_log_without_another_round_trip():
     assert "days(\\.prev)?\\.jsonl" in s
     runs = [l for l in s.splitlines() if "report_pull" in l and not l.strip().startswith("#")]
     assert not runs, "the report is not on the deploy's critical path: %s" % runs
+
+
+def test_band_raids_logged_before_they_said_why_are_of_no_known_kind():
+    """A 1.6 log counted bands' raids with no word of why; a phone's log goes from that to 1.7's in the middle."""
+    def v(bands, **kw):
+        lines = [_line("a", d) for d in range(1, 70)] + [{"v": 1, "s": 1, "p": "bands", **b} for b in bands]
+        return world_report.verdicts(_doc(lines, **kw), EXPECT)[1]["teeth"]
+    old, new = {"d": 4, "ra": 3}, {"d": 9, "ra": 2, "rg": 1}
+    got = v([old])
+    assert got["verdict"] == "AMBER" and "0 raids for hunger" in got["why"] and "3 by bands with no word of why" in got["why"], got
+    got = v([old, new], source="pull")
+    assert got["verdict"] == "GREEN" and "1 raids for hunger, 1 for greed" in got["why"] and "3 by bands with no word" in got["why"], got
+    got = v([old, new], source="fresh")   # (one build's all through: these three were for hunger)
+    assert "4 raids for hunger" in got["why"] and "no word" not in got["why"], got

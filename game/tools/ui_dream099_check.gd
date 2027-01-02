@@ -210,12 +210,12 @@ func _run() -> void:
 	check("1: nothing past the right edge", _over(g) == "", _over(g))
 	await _shot("dream099_shore_campfire")
 	Dreaming.mark(d, "campfire")
-	# 1.6: water drawn, the first hunt, and the way to the village (the acts themselves: check_dream160)
+	# 1.6 (1.7: the order, check_dream170): water drawn, the first hunt, and the way to the village (the acts themselves: check_dream160)
 	d.dreaming.seen.erase("draw")
 	pc.action = null
 	pc.pos = d.map.spawn
 	m.map_view.centre()
-	for want in ["draw", "thatch", "sling", "rabbit", "cook", "meal", "hood", "village", "talk"]:
+	for want in ["draw", "thatch", "sling", "rabbit", "cook", "meal", "pelts", "hood", "worn", "village", "talk"]:
 		check("1: the next step is %s" % want, String(Dreaming.current(d).get("id", "")) == want, "%s" % [Dreaming.current(d)])
 		if want == "rabbit":
 			pc.inventory.append({"item": "sling", "qty": 1, "spoil": 0.0})
@@ -343,7 +343,7 @@ func _run() -> void:
 				await _shot("dream099_hearth_try_" + String(s.skill))
 			Dreaming.mark(h, String(s.id))
 			tried += 1
-	check("3: a try for each skill known", tried == h.dreaming.tries.size() and tried >= 4, str(tried))
+	check("3: a try for each skill known", tried == h.dreaming.tries.size() and tried >= 3, str(tried))
 	Dreaming.mark(h, "sleep")
 	m._refresh_hud()
 	await _frames(6)

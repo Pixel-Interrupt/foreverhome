@@ -29,7 +29,7 @@
   "markets": {
     "title": "Somebody comes on market days",
     "min_days": 5,
-    "green_share": 0.5,
+    "green_share": 0.35,
     "amber_share": 0.2
   },
   "raids": {
@@ -37,6 +37,10 @@
     "hungry_fd": 3.0,
     "green_share": 0.7,
     "amber_share": 0.4
+  },
+  "teeth": {
+    "title": "The world has teeth",
+    "min_days": 60
   },
   "need": {
     "title": "Behaviour follows need",
@@ -758,7 +762,9 @@
   "strain": {
     "title": "Land strain heals",
     "red_years": 1.0,
-    "amber_days": 15
+    "amber_days": 15,
+    "over": 2,
+    "held_red": 23
   },
   "invariants": {
     "title": "No invariant problems",

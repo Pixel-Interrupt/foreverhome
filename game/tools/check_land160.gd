@@ -49,7 +49,7 @@ func _initialize() -> void:
 		return
 	var names := ["sung_woods_come_faster", "sung_woods_between_the_huts", "turf_keeps_the_woods_out", "dug_ground_stays_brown",
 			"soot_rises_and_washes_off", "game_shuns_scars", "game_shuns_a_working_smelter", "game_turns_back", "muck_drives_the_fish_off",
-			"hauling_widens_a_trail", "far_rounds_wear_the_road", "raiders_take_the_road", "stone_wears_smooth", "stone_wears_out_of_sight",
+			"hauling_widens_a_trail", "far_rounds_wear_the_road", "raiders_take_the_road", "stone_wears_smooth", "stone_wears_out_of_sight", "the_richest_ground_yields",
 			"the_same_after_a_reload"]
 	if args.has("only"):
 		names = [String(args.only)]
@@ -62,6 +62,35 @@ func _initialize() -> void:
 			failed += 1
 	print("ALL PASS" if failed == 0 else "FAILED %d" % failed)
 	quit(0 if failed == 0 else 1)
+
+
+## 1.7.2 (found by the hundred-year test): ground worth more than four times the ordinary gave nothing at all
+## in the day step, and a script error with it. It gives the most of any.
+func the_richest_ground_yields() -> String:
+	for rich: float in [1.0, 3.9, 4.0, 4.1, 7.5]:
+		var w := _world()
+		var pid := "forage"
+		for id in defs.ids("processes"):
+			if Land.wild(defs, String(id)) and String(Land.spec(defs, String(id))[0]) == "forest":
+				pid = String(id)
+				break
+		var z: Array = []
+		for place in w.map.places:
+			if String(place.id) == V:
+				z = Land.reach_zone(w, defs, place, "forest")
+		if z.is_empty():
+			return "no woods in reach to try it on"
+		var per := {}
+		for q in z:
+			per[int(q[0])] = rich
+		Land._memo_now(w, preload("res://sim/systems/years.gd").land_mult(w, defs))[pid] = per
+		var got := Land.abstract_yield(w, defs, V, pid)
+		var best := 0.0
+		for q in z:
+			best = maxf(best, rich * float(q[3]))
+		if got <= 0.0 or got > best + 0.001 or got < best * 0.5:
+			return "%s on ground worth %.1f yields %.3f, the best square %.3f" % [pid, rich, got, best]
+	return ""
 
 
 # --- helpers ----------------------------------------------------------------------------------

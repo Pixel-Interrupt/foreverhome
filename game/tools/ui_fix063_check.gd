@@ -274,6 +274,75 @@ func _talk_tabs() -> void:
 	await _frames(8)
 	a = _tab("About")
 	check("27: and back (%.0f px)" % (a.get_global_rect().position.y if a != null else -1.0), a != null and absf(a.get_global_rect().position.y - y0) <= 1.0, "")
+	await _lessons_switch()
+	await _ties_on_about()
+
+
+## 1.7 (no_lessons_toggle): the switch on Need you, off to begin with; on, an offer to teach is a toast and no card.
+func _lessons_switch() -> void:
+	var w = m.world
+	var pc = w.pc_entity()
+	m._open_need_you()
+	await _frames(6)
+	var sw = _button("Turn down lessons")
+	check("switch: on Need you, off to begin with", sw != null and not sw.button_pressed and not pc.ai.has("no_lessons"), _all_text(m.sheet).substr(0, 300))
+	if sw == null:
+		return
+	sw.pressed.emit()
+	await _frames(4)
+	check("switch: a tap turns it on", pc.ai.has("no_lessons"))
+	await _picture("lessons_switch")
+	m.sheet.close()
+	await _frames(3)
+	var o = _others()[0]
+	o.pos = pc.pos + Vector2i(1, 0)
+	preload("res://sim/systems/offers.gd").make(w, m.defs, o, {"what": "teach", "skill": "construction"})
+	m._announce_events()
+	await _frames(6)
+	check("switch: an offer to teach is a toast, and no card comes up", not m.sheet.visible and m.hud.toasts_up().any(func(t): return String(o.name) in t and "You said no" in t), "%s" % [m.hud.toasts_up()])
+	m._command({"type": "no_lessons", "on": false})
+
+
+## A picture of the screen, for somebody to look at (SHOT_DIR only: the test itself runs without a screen).
+func _picture(called: String) -> void:
+	if not OS.has_environment("SHOT_DIR"):
+		return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(OS.get_environment("SHOT_DIR").path_join(called + ".png"))
+
+
+## 1.7 (ties_on_about): what somebody is to you, in the list and on their own page, a picture and a word each; nothing for a stranger.
+func _ties_on_about() -> void:
+	var w = m.world
+	var pc = w.pc_entity()
+	var o = _others()[0]
+	o.pos = pc.pos + Vector2i(1, 0)
+	var kept: Array = w.bonds.duplicate()
+	var said := func(types: Array) -> Array:   # [type, a, b] each: the words on the chips, in order
+		w.bonds = kept.filter(func(b): return not (pc.id in [b.a, b.b] and o.id in [b.a, b.b]))
+		for t in types:
+			w.bonds.append({"id": w.new_id(), "type": t[0], "a": t[1], "b": t[2], "since": w.time, "state": {"why": "kin", "h": 8000, "t": w.time} if t[0] == "grudge" else {}})
+		w.bonds_rev += 1
+		return m._ties_to_you(o).map(func(c): return c.text if c.icon != null else "no picture: " + c.text)
+	check("ties: a stranger has none", said.call([]).is_empty(), "%s" % [said.call([])])
+	check("ties: friends", said.call([["friend", o.id, pc.id]]) == ["Friends"], "%s" % [m._ties_to_you(o)])
+	check("ties: a partner, not a friend besides", said.call([["friend", o.id, pc.id], ["partner", pc.id, o.id]]) == ["Partner"], "%s" % [m._ties_to_you(o)])
+	check("ties: your child, and your parent", said.call([["parent", pc.id, o.id]]) == ["Your child"] and said.call([["parent", o.id, pc.id]]) == ["Your parent"], "%s" % [m._ties_to_you(o)])
+	said.call([["friend", o.id, pc.id], ["grudge", o.id, pc.id]])
+	m._open_people()
+	await _frames(6)
+	var t := _all_text(m.sheet)
+	check("ties: on the sheet", "Friends" in t and "Grudge" in t, t.substr(0, 400))
+	await _picture("ties")
+	m._open_talk(o, "about")
+	await _frames(6)
+	t = _all_text(m.sheet)
+	check("ties: on their own page too", "Friends" in t and "Grudge" in t, t.substr(0, 400))
+	await _picture("ties2")
+	w.bonds = kept
+	w.bonds_rev += 1
+	m.sheet.close()
+	await _frames(3)
 
 
 # --- 28: the night's picture ---------------------------------------------------------------------

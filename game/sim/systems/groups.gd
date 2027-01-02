@@ -160,6 +160,7 @@ static func repair_bonds(world, defs) -> int:
 		if not world.bonds.any(func(x): return int(x.b) == int(gid)):
 			if g.ai.has("trip"):
 				Lazy.l("res://sim/systems/trip.gd")._index(world, g, false)
+			Lazy.l("res://sim/systems/rustle.gd").loose(world, defs, g)   # 1.7
 			g.alive = false
 			g.died = world.time
 			g.ai["leader"] = -1
@@ -339,7 +340,10 @@ static func join(world, defs, e, g) -> void:
 static func _leave_group(world, defs, e, g, how: String) -> void:
 	var lead = leader(world, g)
 	surface(world, defs, e)
+	var out: bool = g.ai.has("trip") and Lazy.l("res://sim/systems/trip.gd").out_with_band(world, e)
 	_unbind(world, e, g)
+	if out:
+		Lazy.l("res://sim/systems/share.gd").way_home(world, defs, e)   # 1.7 (band_way_home)
 	if how == "expelled":
 		world.record("expelled", [lead.id if lead != null else -1, e.id], {"group": g.id, "name": g.name}, true)
 		if lead != null:
@@ -353,6 +357,7 @@ static func _leave_group(world, defs, e, g, how: String) -> void:
 
 
 static func disband(world, defs, g, why: String) -> void:
+	Lazy.l("res://sim/systems/rustle.gd").loose(world, defs, g)   # 1.7: animals it had taken go wild
 	var people := members(world, g)
 	for e in people:
 		surface(world, defs, e)
@@ -955,6 +960,7 @@ static func day(world, defs) -> void:
 	Lazy.l("res://sim/systems/outlaws.gd").day(world, defs)   # 1.5: greed, jealousy, and a fed band's eye for riches
 	_wanderers(world, defs)
 	Lazy.l(BANDS).day(world, defs)   # 0.77: tribute, growing, spending, splitting
+	Lazy.l("res://sim/systems/cure.gd").day(world, defs)   # 1.7: who would go to be healed
 
 
 ## `keep_tier` (0.77): a far band's day lived live, its people staying in tier 3 (systems/bands.gd).
@@ -1225,12 +1231,21 @@ static func _band_raid_day(world, defs, g, lead, people: Array) -> void:
 			taken[k] = int(taken.get(k, 0)) + int(got[k])
 	if taken.is_empty():
 		return
-	_robbed(world, defs, g, lead, people, String(t.place), taken)
+	_robbed(world, defs, g, lead, people, String(t.place), taken, grudge != "")
+
+
+## Whether half of them or more have gone hungry as long as sends a band raiding.
+static func _hunger_sent(defs, people: Array) -> bool:
+	var after: int = defs.config.raids.after_hungry_days
+	return people.filter(func(e): return int(e.t2.get("hungry_days", 0)) >= after).size() * 2 >= people.size()
 
 
 ## One raid, by the band: recorded for the leader, resented for every raider.
-static func _robbed(world, defs, g, lead, people: Array, place: String, taken: Dictionary) -> void:
-	world.record("raided", [lead.id], {"place": Places.GROUP_HOME + str(g.id), "from": place, "taken": taken, "band": people.size()}, true)
+static func _robbed(world, defs, g, lead, people: Array, place: String, taken: Dictionary, grudge := false) -> void:
+	var data := {"place": Places.GROUP_HOME + str(g.id), "from": place, "taken": taken, "band": people.size()}
+	if not _hunger_sent(defs, people):   # 1.7 (raids_by_kind): a band that wasn't hungry went for a grudge, or for what there was to take
+		data["grudge" if grudge else "greed"] = 1
+	world.record("raided", [lead.id], data, true)
 	for o in Raids.members(world, place):
 		for e in people:
 			Social.shift(world, o.id, e.id, -Raids.RESENTMENT)
@@ -1583,6 +1598,7 @@ static func hour(world, defs) -> void:
 		Lazy.l("res://sim/systems/outlaws.gd").day(world, defs)   # 1.5: greed, jealousy, and a fed band's eye for riches
 		_wanderers(world, defs)
 		Lazy.l(BANDS).day(world, defs)   # 0.77: tribute, growing, spending, splitting; a far band's day
+	Lazy.l("res://sim/systems/cure.gd").hour(world, defs)   # 1.7: the sick and hurt nobody at home can treat, and those gone to be healed
 	Lazy.l(BANDS).revenge_hour(world, defs)   # 0.87: a revenge band away closes on the razer it follows
 	if h in Raids.SET_OUT_HOURS and Clock.daylight(world.time, defs.config.calendar) == 0.0:
 		for g in groups(world):

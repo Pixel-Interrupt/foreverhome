@@ -115,13 +115,16 @@ const YEARS := 10
 ## Re-recorded: 1.6: finished clothes are dyed, not cloth; an oxcart is reached from all along it (3, 11, RELOADED)
 ## Re-recorded: 1.6: a starving cat or dog goes off, a stray again (3, 11, RELOADED)
 ## Re-recorded: 1.6: paths wear in the night, a pack is no cart, and an out forge is lit in one trip (3, 11, RELOADED)
+## Re-recorded: 1.7: healers and the sick on the road, robbers and animals, days out with a band, maps on the tower, what a project needs, and the pack's food (3, 11, RELOADED)
+## Re-recorded: 1.7.1: a varied plate, and a feast for whoever missed the last (3, 11)
+## Re-recorded: 1.7.1: a varied plate, and a feast for whoever missed the last (RELOADED)
 const DIGESTS := {
-	3: "43c04300ac28dfa4cab43532d808fa06fcb0b1a67adef6f60d0779988bb78fe4",
-	11: "3c23aa85a1ab1bdf99e1e9e2836f591568b6e4762f78344ec8507014e002ed67",
+	3: "f9275b64c2d02a84041d672784cf9e63328d0fe4a49b86fd429868f4172e45c1",
+	11: "acf43e493a9e7967a98fe6197cdba9e647a4158674cb1f0b79450b7330834ea3",
 }   # (re-recorded for 0.46 as merged: upgrades, crafting, learning and the years' economy change what a skip does, on purpose; 0.47 decay: buildings wear, households mend, the empty fall to ruin; 0.48 wild048: feral herds placed at founding and living through the day step, the herd fed from every store at home)
 
 ## The same, for a skip of seed 7 saved and loaded after 3 years and run on to 6 (see below).
-const RELOADED := ["5ae073ad0a893243575a1d17ce12925f4dffea17acf943101a36af7f15ba70a2", "a61fe4ae57b30c51086c9a683199c306fb3ccf082e2e124ba5858244d30931fb"]   # (0.47 decay, recorded on word after the speed work and fixes merged; re-recorded for 0.48 wild048: feral herds, feeding from every store; and again with graves048 merged)
+const RELOADED := ["9f0be85cfeefde2d35745c81ae47739649e79448e88d128b8bf830952c5d7763", "4d6d7ef30d8a00e234905dc23fefba40b89cb6da5e7e80e6227e5d2e2b8ba85d"]   # (0.47 decay, recorded on word after the speed work and fixes merged; re-recorded for 0.48 wild048: feral herds, feeding from every store; and again with graves048 merged)
 
 var defs: Defs
 

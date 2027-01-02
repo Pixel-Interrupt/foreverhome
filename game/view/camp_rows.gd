@@ -18,6 +18,10 @@ const Places := preload("res://sim/systems/places.gd")
 const Social := preload("res://sim/systems/social.gd")
 const Villages := preload("res://sim/systems/villages.gd")
 const Strikeout := preload("res://sim/systems/strikeout.gd")
+const Settlers := preload("res://sim/systems/settlers.gd")
+const Oxcart := preload("res://sim/systems/oxcarts.gd")
+const Words := preload("res://sim/core/words.gd")
+const FoundCard := preload("res://view/found_card.gd")
 const Palette := preload("res://view/palette.gd")
 const UI := preload("res://view/ui_theme.gd")
 const Pictures := preload("res://view/pictures.gd")
@@ -26,6 +30,7 @@ var m   # view/main.gd
 var k := 0
 var edit: LineEdit = null
 var found_button: Button = null
+var settle := false   # 1.7: the card up is a settling band's
 
 
 func _init(main) -> void:
@@ -71,6 +76,8 @@ func camp_sheet(g) -> void:
 	# Trips from the camp: no muster, whoever is about the camp goes.
 	m.sheet.begin_pairs()
 	for kind in Trip.KINDS:
+		if kind == Settlers.KIND:
+			continue   # (1.7: a camp founds where it stands)
 		var kk: String = kind
 		var n: int = Trip.targets(world, defs, pc, kind).size()
 		m.sheet.compact({"icon": m._trip_icon(kind), "words": String(m.TRIP_NAMES.get(kind, kind)), "chips": [{"id": "realm", "text": m._count_words(n, "place"), "tone": ""}],
@@ -153,39 +160,107 @@ func _action_row(r: Dictionary) -> void:
 		m.sheet.compact(spec)
 
 
-## The founding card: a name for the village at the camp (found_card.gd's look).
-func open_found() -> void:
+# --- 1.7: a band that strikes out (sim/systems/settlers.gd) ---------------------------------------------
+
+## Talk → Band → Strike out: what it takes, each a picture, and Gather a band.
+func open_settle() -> void:
 	var world = m.world
 	var defs = m.defs
 	var pc = world.pc_entity()
-	var g = CampBand.led_by(world, defs, pc)
+	m._stop_time()
+	m.sheet.open("Strike out")
+	var cart = Oxcart.at_hand(world, defs, pc)
+	m.sheet.reading(Pictures.of(defs, "structure:oxcart"), "An oxcart", [{"text": "beside you" if cart != null else "none by you", "tone": "good" if cart != null else ""}], "Your own, a cow hitched to it.")
+	m.sheet.reading(Pictures.stat("food"), "Food in it", [{"id": "time", "text": "%dd each" % int(Settlers.FOOD_DAYS), "tone": ""}], "Timber and thatch for a hut are worth their room too.")
+	m.sheet.reading(Pictures.stat("band"), "Whoever will come", [], "Ask each of them, your partner too. They leave home for good.")
+	m.sheet.reading(Pictures.stat("realm"), "New land", [{"id": "time", "text": "%dd to find it" % Settlers.MOST_DAYS, "tone": ""}], "Past every village's border, with room for a hut.")
+	_kids_row([pc])
+	var why: String = Trip.set_refusal(world, defs, pc, Settlers.KIND, Settlers.TO)
+	m.sheet.compact({"icon": Pictures.stat("band"), "words": "Gather a band", "enabled": why == "", "note": why, "note_colour": Palette.WHY, "title": "Gather a band",
+			"sub": why if why != "" else "Then ask people on their Talk sheets.", "act": func():
+				if m._command({"type": "trip_set", "k": Settlers.KIND, "to": Settlers.TO}):
+					m._trip_stand_in = -1
+					m._open_band()})
+	m.sheet.back_to("Back", func(): m._open_band())
+	m.sheet.fit()
+
+
+## The young children of `people`: who turns up at the new village, and who stays with a parent at home.
+func _kids_row(people: Array) -> void:
+	var c: Dictionary = Settlers.children(m.world, people)
+	for side in ["come", "stay"]:
+		if not c[side].is_empty():
+			m.sheet.reading(Pictures.figure(m.world, m.defs, c[side][0]), Words.and_list(c[side].map(func(ch): return String(ch.name))), [],
+					"Will turn up there once it's founded." if side == "come" else "Staying at home with their other parent.")
+
+
+## The band's sheet: what they have for it, in pictures: the cart, its food, who is there, and the ground underfoot.
+func settle_head(g, out: bool) -> void:
+	var world = m.world
+	var defs = m.defs
+	var pc = world.pc_entity()
+	var people: Array = Settlers.party(world, pc) if out else Trip.people(world, g)
+	var cart = Oxcart.at_hand(world, defs, pc)
+	var f: Array = Settlers.food(defs, cart, people.size())
+	var enough: bool = float(f[0]) >= float(f[1])
+	m.sheet.reading(Pictures.of(defs, "structure:oxcart"), "Striking out", [
+			{"id": "people", "text": str(people.size()), "tone": ""},
+			{"id": "food", "text": "%d of %d days" % [floori(float(f[0])), ceili(float(f[1]))] if cart != null else "no oxcart by you", "tone": "good" if enough else "bad"}])
+	_kids_row(people)
+
+
+## Out: the ground here, and the way to the card.
+func settle_row() -> void:
+	var why: String = Settlers.refusal(m.world, m.defs, m.world.pc_entity())
+	m.sheet.compact({"nav": true, "icon": Pictures.of(m.defs, "structure:hut"), "words": "Found a village here", "enabled": why == "", "note": why, "note_colour": Palette.WHY,
+			"title": "Found a village here", "sub": why if why != "" else "You head it, and everyone with you lives there.", "act": func(): open_found(true)})
+
+
+## The founding card: a name for the village at the camp (found_card.gd's look). 1.7: or for the one a band strikes
+## out to found (`settling`).
+func open_found(settling := false) -> void:
+	var world = m.world
+	var defs = m.defs
+	var pc = world.pc_entity()
+	var g = Trip.band_of(world, pc) if settling else CampBand.led_by(world, defs, pc)
 	if g == null:
 		return
+	settle = settling
+	var suggested := func() -> String: return Settlers.suggest(world, defs, pc, k) if settling else CampBand.suggest(world, defs, g, k)
 	m._stop_time()
-	m.sheet.open("A village at the camp?")
+	m.sheet.open("A village here?" if settling else "A village at the camp?")
 	m.sheet.half()   # 1.5 (sheet_two_sizes)
-	var r: Dictionary = CampBand.reckon(world, defs, g)
-	m.sheet.bar_row(Pictures.stat("people"), "Draw", float(r.draw), float(Strikeout.FOUND_DRAW), Palette.GOOD)
-	m.sheet.chip_line(preload("res://view/found_card.gd")._part_chips(defs, r.parts))
-	var why: String = CampBand.found_refusal(world, defs, pc, r)
+	var why := ""
+	if settling:
+		why = Settlers.refusal(world, defs, pc)
+		settle_head(g, true)
+		var suits: String = Strikeout.suits(world, defs, pc.pos)
+		if suits != "" and why == "":
+			m.sheet.note(suits, Palette.MUTED)
+	else:
+		var r: Dictionary = CampBand.reckon(world, defs, g)
+		m.sheet.bar_row(Pictures.stat("people"), "Draw", float(r.draw), float(Strikeout.FOUND_DRAW), Palette.GOOD)
+		m.sheet.chip_line(FoundCard._part_chips(defs, r.parts))
+		why = CampBand.found_refusal(world, defs, pc, r)
 	if why != "":
 		m.sheet.note(why, Palette.DANGER)
 		m.sheet.back_to("Back", func(): m._open_band())
 		m.sheet.fit()
 		return
 	edit = LineEdit.new()
-	edit.text = CampBand.suggest(world, defs, g, k)
+	edit.text = suggested.call()
 	edit.placeholder_text = "A name for it"
 	edit.max_length = Villages.NAME_MAX
 	edit.custom_minimum_size = Vector2(0, 44)
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edit.add_theme_font_size_override("font_size", UI.px(15))
+	FoundCard.dress(edit)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 6)
 	line.add_child(edit)
 	var another := UI.button("Suggest another", func():
 		k += 1
-		edit.text = CampBand.suggest(world, defs, g, k)
+		edit.text = suggested.call()
 		_relabel())
 	another.custom_minimum_size.x = 150
 	line.add_child(another)
@@ -211,9 +286,15 @@ func _found() -> void:
 		edit.release_focus()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		DisplayServer.virtual_keyboard_hide()
-	if m._command({"type": "band_found", "name": edit.text if edit != null else ""}):
+	if m._command({"type": "settle_found" if settle else "band_found", "name": edit.text if edit != null else ""}):
 		var home := Places.home_id(m.world, m.world.pc_entity())
 		m.sheet.close()
+		if settle:
+			var kids: Array = m._last_event("founded_village").get("data", {}).get("kids", [])
+			var there := Words.and_list(kids.map(func(id): return String(m.world.entities[int(id)].name)))
+			m.hud.toast("%s stands. You head it.%s" % [Places.label(m.world, home), (" %s %s." % [there, "is here already" if kids.size() == 1 else "are here already"]) if not kids.is_empty() else ""], Palette.GOOD, 7.0)
+			k = 0
+			return
 		m.hud.toast("%s stands, where the band camped. You head it." % Places.label(m.world, home), Palette.GOOD, 7.0)
 		k = 0
 

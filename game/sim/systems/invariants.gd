@@ -177,7 +177,7 @@ static func _check_animal(world, defs, e, out: PackedStringArray) -> void:
 	var kept: bool = int(e.owner) >= 0
 	if kept:
 		var o = world.entities.get(int(e.owner))
-		if o == null or o.kind != "place":
+		if o == null or not (o.kind == "place" or (o.kind == "group" and (o.alive or world.time - o.died <= Clock.HOUR))):   # (1.7: or a band's, taken on the road; a band gone, it is loose within the hour)
 			out.append("%s (a kept animal) is owned by %s, not a place" % [e.name, "nothing" if o == null else o.name])
 		if not e.persistent:
 			out.append("%s (a kept animal) isn't persistent" % e.name)

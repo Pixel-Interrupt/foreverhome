@@ -83,6 +83,7 @@ const MOSTS := [HEADS_MOST, KINDS_MOST, WEALTH_MOST, FOOD_MOST, PLANTINGS_MOST, 
 # --- the border -------------------------------------------------------------------------------------
 const REACH_PER_DRAW := 0.35   # tiles of reach a point of draw
 const REACH_MOST := 50
+const DRAW_DAYS := 7          # 1.7: a village's draw is worked out every so many days
 const GROW_A_DAY := 2
 const SHRINK_A_DAY := 3
 
@@ -273,6 +274,10 @@ static var _borders_key := []
 static var _borders := []
 static var _inner := []
 static var _rev := 0   # bumped whenever a reach or a quarter changes (the day; touch())
+
+
+static func rev() -> int:
+	return _rev
 
 
 static func touch() -> void:
@@ -469,12 +474,15 @@ static func target_reach(d: int) -> int:
 # --- the day --------------------------------------------------------------------------------------------
 
 ## Once a game day (Night's job "culture" at 00:13 live; Chronicle.day in a skip; Sim._day_turn).
-static func day(world, defs) -> void:
+## 1.7 (village_stutter; the designer agreed): what a village draws is worked out every DRAW_DAYS days, and
+## its border goes on creeping toward that day by day between.
+static func day(world, defs, whole := true) -> void:
 	if defs == null or world.map == null or world.map.places.is_empty() or String(world.map.id).begins_with("arena"):
 		return
 	var t0 := Time.get_ticks_usec()
 	var lived := {}
-	var roads: Dictionary = Lazy.l("res://sim/systems/paths.gd").roads(world, defs)   # 0.88: [paved 0..100, joined 0/1] a place
+	var weigh: bool = Clock.day(world.time) % DRAW_DAYS == 0
+	var roads = null
 	for pl in world.map.places:
 		var pid := String(pl.id)
 		var pe = _pe(world, pid)
@@ -482,19 +490,14 @@ static func day(world, defs) -> void:
 			continue
 		var folk := people(world, pid)
 		var st := _st(pe)
-		var f := parts(world, defs, pid, folk)
-		var rd: Array = roads.get(pid, [0, 0])
-		st["pv"] = int(rd[0])
-		st["rj"] = int(rd[1])
-		f.append(roads_part(int(rd[0]), int(rd[1])) if not folk.is_empty() else 0.0)
-		var d := 0
-		var fi := []
-		for x in f:
-			d += roundi(float(x))
-			fi.append(roundi(float(x)))
-		st["d"] = d
-		st["f"] = fi
-		st["w"] = int(st.get("w", d)) + roundi(float(d - int(st.get("w", d))) / 4.0)
+		var d := int(st.get("d", 0))
+		if weigh or not st.has("d") or folk.is_empty() != (int((st.get("f", [0]) as Array)[0]) == 0):   # (and a village new, settled, or left)
+			if roads == null:
+				roads = Lazy.l("res://sim/systems/paths.gd").roads(world, defs)   # 0.88: [paved 0..100, joined 0/1] a place
+			d = _weigh(world, defs, pid, folk, st, roads.get(pid, [0, 0]))
+		elif _mine(world, pid):   # (a path the player lays is felt the next day, not the next week)
+			st["pv"] = Lazy.l("res://sim/systems/paths.gd").paved_about(world, defs, Rect2i(pl.area))
+		st["w"] = int(st.get("w", d)) + roundi(float(d - int(st.get("w", d))) / 4.0)   # (day by day, as it was: what `trend` is read from)
 		var want := 0 if (folk.is_empty() or String(st.get("of", "")) != "" or String(st.get("enc", "")) != "") else target_reach(d)
 		var r := int(st.get("r", 0))
 		r = mini(want, r + GROW_A_DAY) if want > r else maxi(want, r - SHRINK_A_DAY)
@@ -514,13 +517,30 @@ static func day(world, defs) -> void:
 	_rebellions(world, defs, lived)
 	_pairs(world, defs, lived)
 	_rev += 1
-	_rest_land(world, defs)
-	Lazy.l("res://sim/systems/habits.gd").day(world, defs)   # 1.6: habits nobody keeps up wear off (systems/habits.gd)
-	Lazy.l("res://sim/systems/projects.gd").day(world, defs)   # 1.0: each village's project, from the draw just kept (systems/projects.gd)
+	if whole:   # (live, each at a minute of its own: Night)
+		_rest_land(world, defs)
+		Lazy.l("res://sim/systems/habits.gd").day(world, defs)   # 1.6: habits nobody keeps up wear off (systems/habits.gd)
+		Lazy.l("res://sim/systems/projects.gd").day(world, defs)   # 1.0: each village's project, from the draw just kept (systems/projects.gd)
 	var us := Time.get_ticks_usec() - t0
 	STATS.us = int(STATS.us) + us
 	STATS.days = int(STATS.days) + 1
 	STATS.most = maxi(int(STATS.most), us)
+
+
+## A village's draw and its parts, kept on `st`.
+static func _weigh(world, defs, pid: String, folk: Array, st: Dictionary, rd: Array) -> int:
+	var f := parts(world, defs, pid, folk)
+	st["pv"] = int(rd[0])
+	st["rj"] = int(rd[1])
+	f.append(roads_part(int(rd[0]), int(rd[1])) if not folk.is_empty() else 0.0)
+	var d := 0
+	var fi := []
+	for x in f:
+		d += roundi(float(x))
+		fi.append(roundi(float(x)))
+	st["d"] = d
+	st["f"] = fi
+	return d
 
 
 static func _mine(world, pid: String) -> bool:

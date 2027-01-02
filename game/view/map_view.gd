@@ -132,8 +132,11 @@ func setup(p_world, p_defs) -> void:
 	add_child(_spent)
 
 	_paths = Node2D.new()  # 0.53: paths laid and worn near the player, over the ground and under the buildings
-	_paths.draw.connect(_draw_paths_timed)
+	_paths.draw.connect(func(): _paths_whole = true)   # (1.7.2: asked to draw again, as the checks do: every patch of it)
 	add_child(_paths)
+	_soot = Node2D.new()
+	_soot.draw.connect(_draw_soot)
+	add_child(_soot)
 
 	_home_line = Node2D.new()   # 0.72: the villages' grounds, a faint line round each and its name, over the ground and under the buildings
 	_home_line.draw.connect(_draw_home_line_timed)
@@ -188,6 +191,12 @@ func setup(p_world, p_defs) -> void:
 	_zs.material = _unshaded()
 	_zs.draw.connect(_draw_zs)
 	_people_root.add_child(_zs)
+	_pen_fronts = Node2D.new()   # 1.7 (pen_front_over)
+	_people_root.add_child(_pen_fronts)
+	_carts = Node2D.new()   # 1.7 (cart_before_fence)
+	_pen_fronts.add_child(_carts)
+	if _built_drawn != null:
+		_take_fronts(_built_drawn)   # (what is built was drawn above, before there were people to order)
 	_sync_people()
 	_pc = Sprite2D.new()
 	_pc.texture = Pictures.figure(world, defs, world.pc_entity())   # the peoples: drawn as one of their own; 0.51: in the look chosen for them
@@ -202,6 +211,11 @@ func setup(p_world, p_defs) -> void:
 	_pc_label.visible = false
 	_pc.add_child(_pc_label)
 	_centre_name(_pc_label)
+	_pc_front = Sprite2D.new()   # 1.7 (pen_front_over): the front of the pen the player stands in, over them
+	_pc_front.centered = false
+	_pc_front.region_enabled = true
+	_pc_front.visible = false
+	add_child(_pc_front)
 	_after_people()
 
 
@@ -222,6 +236,7 @@ func _sync_people() -> void:
 			_people[id].queue_free()
 			_people.erase(id)
 			_labels.erase(id)
+			_shown_names = _shown_names.filter(func(n): return n[0] != id)   # (1.7: their name went with them: looked at again before the next layout, it was a freed label)
 			_label_colour.erase(id)
 			_flash_until.erase(id)
 			_label_on.erase(id)
@@ -251,7 +266,7 @@ func _sync_people() -> void:
 		_people[id] = spr
 	_sprite_list = []   # 0.47: [id, sprite, shown] in the order of _people, for refresh's loop (0.79: and whether it is an animal)
 	for id in _people:
-		_sprite_list.append([id, _people[id], _people[id].visible, world.entities[id].kind == "animal"])
+		_sprite_list.append([id, _people[id], _people[id].visible, world.entities[id].kind == "animal", NOWHERE, -1])   # (1.7: and the tile and fronts it was last set in order for, `_pen_order`)
 
 
 func _after_people() -> void:
@@ -470,9 +485,146 @@ func _wall_before(post: Sprite2D, r: Rect2i, w: Array) -> void:
 	post.add_child(rest)
 
 
+## 1.7 (pen_front_over; the designer: "for the front part of the pen it looks like they've escaped... draw
+## the front part of the pen first, then the animal... so it looks like the animal is behind the fence?"):
+## a pen's front, the bottom row of its own picture as it is drawn (any fence, any season, its gate, its
+## wear, and the hurdles left out where pens join), drawn again among the people and beasts: whoever
+## stands in a pen comes before it in the order, everyone else after, so it is over those inside and
+## under those who pass in front. The back and the sides stay under them all. The fronts are made with
+## what is built; the order is looked at only for someone who has changed tile (`_pen_order`), and not
+## at all where no pen is near.
+##
+## 1.7 (cart_before_fence; the designer: "The animals are drawn behind the fence properly but now so is the
+## top part of the oxcart"): what stands south of a front and is tall enough to reach up over it has that much of
+## it drawn again over the front (`_over_fronts`), and a cart being driven is drawn here, over the fronts and under
+## the people, as no cart is ever in a pen.
+const NOWHERE := Vector2i(-9999, -9999)
+const PEN_FRONT_PC := 13   # the rows of a front drawn over the player: down to their feet, clear of a head before the fence
+var _pen_fronts: Node2D
+var _pc_front: Sprite2D
+var _pc_front_key := []
+var _carts: Node2D         # (the last of `_pen_fronts`)
+var _pens_drawn := []      # [[the pen, its sprite], ...] of what is built and drawn
+var _tall_drawn := []      # the sprites of what else is built whose picture stands up over the tile behind it
+var _fronts_sig := []      # what the fronts were made from
+var _fronts_gen := 0       # one more each time they are made
+var pen_orders := 0        # (for the checks: how often somebody's place in the order was looked at)
+
+
+## The fronts of the pens drawn in `st` (`_built_take`'s, `_built_patch`'s), made again if any has changed.
+func _take_fronts(st: Dictionary, anew := true) -> void:
+	if _pen_fronts == null:
+		return
+	if anew:
+		_pens_drawn = []
+		_tall_drawn = []
+		for s in st.near:
+			var drawn = st.sprite_of.get(s.id)
+			if drawn == null:
+				continue
+			if Livestock.is_pen(defs, s):
+				_pens_drawn.append([s, drawn])
+			elif drawn.texture != null and drawn.position.y < float(s.pos[1]) * T and not bool(defs.get_def("structures", String(s.type)).get("loose", false)):
+				_tall_drawn.append([s, drawn])
+	var sig := []
+	for p in _pens_drawn:
+		sig.append([p[0].id, p[1].texture, p[1].position, p[1].modulate])
+	var over := _over_fronts()
+	for o in over:
+		sig.append([o[0].texture, o[1], o[0].modulate])
+	if sig == _fronts_sig:
+		return
+	_fronts_sig = sig
+	_fronts_gen += 1
+	for c in _pen_fronts.get_children():
+		if c != _carts:
+			_pen_fronts.remove_child(c)
+			c.queue_free()
+	for p in _pens_drawn:
+		var size: Vector2 = p[1].texture.get_size()
+		var front := Sprite2D.new()
+		front.centered = false
+		front.texture = p[1].texture
+		front.region_enabled = true
+		front.region_rect = Rect2(0, size.y - T, size.x, T)
+		front.position = p[1].position + Vector2(0, size.y - T)
+		front.modulate = p[1].modulate
+		front.set_meta("pen", int(p[0].id))
+		_pen_fronts.add_child(front)
+	for o in over:
+		_pen_fronts.add_child(_part_of(o[0], o[1]))
+	_pen_fronts.move_child(_carts, -1)
+
+
+## What of the tall things standing before a pen reaches up over its front: [[the sprite, how much of it (on the map)], ...],
+## the furthest back first.
+func _over_fronts() -> Array:
+	var out := []
+	for t in _tall_drawn:
+		var spr: Sprite2D = t[1]
+		var all := Rect2(spr.position, spr.texture.get_size())
+		for p in _pens_drawn:
+			var size: Vector2 = p[1].texture.get_size()
+			var front := Rect2(p[1].position + Vector2(0, size.y - T), Vector2(size.x, T))
+			if float(t[0].pos[1]) * T >= front.end.y and all.intersects(front):
+				out.append([spr, all.intersection(front)])
+	out.sort_custom(func(a, b): return a[0].position.y < b[0].position.y)
+	return out
+
+
+## `part` (on the map) of what the sprite `spr` shows, as a sprite of its own.
+func _part_of(spr: Sprite2D, part: Rect2) -> Sprite2D:
+	var out := Sprite2D.new()
+	out.centered = false
+	out.texture = spr.texture
+	out.region_enabled = true
+	out.region_rect = Rect2(part.position - spr.position, part.size)
+	out.position = part.position
+	out.modulate = spr.modulate
+	return out
+
+
+## The sprite of someone at `pos` put before the fronts if that is in a pen, else after them.
+func _pen_order(row: Array, pos: Vector2i) -> void:
+	row[4] = pos
+	row[5] = _fronts_gen
+	pen_orders += 1
+	var spr: Sprite2D = row[1]
+	if (spr.get_index() < _pen_fronts.get_index()) != (Livestock.pen_at(world, defs, pos) != null):
+		_people_root.move_child(spr, _pen_fronts.get_index())   # (either way: just before them, or just after)
+
+
+## The player, who is drawn over everybody: the front of the pen they stand in is drawn over them.
+func _pen_over_pc(pos: Vector2i) -> void:
+	var key := [pos, _fronts_gen]
+	if key == _pc_front_key:
+		return
+	_pc_front_key = key
+	_pc_front.visible = false
+	for c in _pc_front.get_children():
+		_pc_front.remove_child(c)
+		c.queue_free()
+	var pen = Livestock.pen_at(world, defs, pos) if not _pens_drawn.is_empty() else null
+	if pen == null:
+		return
+	for f in _pen_fronts.get_children():
+		if int(f.get_meta("pen", -1)) == int(pen.id):
+			_pc_front.texture = f.texture
+			_pc_front.region_rect = Rect2(f.region_rect.position, Vector2(f.region_rect.size.x, PEN_FRONT_PC))
+			_pc_front.position = f.position
+			_pc_front.modulate = f.modulate
+			_pc_front.visible = _pc.visible
+	for o in _over_fronts():   # (and over that, what stands before the fence)
+		var both: Rect2 = (o[1] as Rect2).intersection(Rect2(_pc_front.position, _pc_front.region_rect.size))
+		if both.has_area():
+			var again := _part_of(o[0], both)
+			again.position -= _pc_front.position
+			_pc_front.add_child(again)
+
+
 ## A structure's picture (a new Sprite2D's, or one drawn again: `_built_patch`).
 func _dress_built(spr: Sprite2D, s: Dictionary, d: Dictionary, winter: bool) -> void:
-	spr.texture = TileArt.field(d, Farming.stage(defs, s)) if Farming.is_field(defs, s) else TileArt.structure(d, _looks_lit(s) and not s.has("opened"))   # (0.95: an opened cairn, its capstone off)
+	spr.texture = TileArt.field(d, Farming.stage(defs, s), Vector2i(s.pos[0], s.pos[1])) if Farming.is_field(defs, s) else TileArt.structure(d, _looks_lit(s) and not s.has("opened"))   # (0.95: an opened cairn, its capstone off)
 	if String(s.type) == "snare_trap" or String(s.type) == "fish_trap":   # 0.96: set, sprung on its catch, or broken (systems/snares.gd; 1.1: a fish trap likewise)
 		spr.texture = TileArt.trap(String(s.type), String(s.get("sprung", "set")))
 	if Livestock.is_pen(defs, s):   # 0.45: pens side by side are one, no hurdles between them
@@ -545,7 +697,7 @@ func _long_hull(s: Dictionary, d: Dictionary) -> bool:
 
 
 func _dress_plan(spr: Sprite2D, pl: Dictionary, pd: Dictionary) -> void:
-	spr.texture = TileArt.field(pd, "") if Farming.STATION in pd.get("station_tags", []) else TileArt.structure(pd)
+	spr.texture = TileArt.field(pd, "", Vector2i(pl.pos[0], pl.pos[1])) if Farming.STATION in pd.get("station_tags", []) else TileArt.structure(pd)
 	if pd.has("bridge"):
 		spr.texture = _bridge_tex(pd, Vector2i(pl.pos[0], pl.pos[1]), String(pl.get("axis", "x")))
 	spr.centered = false
@@ -599,7 +751,66 @@ func _built_patch(now: Array) -> bool:
 		st.bits_of[r[1].id] = r[2]
 	for row in st.plan_sprites:
 		_dress_plan(row[2], row[0], row[1])
+	if not _pens_drawn.is_empty():
+		_take_fronts(st, false)
 	_built_sig = now
+	return true
+
+
+## 1.7 (village_stutter; what is built was all drawn again, ~1,600 nodes in one frame, whenever anybody built, planned,
+## or took something down): the new thing is put on the picture shown, what has gone is hidden, and the whole is made
+## again a slice a frame behind it (`_prep_step`), for the order things stand in and their lights. False when the whole
+## has to be drawn now: nothing to add to, the season turned, or the one being made dropped TOUCH_MOST times running.
+const TOUCH_MOST := 5
+var _owed := 0            # the picture shown is a touched-up one, and a prepared redraw is due: how many were begun for it
+
+func _built_touch(now: Array) -> bool:
+	var st = _built_drawn
+	if st == null or st.node != _built or st.rect != _built_rect or not st.plans_done or _owed >= TOUCH_MOST:
+		return false
+	if (Clock.season(world.time, defs.config.calendar) == "winter") != bool(st.winter):
+		return false
+	var here := {}
+	for s in _near:
+		here[s.id] = s
+		var b := [_sig_of(s), _sig_loose(s), _sig_crop(s)]
+		var was = st.bits_of.get(s.id)
+		if was == b:
+			continue
+		var d: Dictionary = defs.get_def("structures", s.type)
+		st.bits_of[s.id] = b
+		var spr = st.sprite_of.get(s.id)
+		if spr == null:
+			if not _structure_rect(s, d).intersects(st.rect):
+				continue
+			spr = Sprite2D.new()
+			_built.add_child(spr)
+			st.sprite_of[s.id] = spr
+		_dress_built(spr, s, d, bool(st.winter))
+	for id in st.sprite_of:
+		if not here.has(id):
+			st.sprite_of[id].visible = false
+	var planned := {}
+	for pl in world.plans:
+		planned[pl.id] = pl
+	for row in st.plan_sprites:
+		if planned.has(row[0].id):
+			_dress_plan(row[2], row[0], row[1])
+			planned.erase(row[0].id)
+		else:
+			row[2].visible = false
+	for id in planned:
+		var pd: Dictionary = defs.get_def("structures", planned[id].type)
+		if Wear.is_wear_plan(planned[id]) or not _structure_rect(planned[id], pd).intersects(st.rect):
+			continue
+		var spr := Sprite2D.new()
+		_dress_plan(spr, planned[id], pd)
+		st.plan_sprites.append([planned[id], pd, spr])
+		_built.add_child(spr)
+	_built_sig = now
+	if _owed == 0 or _prep == null or _prep.key != _prep_key():   # (else the one under way has what stands: only a fire or a crop turned)
+		_prep_drop()
+		_owed += 1
 	return true
 
 
@@ -610,8 +821,12 @@ func _built_take(st: Dictionary, check := false) -> bool:
 		_near_key = [world.get_instance_id(), world.structures_gen, world.structures.size(), st.share]
 		_near = st.near
 	var now := _built_signature(st.rect)
-	if check and st.drawn[0] + st.drawn[1] + st.drawn[2] + st.drawn[3] != now:
-		return false
+	var drew: Array = st.drawn[0] + st.drawn[1] + st.drawn[2] + st.drawn[3]
+	if check and drew != now:
+		if _owed == 0:
+			return false
+		now = drew   # (1.7: what turned while it was made, a fire or a crop, is drawn into it at the next look: `_built_patch`)
+	_owed = 0
 	_built_rect = st.rect
 	_built_sig = now
 	_built_drawn = st   # 0.79: its sprites by structure, their bits, its plans (`_built_patch`)
@@ -619,6 +834,7 @@ func _built_take(st: Dictionary, check := false) -> bool:
 	_share_lights = st.share_lights
 	_light_at = st.light_at
 	_shares_mask = PackedByteArray()   # 0.47: the overlaps are worked out again for the new lights
+	_take_fronts(st)
 	return true
 
 
@@ -633,7 +849,7 @@ func _prep_step(view: Rect2i, budget := PREP_NODES) -> void:
 			_old_built.pop_front()
 			old.free()
 	if _prep == null:
-		if _built_rect.encloses(view.grow(BUILT_SLACK + PREP_AHEAD)):
+		if _owed == 0 and _built_rect.encloses(view.grow(BUILT_SLACK + PREP_AHEAD)):
 			return
 		var node := Node2D.new()
 		node.visible = false
@@ -722,7 +938,7 @@ static func _light_place(s: Dictionary, d: Dictionary) -> Array:
 ## tiles of a span being placed, which have no plan yet).
 func _bridge_tex(d: Dictionary, at: Vector2i, axis: String, span := {}) -> Texture2D:
 	var step := Vector2i(1, 0) if axis == "x" else Vector2i(0, 1)
-	return TileArt.bridge(d, axis, _bank_end(at - step, span), _bank_end(at + step, span))
+	return TileArt.bridge(d, axis, _bank_end(at - step, span), _bank_end(at + step, span), at)
 
 
 func _bank_end(p: Vector2i, span: Dictionary) -> bool:
@@ -791,7 +1007,7 @@ func set_ghost(type: String, tile: Vector2i, ok: bool, block := Rect2i()) -> voi
 		_ghost_frame.points = PackedVector2Array([at0, at0 + Vector2(T, 0), at0 + Vector2(T, T), at0 + Vector2(0, T)])
 		_ghost_frame.default_color = Palette.ON_MAP_DANGER
 		return
-	_ghost.texture = TileArt.field(d, "") if Farming.STATION in d.get("station_tags", []) else TileArt.structure(d)
+	_ghost.texture = TileArt.field(d, "", tile) if Farming.STATION in d.get("station_tags", []) else TileArt.structure(d)
 	_ghost.position = Vector2(tile.x, tile.y - TileArt.rise(d)) * T
 	if d.has("gate"):
 		_dress_gate(_ghost, d, tile)
@@ -911,7 +1127,7 @@ func refresh_flags() -> void:
 
 ## Where a flag's pennant stands, in world px: the middle of its tile's foot.
 static func flag_foot(f: Dictionary) -> Vector2:
-	return Vector2((int(f.x) + 0.5) * T, (int(f.y) + 1.0) * T - 2.0)
+	return Vector2((int(f.x) + 0.5) * T, (int(f.y) + 1.0) * T - 2.0 - (T * 1.4 if f.has("over") else 0.0))   # (1.7: over a beast's head and name)
 
 
 ## 0.73 (playtest: "indicate which house is mine"): the door of the dwelling the player sleeps in
@@ -942,8 +1158,10 @@ func _draw_flags() -> void:
 	for list in [Flags.all(world), _asked]:
 		for f in list:
 			var foot := flag_foot(f)
-			FlagMarks.pennant(_flags, foot, FLAG_H)
-			FlagMarks.note(_flags, font, foot, FLAG_H, String(f.note), fs)
+			var h := FLAG_H if world.dreaming.is_empty() else FLAG_H * DREAM_MARK
+			FlagMarks.pennant(_flags, foot, h)
+			if not f.has("over"):
+				FlagMarks.note(_flags, font, foot, h, String(f.note), fs)
 
 
 ## The asked flags off the screen: a small arrow just inside its edge pointing toward each (the
@@ -951,6 +1169,7 @@ func _draw_flags() -> void:
 ## for). Inside the band the map shows between the top bar and the pad (`name_band`, as the names
 ## keep to). Redrawn only when the view or the flags move; nothing at all while there are none.
 const ARROW_PX := 15.0         # the arrow's length on the screen
+const DREAM_MARK := 1.5        # 1.7 (npe_arrow_to_things): how much larger the tutorial dream's flag and arrow are, for someone who hasn't seen one before
 const ARROW_EDGE := 16.0       # screen px kept between it and the edge of the map's band
 var _arrows: Node2D
 var _arrows_at := []           # the view and band the arrows were drawn for
@@ -997,7 +1216,7 @@ func _draw_arrows() -> void:
 	for f in _asked:
 		var a := arrow_for(flag_foot(f))
 		if not a.is_empty():
-			FlagMarks.arrow(_arrows, a[0], a[1], ARROW_PX * s)
+			FlagMarks.arrow(_arrows, a[0], a[1], ARROW_PX * s * (1.0 if world.dreaming.is_empty() else DREAM_MARK))
 
 
 const SPENT_REACH := 40      # tiles from the player that spent ground is drawn within
@@ -1214,7 +1433,7 @@ func _refresh_home_line() -> void:
 	var v := _view_tiles()
 	var near := v.grow(AREA_LOOK)
 	var now := []
-	for p in Borders.shown(world, defs, home) + Borders.bands_shown(world, defs):   # 0.85: and every band's ground
+	for p in Borders.shown(world, defs, home) + (Borders.bands_shown(world, defs) if not keep_in else []):   # 0.85: and every band's ground (1.7: a Vision's bandits hold none)
 		if (p.area as Rect2i).intersects(near) or (p.border as Rect2i).intersects(near):   # 0.78: or its border does
 			now.append(p)
 	now.append(home)
@@ -1478,26 +1697,143 @@ var _paths_sig := ""
 var _road_fam = null         # terrain index -> 1 where the ground is the map's own road or village earth (a path joins it)
 
 
+## 1.7.2 (village_stutter; the designer: "still getting village stutter"): the whole layer was drawn again in one
+## frame at every eighth tile walked and every path laid or worn: 40-60 ms on the phone in a cobbled village. It
+## is in patches now, PATCH tiles a side, a node each, drawn only when what it shows has changed (`_patch_key`).
+## Something changing, or the player coming on, sets a round going: every patch in reach is looked at, the
+## nearest first, for at most PATCH_MS a frame, and one drawn a frame beyond those about the player. At a new
+## day they are all drawn again in their turn; a season's new tiles, and a place come to at once, whole.
+const PATCH := 8
+const PATCH_MS := 1.0
+const PATCH_NEAR := 2      # patches from the player's drawn the frame they are found changed
+var _patches := {}         # patch -> [its node, its key when last drawn, the round that drew it whole]
+var _patch_round: Array = []
+var _patch_next := 0
+var _patch_turn := 0       # rises with the day, and with all to be drawn again
+var _patch_day := ""
+var _paths_whole := true
+var _path_on: Node2D       # the patch being drawn
+var _crop_rects: Array[Rect2i] = []   # the fields with a crop in, as the round found them
+var _soot: Node2D
+
 func _refresh_paths() -> void:
 	var pc: Vector2i = world.pc_entity().pos
-	var sig := "%d %d %d %s %d" % [world.paths_rev, pc.x / 8, pc.y / 8, _land_season(), Imprint._turned]   # (1.6: and once a day, for the turf and the soot)
-	if sig != _paths_sig:
-		_paths_sig = sig
-		_paths.queue_redraw()
+	var mid := pc / PATCH
+	var day := "%s %d" % [_land_season(), Imprint._turned]   # (1.6: once a day, for the turf and the soot)
+	var sig := "%d %d %d %s" % [world.paths_rev, mid.x, mid.y, day]
+	if sig == _paths_sig and not _paths_whole:
+		if _patch_next < _patch_round.size():
+			_paths_go_on(mid)
+		return
+	var whole := _paths_whole or _paths_sig == "" or not _patches.has(mid) or _atlas_n >= ATLAS_SLOTS or _atlas_season != _land_season()
+	_paths_sig = sig
+	_paths_whole = false
+	if day != _patch_day or whole:
+		_patch_day = day
+		_patch_turn += 1
+		_soot.queue_redraw()
+		_crop_rects = []
+		for s in world.structures:
+			if s.get("crop") is Dictionary and not s.crop.is_empty():
+				var fp: Array = defs.get_def("structures", String(s.type)).footprint
+				_crop_rects.append(Rect2i(int(s.pos[0]), int(s.pos[1]), int(fp[0]), int(fp[1])))
+	if whole:
+		_atlas_at.clear()   # (full, or a new season's tiles: begun again)
+		_atlas_n = 0
+		_atlas_season = _land_season()
+	_patch_round = _patches_about(mid)
+	_patch_next = 0
+	for k in _patches.keys():
+		if maxi(absi(k.x - mid.x), absi(k.y - mid.y)) > PATH_REACH / PATCH + 2:
+			_patches[k][0].queue_free()
+			_patches.erase(k)
+	_paths_go_on(mid, whole)
+
+
+static var _about: Array = []   # the steps to every patch in reach, the nearest first
+
+static func _patches_about(mid: Vector2i) -> Array:
+	if _about.is_empty():
+		var r := ceili(float(PATH_REACH) / PATCH)
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				_about.append(Vector2i(x, y))
+		_about.sort_custom(func(a, b): return a.length_squared() < b.length_squared() if a.length_squared() != b.length_squared() else a < b)
+	return _about.map(func(d): return mid + d)
+
+
+func _paths_go_on(mid: Vector2i, whole := false) -> void:
+	var t := Time.get_ticks_usec()
+	while _patch_next < _patch_round.size():
+		var k: Vector2i = _patch_round[_patch_next]
+		_patch_next += 1
+		var near := maxi(absi(k.x - mid.x), absi(k.y - mid.y)) <= PATCH_NEAR
+		var drew := false
+		var box := Rect2i(k * PATCH, Vector2i(PATCH, PATCH)).intersection(Rect2i(0, 0, world.map.width, world.map.height))
+		if box.size.x > 0 and box.size.y > 0 and k.x >= 0 and k.y >= 0:
+			var key := _patch_key(box)
+			var was = _patches.get(k)
+			if was == null:
+				var node := Node2D.new()
+				node.draw.connect(_draw_patch.bind(node, box))
+				_paths.add_child(node)
+				was = [node, 0, -1]
+				_patches[k] = was
+			if int(was[1]) != key or int(was[2]) != _patch_turn:
+				was[1] = key
+				was[2] = _patch_turn
+				was[0].queue_redraw()
+				drew = true
+		if not whole and ((drew and not near) or Time.get_ticks_usec() - t > int(PATCH_MS * 1000.0)):
+			return
+
+
+## What a patch shows that can change within a day: the paths and the plans on it and just round it, how worn
+## they are, and the ground.
+func _patch_key(box: Rect2i) -> int:
+	var w: int = world.map.width
+	var r := box.grow(1).intersection(Rect2i(0, 0, w, world.map.height))
+	var key := 17
+	var planned: bool = not world.path_plans.is_empty()
+	for y in range(r.position.y, r.end.y):
+		var row: int = y * w
+		key = (key * 1000003) ^ hash(world.map.cells.slice(row + r.position.x, row + r.end.x))
+		for i in range(row + r.position.x, row + r.end.x):
+			var id = world.paths.get(i)
+			if id != null:
+				key = (key * 1000003) ^ (hash(id) + (i % w) * 16 + Paths.worn_smooth(world, defs, i))
+			if planned and world.path_plans.has(i):
+				key = (key * 1000003) ^ (hash(world.path_plans[i]) + (i % w) * 16 + 7)
+	return key
 
 
 ## 0.79 (costs079): the layer's drawing, timed for the profiler (Prof: tools, and the phone's PERF view line).
-func _draw_paths_timed() -> void:
+func _draw_patch(node: Node2D, box: Rect2i) -> void:
 	var t := Prof.t()
-	if _atlas_n >= ATLAS_SLOTS or _atlas_season != _land_season():
-		_atlas_at.clear()   # (full, or a new season's tiles: begun again; this draw replaces the last)
-		_atlas_n = 0
-		_atlas_season = _land_season()
-	_draw_paths()
+	_path_on = node
+	if TileArt.has_sheets():
+		_draw_turf(box, _land_season())
+		_draw_wild(box, _land_season())
+	_draw_ways(box)
 	if _atlas_dirty:
-		_atlas_tex.update(_atlas_img)
 		_atlas_dirty = false
+		_atlas_up.call_deferred()   # (once a frame, after every patch of it is drawn)
 	Prof.lap("draw paths", t)
+
+
+var _atlas_up_at := -1
+
+func _atlas_up() -> void:
+	if _atlas_up_at == Engine.get_process_frames() and not _atlas_dirty and _atlas_n == _atlas_sent:
+		return
+	var t := Prof.t()
+	_atlas_up_at = Engine.get_process_frames()
+	_atlas_sent = _atlas_n
+	_atlas_tex.update(_atlas_img)
+	Prof.lap("draw paths atlas", t)
+
+
+var _atlas_sent := -1
 
 
 ## 1.0 (perf_final): the paths layer drew each tile with its own texture, so nothing batched: at
@@ -1543,9 +1879,9 @@ func _path_tex(tex: Texture2D, at: Vector2, tint := Color.WHITE) -> void:
 			_atlas_n += 1
 			_atlas_dirty = true
 	if o == null:
-		_paths.draw_texture(tex, at, tint)
+		_path_on.draw_texture(tex, at, tint)
 	else:
-		_paths.draw_texture_rect_region(_atlas_tex, Rect2(at, Vector2(T, T)), Rect2(Vector2(o), Vector2(T, T)), tint)
+		_path_on.draw_texture_rect_region(_atlas_tex, Rect2(at, Vector2(T, T)), Rect2(Vector2(o), Vector2(T, T)), tint)
 
 
 ## 1.6 (land_shows_kind, soot_and_noise): what the beasts have grazed short, under the paths.
@@ -1556,8 +1892,8 @@ func _draw_turf(box: Rect2i, season: String) -> void:
 		var r := pens.grow(int(t[1]))
 		if not r.intersects(box):
 			continue
-		for y in range(maxi(0, r.position.y), mini(m.height, r.end.y)):
-			for x in range(maxi(0, r.position.x), mini(m.width, r.end.x)):
+		for y in range(maxi(box.position.y, r.position.y), mini(box.end.y, r.end.y)):
+			for x in range(maxi(box.position.x, r.position.x), mini(box.end.x, r.end.x)):
 				var p := Vector2i(x, y)
 				var out := maxi(maxi(pens.position.x - x, x - pens.end.x + 1), maxi(pens.position.y - y, y - pens.end.y + 1))
 				if out == int(t[1]) and TileArt.variant(x, y) % 3 == 0:
@@ -1604,12 +1940,10 @@ func _draw_wild(box: Rect2i, season: String) -> void:
 					_path_tex(TileArt.wild_tile(String(gr[0]), h % 4, season), Vector2(p * T))
 	if not warm:
 		return
-	for s in world.structures:
-		if not (s.get("crop") is Dictionary) or s.crop.is_empty() or not box.has_point(Vector2i(int(s.pos[0]), int(s.pos[1]))):
+	for r in _crop_rects:
+		if not r.grow(1).intersects(box):
 			continue
-		var fp: Array = defs.get_def("structures", String(s.type)).footprint
-		var r := Rect2i(int(s.pos[0]), int(s.pos[1]), int(fp[0]), int(fp[1]))
-		for p in _tiles_in(r.grow(1).intersection(land)):
+		for p in _tiles_in(r.grow(1).intersection(b)):
 			var h := absi(hash(p)) % 1000
 			if h < 350 and not r.has_point(p) and m.terrain_at(p) in ["grass", "meadow"] and not world.paths.has(p.y * m.width + p.x) and world.structure_at(p) == null:
 				_path_tex(TileArt.wild_tile("field", h % 4, season), Vector2(p * T))
@@ -1624,76 +1958,56 @@ func _tiles_in(r: Rect2i) -> Array[Vector2i]:
 
 
 ## ...and the soot about a smelter that has been burning, over them: one picture each, as dark as it is sooty.
-func _draw_soot(box: Rect2i) -> void:
+func _draw_soot() -> void:
+	if not TileArt.has_sheets():
+		return
 	for s in world.structures:
 		if not s.has("soot") or int(s.soot[0]) < 50:
 			continue
 		var fp: Array = defs.get_def("structures", String(s.type)).footprint
 		var size := Vector2i(int(fp[0]), int(fp[1]))
 		var r := Rect2i(Vector2i(int(s.pos[0]), int(s.pos[1])), size).grow(Imprint.SOOT_REACH)
-		if r.intersects(box):
-			_paths.draw_texture_rect(TileArt.soot_stain(size, Imprint.SOOT_REACH), Rect2(r.position * T, r.size * T), false,
-					Color(1, 1, 1, float(s.soot[0]) / 1000.0))
+		_soot.draw_texture_rect(TileArt.soot_stain(size, Imprint.SOOT_REACH), Rect2(r.position * T, r.size * T), false,
+				Color(1, 1, 1, float(s.soot[0]) / 1000.0))
 
 
-func _draw_paths() -> void:
-	var at: Vector2i = world.pc_entity().pos
-	var near_box := Rect2i(at.x - PATH_REACH, at.y - PATH_REACH, PATH_REACH * 2 + 1, PATH_REACH * 2 + 1)
-	if TileArt.has_sheets():
-		_draw_turf(near_box, _land_season())
-		_draw_wild(near_box, _land_season())
-	_draw_ways()
-	if TileArt.has_sheets():
-		_draw_soot(near_box)
-
-
-func _draw_ways() -> void:
+func _draw_ways(box: Rect2i) -> void:
 	if world.paths.is_empty() and world.path_plans.is_empty():
 		return
 	var m = world.map
 	_ensure_road_fam()
-	var pc: Vector2i = world.pc_entity().pos
 	var season: String = _land_season()
 	var w: int = m.width
 	var h: int = m.height
-	var box := Rect2i(pc.x - PATH_REACH, pc.y - PATH_REACH, PATH_REACH * 2 + 1, PATH_REACH * 2 + 1)
 	# 0.93: a planned tile ("Plan a path as I walk") is its path drawn faint, under any laid one
-	for i: int in world.path_plans:
-		var pp := Vector2i(i % w, i / w)
-		if box.has_point(pp) and not world.paths.has(i):
-			var ptex := TileArt.path_tile(defs, String(world.path_plans[i]), pp, 0, season, 0)
-			if ptex != null:
-				_path_tex(ptex, Vector2(pp * T), PLAN_TINT)
+	if not world.path_plans.is_empty():
+		for pp in _tiles_in(box):
+			var i: int = pp.y * w + pp.x
+			if world.path_plans.has(i) and not world.paths.has(i):
+				var ptex := TileArt.path_tile(defs, String(world.path_plans[i]), pp, 0, season, 0)
+				if ptex != null:
+					_path_tex(ptex, Vector2(pp * T), PLAN_TINT)
 	if world.paths.is_empty():
 		return
-	var near: Array = []
-	if world.paths.size() < box.size.x * box.size.y:
-		for i: int in world.paths:
-			var p := Vector2i(i % w, i / w)
-			if box.has_point(p):
-				near.append(i)
-	else:
-		for y in range(maxi(0, box.position.y), mini(h, box.end.y)):
-			for x in range(maxi(0, box.position.x), mini(w, box.end.x)):
-				if world.paths.has(y * w + x):
-					near.append(y * w + x)
 	# 0.54.2 (playtest: "the tiles don't 'line up' with the existing map roads"): the map's own
 	# earth beside a path is drawn again over the terrain with the path counted as more of it,
 	# so a road runs into a path as into more road, with no grassy bank between. Only the road
-	# tiles touching a path near the player, and only where that takes a bank away.
-	var roads := {}
-	for i: int in near:
-		var p := Vector2i(i % w, i / w)
+	# tiles touching a path, and only where that takes a bank away.
+	var near: Array[Vector2i] = []
+	for p in _tiles_in(box):
+		if world.paths.has(p.y * w + p.x):
+			near.append(p)
+		if _road_fam[m.cells[p.y * w + p.x]] != 1:
+			continue
 		for d: Vector2i in _AROUND:
 			var q := p + d
-			if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h and _road_fam[m.cells[q.y * w + q.x]] == 1:
-				roads[q] = true
-	for q: Vector2i in roads:
-		var rt := road_tile_at(q, season)
-		if rt != null:
-			_path_tex(rt, Vector2(q * T))
-	for i: int in near:
-		var p := Vector2i(i % w, i / w)
+			if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h and world.paths.has(q.y * w + q.x):
+				var rt := road_tile_at(p, season)
+				if rt != null:
+					_path_tex(rt, Vector2(p * T))
+				break
+	for p in near:
+		var i: int = p.y * w + p.x
 		var tex := TileArt.path_tile(defs, String(world.paths[i]), p, _path_mask(p, w, h), season, _solid_sides(p, w, h), Paths.worn_smooth(world, defs, i))
 		if tex != null:
 			_path_tex(tex, Vector2(p * T))
@@ -2345,7 +2659,7 @@ func refresh() -> void:
 	elif sig_key != _sig_key or Engine.get_process_frames() % 10 == 0:
 		_sig_key = sig_key
 		var sig_now := _built_signature()
-		if sig_now != _built_sig and not _built_patch(sig_now):   # 0.79: what changed drawn into its own sprite, else all
+		if sig_now != _built_sig and not _built_patch(sig_now) and not _built_touch(sig_now):   # 0.79: what changed drawn into its own sprite, else all
 			draw_built()
 	_prep_step(view_t)   # 0.79: the next redraw, made ahead while walking
 	_pt = Prof.lap("map built", _pt)
@@ -2363,6 +2677,7 @@ func refresh() -> void:
 	var pc_shown: bool = (pc.alive or not fight_near(pc.pos)) and not hide_pc   # 0.67.1: you too, fallen in the Arena (0.99: not an onlooker in a Vision)
 	if _pc.visible != pc_shown:
 		_pc.visible = pc_shown
+	_pen_over_pc(pc.pos)   # 1.7
 	_frame_pos[pc.id] = _pc.position
 	# 0.25 (playtest: "Wren was moving but the screen didn't move"): the camera follows here, straight
 	# after the character is placed, so nothing that goes wrong further down this update can leave it behind.
@@ -2440,6 +2755,12 @@ func refresh() -> void:
 			row[2] = shown
 			if shown and spr.has_meta("still_at"):
 				spr.remove_meta("still_at")   # (the dead are placed again too)
+		if shown and (row[4] != e.pos or row[5] != _fronts_gen):   # 1.7 (pen_front_over)
+			if _pens_drawn.is_empty():
+				row[5] = _fronts_gen
+				row[4] = e.pos
+			else:
+				_pen_order(row, e.pos)
 		if not shown:
 			continue   # 0.47 (speed): out of sight (most of the bubble is): placed when it comes near the view
 		if _label_on.get(id, false):   # 0.59: where the names shown stand, for _layout_labels (last frame's place: a frame late at most)
@@ -2543,7 +2864,7 @@ func refresh() -> void:
 		_zs.queue_redraw()   # 0.79.3: the z's rise and fade
 	_pt = Prof.lap("map intents", _pt)
 	var walking: bool = pc.action != null and pc.action.type == "walk" and not pc.action.path.is_empty()
-	walking = walking and not pc.action.has("dir") and not pc.action.has("sail")  # 0.15: no pointer for a d-pad walk; routes (if ever turned back on) keep theirs (0.77: nor a heading's step at a time)
+	walking = walking and not fight_view and not pc.action.has("dir") and not pc.action.has("sail")  # 0.15: no pointer for a d-pad walk; routes (if ever turned back on) keep theirs (0.77: nor a heading's step at a time; 1.7, npe_vision_no_line: nor a scene's own folk walking to their steps, in a Vision or the Arena)
 	_route.visible = walking
 	_goal.visible = walking
 	if walking:
@@ -4009,6 +4330,7 @@ const GOAL_WORDS := {
 	"camp": "Making camp", "camp_watch": "On watch", "forage": "Foraging for the road", "wait": "Waiting here", "strike_camp": "Striking the tent", "board": "Waiting for the boat", "raze": "Setting fires",   # 0.79 (systems/orders.gd; 0.84 board)
 	"muster": "Joining the band",   # 0.67 (systems/trip.gd)
 	"tithe": "Carrying the tithe",   # 0.69 (systems/pacts.gd)
+	"cure": "Going to be healed",   # 1.7 (systems/cure.gd)
 	"escort": "Guarding a load",   # 1.6 (systems/escort.gd)
 	"waylay": "Watching the road",   # 1.6 (systems/waylay.gd)
 	"scout": "Looking about",   # 1.6 (systems/scouts.gd)
@@ -4193,9 +4515,10 @@ func _hull_under(spr: Sprite2D, e) -> void:
 		hull.offset = -TileArt.HULL_PIVOT
 		hull.set_meta("face", Vector2i.ZERO)
 		hull.set_meta("shown", Vector2i.ZERO)
-		_hulls.add_child(hull)
+		var cart := Oxcarts.is_cart(e.ai.raft)
+		(_carts if cart else _hulls).add_child(hull)   # (1.7: a cart over the fronts of the pens it passes)
 		_hull_of[e.id] = hull
-		if Oxcarts.is_cart(e.ai.raft):   # 1.5: no mast on an oxcart
+		if cart:   # 1.5: no mast on an oxcart
 			hull.set_meta("cart", true)
 	if rig == null and not hull.has_meta("cart"):
 		rig = Sprite2D.new()

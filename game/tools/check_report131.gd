@@ -50,7 +50,7 @@ func _initialize() -> void:
 	var only := String(args.get("only", ""))
 	for name in ([only] if only != "" else ["noting_reasons_leaves_the_world_as_it_was", "every_choice_carries_a_reason", "a_met_need_or_want_is_named",
 			"a_goal_that_gets_nowhere_is_named", "three_on_one_chore_is_a_pile_up", "far_days_are_summed_by_the_want_served",
-			"parity_lists_what_no_villager_did", "the_short_are_watched", "release_builds_note_nothing"]):
+			"parity_lists_what_no_villager_did", "the_short_are_watched", "what_befell_them_is_counted", "release_builds_note_nothing"]):
 		var t0 := Time.get_ticks_msec()
 		var msg: String = call(name)
 		print(("PASS " if msg == "" else "FAIL ") + name + ("" if msg == "" else ": " + msg) + " (%.1f s)" % ((Time.get_ticks_msec() - t0) / 1000.0))
@@ -162,6 +162,58 @@ func every_choice_carries_a_reason() -> String:
 
 
 ## Two villagers out of tier 3 who share a home, and someone else not the player [a, b] (or []).
+## 1.7 (report_metrics, raids_by_kind): what befalls people is counted by village and by kind.
+func what_befell_them_is_counted() -> String:
+	var w := World.new()
+	w.found(defs, SEED, "2026-12-27T00:00:00Z", true, {})
+	var folk: Array = []
+	var pid := ""
+	for pl in w.map.places:
+		folk = Places.members(w, String(pl.id)).filter(func(e): return e.id != w.pc)
+		if folk.size() >= 3:
+			pid = String(pl.id)
+			break
+	var other := ""
+	for pl in w.map.places:
+		if String(pl.id) != pid:
+			other = String(pl.id)
+	var wolf = null
+	for e in w.entities.values():
+		if e.kind == "animal":
+			wolf = e
+			break
+	if folk.size() < 3 or wolf == null:
+		return "no village of three, or no animal"
+	var t0: int = w.time
+	w.time += 60
+	for i in 2:   # (two bites are one setting upon)
+		w.record("attacked", [wolf.id, folk[0].id], {"target": folk[0].id})
+	w.record("died", [folk[0].id], {"cause": "wounds"})
+	w.record("attacked", [folk[2].id, folk[1].id], {"target": folk[1].id})
+	w.record("died", [folk[1].id], {"cause": "wounds"})
+	w.record("fell_ill", [folk[2].id], {"disease": "flux"})
+	w.record("injured", [folk[2].id], {"injury": "broken_leg"})
+	w.record("moved", [folk[2].id], {"from": pid, "to": other})
+	w.record("exodus", [folk[1].id, folk[2].id], {"place": pid, "to": other})
+	w.record("fire_caught", [], {"place": pid})
+	w.record("theft", [folk[2].id], {"place": pid})
+	w.record("raided", [folk[2].id], {"place": pid, "from": other, "grudge": true})
+	w.record("raided", [folk[2].id], {"place": Places.GROUP_HOME + "9", "from": pid, "greed": 1})
+	w.record("raided", [], {"place": "", "from": pid, "told": true})
+	w.record("waylaid", [-1], {"from": pid})
+	var parts: Dictionary = DayLog.day_events(w, defs, t0, w.time)
+	var a: Dictionary = parts.get(pid, {})
+	var want := {"aa": 1, "pa": 1, "di": {"animals": 1, "wounds": 1}, "il": {"flux": 1}, "ij": {"broken_leg": 1}, "mo": 3, "fc": 1, "th": 1, "rj": 1, "rv": 2}
+	for k in want:
+		if a.get(k) != want[k]:
+			return "%s: %s, not %s (%s)" % [k, a.get(k), want[k], a]
+	if int(parts.get(other, {}).get("mi", 0)) != 3:
+		return "three came to the other village: %s" % [parts.get(other)]
+	if parts.get("band") != {"ra": 2, "rg": 1, "wl": 1}:
+		return "the bands': %s" % [parts.get("band")]
+	return ""
+
+
 func _pair(w) -> Array:
 	var by := {}
 	for e in w.living_people():

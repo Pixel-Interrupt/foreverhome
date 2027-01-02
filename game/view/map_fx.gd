@@ -69,9 +69,14 @@ func setup(p_world, p_defs, p_camera: Camera2D) -> void:
 	_over = Node2D.new()
 	add_child(_over)
 	_over.draw.connect(_draw_over)
-	_glow = Node2D.new()
 	var mat := CanvasItemMaterial.new()
 	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_fires = Node2D.new()   # 1.7: as `_glow`, and under it
+	_fires.material = mat
+	_fires.z_index = 2
+	add_child(_fires)
+	_fires.draw.connect(_draw_fires)
+	_glow = Node2D.new()
 	_glow.material = mat
 	_glow.z_index = 2   # 0.79.3: over the night's lightmap (map_view LIGHTMAP_Z), as it stood outside the shade
 	add_child(_glow)
@@ -193,6 +198,8 @@ func _process(delta: float) -> void:
 		_over.queue_redraw()
 	if _glow != null:
 		_glow.queue_redraw()
+	if _fires != null and absf(_t - _fires_at) >= FIRES_EVERY:
+		_fires.queue_redraw()
 
 
 static func _hash(x: int, y: int) -> int:
@@ -355,11 +362,13 @@ func _draw_over() -> void:
 		var roofed: bool = chimney or int(d.get("capacity", 0)) > 0 or "forge" in d.get("station_tags", [])
 		if roofed:
 			var from := Vector2(sx * T, sy * T) + TileArt.chimney(d) if chimney else Vector2((sx + fp[0] * 0.5 + 0.35) * T, sy * T + 2)
-			for i in 4:
-				var p := fmod(_t * 0.22 + i * 0.25 + float(_hash(sx, sy) % 50) / 50.0, 1.0)
-				var at := from + Vector2(sin(p * 5.0 + i) * 2.5 + p * 4.0, -p * 22.0)
-				var r := 1.5 + p * 2.5
-				_puff(_over, at, r, Color(0.92, 0.9, 0.86, 0.55 * (1.0 - p)))
+			var worked := _at_work.has(int(s.id))   # 1.7: thicker while somebody works at it
+			var puffs := 6 if worked else 4
+			for i in puffs:
+				var p := fmod(_t * 0.22 + float(i) / float(puffs) + float(_hash(sx, sy) % 50) / 50.0, 1.0)
+				var at := from + Vector2(sin(p * 5.0 + i) * 2.5 + p * 4.0, -p * (28.0 if worked else 22.0))
+				var r := (2.0 if worked else 1.5) + p * 2.5
+				_puff(_over, at, r, Color(0.92, 0.9, 0.86, (0.75 if worked else 0.55) * (1.0 - p)))
 		else:
 			var from := Vector2((sx + 0.5) * T, (sy + 0.4) * T)
 			for i in 3:
@@ -946,6 +955,231 @@ func _draw_smelters(x0: int, x1: int, y0: int, y1: int) -> void:
 			smelters_drawn[int(s.id)] = "glow"
 
 
+## 1.7 (assets_in_that_look; the designer: "the glow on that smelter is fucking sweet... Feel free to continue
+## that theme"): who in view is at work at a fire, or at their prayers by a shrine, by what the sim has them
+## doing: a round of work whose station is a lit fire they touch (as Work.check has it), an hour's prayer
+## alone, or the day of prayer's gathering. The people are gone through twice a second, once for all the fires.
+const Work := preload("res://sim/systems/work.gd")
+const Fire := preload("res://sim/systems/fire.gd")
+const Gods := preload("res://sim/systems/gods.gd")
+const Worship := preload("res://sim/systems/worship.gd")
+const WHO_ASK := 0.5
+const FIRES_EVERY := 1.0 / 12.0   # seconds between two drawings of them: what was drawn stands in between, and costs nothing
+var _fires: Node2D                # the lights of hearths, forges, cooking fires, and shrines (unshaded)
+var _fires_at := -1.0
+const ROUND_ABOUT := [Vector2i(0, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
+var _who_at := -1.0
+var _who_key := []
+var _at_work := {}     # structure id -> true: somebody is at work at its fire
+var _at_prayer := {}   # structure id -> [the shrine, how many pray at it]
+
+
+func _draw_fires() -> void:
+	if world == null or camera == null:
+		return
+	_fires_at = _t
+	var _pt := Prof.t()
+	var v := _view_now() + Vector4i(-2, 2, -2, 2)   # (a little past the screen, which may move before the next)
+	_dark = 1.0 - clampf(Clock.daylight(world.time, defs.config.calendar), 0.0, 1.0)
+	_look_who(v.x, v.y, v.z, v.w)
+	_draw_hearths(v.x, v.y, v.z, v.w)
+	_draw_prayers()
+	Prof.lap("fx fires", _pt)
+
+
+func _look_who(x0: int, x1: int, y0: int, y1: int) -> void:
+	var key := [world.get_instance_id(), world.structures_gen]
+	if key == _who_key and _who_at >= 0.0 and absf(_t - _who_at) < WHO_ASK:
+		return
+	_who_key = key
+	_who_at = _t
+	_at_work = {}
+	_at_prayer = {}
+	for e in world.living_people():
+		if e.pos == null or e.pos.x < x0 - 3 or e.pos.x > x1 + 3 or e.pos.y < y0 - 3 or e.pos.y > y1 + 5:
+			continue
+		if e.action == null:
+			if e.ai.has(Worship.CALL):
+				_prays(_called_to(e))
+			continue
+		match String(e.action.get("type", "")):
+			"work":
+				var req: Dictionary = defs.get_def("processes", String(e.action.process)).get("requires", NO_FX)
+				if not req.has("station"):
+					continue
+				for d: Vector2i in ROUND_ABOUT:
+					var s = world.structure_at(e.pos + d)
+					if s == null or not s.has("fuel") or not Fire.lit(s):
+						continue
+					var sd: Dictionary = defs.get_def("structures", s.type)
+					if Work.at_station(req, sd.get("station_tags", NO_LIST)) and not Work.shut_hearth(world, defs, s, sd, e):
+						_at_work[int(s.id)] = true
+						break
+			"relax":
+				if e.action.has("worship"):   # (Worship.pray: an hour alone at a shrine of their own god)
+					for d: Vector2i in ROUND_ABOUT:
+						var s = world.structure_at(e.pos + d)
+						if s != null and String(s.get("god", "")) != "" and String(s.god) == Gods.of(e):
+							_prays(s)
+							break
+
+
+## The shrine `e` stands at for the day of prayer, called and come to it (Worship.act), or null.
+func _called_to(e):
+	var k: Dictionary = e.ai[Worship.CALL]
+	if world.time >= int(k.get("until", 0)):
+		return null
+	var r := Rect2i(int(k.x), int(k.y), int(k.get("w", 1)), int(k.get("h", 1)))
+	return world.structure_at(r.position) if r.grow(maxi(1, int(Worship.cfg(defs).get("reach", 6)) - 2)).has_point(e.pos) else null
+
+
+func _prays(s) -> void:
+	if s != null and String(s.get("god", "")) != "":
+		_at_prayer[int(s.id)] = [s, int(_at_prayer.get(int(s.id), [s, 0])[1]) + 1]
+
+
+## Every hearth, forge, and cooking fire in view that burns: kept in, its own light (`TileArt.fire_light`: a
+## hut's windows, the forge's mouth) is a low ember glow after dark and nothing by day; worked at, it is bright
+## by day too, on the ground before it as well, and its flames stand up. A forge at work is blown nearly white,
+## and throws sparks. All of it moves slowly, as the smelter's does. Lamps and torches have their own light.
+const COOK := Color(1.0, 0.62, 0.22)
+const WINDOW := Color(1.0, 0.78, 0.34)
+const BLOWN := Color(1.0, 0.80, 0.42)
+const EMBER := Color(1.0, 0.62, 0.42)
+const SPARK_EVERY := 1.4   # seconds between one forge's showers
+const SPARKS := 7
+var _hearths_key := []
+var _hearths: Array = []   # [[structure, its light, its picture's corner (pixels), "forge", "house", or "fire"], ...]
+var hearths_drawn := {}    # (for the checks: structure id -> "kept" or "worked", the last frame)
+
+
+func _hearths_now() -> Array:
+	var key := [world.get_instance_id(), world.structures_gen, world.structures.size()]
+	if key != _hearths_key:
+		_hearths_key = key
+		_hearths = []
+		for s in world.structures:
+			if not s.has("fuel"):
+				continue
+			var d: Dictionary = defs.get_def("structures", s.type)
+			if not "fire" in d.get("station_tags", NO_LIST) or Charring.process_of(defs, String(s.type)) != "":
+				continue
+			var light: Dictionary = TileArt.fire_light(d)
+			if not light.is_empty():
+				_hearths.append([s, light, Vector2(s.pos[0], s.pos[1] - TileArt.rise(d)) * T,
+						"forge" if "forge" in d.station_tags else ("house" if TileArt.has_chimney(d) else "fire")])
+		_hearths.sort_custom(func(a, b): return [String(a[0].type), int(a[0].id)] < [String(b[0].type), int(b[0].id)])   # (one picture after its like: a batch a kind)
+	return _hearths
+
+
+func _draw_hearths(x0: int, x1: int, y0: int, y1: int) -> void:
+	hearths_drawn = {}
+	var worked := []
+	for q in _hearths_now():
+		var s: Dictionary = q[0]
+		var sx: int = s.pos[0]
+		var sy: int = s.pos[1]
+		if sx < x0 - 2 or sx > x1 + 1 or sy < y0 - 2 or sy > y1 + 2 or float(s.fuel) <= 0.0:
+			continue
+		if _at_work.has(int(s.id)):
+			worked.append(q)
+			hearths_drawn[int(s.id)] = "worked"
+			continue
+		hearths_drawn[int(s.id)] = "kept"
+		if _dark > 0.05:
+			_fires.draw_texture(q[1].tex, q[2], Color(EMBER.r, EMBER.g, EMBER.b, (0.62 + 0.06 * sin(_t * 0.9 + _hash(sx, sy))) * _dark))
+	for q in worked:   # (the soft light of all of them first, then the fires: each a batch)
+		var h := _hash(int(q[0].pos[0]), int(q[0].pos[1]))
+		var sway := 0.93 + 0.07 * sin(_t * 1.9 + h)
+		for spot in q[1].spots:
+			var at: Vector2 = q[2] + spot[0]
+			match String(q[3]):
+				"forge":
+					_glow_ring(at + Vector2(0, 2), 27.0 * sway, Color(1.0, 0.62, 0.24), 0.95, _fires)
+					_glow_ring(at + Vector2(0, 1), 13.0 * sway, BLOWN, 0.9, _fires)
+				"house":
+					_glow_ring(at + Vector2(0, 4), 15.0 * sway, WINDOW, 0.55 + 0.45 * _dark, _fires)
+				_:
+					_glow_ring(at, 23.0 * sway, COOK, 0.7 + 0.3 * _dark, _fires)
+	for q in worked:
+		var s: Dictionary = q[0]
+		var h := _hash(int(s.pos[0]), int(s.pos[1]))
+		var lit := 0.9 + 0.1 * sin(_t * 1.9 + h)
+		_fires.draw_texture(q[1].tex, q[2], Color(1.25, 1.25, 1.1, lit) if String(q[3]) == "house" else Color(1, 1, 1, lit))
+		if String(q[3]) == "house":
+			continue
+		var spot: Array = q[1].spots[0]
+		var foot: Vector2 = q[2] + spot[0] + Vector2(0, 4)
+		if String(q[3]) == "fire":
+			_flame(foot, 13, h)
+			continue
+		_flame(foot, 10, h)
+		var beat := fmod(_t + float(h % 97) * 0.1, SPARK_EVERY)   # the hammer falls, and sparks fly
+		if beat < 0.7:
+			var fall := int((_t + float(h % 97) * 0.1) / SPARK_EVERY)
+			for i in SPARKS:
+				var r := _hash(h + i * 31, fall + i)
+				var go := Vector2(float(r % 41) - 20.0, -14.0 - float((r >> 6) % 18))
+				var p := foot + Vector2(0, -1) + go * beat + Vector2(0, 46.0 * beat * beat)
+				_fires.draw_rect(Rect2(p.round(), Vector2.ONE), Color(1.0, 0.92 - 0.5 * beat, 0.6 - 0.6 * beat, 1.0 - beat / 0.7 * 0.8))
+
+
+## `_licks`' flames as a strip of pictures, one drawn a fire: a village's fires were some forty small rects each.
+const FLAMES := 12          # pictures in the strip, and
+const FLAME_LAST := 2.4     # seconds it takes to go round
+const FLAME_AT := Vector2i(16, 16)
+static var _flames := {}    # how tall -> the strip
+
+func _flame(foot: Vector2, tall: int, h: int) -> void:
+	if not _flames.has(tall):
+		var img := Image.create(FLAME_AT.x * FLAMES, FLAME_AT.y, false, Image.FORMAT_RGBA8)
+		for f in FLAMES:
+			var turn := TAU * float(f) / float(FLAMES)
+			for i in 5:
+				var mid := 1.0 - absf(float(i) - 2.0) / 5.0
+				var high := roundi(float(tall) * mid * (0.72 + 0.28 * sin(turn * float(1 + i % 2) + float(i) * 2.3)))
+				for k in high:
+					var up := float(k) / float(high)
+					var x := 8.0 + (float(i) - 2.0) * 2.0 + sin(turn + up * 3.0 + i) * up
+					for w in (2 if up < 0.55 else 1):
+						var at := Vector2i(roundi(x) - 1 + w, FLAME_AT.y - 1 - k)
+						var c := Color(1.0, 0.9 - 0.55 * up, 0.42 - 0.34 * up, 0.95 - 0.4 * up)
+						var was := img.get_pixel(f * FLAME_AT.x + at.x, at.y)
+						img.set_pixel(f * FLAME_AT.x + at.x, at.y, was.blend(c) if was.a > 0.0 else c)
+		_flames[tall] = ImageTexture.create_from_image(img)
+	var now := int(_t / FLAME_LAST * FLAMES + h) % FLAMES
+	_fires.draw_texture_rect_region(_flames[tall], Rect2((foot - Vector2(FLAME_AT.x * 0.5, FLAME_AT.y)).round(), FLAME_AT), Rect2(now * FLAME_AT.x, 0, FLAME_AT.x, FLAME_AT.y))
+
+
+## ...and over each shrine where somebody prays, its god's light, a few motes rising in it, and at its foot a
+## candle for each of them (as many as there is room for).
+var prayers_drawn := {}   # (for the checks: structure id -> candles lit, the last frame)
+
+func _draw_prayers() -> void:
+	prayers_drawn = {}
+	for id in _at_prayer:
+		var s: Dictionary = _at_prayer[id][0]
+		var fp: Array = defs.get_def("structures", s.type).footprint
+		var col: Color = GOD_GLOW.get(String(s.god), Color(1.0, 0.9, 0.6))
+		var h := _hash(int(s.pos[0]), int(s.pos[1]))
+		var size := Vector2(fp[0], fp[1]) * T
+		var o := Vector2(s.pos[0], s.pos[1]) * T
+		var br := 0.5 + 0.5 * sin(_t * 1.3 + h)
+		_glow_ring(o + size * Vector2(0.5, 0.55), size.x * 0.5 + 13.0 + 2.0 * br, col, 0.9 + 0.1 * br, _fires)
+		_glow_ring(o + size * Vector2(0.5, 0.6), size.x * 0.5 + 2.0, col, 0.55 + 0.25 * br, _fires)
+		for i in 5:
+			var p := fmod(_t * 0.22 + float(i) * 0.2 + float(h % 13) / 13.0, 1.0)
+			var at := o + Vector2(size.x * (0.5 + 0.42 * sin(float(i) * 2.4 + h)) + sin(_t * 0.9 + i) * 1.5, size.y * 0.8 - p * (size.y * 0.5 + 12.0))
+			_fires.draw_rect(Rect2(at.round(), Vector2.ONE), Color(col.r, col.g, col.b, 0.95 * sin(p * PI)))
+		var n := mini(int(_at_prayer[id][1]), 6)
+		for i in n:   # (to its left and its right by turns, clear of whoever stands before it)
+			var c := (o + Vector2(size.x * 0.5 + (size.x * 0.5 - 1.0 + float(i / 2) * 3.0) * (1.0 if i % 2 == 0 else -1.0) - 0.5, size.y - 1.0 - float(i / 2 % 2))).round()
+			_fires.draw_rect(Rect2(c + Vector2(0, -2), Vector2(1, 3)), Color(0.96, 0.92, 0.80))
+			_fires.draw_rect(Rect2(c + Vector2(0, -4 if sin(_t * 2.1 + i * 1.7) < 0.3 else -5), Vector2(1, 2)), Color(1.0, 0.82, 0.35))
+			_fires.draw_rect(Rect2(c + Vector2(0, -3), Vector2.ONE), Color(1.0, 0.97, 0.8))
+		prayers_drawn[id] = n
+
+
 ## A few low flames side by side from `foot`: yellow at the heart, red at the tips, each rising and sinking
 ## on its own slow beat.
 func _licks(foot: Vector2, n: int, tall: float, apart: float, h: int) -> void:
@@ -1062,10 +1296,10 @@ func _drawn_top(type: String) -> int:
 
 
 ## A soft glow round `at` by day and night alike (`_halo` fades by day: a sign should show at noon too).
-func _glow_ring(at: Vector2, r: float, col: Color, a: float) -> void:
+func _glow_ring(at: Vector2, r: float, col: Color, a: float, on: Node2D = _glow) -> void:
 	var keep := _dark
 	_dark = 1.0
-	_halo(at, r, col, a)
+	_halo(at, r, col, a, on)
 	_dark = keep
 
 
@@ -1415,7 +1649,7 @@ func _spell_glow(spell: String, fallback := Color(1, 1, 1)) -> Color:
 ## in `col`, fainter by day. One textured quad: cheaper than rings, and no banding.
 static var _soft: Texture2D = null
 
-func _halo(at: Vector2, r: float, col: Color, a: float) -> void:
+func _halo(at: Vector2, r: float, col: Color, a: float, on: Node2D = _glow) -> void:
 	var s := a * (0.3 + 0.7 * _dark)
 	if s <= 0.01 or r <= 0.5:
 		return
@@ -1432,7 +1666,7 @@ func _halo(at: Vector2, r: float, col: Color, a: float) -> void:
 		t.width = 64
 		t.height = 64
 		_soft = t
-	_glow.draw_texture_rect(_soft, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col.r, col.g, col.b, minf(1.0, 0.55 * s)))
+	on.draw_texture_rect(_soft, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col.r, col.g, col.b, minf(1.0, 0.55 * s)))
 
 
 ## 0.73: whether a glow colour is one of the pieces drawn on them (lit where they are).

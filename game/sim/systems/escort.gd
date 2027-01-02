@@ -14,11 +14,16 @@ extends RefCounted
 ##  - **The player** hires the same people for a trading band while it gathers (`for_hire`, `take_on`): they join it, and are
 ##    paid the rest when the trip is over. And a player who fights well is asked, by a village that would hire, to guard
 ##    its load for the same pay (`_ask_player`): half when they meet the carrier, half when the carrier is home.
+##  - **From far off** (1.7, guards_say_why; the designer: "1.7 should explain why, and let far-off warlike villages send
+##    guards for more pay"). Nearer than `REACH` any village may send them; a mercenary one from as far as `FAR_REACH`, asked
+##    after those near, and for the hours of the walk beyond `REACH`, there and back, at the same rate (`walk_hours`). With
+##    nobody for hire, the band's sheet says why in a few words (`why_none`).
 ##  - **On the road** they come to the carrier's village first (the carrier waits for them, `waiting`), walk with the load,
 ##    and count beside it when a band weighs it (Waylay.beside). Set upon, they fight. Then they go home.
 ##
 ## Driven by: Safety for the goods (who hires); hunger, Esteem, and Purpose (who goes). Over-optimised: guards'
-## pay eats what a load earns, and a mercenary village with its best away is weaker at home. Ties and cost: Rounds,
+## pay eats what a load earns (the further they come from, the more of it), the load waits for them while the goods keep no
+## better, and a mercenary village with its best away is weaker at home. Ties and cost: Rounds,
 ## Waylay, Requests' wages, Places' stores, Social. Asked only when a load sets out down a road heard ill of.
 
 const Lazy := preload("res://sim/core/lazy.gd")
@@ -48,6 +53,7 @@ const GOOD := 1.0              # as a fighter: from this somebody of any village
 const ASK_MOST := 1.3          # x the rate from one who hardly cares to go
 const ASK_LESS := 0.6          # ...less this, x how much they want it
 const REACH := 320.0           # tiles from the carrier's village: near enough to send for (most of a day's walk; the load waits for them)
+const FAR_REACH := 640.0       # 1.7: ...for a mercenary village, paid for the walk beyond REACH (a long day's walk)
 const PLAYER_REACH := 200.0    # ...and to ask the player
 const LOST := 0.6              # the share of a load robbers get away with
 const MOST := 3                # guards to a load
@@ -92,7 +98,8 @@ static func mercenary(world, defs, pid: String) -> bool:
 
 
 ## Where `pid` could send for guards: [[tiles, village]], the mercenary villages first, then any other whose people it isn't
-## feuding with, each nearest first. (The designer, 2026-12-31, on good fighters from any village: "Go with A".)
+## feuding with, each nearest first, then the mercenary villages further off. (The designer, 2026-12-31, on good fighters
+## from any village: "Go with A".)
 static func villages(world, defs, pid: String) -> Array:
 	var out := []
 	var mine := Places.home_id(world, world.pc_entity())   # (the player goes when they're asked: `_ask_player`)
@@ -103,8 +110,15 @@ static func villages(world, defs, pid: String) -> Array:
 		var d: float = Lazy.l(WAYS).between(world, m, pid)
 		if d <= REACH:
 			out.append([d, m, 0 if mercenary(world, defs, m) else 1])
+		elif d <= FAR_REACH and mercenary(world, defs, m):
+			out.append([d, m, 2])
 	out.sort_custom(func(a, b): return a[2] < b[2] or (a[2] == b[2] and (a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))))
 	return out
+
+
+## The hours a guard from `tiles` off is paid for on top of the trip's: their walk beyond REACH, there and back.
+static func walk_hours(defs, tiles: float) -> float:
+	return 2.0 * Lazy.l(WAYS).hours(defs, maxf(0.0, tiles - REACH))
 
 
 ## How much `m` wants to go, 0..1, and what for: ["pay" | "esteem" | "practice", how much].
@@ -121,7 +135,8 @@ static func want(world, defs, m) -> Array:
 
 
 ## Those of the village `merc` who would go for `hours`; from one that doesn't live by it, only the good fighters: [{m, worth (as a fighter), asks (in worth), why}], the best value first.
-static func offers(world, defs, merc: String, hours: float, danger: float) -> Array:
+## `tell` counts the rest by why not: "weak" (no fighter to send for), "busy" (away, laid up, or kept at home), "content" (wants for nothing it would bring).
+static func offers(world, defs, merc: String, hours: float, danger: float, tell := {}) -> Array:
 	var all: Array = Lazy.l(TROUBLE).fighters(world, defs, merc)
 	var out := []
 	var away := 0
@@ -130,20 +145,27 @@ static func offers(world, defs, merc: String, hours: float, danger: float) -> Ar
 		var m = row[1]
 		if m.ai.has(KEY) or m.ai.has("follow"):
 			away += 1
+			tell["busy"] = int(tell.get("busy", 0)) + 1
 			continue
 		if not trade and float(row[0]) < GOOD:
+			tell["weak"] = int(tell.get("weak", 0)) + 1
 			continue
 		if not Lazy.l(ROUNDS).able(world, defs, m) or (m.tier == 1 and not Places.area(world, merc).grow(NEAR).has_point(m.pos)):
+			tell["busy"] = int(tell.get("busy", 0)) + 1
 			continue
 		var w := want(world, defs, m)
 		if float(w[1]) < WANT_LEAST:
+			tell["content"] = int(tell.get("content", 0)) + 1
 			continue
 		out.append({"m": m, "worth": float(row[0]), "asks": rate(world, defs) * float(row[0]) * hours * (1.0 + RISKY * danger) * (ASK_MOST - ASK_LESS * float(w[1])), "why": String(w[0])})
 	out.sort_custom(func(a, b):
 		var x: float = a.worth / a.asks
 		var y: float = b.worth / b.asks
 		return x > y or (x == y and a.m.id < b.m.id))
-	return out.slice(0, maxi(0, int(all.size() * (1.0 - STAY)) - away))
+	var go := maxi(0, int(all.size() * (1.0 - STAY)) - away)
+	if out.size() > go:
+		tell["busy"] = int(tell.get("busy", 0)) + out.size() - go
+	return out.slice(0, go)
 
 
 ## The going rate, in worth an hour.
@@ -159,7 +181,7 @@ static func hire(world, defs, c, from: String, to: String, goods: Dictionary) ->
 	if off or not c.ai.has("round"):
 		return 0
 	var danger: float = Lazy.l(WAYLAY).danger(world, from, to)
-	var stake: float = Lazy.l(WAYLAY).at_stake(world, defs, from, goods)
+	var stake: float = Lazy.l(WAYLAY).at_stake(world, defs, from, goods) + float(Lazy.l("res://sim/systems/rustle.gd").at_risk(world, defs, from, c))   # (1.7: and the animal on the rope)
 	var loss: float = danger * (LOST * stake + float(Lazy.l(WAYLAY).FEAR))   # (the goods, and whoever carries them)
 	if danger > 0.05:
 		_count("known")
@@ -179,7 +201,7 @@ static func hire(world, defs, c, from: String, to: String, goods: Dictionary) ->
 		var hours: float = 2.0 * Ways.hours(defs, Ways.between(world, from, to))
 		var ours: float = Lazy.l(THREAT).fighter(world, defs, c)
 		var would: float = loss * _set_upon(world, defs, stake, theirs, ours, true)   # (what they'd lose with nobody along)
-		var all := offers(world, defs, String(v[1]), hours, danger).slice(0, MOST)
+		var all := offers(world, defs, String(v[1]), hours + walk_hours(defs, float(v[0])), danger).slice(0, MOST)
 		var best := 0.0
 		var n := 0
 		var asks := 0.0
@@ -337,8 +359,8 @@ static func act(world, defs, m) -> void:
 		return
 	var spot: Vector2i = Places.free_beside(world, Rect2i(to, Vector2i.ONE), m.pos)
 	var AI = Lazy.l("res://sim/systems/ai.gd")
-	if not AI._walk(world, defs, m, spot if spot.x >= 0 else to) and m.ai.has(KEY) and String(m.ai[KEY].stage) == "home" \
-			and not AI.kept_from(world, defs, spot if spot.x >= 0 else to):
+	var kept: bool = AI.kept_from(world, defs, spot if spot.x >= 0 else to)   # (asked first: the walk refused forgets it)
+	if not AI._walk(world, defs, m, spot if spot.x >= 0 else to) and m.ai.has(KEY) and String(m.ai[KEY].stage) == "home" and not kept:
 		m.ai.erase(KEY)   # (no way there: their own days bring them home)
 	m.ai["next_think"] = world.time + 3 * 60
 
@@ -413,10 +435,62 @@ static func _settle_up(world, defs, e, m, by: String) -> void:
 		var got := _pay(world, defs, e, by, String(item), int(owed[item]), m)
 		if got < int(owed[item]):
 			short[item] = int(owed[item]) - got
+	if not short.is_empty():   # 1.7 (guard_paid_in_kind)
+		short = _in_kind(world, defs, e, m, by, short)
 	m.ai[KEY]["owed"] = {}
 	if not short.is_empty():
 		Social.shift(world, m.id, e.id, -UNPAID)
 		world.record("guards_unpaid", [m.id, e.id], {"place": by, "items": short}, world.pc in [m.id, e.id])
+
+
+## 1.7 (guard_paid_in_kind; the designer: "Pay in equivalent - if the goods no longer exist, pay in coin, then pay in
+## equivalent other goods prioritised by what the guard needs. Our fault we ate all the pottage"): what was promised and is
+## gone ({item: qty}), paid to the same worth in coin, then in what the guard wants most of what there is (half of a thing at
+## most, no food from a village short of it, no fuel: nobody walks home under firewood). What is still short, if anything.
+## Driven by: the guard's own wants (Trade.value). Over-optimised: promising what you mean to eat saves nothing.
+static func _in_kind(world, defs, e, m, by: String, short: Dictionary) -> Dictionary:
+	var T = Lazy.l("res://sim/systems/trade.gd")
+	var coin: String = Lazy.l(ROUNDS)._coin(defs)
+	var hungry: bool = by != "" and float(Places.food_days(world, defs, by, Lazy.l(RAIDS).per_day_food(defs)).days) < Lazy.l(ROUNDS).food_target(world, defs, by)
+	var have := {}
+	for list in [Places.stock_from(world, defs, Places.area(world, by)) if by != "" else [], e.inventory if e.id == world.pc else []]:
+		for st in list:
+			if not st.has("en") and not st.has("plan"):   # (nothing enchanted, and no writings)
+				have[String(st.item)] = int(have.get(String(st.item), 0)) + int(st.qty)
+	var order := []
+	for item in have:
+		var d: Dictionary = defs.get_def("items", item)
+		var props: Dictionary = d.get("properties", NONE)
+		var food: bool = float(props.get("nutrition", 0.0)) > 0.0
+		var base: float = T.base_worth(defs, item)
+		if item == coin or short.has(item) or base <= 0.0 or (food and hungry) or (not food and float(props.get("fuel", 0.0)) > 0.0):
+			continue
+		order.append([snappedf(T.value(world, defs, m, item) / base, 0.01), item, base, int(have[item]) / 2])
+	order.sort_custom(func(a, b): return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
+	order.push_front([0.0, coin, T.base_worth(defs, coin), int(have.get(coin, 0))])
+	var paid := {}
+	var still := {}
+	for item in short:
+		var one: float = maxf(0.01, T.base_worth(defs, item))
+		var left: float = one * int(short[item])
+		for o in order:
+			if left < one * 0.5:
+				break
+			var n := mini(int(o[3]), roundi(left / float(o[2])))
+			if n > 0 and o[1] != coin:
+				n = mini(n, Inventory.room_for(defs, m, String(o[1])))
+			if n <= 0:
+				continue
+			var got := _pay(world, defs, e, by, String(o[1]), n, m)
+			o[3] = int(o[3]) - got
+			left -= got * float(o[2])
+			if got > 0:
+				paid[o[1]] = int(paid.get(o[1], 0)) + got
+		if left >= one * 0.5:
+			still[item] = mini(int(short[item]), ceili(left / one))
+	if not paid.is_empty():
+		world.record("guards_paid_kind", [m.id, e.id], {"place": by, "items": paid, "gone": short}, world.pc in [m.id, e.id])
+	return still
 
 
 ## Robbers seen off with nothing (Waylay.settle): whoever had the load thinks the better of those who guarded it.
@@ -439,8 +513,9 @@ static func _on_trip(world, m) -> bool:
 
 
 ## Those the player could hire for the trading band they are gathering: [{m, worth, asks, pay, come (hours till they are
-## here), why (what they go for), merc}], from the mercenary villages whose way they know.
-static func for_hire(world, defs) -> Array:
+## here), why (what they go for), merc}], from the villages whose way they know. `tell`: why the rest aren't (`offers`), and
+## "unknown", the villages near whose way they don't know.
+static func for_hire(world, defs, tell := {}) -> Array:
 	var pc = world.pc_entity()
 	var T = Lazy.l(TRIPS)
 	var g = T.band_of(world, pc)
@@ -457,8 +532,9 @@ static func for_hire(world, defs) -> Array:
 	var out := []
 	for v in villages(world, defs, home):
 		if not knows.has(String(v[1])):
+			tell["unknown"] = int(tell.get("unknown", 0)) + 1
 			continue
-		for o in offers(world, defs, String(v[1]), hours, Lazy.l(WAYLAY).danger(world, home, to)):
+		for o in offers(world, defs, String(v[1]), hours + walk_hours(defs, float(v[0])), Lazy.l(WAYLAY).danger(world, home, to), tell):
 			if T.band_of(world, o.m) != null:
 				continue
 			o["pay"] = _pay_for(world, defs, pc, home, o.m, float(o.asks))
@@ -466,6 +542,41 @@ static func for_hire(world, defs) -> Array:
 			o["merc"] = String(v[1])
 			out.append(o)
 	return out
+
+
+## 1.7: nobody for hire for the player's trading band: why, in a few words ("" when somebody is, or there's no band to guard).
+static func why_none(world, defs) -> String:
+	var pc = world.pc_entity()
+	var T = Lazy.l(TRIPS)
+	var g = T.band_of(world, pc)
+	if off or g == null or T.leader(world, g) != pc or String(T.state(g).get("k", "")) != "trade" or String(T.state(g).get("stage", "")) != "set":
+		return ""
+	if T.state(g).has("far"):
+		return "guards don't go beyond the gate"
+	var home := Places.home_id(world, pc)
+	var tell := {}
+	if home == "" or Places.is_group_home(home) or not for_hire(world, defs, tell).is_empty():
+		return ""
+	var near: String = {"content": "nobody near needs the work", "busy": "nobody near can be spared", "weak": "nobody near fights well enough",
+			"unknown": "you don't know the way to who would"}.get(["content", "busy", "weak", "unknown", ""].filter(func(k): return k == "" or tell.has(k))[0], "")
+	var far := _too_far(world, defs, pc, home)
+	if near == "":
+		return "%s is too far" % far if far != "" else "every village is too far"
+	return near if far == "" else "%s, and %s is too far" % [near, far]
+
+
+## The nearest mercenary village the player knows the way to that is past FAR_REACH of `home`, by name; "" for none.
+static func _too_far(world, defs, pc, home: String) -> String:
+	var best := ""
+	var bd := INF
+	for pid in Lazy.l("res://sim/systems/whereabouts.gd").reachable(world, defs, pc):
+		if String(pid) == home or not world.place_ids.has(pid) or not mercenary(world, defs, String(pid)):
+			continue
+		var d: float = Lazy.l(WAYS).between(world, String(pid), home)
+		if d > FAR_REACH and d < bd:
+			bd = d
+			best = String(pid)
+	return Places.label(world, best) if best != "" else ""
 
 
 ## Command `hire_guard {of}`: half the pay now, and they set off to join the band. "" or why not.
@@ -480,7 +591,7 @@ static func take_on(world, defs, id: int) -> String:
 		_take_on(world, defs, pc, o.m, Places.home_id(world, pc), o.pay)
 		o.m.ai[KEY]["stage"] = "trip"
 		T.add_member(world, defs, T.band_of(world, pc), o.m)
-		world.record("hired_guards", [pc.id, o.m.id], {"from": Places.home_id(world, pc), "to": String(T.state(T.band_of(world, pc)).to), "place": String(o.merc), "n": 1}, true)
+		world.record("hired_guards", [pc.id, o.m.id], {"from": Places.home_id(world, pc), "to": String(T.state(T.band_of(world, pc)).to), "place": String(o.merc), "n": 1, "h": maxi(1, ceili(float(o.come)))}, true)
 		return ""
 	return "They aren't for hire."
 

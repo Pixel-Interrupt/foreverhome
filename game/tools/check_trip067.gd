@@ -62,7 +62,7 @@ func _initialize() -> void:
 	var failed := 0
 	for name in ["a_trip_is_set_and_only_one", "a_band_left_on_another_map_doesnt_hide_the_new_one", "a_timid_villager_refuses_a_raid_a_bold_one_joins", "a_hunter_to_a_hunt_and_anyone_may_be_asked",
 			"a_volunteer_turns_up", "members_gather_to_the_leader", "a_stand_in_decides_by_nature_and_the_head_hears_of_it", "a_stand_in_decides_but_sets_nothing",
-			"alone_the_petition_reaches_the_head", "a_raid_ends_with_its_effects", "a_caravan_to_a_village", "a_caravan_alone_only_arrives", "a_caravan_is_over_once_you_are_in_the_village", "a_caravan_beyond_the_gate", "a_caravan_alone_to_the_gate",
+			"alone_the_petition_reaches_the_head", "a_raid_ends_with_its_effects", "a_caravan_to_a_village", "a_guard_deals_nothing_and_your_own_trading_counts", "a_caravan_alone_only_arrives", "a_caravan_is_over_once_you_are_in_the_village", "a_caravan_beyond_the_gate", "a_caravan_alone_to_the_gate",
 			"a_hunt", "a_night_out_with_the_band", "a_patrol_against_a_band", "a_patrol_round_home", "the_band_out_of_the_bubble", "a_skip_settles_every_trip",
 			"a_save_mid_trip_goes_on_exactly", "the_newest_world_loads_and_goes_on", "the_words_for_it"]:
 		if not only.is_empty() and not name in only:
@@ -695,16 +695,79 @@ func a_caravan_to_a_village() -> String:
 	_place_at(w, pc.pos, carriers)
 	for e in carriers:
 		e.ai["follow"] = {"l": pc.id, "t": w.time}
-	var ok := _walk(w, to, 240, func(): return not _over(w).is_empty(), carriers)
-	if not ok:
-		return "the caravan should reach Brackenford and deal"
+	_walk(w, to, 240, func(): return String(Trip.state(_band(w)).get("stage", "")) == "there", carriers)
+	if String(Trip.state(_band(w)).get("stage", "")) != "there":
+		return "the caravan should reach Brackenford"
+	Sim.run(w, defs, 30 * Clock.MINUTE)   # 1.7 (caravan_waits_for_you): the player's to trade first
+	if not _last(w, "caravan_dealt").is_empty() or Trip.state(_band(w)).has("end"):
+		return "nothing is dealt, and nothing asked, while the player is in the village"
+	pc.action = null
+	_out_of(w, "brackenford", carriers)
+	Sim.run(w, defs, 2 * Clock.MINUTE)
 	var dealt := _last(w, "caravan_dealt")
 	if dealt.is_empty() or (dealt.data.get("sold", {}).is_empty() and dealt.data.get("bought", {}).is_empty()):
 		return "the caravan should sell or buy at the village: %s" % [dealt]
 	print("  (the caravan: sold %s, bought %s)" % [dealt.data.get("sold", {}), dealt.data.get("bought", {})])
-	if String(_over(w).data.get("outcome", "")) != "traded":
-		return "the caravan ends traded"
+	var p: Dictionary = pc.ai.get("petition", {})
+	if String(p.get("kind", "")) != "trip_end":
+		return "what now? is asked as they leave: %s" % [p]
+	var ids: Array = Petitions.options(w, defs, p).map(func(o): return String(o.id))
+	if ids != ["home", "on"]:
+		return "home or on, and no staying: %s" % [ids]
+	if _go(w, {"type": "petition", "choice": "home"}) != "":
+		return "home together"
+	if not _over(w).is_empty() or String(Trip.state(_band(w)).get("stage", "")) != "home" or carriers.any(func(e): return not e.ai.has("follow")):
+		return "they keep together on the way home: %s" % [Trip.state(_band(w)) if _band(w) != null else _over(w)]
+	pc.pos = Places.free_beside(w, Rect2i(Places.area(w, "homestead").get_center(), Vector2i.ONE), Places.area(w, "homestead").get_center())
+	_place_at(w, pc.pos, carriers)
+	Sim.run(w, defs, 2 * Clock.MINUTE)
+	if _over(w).is_empty() or String(_over(w).data.get("outcome", "")) != "traded":
+		return "home, and the caravan ends traded: %s, %s" % [_over(w), [pc.pos, Places.area(w, "homestead"), pc.tier, pc.ai.get("sally"), Trip.state(_band(w)) if _band(w) != null else {}]]
 	return _problems(w)
+
+
+## The player and `also` set down outside `place`.
+func _out_of(w: World, place: String, also: Array) -> void:
+	var a: Rect2i = Places.area(w, place).grow(Trip.LEFT_BY + 2)
+	for p in [Vector2i(a.position.x - 1, a.get_center().y), Vector2i(a.end.x + 1, a.get_center().y), Vector2i(a.get_center().x, a.end.y + 1), Vector2i(a.get_center().x, a.position.y - 1)]:
+		var at: Vector2i = Places.free_beside(w, Rect2i(p, Vector2i.ONE), p)
+		if at.x >= 0 and not Places.area(w, place).grow(Trip.LEFT_BY).has_point(at):
+			w.pc_entity().pos = at
+			_place_at(w, at, also)
+			return
+
+
+## 1.7 (caravan_waits_for_you): what the player trades themselves counts, and a hired guard deals in nothing.
+func a_guard_deals_nothing_and_your_own_trading_counts() -> String:
+	for traded in [true, false]:
+		var w := _world()
+		var pc := w.pc_entity()
+		_give(w, _home_store(w).storage, "hide", 20)
+		var g = _person(w, "Ulf", "brackenford", ["curious"], 60.0, {"melee": 6})
+		_go(w, {"type": "trip_set", "k": "trade", "to": "brackenford"})
+		g.ai["escort"] = {"e": int(pc.id), "by": "homestead", "from": "brackenford", "owed": {}, "stage": "trip", "t": w.time}
+		Trip.add_member(w, defs, _band(w), g)
+		_place_at(w, pc.pos, [g])
+		if _go(w, {"type": "set_out"}) != "":
+			return "setting out"
+		if g.ai.has("trip_goods"):
+			return "a guard packs no goods"
+		var t := Trip.target_of(w, defs, pc, "trade", "brackenford")
+		pc.pos = Places.free_beside(w, Rect2i(Vector2i(int(t.x), int(t.y)), Vector2i.ONE), Vector2i(int(t.x), int(t.y)))
+		_place_at(w, pc.pos, [g])
+		Sim.run(w, defs, 2 * Clock.MINUTE)
+		if String(Trip.state(_band(w)).get("stage", "")) != "there":
+			return "there: %s" % [Trip.state(_band(w))]
+		if traded:
+			w.record("traded", [pc.id, g.id], {"give": {}, "take": {}}, true)
+		_out_of(w, "brackenford", [g])
+		Sim.run(w, defs, 2 * Clock.MINUTE)
+		if not _last(w, "caravan_dealt").is_empty():
+			return "the guard dealt: %s" % [_last(w, "caravan_dealt")]
+		var o := String(Trip.state(_band(w)).get("end", {}).get("o", ""))
+		if o != ("traded" if traded else "no_deal"):
+			return "the player %s, and it is called '%s'" % ["traded" if traded else "didn't", o]
+	return ""
 
 
 ## 1.6 (caravan_ends_there): in the village, a way off its stores: over, set out or not; those who said they'd come and
@@ -739,6 +802,9 @@ func a_caravan_is_over_once_you_are_in_the_village() -> String:
 		if how == "someone along":
 			_place_at(w, spot, [mate])
 		Sim.run(w, defs, 3 * Clock.MINUTE)
+		if how == "someone along":   # 1.7: over as the player leaves
+			_out_of(w, "brackenford", [mate])
+			Sim.run(w, defs, 2 * Clock.MINUTE)
 		var tr: Dictionary = Trip.state(_band(w)) if _band(w) != null else {}
 		if how == "someone along":
 			if not tr.has("end") and _over(w).is_empty():

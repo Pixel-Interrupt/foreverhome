@@ -430,7 +430,9 @@ func _knows_site(e, type: String) -> bool:
 
 func rumours_of_sites_spread_and_point_the_way() -> String:
 	var w := _world()
-	News.day(w, defs)
+	for d in 7:   # 1.7: a village's are told twice a week, each on its own nights (Explore.TOLD_ON)
+		News.day(w, defs)
+		w.time += Clock.DAY
 	var hale = Places.map_person(w, "Hale", "homestead")
 	var orrin = Places.map_person(w, "Orrin", "brackenford")
 	if hale == null or orrin == null:

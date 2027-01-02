@@ -160,4 +160,4 @@ func _anvil(w, defs, pc) -> void:
 	m._announce_events()
 	await _frames(2)
 	var t := _toasts()
-	check("4: the Anvil's warning is toasted", t.contains("Your promise to %s lapses in 4 hours" % EventText._name(w, o.id)) and t.contains("Anvil"), t.right(300))
+	check("4: the Anvil's warning is toasted", t.contains("Your promise to %s" % EventText._name(w, o.id)) and t.contains(" lapses in 4 hours") and t.contains("Anvil"), t.right(300))

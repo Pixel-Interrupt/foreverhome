@@ -214,7 +214,8 @@ func three_isles_slept_between() -> String:
 
 func the_shore_teaches_needs() -> String:
 	var d := Dreaming.build(defs, real(), UTC, "shore")
-	var want := ["wake", "walk", "gather", "eat", "draw", "drink", "need", "campfire", "thatch", "sling", "rabbit", "cook", "meal", "hood", "village", "talk", "sleep"]   # 1.6: check_dream160   # 0.99.1: where to wake, first
+	# 0.99.1: where to wake, first; 1.6: check_dream160; 1.7: drinking first, three pelts, and the hood looked at (check_dream170)
+	var want := ["wake", "walk", "gather", "eat", "drink", "draw", "need", "campfire", "thatch", "sling", "rabbit", "cook", "meal", "pelts", "hood", "worn", "village", "talk", "sleep"]
 	var got := Dreaming.steps(d).map(func(s): return String(s.id))
 	if got != want:
 		return "the first night's steps are %s" % [got]
@@ -257,6 +258,7 @@ func the_hearth_teaches_people() -> String:
 	var brisa = _person(d, "Brisa")
 	_put(d, brisa, pc.pos + Vector2i(1, 0))
 	var why := _cmd(d, {"type": "ask", "of": brisa.id, "request": "chat"})
+	_till(d, "talk", 2.0)   # 1.7 (npe_steps_wait): the chat had, not agreed
 	if why != "" or not d.dreaming.seen.has("talk"):
 		return "chat: %s %s" % [why, d.dreaming.seen]
 	# a gift (the dreamer carries one to give)
@@ -309,6 +311,13 @@ func the_hearth_teaches_people() -> String:
 	return ""
 
 
+## 1.7 (npe_steps_wait): a step is its act finished, so its act is run to its end.
+func _till(d: World, step: String, hours: float) -> void:
+	var end: int = d.time + int(hours * 3600)
+	while d.time < end and not d.dreaming.seen.has(step):
+		Sim.run(d, defs, 60)
+
+
 ## How each skill is tried on the Hearth: where to stand (beside a structure, or a tile) and the
 ## command. (The prompts in Dreaming.TRY_WORDS send the player to the same places.)
 func _try(d: World, sk: String) -> String:
@@ -318,12 +327,9 @@ func _try(d: World, sk: String) -> String:
 		var s = _structure(d, type)
 		return _beside(d, Vector2i(int(s.pos[0]), int(s.pos[1]))) if s != null else pc.pos
 	match sk:
-		"foraging":
-			_put(d, pc, Vector2i(24, 6))
-			return _cmd(d, {"type": "work", "process": "forage_berries"})
 		"cooking":
 			_put(d, pc, st.call("campfire"))
-			return _cmd(d, {"type": "work", "process": "cook_fish"})
+			return _cmd(d, {"type": "work", "process": "cook_pottage"})   # 1.7 (npe_pottage)
 		"construction":
 			_put(d, pc, Vector2i(20, 16))
 			var why := _cmd(d, {"type": "place_plan", "structure": "standing_torch", "x": 21, "y": 16})
@@ -411,7 +417,7 @@ func every_skill_is_tried() -> String:
 		var why := _try(d, want)
 		if why != "":
 			return "apprenticed in %s, trying it: %s" % [id, why]
-		Sim.run(d, defs, 20 * 60)
+		_till(d, "try:" + want, 8.0)
 		if not d.dreaming.seen.has("try:" + want):
 			var pc = d.pc_entity()
 			return "trying %s wasn't seen (%s at %s, %.4f against %.4f)" % [want, pc.action, pc.pos, float(pc.skills.get(want, 0.0)), float(d.dreaming.skills.get(want, 0.0))]
@@ -423,7 +429,7 @@ func every_skill_is_tried() -> String:
 		var why := _try(d0, String(sk))
 		if why != "":
 			return "trying %s: %s" % [sk, why]
-		Sim.run(d0, defs, 20 * 60)
+		_till(d0, "try:" + String(sk), 8.0)
 		if not d0.dreaming.seen.has("try:" + String(sk)):
 			return "trying %s wasn't seen" % sk
 	print("  tried on the Hearth, apprenticed in each: %s; and what every character starts with: %s" % [", ".join(lines), ", ".join(d0.dreaming.tries)])
@@ -548,7 +554,9 @@ func a_lesson_is_short() -> String:
 				why = _cmd(d, {"type": "practise", "score": 0.8})
 				if why != "" and i == 0:
 					return "practise: %s (the teacher %s at %s, the dreamer at %s)" % [why, t.action, t.pos, pc.pos]
-			Sim.run(d, defs, 60)
+			if d.dreaming.seen.has("lesson"):
+				return "the lesson was over as the last game was scored"   # 1.7 (npe_steps_wait): its half hour passes first, as on the screen
+			_till(d, "lesson", 0.6)
 		else:
 			var mins := 0
 			while not d.dreaming.seen.has("lesson") and mins < 6 * 60:
@@ -580,6 +588,10 @@ func _events(w, kind: String) -> Array:
 	return w.events.filter(func(ev): return String(ev.kind) == kind)
 
 
+func _ships(w) -> int:
+	return w.structures.filter(func(s): return String(s.type) == "longship").size()
+
+
 func the_vision_shows_its_scenes() -> String:
 	var r := real()
 	for id in Vision.LEAD:
@@ -599,14 +611,15 @@ func the_vision_shows_its_scenes() -> String:
 	var out := 0
 	for fid in sc.focus:
 		out = maxi(out, w.entities[fid].pos.y - start[fid].y)
-	if boats < 2 or aboard < 4 or out < 6:
+	# 1.7 (npe_vision_fire_soon): one of the two has crossed already as the scene opens; the other is seen to put out
+	if boats < 1 or aboard < 2 or _ships(w) < 2 or out < 6:
 		return "longships: %d boarded, %d came aboard, %d tiles out" % [boats, aboard, out]
 	for ev in _events(w, "boarded_raft"):   # (1.0: they land after, so the helms are those who boarded)
 		if not int(ev.who[0]) in helms:
 			helms.append(int(ev.who[0]))
-	if helms.size() != 2:
+	if helms.size() != 1:
 		return "longships: %d at a helm" % helms.size()
-	lines.append("longships: 2 helms, %d crew aboard, %d tiles out to sea" % [aboard, out])
+	lines.append("longships: one ashore, one put out with %d crew, %d tiles out to sea" % [aboard, out])
 	# the wizard and the friend against the wolves
 	sc = Vision.build(defs, r, "wizard", UTC)
 	w = sc.world
@@ -884,7 +897,7 @@ func the_visions_run_longer() -> String:
 	_run_scene(sc)
 	if int(sc.minutes) <= Vision.MINUTES:
 		return "longships: still %d minutes" % sc.minutes
-	if _events(w, "boarded_raft").size() < 2 or _events(w, "came_aboard").size() < 4:
+	if _events(w, "boarded_raft").size() < 1 or _events(w, "came_aboard").size() < 2 or _ships(w) < 2:
 		return "longships: %d boarded, %d came aboard" % [_events(w, "boarded_raft").size(), _events(w, "came_aboard").size()]
 	for fid in sc.focus:
 		var e = w.entities[int(fid)]

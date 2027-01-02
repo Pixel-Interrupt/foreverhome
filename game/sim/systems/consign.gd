@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## Built on the goods an outsider keeps in a village's store (`kept`, systems/theft.gd, 0.22), here
 ## kept by the village itself on its place entity (`ai.consign` {"<owner id>|<key>": n}, `ai.owed`
-## {"<owner id>": coin}, whole numbers: no format change), so a village's own dealing never sells
+## {"<owner id>": coin}, and 1.7 `ai.sold` {"<key>": n}, the player's sold since they last collected; whole numbers: no format change), so a village's own dealing never sells
 ## them as its own. 1.6 (own_stall_sells): at one's own village's stall too, on the same terms; a visitor there waits for the
 ## player to deal with them first, and buys at the stall as they go (Far.at_players_stall). While left they are off the ledger (nothing made or lost: they come back onto
 ## it in the buyer's pack or the owner's), so only things that keep may be left (nothing spoils
@@ -106,6 +106,12 @@ static func owed_to(world, pid: String, owner_id: int) -> int:
 	return 0 if pe == null else int(pe.ai.get("owed", NONE).get(str(owner_id), 0))
 
 
+## 1.7 (stall_overview): what of the player's has sold at `pid` since they last collected the coin: {key: n}.
+static func sold_of(world, pid: String) -> Dictionary:
+	var pe = _pe(world, pid)
+	return {} if pe == null else pe.ai.get("sold", NONE).duplicate()
+
+
 ## Every stall holding something for `owner_id`: [{place, goods {key: n}, coin}] in the map's order.
 static func held_for(world, owner_id: int) -> Array:
 	var out := []
@@ -195,6 +201,8 @@ static func collect(world, defs, e, pid: String, household := false, what := "")
 			owed.erase(str(o))
 	if owed.is_empty():
 		pe.ai.erase("owed")
+	if what != "goods" and owners.has(world.pc):   # (the coin is in hand: a fresh tally)
+		pe.ai.erase("sold")
 	if not household and what != "coin":   # (the owner themself takes back what is unsold; a carrier leaves a household's goods to sell on)
 		var book: Dictionary = pe.ai.get("consign", {})
 		for k in book.keys():
@@ -300,6 +308,10 @@ static func sell(world, defs, pid: String, pack: Array, limit: float, units_fn: 
 			owed[str(owner)] = int(owed.get(str(owner), 0)) + theirs
 			pe.ai["owed"] = owed
 		out[key] = int(out.get(key, 0)) + n
+		if owner == world.pc:   # 1.7 (stall_overview): what of the player's has gone since they last came for the coin (`sold_of`)
+			var gone: Dictionary = pe.ai.get("sold", {})
+			gone[key] = int(gone.get(key, 0)) + n
+			pe.ai["sold"] = gone
 		world.record("left_sold", [owner] if world.entities.has(owner) else [], {"place": pid, "item": key, "n": n, "coin": theirs}, owner == world.pc)
 	if book.is_empty():
 		pe.ai.erase("consign")

@@ -277,7 +277,7 @@ func a_healing_offered_is_kept_by_healing() -> String:
 	var head = folk[0]
 	var sick = folk[folk.size() - 1]
 	_sicken(w, sick)
-	_skills(w, {"medicine": 3})
+	_skills(w, {"medicine": 5})
 	_beside(w, head)
 	var needs := Services.needs(w, defs, "brackenford", w.pc_entity()).filter(func(n): return String(n.kind) == "healer")
 	if needs.is_empty() or int(needs[0].who) != sick.id:
@@ -318,7 +318,7 @@ func a_healing_passes_and_is_released() -> String:
 	var folk := _folk(w, "brackenford")
 	var sick = folk[folk.size() - 1]
 	_sicken(w, sick)
-	_skills(w, {"medicine": 3})
+	_skills(w, {"medicine": 5})
 	_beside(w, folk[0])
 	if _offer(w, folk[0], "healer") != "":
 		return "offered"
@@ -665,6 +665,11 @@ func a_healer_sent_for_is_served() -> String:
 	w.opinions[Vector2i(healer.id, folk[0].id)] = 100.0
 	Asks._npc_answer(w, defs, folk[0], healer, c, "treat")
 	var yes: bool = w.events.any(func(ev): return String(ev.kind) == "asked_help" and int(ev.data.get("yes", 0)) == 1)
+	if yes and healer.tier != 3:   # (1.7, healers_sent_out: they walk there first)
+		for h in 30:
+			if not _served(w, "healer", healer.id).is_empty():
+				break
+			Sim.run(w, defs, Clock.HOUR)
 	if yes != (_served(w, "healer", healer.id).size() == 1):
 		return "a healer who came from Eastmere served Brackenford: yes %s, served %d" % [yes, _served(w, "healer", healer.id).size()]
 	return ""
@@ -725,7 +730,7 @@ func the_words_for_it() -> String:
 		var s := Services.need_words(w, defs, n)
 		if s == "" or s == "Help them" or "%" in s.replace("% strained", ""):
 			return "words for %s: %s" % [n, s]
-	_skills(w, {"medicine": 3})
+	_skills(w, {"medicine": 5})
 	_beside(w, folk[0])
 	_offer(w, folk[0], "healer")
 	var pw := Asks.pledge_words(w, defs, w.pc_entity().ai.pledge)

@@ -15,7 +15,8 @@ extends RefCounted
 ## below `age_from`, in full from `age_full`, less from `old_from` to none at `old_to`, by their
 ## people's lifespan), by how able they are (Needs.capacity: the sick, the hurt and the
 ## starving less), none in a bad spell. Away on the household's business (a call, a
-## raid, a trade) a day doesn't count against them. Their fair share is the household's work
+## raid, a trade) a day doesn't count against them, nor out with a band, nor on the walk home once it is
+## over (1.7, band_way_home: `way_home`, below). Their fair share is the household's work
 ## shared by what can be expected of each; with `n` who can be expected to work, someone doing
 ## less than `idle_share` x (n - 1) / n of theirs is idle (in a household of two, doing
 ## anything at all is enough; in one of seventeen, a fair part of a day's work is wanted), more
@@ -32,6 +33,17 @@ extends RefCounted
 ##    somewhere, or settle an empty place, as anyone).
 ## The lazy trait (`work` in config `traits`) offers less of a day; being asked makes them try
 ## for `asked_days` (AI: idling scores higher in the lazy; Chronicle: their working day).
+##
+## 1.7 (band_way_home; the designer: "Once my explorer band is over and I'm a million miles from home...
+## Might need a grace period equal to the travel time of the band"): as a band that has set out ends, or
+## someone leaves it on the road, each of them, villager or player, is given as long as the way home from
+## there takes them at their own pace, with the nights it takes (`WAY`, a stamp worked out once, never
+## moved on). Home sooner, it is over; dawdle past it, and the days count again.
+##   Driven by: the household's regard (bonds): who is thought idle follows from who could have been at work.
+##   Over-optimised: always out with a band, nobody grumbles, but nobody thanks you either (a day away is
+##     never `carry`), your own stores are kept by others, and belonging falls with no housemates by.
+##   Ties and cost: Trip (`out_with_band`, its end), Movement's pace, Atlas for a home on another map. One
+##     stamp a person; read once a day a head and by the screen.
 
 const Clock := preload("res://sim/core/clock.gd")
 const Lazy := preload("res://sim/core/lazy.gd")
@@ -41,7 +53,11 @@ const Needs := preload("res://sim/systems/needs.gd")
 
 const NONE := {}
 const KEY := "share"
-const AWAY_ON := ["calling", "visit", "raid", "commit", "trader", "round", "escort"]   # the household's business, or someone else's errand
+const AWAY_ON := ["calling", "visit", "raid", "commit", "trader", "round", "escort", "cure"]   # the household's business, or someone else's errand
+const TRIP := "res://sim/systems/trip.gd"
+const WAY := "way_home"        # 1.7: the walk home from a band is over by then (a game second)
+const ROADS_WIND := 1.3        # tiles walked for a tile as the crow flies (Traits, NewsText)
+const WALK_DAY := 10           # hours walked in a day's going; the rest of it is camp and sleep
 
 ## The abstract tiers count their working day themselves (Chronicle._member_day): while set,
 ## the rounds and building inside it don't count again.
@@ -110,11 +126,53 @@ static func wanted(world, e) -> bool:
 	return int(s.get("i", 0)) > 0 or int(s.get("asked_until", 0)) > world.time
 
 
-static func away(e) -> bool:
+static func away(world, e) -> bool:
 	for k in AWAY_ON:
 		if e.ai.has(k):
 			return true
-	return false
+	return on_the_road(world, e)
+
+
+## 1.7: out with a band, or walking home from one.
+static func on_the_road(world, e) -> bool:
+	if world.time < int(e.ai.get(WAY, 0)):
+		return true
+	return (e.ai.has("sally") or e.ai.has("follow") or e.ai.has("abroad")) and Lazy.l(TRIP).out_with_band(world, e)
+
+
+## 1.7: `e`'s band is over, or they have left it, where they stand: as long as the way home takes them.
+static func way_home(world, defs, e) -> void:
+	if world.skipping or e == null or not e.alive or e.kind != "person" or e.pos == null or cfg(defs).is_empty():
+		return
+	var tiles := _tiles_home(world, e)
+	if tiles <= 0.0:
+		return
+	var hours: float = tiles * ROADS_WIND / maxf(1.0, float(Lazy.l("res://sim/systems/movement.gd").tiles_an_hour(defs, e)))
+	e.ai[WAY] = world.time + ceili(hours * Clock.HOUR) + floori(hours / WALK_DAY) * (24 - WALK_DAY) * Clock.HOUR
+
+
+## Tiles from `e` to their home's ground as the crow flies, 0 for there already or no home. A home on another
+## map: to the edge toward it, a map's width for each between, and half of the last.
+static func _tiles_home(world, e) -> float:
+	var area := Places.home_area(world, e)
+	if area.size != Vector2i.ZERO:
+		if area.has_point(e.pos):
+			return 0.0
+		var near := Vector2i(clampi(e.pos.x, area.position.x, area.end.x - 1), clampi(e.pos.y, area.position.y, area.end.y - 1))
+		return (Vector2(near) - Vector2(e.pos)).length()
+	var Atlas = Lazy.l("res://sim/systems/atlas.gd")
+	if not Atlas.on(world):
+		return 0.0
+	var k: String = Atlas.home_key(world) if e.id == world.pc else Atlas.away_home(world, e)
+	if k == "" or k == String(world.cell):
+		return 0.0
+	var edge: Vector2i = Atlas.edge_toward(world, k, e.pos)
+	var a: Vector2i = Atlas.cell_of(String(world.cell))
+	var b: Vector2i = Atlas.cell_of(k)
+	var cols := int(world.atlas.get("cols", Atlas.COLS))
+	var across: int = absi(a.x - b.x)
+	var maps: int = mini(across, cols - across) + absi(a.y - b.y)
+	return ((Vector2(edge) - Vector2(e.pos)).length() if edge.x >= 0 else world.map.width / 2.0) + world.map.width * (maxi(1, maps) - 0.5)
 
 
 ## Their rolling figure, hours a day (with today's so far, for the screen).
@@ -163,7 +221,11 @@ static func day(world, defs) -> void:
 			var t := float(s.get("t", 0)) / 100.0
 			var w0 := float(s.get("w", -1)) / 100.0
 			var x := expect(world, defs, e)
-			var is_off: bool = away(e) or x <= 0.0
+			var is_off: bool = away(world, e) or x <= 0.0
+			if e.ai.has(WAY):   # 1.7: a day with any of the walk home in it is a day on the road
+				is_off = is_off or int(e.ai[WAY]) > world.time - Clock.DAY
+				if int(e.ai[WAY]) <= world.time or (e.pos != null and Rect2i(p.area).has_point(e.pos)):
+					e.ai.erase(WAY)
 			var w: float
 			if w0 < 0.0:
 				w = t   # (a first day: what they did; and a week's grace while the figure means little)
@@ -284,7 +346,7 @@ static func _somewhere(world, defs, e, home_id: String) -> String:
 
 # --- words -------------------------------------------------------------------------------------
 
-## For the screen: {"state": "carries"/"fair"/"idle"/"exempt"/"alone", "ratio", "days", "line"}.
+## For the screen: {"state": "carries"/"fair"/"idle"/"exempt"/"away"/"alone", "ratio", "days", "line"}.
 static func status(world, defs, e) -> Dictionary:
 	var c := cfg(defs)
 	if c.is_empty():
@@ -310,6 +372,10 @@ static func status(world, defs, e) -> Dictionary:
 	var idle_at: float = float(c.idle_share) * float(able - 1) / float(able)
 	out["idle_at"] = idle_at
 	var you: bool = e.id == world.pc
+	if on_the_road(world, e):   # 1.7
+		out["state"] = "away"
+		out["line"] = "Nobody at home holds the days on the road against %s." % ("you" if you else e.name)
+		return out
 	var who := "Your housemates think you" if you else "Their housemates think %s" % e.name
 	if out.ratio >= float(c.carry_share):
 		out["state"] = "carries"

@@ -109,6 +109,17 @@ static func treat_mult(world, defs, e) -> float:
 	return maxf(1.0, Lazy.l("res://sim/systems/buildings.gd").beside(world, defs, e, "treat_window"))   # (in it, or beside it; away: one at home)
 
 
+## 1.7 (healers_go_to): the Medicine it takes to treat a sickness or an injury (`medicine` in its data,
+## 1 when it says nothing): the fever, the flux, the sweating sickness, poison, and a broken bone are
+## beyond somebody with one lesson. The one test of it, for both (Injuries uses it too).
+static func level_for(d: Dictionary) -> float:
+	return float(d.get("medicine", 1))
+
+
+static func skilled(healer, d: Dictionary) -> bool:
+	return healer != null and float(healer.skills.get("medicine", 0.0)) >= level_for(d)
+
+
 ## Conditions a healer could still do something about: untreated and inside their window (0.89:
 ## `wide`, x the window: a dose in hand's).
 static func treatable(world, defs, e, wide := 1.0) -> Array:
@@ -136,7 +147,7 @@ static func treatable_by(world, defs, healer, e) -> Array:
 	var mult: float = maxf(treat_mult(world, defs, e), treat_mult(world, defs, healer))
 	var out := []
 	for c in e.conditions:
-		if c.get("treated", false):
+		if c.get("treated", false) or not skilled(healer, defs.get_def("diseases", c.id)):   # 1.7: past their skill
 			continue
 		if world.time - int(c.since) <= int(float(defs.get_def("diseases", c.id).treat_within_days) * Clock.DAY * mult * wide):
 			out.append(c)
@@ -191,10 +202,14 @@ static func treat(world, defs, healer, e, by_spell := "", from_home := false) ->
 	var wide: float = Remedies.IN_HAND_WINDOW if not hand.is_empty() else 1.0
 	var done := []
 	var late := []
+	var hard := []
 	for c in e.conditions:
 		if c.get("treated", false):
 			continue
 		var d: Dictionary = defs.get_def("diseases", c.id)
+		if by_spell == "" and not skilled(healer, d):   # 1.7 (healers_go_to): it takes a practised healer
+			hard.append(d)
+			continue
 		if world.time - int(c.since) <= int(float(d.treat_within_days) * Clock.DAY * maxf(treat_mult(world, defs, e), treat_mult(world, defs, healer)) * wide):   # 0.40: in or beside an infirmary, half as late again
 			c["treated"] = true
 			done.append(c.id)
@@ -207,10 +222,27 @@ static func treat(world, defs, healer, e, by_spell := "", from_home := false) ->
 			world.record("treated", [e.id, healer.id], data, e.id == world.pc)
 		else:
 			late.append(String(d.label).to_lower())
+	if done.is_empty() and late.is_empty() and not hard.is_empty():
+		return past_skill(healer, hard)
 	if done.is_empty():
 		return "Too late: %s has run too far to treat." % ", ".join(PackedStringArray(late))
 	Remedies.use_in_hand(world, hand)
 	return ""
+
+
+## 1.7 (healers_go_to): why `healer` can't treat these (diseases' or injuries' data): what it takes.
+static func past_skill(healer, what: Array) -> String:
+	var names := PackedStringArray()
+	var need := 1.0
+	for d in what:
+		names.append(String(d.label).to_lower())
+		need = maxf(need, level_for(d))
+	return "%s takes a practised healer: Medicine %d, and %s has %d." % [_first_up(Lazy.l("res://sim/core/words.gd").and_list(names)),
+			int(need), healer.name, int(float(healer.skills.get("medicine", 0.0)))]
+
+
+static func _first_up(t: String) -> String:
+	return t.substr(0, 1).to_upper() + t.substr(1)
 
 
 ## Once a game day: the course of every case, the household's care, then who falls ill.
@@ -275,19 +307,22 @@ static func _care(world, defs, people: Array) -> void:
 		if e.id == world.pc and e.tier == 1 and not world.skipping:
 			continue
 		var home := Places.home_id(world, e)
-		if home == "":
+		if home == "" or e.ai.has("cure"):   # (1.7: gone to be healed elsewhere: systems/cure.gd)
 			continue
 		var left := INF
+		var serious := 1   # 1.7: those who need the practised healer are seen to first, so the best healer's day isn't spent on chills
 		for c in open:
+			if level_for(defs.get_def("diseases", c.id)) > 1.0:
+				serious = 0
 			left = minf(left, float(defs.get_def("diseases", c.id).treat_within_days) * Clock.DAY * treat_mult(world, defs, e) - float(world.time - int(c.since)))
 		if not waiting.has(home):
 			waiting[home] = []
-		waiting[home].append([left, e])
+		waiting[home].append([left, e, serious])
 	var homes: Array = waiting.keys()
 	homes.sort()
 	for home in homes:
 		var queue: Array = waiting[home]
-		queue.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1].id < b[1].id))
+		queue.sort_custom(func(a, b): return a[2] < b[2] if a[2] != b[2] else (a[0] < b[0] or (a[0] == b[0] and a[1].id < b[1].id)))
 		# 0.46 (learning): the best healer at home first (a household's medicine grows in its healer)
 		var healers: Array = Places.members(world, home).filter(func(h): return h.alive and Sight.can_treat(h) and not Contagion.shunning(world, defs, h))
 		healers.sort_custom(func(a, b): return float(a.skills.medicine) > float(b.skills.medicine) or (float(a.skills.medicine) == float(b.skills.medicine) and a.id < b.id))
@@ -483,8 +518,8 @@ static func treatment_lines(defs, id: String) -> PackedStringArray:
 		if inf != "":
 			extra.append("in or beside an %s" % inf if inf.substr(0, 1) in ["a", "e", "i", "o", "u"] else "in or beside a %s" % inf)
 		extra.append("with a dose that works on it in hand")
-		out.append("A healer: someone taught Medicine can treat it in its first %s%s. Treated in time, it goes no further and can't kill." % [
-				_days_words(win), (" (later still %s)" % Words.or_list(extra)) if not extra.is_empty() else ""])
+		out.append("A healer: someone %s can treat it in its first %s%s. Treated in time, it goes no further and can't kill." % [
+				"taught Medicine" if level_for(d) <= 1.0 else "with Medicine %d" % int(level_for(d)), _days_words(win), (" (later still %s)" % Words.or_list(extra)) if not extra.is_empty() else ""])
 	# lying abed
 	if breaks:
 		out.append("Rest: lying abed (in your own bed or a cot) more than %d hours a day, warm and fed, helps it break: half as often again at %d hours or more. Cold or hungry, it breaks half as often.%s" % [
@@ -541,10 +576,10 @@ static func reflex(world, defs, e) -> Dictionary:
 	if float(e.skills.get("medicine", 0.0)) < 1.0 or e.pos == null or e.tier != 1:
 		return {}
 	for o in world.living_people():   # 0.46: the living, in id order (World.living_people)
-		if o == e or o.kind != "person" or not o.alive or o.pos == null or o.tier != 1:
+		if o == e or o.kind != "person" or not o.alive or o.pos == null or o.tier != 1 or o.ai.has("cure"):   # (1.7: who came to be healed is seen to for the pay, or not: systems/cure.gd)
 			continue
 		if maxi(absi(o.pos.x - e.pos.x), absi(o.pos.y - e.pos.y)) > 1:
 			continue
-		if not treatable(world, defs, o).is_empty():
+		if treatable(world, defs, o).any(func(c): return skilled(e, defs.get_def("diseases", c.id))):
 			return {"type": "treat", "target": o.id}
 	return {}

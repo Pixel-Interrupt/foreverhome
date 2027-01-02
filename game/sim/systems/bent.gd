@@ -519,17 +519,20 @@ static func aim_mult(world, defs, e, goal_id: String) -> float:
 
 ## Once a day (Sim's day turn, for every tier; the day step): everyone's view, every village's
 ## bent moved toward what its head, its people and its land make it, and each person's fit.
-static func day(world, defs) -> void:
+## `weekly` (1.7, village_stutter; the designer agreed): only the villages whose turn it is (`_due`), for the days
+## since their last; ways and fits move over a season, and working them all out was a pause every night.
+static func day(world, defs, weekly := false) -> void:
 	var c := cfg(defs)
 	if c.is_empty():
 		return
 	world._defs = defs
+	var due := _due(world, defs) if weekly else {}   # place id -> the days since it was last worked out
 	_rev += 1
 	var Night = Lazy.l("res://sim/systems/night.gd")   # 0.55: the night's parts: a part's own people's views and fit, its own village's bent
 	var pt := Prof.t()
 	var va := {}   # id -> the view as an array, today
 	for e in world.living_people():
-		if e.kind == "person" and e.alive and not e.ai.has("undead") and not e.ai.has("trader") and Night.mine(e):
+		if e.kind == "person" and e.alive and not e.ai.has("undead") and not e.ai.has("trader") and Night.mine(e) and not (weekly and _waits(world, e, due)):
 			var a := view_arr(world, defs, e)
 			if a.is_empty():
 				e.ai.erase(VIEW)
@@ -537,16 +540,16 @@ static func day(world, defs) -> void:
 				va[e.id] = a
 				e.ai[VIEW] = _thousandths(_dict(defs, a))
 	pt = Prof.lap("bent views", pt)
-	var k: float = 1.0 - pow(0.5, 1.0 / float(c.half_life_days))
 	var Trouble = Lazy.l("res://sim/systems/trouble.gd")
 	var ba := {}   # place id -> its bent as an array, today
 	for place in world.map.places:
 		var pid := String(place.id)
-		if not Night.mine_place(pid):
+		if not Night.mine_place(pid) or (weekly and not due.has(pid)):
 			continue
 		var pe = _pe(world, pid)
 		if pe == null:
 			continue
+		var k: float = 1.0 - pow(0.5, float(due.get(pid, 1)) / float(c.half_life_days))
 		var people := _people(world, pid)
 		if people.is_empty():
 			if pe.ai.get(KEY) is Dictionary:
@@ -594,7 +597,7 @@ static func day(world, defs) -> void:
 	var wv := float(c.belonging.village)
 	var wr := float(c.belonging.roof)
 	for e in world.living_people():
-		if e.kind != "person" or not e.alive or not Night.mine(e):
+		if e.kind != "person" or not e.alive or not Night.mine(e) or (weekly and _waits(world, e, due)):
 			continue
 		var h := Places.home_id(world, e)
 		_frugal_sync(world, defs, e, h if ba.has(h) else "")   # 0.60: living off the land, by home's ways
@@ -619,13 +622,41 @@ static func day(world, defs) -> void:
 		else:
 			e.ai[LAND_FIT] = roundi(100.0 * float(env_fit_parts(defs, va[e.id], env_h).fit))
 	pt = Prof.lap("bent fit", pt)
-	_say_day(world, defs, va, ba)   # grumbles and contentments, and where they push the village's work
+	_say_day(world, defs, va, ba, weekly, due)   # grumbles and contentments, and where they push the village's work
 	pt = Prof.lap("bent say", pt)
 	Lazy.l("res://sim/systems/covenant.gd").day(world, defs)   # 0.84 (covenants): heads keep one; villagers leave or challenge, rarely
 	pt = Prof.lap("bent covenant", pt)
 	_unwelcome_day(world, defs)
 	pt = Prof.lap("bent unwelcome", pt)
 	_rev += 1
+
+
+const FIT_DAYS := 7           # 1.7: days between a village's turns
+const BY := "bent_by"         # a place entity's ai: who lived there, and who led, when it was last worked out
+
+## The villages worked out today, {place id: days since the last}: each on its own day of seven, and one whose
+## people or head are not who they were.
+static func _due(world, defs) -> Dictionary:
+	var out := {}
+	var today := Clock.day(world.time)
+	var Night = Lazy.l("res://sim/systems/night.gd")
+	for i in world.map.places.size():
+		var pid := String(world.map.places[i].id)
+		var pe = _pe(world, pid) if Night.mine_place(pid) else null
+		if pe == null:
+			continue
+		var head = Lazy.l("res://sim/systems/trouble.gd").decider(world, defs, pid)
+		var who := hash("%s|%d" % [",".join(PackedStringArray(_people(world, pid).map(func(e): return str(e.id)))), head.id if head != null else -1])
+		if (today + i) % FIT_DAYS == 0 or int(pe.ai.get(BY, -1)) != who or not pe.ai.has(DAY):
+			pe.ai[BY] = who
+			out[pid] = clampi(today - int(pe.ai.get(DAY, today - 1)), 1, FIT_DAYS)
+	return out
+
+
+## Whether `e` is of a village whose turn it isn't.
+static func _waits(world, e, due: Dictionary) -> bool:
+	var h := Places.home_id(world, e)
+	return h != "" and not due.has(h) and not Places.is_group_home(h) and world.place_ids.has(h)
 
 
 static func _people(world, pid: String) -> Array:
@@ -1912,16 +1943,16 @@ static func _calls_for(defs, kind: String, key: String) -> Dictionary:
 ## The day's turn for sayings (from `day`, with its arrays): each person's grumble and contentment,
 ## each village's tally of them and where they push its work, and grumbles the player's own work
 ## eased.
-static func _say_day(world, defs, va: Dictionary, ba: Dictionary) -> void:
+static func _say_day(world, defs, va: Dictionary, ba: Dictionary, weekly := false, due := {}) -> void:
 	var sc: Dictionary = cfg(defs).get("sayings", NONE)
 	if sc.is_empty():
 		return
 	var today := Clock.day(world.time)
-	var acts := _pc_acts(world, defs)
+	var acts := _pc_acts(world, defs, maxi(1, int(due.values().max()) if not due.is_empty() else 1))
 	var Night = Lazy.l("res://sim/systems/night.gd")
 	for place in world.map.places:
 		var pid := String(place.id)
-		if not Night.mine_place(pid):
+		if not Night.mine_place(pid) or (weekly and not due.has(pid)):
 			continue
 		var pe = _pe(world, pid)
 		if pe == null:
@@ -1977,13 +2008,13 @@ static func _say_day(world, defs, va: Dictionary, ba: Dictionary) -> void:
 	_rev += 1
 
 
-## What the player did today, by place: [["built"|"dismantled"|"made", type or process]].
-static func _pc_acts(world, defs) -> Dictionary:
+## What the player did in the last `days`, by place: [["built"|"dismantled"|"made", type or process]].
+static func _pc_acts(world, defs, days := 1) -> Dictionary:
 	var out := {}
 	var pc = world.pc_entity()
 	if pc == null:
 		return out
-	var since: int = world.time - Clock.DAY
+	var since: int = world.time - days * Clock.DAY
 	var Strain = Lazy.l("res://sim/systems/strain.gd")
 	var i: int = world.events.size() - 1
 	while i >= 0 and int(world.events[i].t) > since:

@@ -240,9 +240,16 @@ func the_woods_creep_over_a_skipped_decade() -> String:
 	var seen := {}
 	var at := [0]
 	var wrong := [""]
+	var was := [{}]   # 1.7: the villages lived in and unsung as the day before ended (the woods come early in a day, and people or a song may come or go later in it)
 	var watch := func(_d = null) -> void:
 		if wrong[0] != "":
 			return
+		var quiet: Dictionary = was[0]
+		was[0] = {}
+		var homes: Dictionary = Places.roster(w).by_home
+		for h in homes:
+			if String(h) != "" and not (homes[h] as Array).is_empty() and load("res://sim/systems/imprint.gd").sung(w, String(h)) <= 0.05:
+				was[0][String(h)] = true
 		var list: Array = home.ai.get("worked", [])
 		if list.size() < at[0]:
 			at[0] = 0
@@ -258,6 +265,9 @@ func the_woods_creep_over_a_skipped_decade() -> String:
 			if by_home.is_empty():
 				by_home = Places.roster(w).by_home
 			var p := Vector2i(int(bits[0]), int(bits[1]))
+			var lay := String(w.map.terrain_ids[before[p.y * w.map.width + p.x]])
+			if not lay in Wilding.OPEN + ["fescue"]:
+				continue   # 1.7: loose rock picked up off the woods' floor leaves the floor (Stone.LIES_IN): their own work
 			var young = w.structure_at(p)
 			if young != null and defs.get_def("structures", String(young.type)).has("grows"):
 				continue   # 0.97: a stump sung green stands on forest floor (Oaksong.sing): a planting, not the wilding
@@ -266,8 +276,8 @@ func the_woods_creep_over_a_skipped_decade() -> String:
 			for h in by_home:
 				if load("res://sim/systems/imprint.gd").sung(w, String(h)) > 0.05:
 					continue   # 1.6 (land_shows_kind): the woods close in on a village that sings to them, its own ground too
-				if String(h) != "" and not (by_home[h] as Array).is_empty() and not Places.is_group_home(String(h)) and Places.area(w, String(h)).has_point(p):
-					wrong[0] = "forest floor came up inside %s's ground at %s" % [h, p]
+				if quiet.has(String(h)) and String(h) != "" and not (by_home[h] as Array).is_empty() and not Places.is_group_home(String(h)) and Places.area(w, String(h)).has_point(p):
+					wrong[0] = "forest floor came up on %s inside %s's ground at %s" % [lay, h, p]
 					return
 		at[0] = list.size()
 	watch.call()

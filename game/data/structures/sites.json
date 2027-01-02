@@ -71,7 +71,7 @@
         { "what": "guardian", "weight": 12 },
         { "what": "hurt", "weight": 8, "injuries": ["deep_cut", "limp"] }
       ] },
-    { "id": "cave", "label": "Cave", "told_as": "a cave in the rock",
+    { "id": "cave", "label": "Cave", "natural": true, "told_as": "a cave in the rock",
       "notes": "0.40: A cave in the rock. Whoever sheltered there cut the plans of their stone stores into its walls. The most coin, the best gear, writing, and the most danger.",
       "footprint": [3, 3], "station_tags": ["ruin"], "searches": 6,
       "finds": [

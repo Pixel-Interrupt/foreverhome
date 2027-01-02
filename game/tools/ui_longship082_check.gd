@@ -324,7 +324,7 @@ func _run() -> void:
 		if e.action != null and String(e.action.type) == "sleep":
 			continue
 		_feed(e)
-		var said: String = Rafts.seat(w, defs, pc, e, false)
+		var said: String = Rafts.seat(w, defs, pc, e)
 		if said == "":
 			crew.append(e)
 	check("2: two more aboard", crew.size() == 2 and Rafts.crew_ids(pc.ai.raft).size() == 2, "%d" % crew.size())

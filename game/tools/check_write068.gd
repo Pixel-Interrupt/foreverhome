@@ -52,7 +52,7 @@ func _initialize() -> void:
 	var names := ["the_data", "the_chance_curve_and_worths", "hemp_is_sown_grown_and_cut", "hemp_rets_in_water_and_rots_if_left",
 			"retted_hemp_to_pulp_to_paper", "ink_from_berries_and_rope_two_ways", "a_plan_is_written", "a_low_hand_spoils_plans",
 			"a_plan_is_read_and_used_up", "plans_of_different_things_stay_apart", "plans_trade_with_the_player",
-			"a_villager_writes_in_the_bubble", "the_hourly_tier_and_the_day_step_write", "villagers_ret_hemp_and_make_paper",
+			"a_villager_writes_in_the_bubble", "the_hourly_tier_and_the_day_step_write", "hours_add_up_to_a_plan", "villagers_ret_hemp_and_make_paper",
 			"a_household_reads_what_it_holds", "a_trader_carries_a_plan_to_where_it_is_learned", "scribes_come_once",
 			"old_writings_become_plans", "a_ruin_turns_up_a_plan_in_ink", "the_playtest_world"]
 	if args.has("only"):
@@ -544,7 +544,9 @@ func _scribe_ready(w: World):
 func a_villager_writes_in_the_bubble() -> String:
 	var good := 0
 	var said := ""
-	for p_seed in [7, 8, 9]:
+	# 1.7: two worlds of up to six, not of three. Late in 12 of 36 worlds in 1.6.2 and 10 of 36 in 1.7 (seeds 7-22
+	# and 101-120, measured side by side): three worlds failed one time in four by the draw alone, six one in fifty.
+	for p_seed in [7, 8, 9, 10, 11, 12]:
 		var why := _writes_within_the_week(p_seed)
 		if why != "" and not why.begins_with("LATE "):
 			return why
@@ -592,6 +594,25 @@ func _writes_within_the_week(p_seed: int) -> String:
 		return "LATE Orrin should write within seven days (goals %s)" % orrin.ai.get("goal", "")
 	Sim.run(w, defs, 3 * Clock.HOUR)
 	return _problems(w)
+
+
+func hours_add_up_to_a_plan() -> String:
+	var w := _world()
+	_to_day(w, 3, 8)
+	var orrin = _scribe_ready(w)
+	Tiers.update(w, defs)
+	var home: Rect2i = Places.home_area(w, orrin)
+	var j := Cal.job(w, defs, orrin, Priorities.of(w, defs, orrin))
+	var n := func() -> int: return (_events(w, "wrote_plan") + _events(w, "plan_ruined")).size()
+	# an hour left of each day: 1.6's scribe, called to the firewood every day, never wrote a word
+	for d in int(Cal.WRITE_HOURS) - 1:
+		Cal.member_day(w, defs, orrin, home, 1.0)
+	if n.call() != 0 or not is_equal_approx(Cal.hours_done(orrin, String(j.plan)), Cal.WRITE_HOURS - 1.0):
+		return "after two days of an hour: %d written, %.1f hours in" % [n.call(), Cal.hours_done(orrin, String(j.plan))]
+	Cal.act_away(w, defs, orrin, j)   # (the last of them in the hourly tier)
+	if n.call() != 1 or Cal.hours_done(orrin, String(j.plan)) > 0.0:
+		return "the third hour should finish it: %d written" % n.call()
+	return ""
 
 
 func the_hourly_tier_and_the_day_step_write() -> String:

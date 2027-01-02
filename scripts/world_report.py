@@ -14,12 +14,12 @@ import argparse
 import json
 import statistics
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECT = ROOT / "scripts" / "expectations.json"
-ORDER = ["subsist", "beyond", "trade", "markets", "raids", "need", "reasons", "progress", "shared", "loops", "parity", "links", "seeking", "happens", "strain", "invariants"]
+ORDER = ["subsist", "beyond", "trade", "markets", "raids", "teeth", "need", "reasons", "progress", "shared", "loops", "parity", "links", "seeking", "happens", "strain", "invariants"]
 
 
 def _pct(x):
@@ -174,6 +174,44 @@ def raids(f, e):
     share = hungry / judged
     v = "GREEN" if share >= e["green_share"] else ("AMBER" if share >= e["amber_share"] else "RED")
     return v, "%d village raids, %s of those judged set out from under %g days of food a head%s" % (total, _pct(share), e["hungry_fd"], tail)
+
+
+def teeth(f, e):
+    """Whether anybody takes by force at all, for hunger or for greed (war parties, bands after goods, robbers on the road)."""
+    n = Counter()
+    for l in f.lines:
+        if l.get("src") != "now":
+            n["hunger"] += l.get("ra", 0)
+            n["war"] += l.get("rw", 0)
+            n["grudge"] += l.get("rj", 0)
+    # Before 1.7 the log counted bands' raids without what sent them. A phone's log may be both, one after the other:
+    # there, those before the first line that says are of no known kind; a fresh world's log is all one or the other.
+    says = [l["d"] for l in f.bands if l.get("src") != "now" and any(k in l for k in ("rg", "rj", "wl"))]
+    since = float("inf") if not says else (min(says) if f.doc.get("source") == "pull" else float("-inf"))
+    for l in f.bands:
+        if l.get("src") != "now":
+            if l["d"] < since:
+                n["unsaid"] += l.get("ra", 0)
+                continue
+            n["hunger"] += l.get("ra", 0) - l.get("rg", 0) - l.get("rj", 0)
+            n["band"] += l.get("rg", 0)
+            n["grudge"] += l.get("rj", 0)
+            n["road"] += l.get("wl", 0)
+    greed = n["war"] + n["band"] + n["road"]
+    days = f.days()
+    msg = "in %d days: %d raids for hunger, %d for greed (%d war parties, %d by bands, %d robberies on the road), %d for a grudge" % (
+        days, n["hunger"], greed, n["war"], n["band"], n["road"], n["grudge"])
+    if n["unsaid"]:
+        msg += ", %d by bands with no word of why" % n["unsaid"]
+    if n["hunger"] and greed:
+        return "GREEN", msg
+    if days < e["min_days"]:
+        return "AMBER", msg + "; too short to judge (%d days)" % e["min_days"]
+    if n["unsaid"]:
+        return "AMBER", msg
+    if not n["hunger"] and not greed:
+        return "RED", msg
+    return "AMBER", msg + "; none for " + ("greed" if n["hunger"] else "hunger")
 
 
 def need(f, e):
@@ -475,35 +513,51 @@ def happens_list(doc):
     return out
 
 
+def _settled(l, e):
+    """Whether a village's strain that day is no more than its dug ground alone holds it at."""
+    return "sp" in l and l.get("sk", 0) <= l["sp"] + e["over"]
+
+
 def strain(f, e):
+    """What dug ground alone holds the land at (`sp`) lasts as long as the pit does, and is judged by how high it is:
+    a village should ease off before its land sours. Strain over that (magic's, or fresh digging settling) must heal."""
     yd = f.doc.get("year_days", 60)
     longest = (None, 0)
-    now = []
-    history = False
+    told = []
+    held = (None, 0)
+    history = split = False
     for p in f.villages:
-        s = [l for l in f.snaps(p) if l.get("src") != "now"]
+        s = f.snaps(p)
+        if s and s[-1].get("sp", 0) > held[1]:
+            held = (p, s[-1]["sp"])
+        cur = [l for l in s if l.get("src") == "now"]
+        if cur and cur[-1].get("sv", 0) > 0:
+            told.append("%s %d%%%s" % (f.label(p), cur[-1]["sv"], ", all of it by dug ground" if _settled(cur[-1], e) else ""))
+        s = [l for l in s if l.get("src") != "now"]
         history = history or len(s) >= 2
+        split = split or any("sp" in l for l in s)
         run = 0
         last = None
         for l in s:
-            if l.get("sv", 0) > 0 and (last is None or l["d"] - last <= max(1, l.get("s", 1))):
-                run += max(1, l.get("s", 1))
-            elif l.get("sv", 0) > 0:
-                run = 1
+            if l.get("sv", 0) > 0 and not _settled(l, e):
+                run = run + max(1, l.get("s", 1)) if last is None or l["d"] - last <= max(1, l.get("s", 1)) else 1
             else:
                 run = 0
             last = l["d"]
             if run > longest[1]:
                 longest = (p, run)
-        cur = [l for l in f.snaps(p) if l.get("src") == "now"]
-        if cur and cur[-1].get("sv", 0) > 0:
-            now.append("%s %d%%" % (f.label(p), cur[-1]["sv"]))
     p, run = longest
-    msg = ("longest strained stretch %d days (%s)" % (run, f.label(p))) if p else "no strained stretch in the lines"
-    msg += "; strained now: %s" % (", ".join(now) if now else "none")
-    if run >= e["red_years"] * yd:
+    msg = ("longest stretch strained past what dug ground holds %d days (%s)" % (run, f.label(p))) if p else "no stretch strained past what dug ground holds"
+    msg += "; strained now: %s" % (", ".join(told) if told else "none")
+    if held[0]:
+        msg += "; dug ground alone holds %s at strain %d (the dead walk from %d)" % (f.label(held[0]), held[1], e["held_red"])
+    if held[1] >= e["held_red"]:
         return "RED", msg
-    if run >= e["amber_days"] or (now and not history):
+    if run >= e["red_years"] * yd:
+        if not split:
+            return "AMBER", msg + " (a log from before 1.7: it can't say how much is dug ground)"
+        return "RED", msg
+    if run >= e["amber_days"] or (told and not history):
         return "AMBER", msg + ("" if history else " (no history to say for how long)")
     return "GREEN", msg
 
@@ -516,7 +570,7 @@ def invariants(f, e):
     return v, "%d problems%s" % (n, (": " + "; ".join(first[:3])) if first else "")
 
 
-CHECKS = {"subsist": subsist, "beyond": beyond, "trade": trade, "markets": markets, "raids": raids, "need": need, "reasons": reasons,
+CHECKS = {"subsist": subsist, "beyond": beyond, "trade": trade, "markets": markets, "raids": raids, "teeth": teeth, "need": need, "reasons": reasons,
           "progress": progress, "shared": shared, "loops": loops, "parity": parity, "links": links, "seeking": seeking, "happens": happens, "strain": strain, "invariants": invariants}
 
 

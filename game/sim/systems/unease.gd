@@ -131,7 +131,7 @@ static func _leave_store(x) -> void:
 
 ## A villager there for a reason everybody can see: a trader, a carrier, a caller, one of a band.
 static func _on_business(x) -> bool:
-	for k in ["trader", "round", "escort", "calling", "commit", "follow", "sally", "tithe", "settling"]:
+	for k in ["trader", "round", "escort", "cure", "calling", "commit", "follow", "sally", "tithe", "settling"]:
 		if x.ai.has(k):
 			return true
 	return false

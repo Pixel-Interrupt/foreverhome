@@ -398,6 +398,8 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			var placed_why: String = Building.place(world, defs, String(cmd.get("structure", "")), Vector2i(int(cmd.x), int(cmd.y)), pc.id)
 			if placed_why == "" and String(cmd.get("structure", "")) == "shrine":
 				Lazy.l("res://sim/systems/covenant.gd").act(world, defs, pc, "stones", Vector2i(int(cmd.x), int(cmd.y)))   # 0.84: a covenant against standing stones
+			if placed_why == "" and bool(cmd.get("listed", false)):
+				pc.ai["last_build"] = String(cmd.structure)   # 1.7.1 (last_building_first): Build lists it first
 			return placed_why
 		"upgrade":   # 0.46: a hut raised to a stone house where it stands (systems/upgrades.gd)
 			if not _is_num(cmd.get("structure")):
@@ -555,6 +557,8 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 				return "Ask whom?"
 			if pc.pos == null or target.pos == null or (target.pos - pc.pos).length() > 1.5:
 				return "Walk over to %s first." % target.name
+			if _asleep(target):   # 1.7 (sleepers_not_asked)
+				return "%s is asleep." % target.name
 			world._defs = defs
 			Lazy.l("res://sim/systems/news.gd").ask(world, defs, pc, target)
 			return ""
@@ -656,6 +660,9 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			return Lazy.l("res://sim/systems/projects.gd").set_by(world, defs, pc, String(cmd.get("k", "")))
 		"back_project":   # 1.6: what you would have your village do, in one you don't head (systems/backing.gd)
 			return Lazy.l("res://sim/systems/backing.gd").back(world, defs, pc, String(cmd.get("k", "")))
+		"settle_found":   # 1.7: a band that struck out with an oxcart founds its village here (systems/settlers.gd)
+			var spid: String = Lazy.l("res://sim/systems/settlers.gd").found(world, defs, pc, String(cmd.get("name", "")))
+			return "" if world.place_ids.has(spid) else spid
 		"trip_where":   # 0.91: the band still gathering sent somewhere else of its kind
 			return Lazy.l("res://sim/systems/trip.gd").set_where(world, defs, pc, String(cmd.get("to", "")))
 		"band_permanent", "camp_move", "band_found", "band_join", "band_demand", "band_challenge", "band_ask":   # 0.92: the permanent band (systems/camp_band.gd)
@@ -692,6 +699,8 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			if jp == null or not jp.alive:
 				return "Nobody there."
 			return Lazy.l("res://sim/systems/parties.gd").join(world, defs, pc, jp)
+		"pay_healer":   # 1.7: what the player owes for healing (systems/cure.gd)
+			return Lazy.l("res://sim/systems/cure.gd").player_pays(world, defs, pc, world.entities.get(int(cmd.get("of", -1)) if _is_num(cmd.get("of", -1)) else -1))
 		"hire_guard":   # 1.6: a mercenary for the trading band the player gathers (systems/escort.gd)
 			return Lazy.l("res://sim/systems/escort.gd").take_on(world, defs, int(cmd.get("of", -1)) if _is_num(cmd.get("of", -1)) else -1)
 		"trip_drop":   # 0.67: let someone of your band go, before setting out
@@ -735,7 +744,9 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			if patient == null or patient.kind != "person":
 				return "Treat whom?"
 			var treated: String = Injuries.treat(world, defs, pc, patient)
-			if treated == "":
+			if treated == "" and patient.ai.has("cure") and Lazy.l("res://sim/systems/cure.gd").player_did(world, defs, pc, patient):
+				pass   # 1.7: they came to be healed, and pay for it
+			elif treated == "":
 				Injuries.thank_healer(world, defs, pc, patient)   # 0.40: the travelling healer
 			return treated
 		"dose":  # 0.46: a remedy drunk or put on, yourself or someone beside you (systems/remedies.gd)
@@ -845,6 +856,12 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			else:
 				pc.ai["hollow_pay"] = mode
 			return ""
+		"no_lessons":  # 1.7 (no_lessons_toggle): every offer to teach you turned down for you, as you would yourself (systems/offers.gd `make`) ({on: bool})
+			if bool(cmd.get("on", true)):
+				pc.ai["no_lessons"] = 1
+			else:
+				pc.ai.erase("no_lessons")
+			return ""
 		"unweave_auto":  # 0.64: whether a stance that unweaves does it for you ({on: bool})
 			if bool(cmd.get("on", true)):
 				pc.ai.erase("unweave_off")
@@ -881,6 +898,8 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 			return Lazy.l("res://sim/systems/comfort.gd").hold(world, defs, pc)
 		"keep_apart":  # 0.50: keep a sick person (or yourself) apart from the rest (systems/contagion.gd)
 			var target = world.entities.get(int(cmd.get("of", pc.id)))
+			if target != null and target != pc and _asleep(target):   # 1.7 (sleepers_not_asked)
+				return "%s is asleep." % target.name
 			return Lazy.l("res://sim/systems/contagion.gd").keep_apart(world, defs, pc, target)
 		"keep_away":  # 0.50: stay away from the sick for `days` (0 ends it)
 			var days = cmd.get("days", 3)
@@ -1051,7 +1070,10 @@ static func apply(world, defs, cmd: Dictionary) -> String:
 		"ask_lore":  # 0.46: ask someone who knows the poisoner's craft to teach it
 			if _asleep(pc):
 				return "%s is asleep." % pc.name
-			return Lazy.l("res://sim/systems/poison.gd").ask(world, defs, pc, world.entities.get(int(cmd.get("of", -1))))
+			var knower = world.entities.get(int(cmd.get("of", -1)))
+			if knower != null and _asleep(knower):   # 1.7 (sleepers_not_asked)
+				return "%s is asleep." % knower.name
+			return Lazy.l("res://sim/systems/poison.gd").ask(world, defs, pc, knower)
 		"experiment":  # magic2: a spell worked out alone, at a price either way
 			return Magic.begin_experiment(world, defs, pc, String(cmd.get("spell", "")))
 		"lead":  # slice 6: a member leaves (0.79: the leader's by-hand orders went with the companies)
@@ -1137,6 +1159,13 @@ static func _satisfy(world, defs, pc, need: String) -> String:
 		for st in world.structures:
 			if st != store and st.has("storage") and Places.is_store(defs, st) and Fire.touches(defs, st, pc.pos) and (Theft.owner(world, defs, st, pc) == "" or Host.shared_with(world, defs, st, pc)):
 				here.append(st)
+	var wagon = Lazy.l("res://sim/systems/settlers.gd").larder(world, defs, pc) if pc.ai.has("follow") or pc.ai.has("sally") else null   # 1.7: a settling band's oxcart
+	if wagon != null:
+		here.append(wagon)
+	if pc.ai.has("crew"):   # 1.7 (riders_get_off): a rider, from the hold of what they ride
+		var ride = Lazy.l("res://sim/systems/rafts.gd").boat_of(world, pc)
+		if ride != null and ride.has("storage"):
+			here.append(ride)
 	# 0.43 (playtest: "Eat and drink from stores before pack if standing in hut or store"): each
 	# stack with where it is, 1 = a store beside you, 0 = the pack.
 	var sources := [[pc.inventory, 0]]
@@ -1199,8 +1228,19 @@ static func _satisfy(world, defs, pc, need: String) -> String:
 	var shared_from = null  # 0.45: a shared store a guest ate from
 	var from_mate := {}   # 0.83.2: what came out of a band-mate's pack
 	var mate_id := -1
+	var helpings := []   # [stack, how many at the most]
+	if prop == "nutrition":   # 1.7.1 (eat_varied): one each of what they haven't had lately, for whoever Comfort tells to look for it (never the player)
+		var Comfort = Lazy.l("res://sim/systems/comfort.gd")
+		var short: float = Comfort.looks_for(world, defs, pc)
+		if short > 0.0:
+			for item in Comfort.plate(world, defs, pc, stacks.map(func(es): return String(es[0].item)), short):
+				helpings.append([stacks.filter(func(es): return String(es[0].item) == item)[0], 1])
 	for es in stacks:
+		helpings.append([es, 1 << 30])
+	for helping in helpings:
+		var es: Array = helping[0]
 		var s: Dictionary = es[0]
+		var left: int = int(helping[1])
 		var v: float = defs.get_def("items", s.item).properties[prop]
 		var stored := ""
 		var mate = null
@@ -1215,8 +1255,9 @@ static func _satisfy(world, defs, pc, need: String) -> String:
 					stored = String(st.type)
 					if shared_from == null and Host.shared_with(world, defs, st, pc):
 						shared_from = st
-		while s.qty > 0 and pc.needs[need] + v / 2.0 <= 100.0:
+		while s.qty > 0 and left > 0 and pc.needs[need] + v / 2.0 <= 100.0:
 			s.qty -= 1
+			left -= 1
 			world.ledger_change(s.item, -1)
 			pc.needs[need] = minf(100.0, pc.needs[need] + v)
 			used[s.item] = used.get(s.item, 0) + 1

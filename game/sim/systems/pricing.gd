@@ -194,8 +194,8 @@ static func _held(defs, units: Array, why: Array, got: Array, receiving: bool) -
 		units[i] = float(units[i]) * m / now
 		if m < 1.0:
 			_note(why[i], "plenty", log(m))
-		elif not receiving and at < p:
-			_note(why[i], "short", log(1.0 + float(p - at) / float(p)) * 0.5)
+		# (1.7, own_gear_not_for_sale: it said "short of it" at fewer than one a head, two clubs among eleven people, and no
+		# dearer for it: a reason is only what moves the price)
 
 
 ## What is used up by the day (food, water, fuel): each property's share of the worth followed

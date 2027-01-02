@@ -301,8 +301,9 @@ func _run() -> void:
 		var until := Time.get_ticks_msec() + Rows.SURE_MS + 600   # (the wall clock's 3 s, as the button reads it)
 		# 0.72: and the frames' 3 s, which its reset timer runs on: with --fixed-fps that clock lags
 		# the wall's when frames are slow (a loaded machine), so wait out both, the reset seen or not
+		# (1.7: three times over: a timer that came early by the wall's clock waits out the rest by the frames')
 		var frames := 0
-		while (Time.get_ticks_msec() < until or frames < 216) and String(down.text) != "Take it down" and frames < 216 * 20:
+		while (Time.get_ticks_msec() < until or frames < 216 * 3) and String(down.text) != "Take it down" and frames < 216 * 20:
 			await _frames(1)
 			frames += 1
 		check("...left alone, it goes back to its words", String(down.text) == "Take it down" and not Rows.armed(down), down.text)

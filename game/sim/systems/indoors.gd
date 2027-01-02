@@ -71,12 +71,13 @@ static func hour(world, defs, e) -> void:
 static func over(world, defs, e) -> void:
 	var o = world.entities.get(int(e.action.with))
 	if o != null and o.alive and e.action.has("teach"):
-		_give(world, defs, e.action.teach, int(e.action.by), e, o)
+		_give(world, defs, e.action.teach, int(e.action.by), e, o, float(e.action.get("hours", 0)))
 
 
-static func _give(world, defs, what: Dictionary, by: int, e, o) -> void:
+## `hours`: how long it was (a paid lesson, systems/surplus.gd); 0, the half hour of a chat.
+static func _give(world, defs, what: Dictionary, by: int, e, o, hours := 0.0) -> void:
 	var t = e if e.id == by else o
-	Lazy.l(FELLOW).give(world, defs, t, o if t == e else e, what, float(defs.config.person.chat_minutes) / 60.0)
+	Lazy.l(FELLOW).give(world, defs, t, o if t == e else e, what, hours if hours > 0.0 else float(defs.config.person.chat_minutes) / 60.0)
 
 
 ## {with, teach?, by?}: who `e` sits with now, and the lesson between them; {} for nobody.

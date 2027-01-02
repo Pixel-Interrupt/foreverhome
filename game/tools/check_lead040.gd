@@ -92,7 +92,7 @@ func a_healer_is_thanked_by_another_household() -> String:
 	var w := _world()
 	var pc := w.pc_entity()
 	var orrin = _who(w, "Orrin")
-	pc.skills["medicine"] = 3.0
+	pc.skills["medicine"] = 5.0
 	pc.pos = orrin.pos + Vector2i(1, 0)
 	Disease.fall_ill(w, defs, orrin, "fever")
 	var before := Social.opinion(w, orrin.id, pc.id)
@@ -115,7 +115,7 @@ func no_thanks_at_home() -> String:
 	var w := _world()
 	var pc := w.pc_entity()
 	var hale = _who(w, "Hale")
-	pc.skills["medicine"] = 3.0
+	pc.skills["medicine"] = 5.0
 	pc.pos = hale.pos + Vector2i(1, 0)
 	Disease.fall_ill(w, defs, hale, "fever")
 	Commands.apply(w, defs, {"type": "treat", "target": hale.id})

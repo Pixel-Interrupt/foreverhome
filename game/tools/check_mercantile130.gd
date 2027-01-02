@@ -63,7 +63,7 @@ func _initialize() -> void:
 			"a_carry_buys_cheap_and_sells_dear", "a_food_carry_takes_a_glut_to_the_hungry", "a_carry_is_chosen_by_margin_and_bent", "prices_tab_shows_the_gap",
 			"deals_make_partners", "partners_fade_and_a_raid_ends_it", "partners_go_first_and_tell_all",
 			"the_warehouse_is_the_stone_storehouse_raised", "leave_to_sell_the_keeper_sells_and_keeps_a_share",
-			"your_own_stall_sells_too", "writings_and_fine_things_sell_too", "coin_and_goods_are_collected_apart",
+			"your_own_stall_sells_too", "their_own_gear_is_not_for_sale", "writings_and_fine_things_sell_too", "coin_and_goods_are_collected_apart",
 			"a_carrier_leaves_and_collects_the_same_way", "a_reload_keeps_it_all", "off_switches_it_all_off"]:
 		if only.size() > 0 and not name in only:
 			continue
@@ -830,6 +830,8 @@ func your_own_stall_sells_too() -> String:
 		w.ledger_change("coin", 200)
 		if Consign.owed_to(w, home, pc.id) != 0 or int(Consign.left_of(w, home, pc.id).get(what, 0)) != 3:
 			return "bought at the stall before the player had their say"
+		if not Consign.sold_of(w, home).is_empty():   # 1.7 (stall_overview)
+			return "nothing has sold yet, and the tally says %s" % [Consign.sold_of(w, home)]
 		var purse := _count(w, home, "coin")
 		if far:
 			w.time = int(e.ai.trader.until)
@@ -843,6 +845,8 @@ func your_own_stall_sells_too() -> String:
 		var owed := Consign.owed_to(w, home, pc.id)
 		if sold <= 0 or owed <= 0:
 			return "%s bought nothing: %s" % ["a far trader" if far else "a carrier", w.events.slice(-3)]
+		if Consign.sold_of(w, home) != {what: sold}:   # 1.7 (stall_overview): the tally the stall at home shows
+			return "%d %s sold, and the tally says %s" % [sold, what, Consign.sold_of(w, home)]
 		var took := _count(w, home, "coin") - purse
 		if took < 0 or took > owed:
 			return "the keeper's share is %d of %d" % [took, took + owed]
@@ -853,7 +857,33 @@ func your_own_stall_sells_too() -> String:
 		why = Commands.apply(w, defs, {"type": "collect_sales", "what": "coin"})
 		if why != "" or Inventory.count(pc.inventory, "coin") != c0 + owed:
 			return "collected at home: %s" % why
+		if not Consign.sold_of(w, home).is_empty():
+			return "the coin is collected, and the tally starts again: %s" % [Consign.sold_of(w, home)]
 		print("  %s bought %d %s at home's stall: %d coin to the player, %d to the stores" % ["a far trader" if far else "a carrier", sold, what, owed, took])
+	return ""
+
+
+## 1.7 (own_gear_not_for_sale): somebody on a round offers their goods, and never what they set out with for themselves,
+## the finest of it least of all; asked for it, they can't be had to sell it. And two clubs in a village isn't "short of it".
+func their_own_gear_is_not_for_sale() -> String:
+	var w := _world()
+	var e = Places.members(w, a)[0]
+	e.inventory.clear()
+	for it in [["sling", 1, 0], ["sling", 3, 2], ["shield", 1, 0], ["dried_berries", 40, 0], ["coin", 6, 0], ["club", 2, 0]]:
+		Inventory.add(e.inventory, it[0], it[1], 0.0, it[2])
+	e.ai["round"] = {"from": a, "to": Places.home_id(w, w.pc_entity()), "stage": "staying", "kit": {"sling": 1, "shield": 1, "dried_berries": 30, "coin": 2}, "why": "sell",
+			"x": 0, "y": 0, "until": w.time + Clock.DAY, "since": w.time}
+	e.pos = w.pc_entity().pos + Vector2i(1, 0)
+	var got := {}
+	for o in Trade.on_offer(w, defs, e):
+		got[String(o.item)] = int(o.qty)
+	if got != {"club": 2, "coin": 6, "dried_berries": 10, "sling": 1, "sling+2": 2}:
+		return "their goods, without the kit: %s" % [got]
+	if Trade.count_on_offer(w, defs, e, "shield") != 0 or Trade.count_on_offer(w, defs, e, "sling+2") != 2:
+		return "what can be asked for is what is shown"
+	var club: Dictionary = load("res://sim/systems/pricing.gd").next_unit(w, defs, e, "club", 0, false, Trade.sources(w, defs, e))
+	if String(club.why) == "short":
+		return "two clubs among %d people isn't short of them" % Places.members(w, a).size()
 	return ""
 
 

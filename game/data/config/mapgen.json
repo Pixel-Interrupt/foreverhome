@@ -75,7 +75,7 @@
        "build": ["field", "field", "drying_rack", "well"],
        "skills": {"medicine": 7, "cooking": 5, "foraging": 5},
        "attributes": {"willpower": 12},
-       "traits": ["caring", "steady"], "plans": ["infirmary", "well"],
+       "traits": ["caring", "steady"], "plans": ["infirmary", "well"], "teaches": {"magic": 3}, "spells": ["mend", "knit"],
        "kit": [{"item": "wool_cloak", "qty": 1}],
        "stores": [{"item": "woundwort", "qty": 6}, {"item": "wound_salve", "qty": 2}, {"item": "fever_draught", "qty": 2}, {"item": "barley_seed", "qty": 8}, {"item": "turnip_seed", "qty": 6}]},
       {"id": "traders", "weight": 1, "site": {"look": "bank", "wants": {"ford": 1.5, "water": 1.0, "grass": 0.6, "meadow": 0.3}, "near": {"water": 9}, "words": "a trading village", "why": "a river bank, a crossing"},

@@ -248,6 +248,8 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 		"dismantled":  # 0.23
 			var back: Dictionary = ev.data.get("back", {})
 			return "%s took down the %s%s." % [a, String(defs.get_def("structures", String(ev.data.get("type", ""))).get("label", "thing")).to_lower(), "" if back.is_empty() else ", and got back %s" % _items(defs, back)]
+		"paid_lesson_over":   # 1.7
+			return "%s: %s" % [a, lesson_came_to(defs, ev.data)]
 		"paid_lesson":  # 1.0: a village past enough pays for a lesson in what it lacks (systems/surplus.gd)
 			var pk := String(ev.data.get("k", ""))
 			var pwhat := ""
@@ -411,6 +413,9 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			var with_them := PackedStringArray(who.slice(1).map(func(i): return _name(world, i)))   # (whoever already slept there joined)
 			if String(ev.data.get("band", "")) != "":   # 0.85: founded together with a band camped beside (sim/systems/strikeout.gd); the first is its head
 				return "%s founded a village, %s, together with %s, and leads it: the end of the road for %s." % [a, fv, _join(with_them) if not with_them.is_empty() else "the rest", String(ev.data.band)]
+			if int(ev.data.get("cart", 0)) == 1:   # 1.7: with an oxcart and whoever would come (sim/systems/settlers.gd)
+				with_them.append_array(PackedStringArray((ev.data.get("kids", []) as Array).map(func(i): return _name(world, int(i)))))
+				return "%s struck out with an oxcart and founded a village, %s%s%s." % [a, fv, (", leaving " + _place(world, left)) if left != "" else "", (", with " + _join(with_them)) if not with_them.is_empty() else ""]
 			return "%s struck out on their own and founded a village, %s%s%s." % [a, fv,
 					(", leaving " + _place(world, left)) if left != "" else "", (" (%s, who slept there too, came in with them)" % _join(with_them)) if not with_them.is_empty() else ""]
 		"joined_village":  # 0.90: the player joined a village founded on ground they built (sim/systems/strikeout.gd `join`)
@@ -737,6 +742,8 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			return "%s learned of a hidden cache from a map." % a
 		"read_map":
 			return "%s read a map: %d squares of land new to them." % [a, int(ev.data.get("squares", 0))]
+		"tower_known":   # 1.7 (systems/cartography.gd)
+			return "%s learned of new land from the maps on the watchtower at %s." % [a, _place(world, String(ev.data.get("place", "")))]
 		"posted_map":   # 1.3 (systems/cartography.gd)
 			return "%s posted a map on the watchtower at %s." % [a, _place(world, String(ev.data.get("place", "")))]
 		"hung":   # 1.3 (systems/dyes.gd)
@@ -884,27 +891,48 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			if int(ev.data.get("band", 0)) > 1:  # a band's raid (slice 6): the leader's name stands for all of them
 				return "%s, %d strong, raided the store at %s and took %s." % [_cap(_place(world, ev.data.get("place", ""))), int(ev.data.band), _place(world, ev.data.get("from", "")), _items(defs, ev.data.get("taken", {}))]
 			return "%s of %s raided the store at %s and took %s." % [a, _place(world, ev.data.get("place", "")), _place(world, ev.data.get("from", "")), _items(defs, ev.data.get("taken", {}))]
+		"went_to_heal":   # 1.7 (sim/systems/cure.gd)
+			if String(ev.data.get("why", "")) == "owes":
+				return "%s set out for %s to pay %s what was owed for healing." % [a, _place(world, ev.data.get("place", "")), _name(world, who[1])]
+			return "%s set out for %s, to be %s by %s." % [a, _place(world, ev.data.get("place", "")), "knitted" if String(ev.data.get("why", "")) == "set" else "treated", _name(world, who[1])]
+		"came_to_heal":
+			return "%s came to %s %s." % [a, _place(world, ev.data.get("place", "")), "to pay what was owed for healing" if String(ev.data.get("why", "")) == "owes" else "to be healed"]
+		"healed_visitor":
+			return "%s healed %s, who had come to %s for it%s." % [_cap(_name(world, who[1])), a, _place(world, ev.data.get("place", "")), " and owes for it" if int(ev.data.get("owes", 0)) > 0 else ""]
+		"went_home_well":
+			return "%s left %s for home, well again." % [a, _place(world, ev.data.get("place", ""))]
+		"healer_wanted_pay":
+			return "%s had nothing to pay with, and %s wouldn't treat them." % [a, _name(world, who[1])]
+		"healer_paid":
+			return "%s paid %s what was owed for healing: %s." % [a, _name(world, who[1]), _items(defs, ev.data.get("items", {}))]
+		"healer_unpaid":
+			return "%s never paid %s for healing them." % [_cap(_name(world, who[1])), a]
 		"hired_guards":   # 1.6 (sim/systems/escort.gd)
 			var hired := []
 			for i in range(1, who.size()):
 				hired.append(_name(world, who[i]))
-			return "%s hired %s of %s to guard a load to %s." % [_cap(_place(world, ev.data.get("from", ""))), _and_words(hired), _place(world, ev.data.get("place", "")), _place(world, ev.data.get("to", ""))]
+			var soon := ""
+			if int(ev.data.get("h", 0)) > 0:   # 1.7 (guard_when_here)
+				soon = " They'll be here in about %s." % ("an hour" if int(ev.data.h) == 1 else "%d hours" % int(ev.data.h))
+			return "%s hired %s of %s to guard a load to %s.%s" % [_cap(_place(world, ev.data.get("from", ""))), _and_words(hired), _place(world, ev.data.get("place", "")), _place(world, ev.data.get("to", "")), soon]
 		"guard_paid":
 			if int(ev.data.get("half", 0)) == 1:
 				return "%s gave %s %s, half the pay for guarding a load to %s." % [_cap(_name(world, who[1])), a, _items(defs, ev.data.get("items", {})), _place(world, ev.data.get("to", ""))]
 			return "%s got the load home, and paid %s the rest: %s." % [_cap(_name(world, who[1])), a, _items(defs, ev.data.get("items", {}))]
 		"guard_left":
 			return "%s %s." % [_cap(a), ("left %s's load on the road" if int(ev.data.get("came", 0)) == 1 else "never came, and %s's load went without a guard") % _name(world, who[1])]
+		"guards_paid_kind":   # 1.7
+			return "%s had no %s left to pay %s, and gave %s instead." % [_cap(_place(world, ev.data.get("place", ""))), _and_words(ev.data.get("gone", {}).keys().map(func(i): return String(defs.get_def("items", String(i)).label).to_lower())), a, _items(defs, ev.data.get("items", {}))]
 		"guards_unpaid":
 			return "%s couldn't pay %s the rest of what was promised for guarding a load: %s." % [_cap(_place(world, ev.data.get("place", ""))), a, _items(defs, ev.data.get("items", {}))]
 		"waylaid":   # 1.6 (sim/systems/waylay.gd)
 			var b := _name(world, who[1]) if who.size() > 1 else "someone"
-			var got := _items(defs, ev.data.get("taken", {}))
+			var got := _haul(defs, ev.data)
 			var band := String(ev.data.get("nm", "A band"))
 			var at := _place(world, ev.data.get("near", ""))
 			if bool(ev.data.get("dead", 0)):
 				return "%s stopped %s on the road near %s. %s fought and was killed." % [_cap(band), b, at, b]
-			if ev.data.get("taken", {}).is_empty():
+			if got == "":
 				return "%s stopped %s on the road near %s. %s %s with everything." % [_cap(band), b, at, b, "outran them, and got away" if String(ev.data.get("how", "")) == "ran" else "fought them off, and went on"]
 			return "%s robbed %s on the road near %s and took %s." % [_cap(band), b, at, got]
 		# Groups and leaders (slice 6). A group is an entity: its name is in the data too, for when it's long gone.
@@ -929,6 +957,8 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 				return "%s set out to gather a band to seek a teacher of %s, %s first." % [a, _skill(defs, String(ev.data.get("to", ""))), _place_or(world, ev.data.get("nm", ""))]
 			if String(ev.data.get("k", "")) == "prospect":   # 0.96: an ore tale looked into (sim/systems/prospect.gd)
 				return "%s set out to gather a band to look for the ore told of %s." % [a, String(ev.data.get("nm", "out in the wilds"))]
+			if String(ev.data.get("k", "")) == "settle":   # 1.7 (sim/systems/settlers.gd)
+				return "%s set out to gather a band to found a village on new land." % a
 			return "%s set out to gather a band for %s: %s." % [a, _trip_kind(ev.data), String(ev.data.get("nm", "somewhere"))]
 		"trip_asked":
 			var asked := _name(world, who[1]) if who.size() > 1 else "someone"
@@ -949,10 +979,14 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 				if prl != null and int(prl.id) != world.pc and String(ev.data.get("place", "")) != "":
 					return "%s sent %s to look for the ore told of %s." % [_cap(_place(world, String(ev.data.place))), a, String(ev.data.get("nm", "out in the wilds"))]
 				return "%s set out to look for the ore told of %s%s." % [a, String(ev.data.get("nm", "out in the wilds")), (", with %d" % n) if n > 0 else ", alone"]
+			if String(ev.data.get("k", "")) == "settle":
+				return "%s set out to found a village on new land%s." % [a, (", with %d" % n) if n > 0 else ", alone"]
 			return "%s set out on %s to %s%s." % [a, _trip_kind(ev.data), String(ev.data.get("nm", "somewhere")), (" with %d" % n) if n > 0 else ", alone"]
 		"trip_there":
 			if String(ev.data.get("k", "")) == "seek":   # 0.96: at a teacher's village
 				return "%s's band reached %s: %s teaches %s there." % [a, _place_or(world, ev.data.get("nm", "")), _name(world, int(ev.data.get("tch", -1))), _skill(defs, String(ev.data.get("sk", "")))]
+			if String(ev.data.get("k", "")) == "trade":   # 1.7 (caravan_waits_for_you)
+				return "%s's caravan reached %s. Trade as you like: whoever carries for you trades as you leave." % [a, _place_or(world, ev.data.get("nm", ""))]
 			return "%s's band reached %s." % [a, String(ev.data.get("nm", "the place"))]
 		"band_order":   # 0.79: band orders (sim/systems/orders.gd)
 			return "%s told the band: %s." % [a, String(ORDER_SAID.get(String(ev.data.get("o", "")), "follow me"))]
@@ -973,6 +1007,8 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			var lost := int(ev.data.get("lost", 0))
 			if String(ev.data.get("k", "")) == "prospect" and String(ev.data.get("outcome", "")) in ["found", "nothing"]:   # 0.96 (sim/systems/prospect.gd)
 				return prospect_words(world, defs, ev.data, a, int(who[0]) if not who.is_empty() else -1)
+			if String(ev.data.get("outcome", "")) == "nothing" and String(ev.data.get("k", "")) in ["explore", "patrol"]:   # 1.7 (explore_rumours): a ruin only told of
+				return "%s's band found no %s there%s: the tale was only a tale." % [a, String(ev.data.get("nm", "ruin")), (" (%d lost)" % lost) if lost > 0 else ""]
 			if String(ev.data.get("k", "")) == "seek":   # 0.96
 				return "%s's search for a teacher of %s is over%s: %s%s." % [a, _skill(defs, String(ev.data.get("sk", ""))),
 						(" at " + _place_or(world, ev.data.get("nm", ""))) if String(ev.data.get("nm", "")) != "" else "", trip_outcome_words(String(ev.data.get("outcome", "")), "seek"),
@@ -985,11 +1021,15 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 						_items_or(defs, found), (", %d hurt" % hurt) if hurt > 0 else "", (" (%d lost)" % lost) if lost > 0 else ""]
 			if String(ev.data.get("outcome", "")) == "arrived":   # 1.3.2 (caravan_alone): with no carriers, there is nobody but them to trade
 				return "%s's caravan has reached %s." % [a, _place_or(world, ev.data.get("nm", ""))]
-			return "%s's %s to %s is over: %s%s." % [a, _trip_kind(ev.data).trim_prefix("a "), String(ev.data.get("nm", "somewhere")), trip_outcome_words(String(ev.data.get("outcome", "")), String(ev.data.get("k", ""))),
+			if String(ev.data.get("k", "")) == "settle":   # 1.7
+				return "%s's search for new land is over: %s%s." % [a, trip_outcome_words(String(ev.data.get("outcome", ""))), (" (%d lost)" % lost) if lost > 0 else ""]
+			return "%s's %s to %s is over: %s%s." % [a, _trip_kind(ev.data).trim_prefix("a ").trim_prefix("an "), String(ev.data.get("nm", "somewhere")), trip_outcome_words(String(ev.data.get("outcome", "")), String(ev.data.get("k", ""))),
 					(" (%d lost)" % lost) if lost > 0 else ""]
 		"trip_on":   # 1.2 (sim/systems/trip_end.gd): the player chose to stay on or go on
 			if String(ev.data.get("how", "")) == "on":
 				return "%s's band went on to %s." % [a, String(ev.data.get("nm", "somewhere"))]
+			if String(ev.data.get("how", "")) == "home":   # 1.7
+				return "%s's caravan turned for home." % a
 			return "%s's band stayed on at %s." % [a, String(ev.data.get("nm", "the place"))]
 		"stand_in":
 			return "%s minds %s for %s." % [a, _place(world, ev.data.get("place", "")), _name(world, who[1]) if who.size() > 1 else "the head"]
@@ -1863,7 +1903,7 @@ static func sentence(ev: Dictionary, world, defs) -> String:
 			return "%s buried a dead %s." % [a, _animal(defs, ev.data)]
 		"slaughtered":
 			var drops := _drops(defs, ev.data.get("drops", {}))
-			var why := " the stores wouldn't feed through the winter" if ev.data.has("winter") else ""   # 1.6 (cull_for_winter)
+			var why := " the stores wouldn't feed through the winter" if ev.data.has("winter") else (" they'd taken on the road" if ev.data.has("band") else "")   # 1.6 (cull_for_winter)
 			return "%s slaughtered a %s%s%s%s." % [a, "starving " if ev.data.has("starving") else "", _animal(defs, ev.data), why, (": " + drops) if drops != "" else ""]
 		"fed_animal":
 			return "%s fed %s." % [a, _beast(world, defs, ev, _who_at(ev, 1))]   # (0.64: by its name, if it has one)
@@ -2653,6 +2693,16 @@ static func _items_told(defs, pid: String, items: Dictionary) -> String:
 	return Words.and_list(bits) if any else _items(defs, items)
 
 
+## 1.7 (bandits_take_animals): what robbers went off with, goods and animals: "20 cheese, and 1 cow". "" for nothing.
+static func _haul(defs, data: Dictionary) -> String:
+	var bits := []
+	for kind in data.get("beasts", {}):
+		var n := int(data.beasts[kind])
+		bits.append("%d %s" % [n, animal_label(defs, String(kind)).to_lower() if n == 1 else Lazy.l("res://sim/systems/livestock.gd").plural(defs, String(kind))])
+	var goods: Dictionary = data.get("taken", {})
+	return ("%s%s" % [_items(defs, goods), ", and " if not goods.is_empty() and not bits.is_empty() else ""] if not goods.is_empty() else "") + Words.and_list(bits)
+
+
 static func _items(defs, items: Dictionary) -> String:
 	var bits := PackedStringArray()
 	for k in items:
@@ -2791,7 +2841,7 @@ static func trip_outcome_words(outcome: String, k := "") -> String:
 	if outcome == "hunted" and k == "quarry":   # 1.2: a work party home laden (sim/systems/parties.gd)
 		return "home laden"
 	return {"raided": "they came away with goods", "beaten_off": "driven off, nothing taken", "nothing_there": "nothing there to take",
-			"traded": "goods traded", "no_deal": "they found nothing to trade", "traded_far": "back from beyond the gate with what was traded", "turned_back": "turned back at the gate", "at_gate": "at the gate, the land beyond a walk on",
+			"traded": "goods traded", "no_deal": "nothing was traded", "traded_far": "back from beyond the gate with what was traded", "turned_back": "turned back at the gate", "at_gate": "at the gate, the land beyond a walk on",
 			"hunted": "the hunt is in", "explored": "the place seen", "quiet": "nobody about", "beaten": "the band beaten",
 			"scattered": "the band scattered", "bloodied": "the band bloodied, but it holds", "held": "the band holds",
 			"called_off": "called off", "never_out": "never set out", "fell": "its leader fell", "long": "out too long, home they came",
@@ -2818,3 +2868,13 @@ static func char_words(defs, d: Dictionary) -> String:
 		"full":
 			return "%s's store is full: it stopped charring, %s made." % [what, made]
 	return "%s has charred its firewood: %s." % [what, made]
+
+
+## 1.7 (paid_lesson_says): what a paid lesson came to: "Medicine: 4 of 20 hours learned."
+static func lesson_came_to(defs, d: Dictionary) -> String:
+	var label := String(defs.get_def("skills", String(d.get("skill", ""))).get("label", "The lesson"))
+	if int(d.get("need", 0)) > 0:
+		return "%s: %d of %d hours learned." % [label, int(d.get("hours", 0)), int(d.need)]
+	if int(d.get("now", 0)) > int(d.get("was", 0)):
+		return "Lesson over. %s is now %d." % [label, int(d.now)]
+	return "Lesson over. You're a little better at %s, still %d." % [label.to_lower(), int(d.get("now", 0))]

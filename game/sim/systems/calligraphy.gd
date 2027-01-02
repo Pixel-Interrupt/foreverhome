@@ -90,6 +90,7 @@ const PAPER := "paper"
 const INK := "ink"
 const KNOWLEDGE := "res://sim/systems/knowledge.gd"
 const WRITE_HOURS := 3.0        # a plan's writing, anywhere (a lap board and a steady hand)
+const SITTING := 0.5            # 1.7: no less than this is worth getting the ink out for
 const PRACTICE := 1.0           # hours of calligraphy a writing counts as, an hour (spoiled or not)
 ## The success curve: BASE + PER_LEVEL x the writer's effective calligraphy - PER_DIFFICULTY x the
 ## thing's level (its building's or craft's skill level), held to [LEAST, MOST].
@@ -527,10 +528,8 @@ static func begin(world, defs, e, key: String) -> String:
 	e.action = {"type": "write", "plan": key}
 	# 0.84: a writing put down part way (a more pressing want, the night) is taken up where it was
 	# left, not begun again: a scribe called away each afternoon never finished one
-	var done := 0
-	var was: Dictionary = e.ai.get("write", NONE)
-	if String(was.get("plan", "")) == key and was.has("at"):
-		done = clampi(int(was.at) - int(was.since), 0, int(hours_for(key) * Clock.HOUR) - 1)
+	var done := clampi(roundi(hours_done(e, key) * Clock.HOUR), 0, int(hours_for(key) * Clock.HOUR) - 1)   # (1.7: in whichever tier)
+	e.t2.erase("write")
 	e.ai["write"] = {"plan": key, "since": world.time - done, "until": world.time - done + int(hours_for(key) * Clock.HOUR)}
 	return ""
 
@@ -799,30 +798,57 @@ static func act_away(world, defs, e, j: Dictionary) -> void:
 	var key := String(j.get("plan", ""))
 	if key == "" or home.size == Vector2i.ZERO:
 		return
-	var w: Dictionary = e.t2.get("write", NONE)
-	var h: float = (float(w.get("h", 0.0)) if String(w.get("plan", "")) == key else 0.0) + 1.0
+	var h: float = hours_done(e, key) + 1.0
 	if h >= hours_for(key):
-		e.t2.erase("write")
+		put_down(e)
 		finish(world, defs, e, key, [e.inventory] + Places.stores(world, defs, home).map(func(s): return s.storage))
 		_put_by(world, defs, e, home)
 		return
 	e.t2["write"] = {"plan": key, "h": _kept_hours(h)}
 
 
-## The day step and tier 3 (Chronicle._member_work): a plan written at once (DAY_PLANS a day at
-## most) while the job holds. Hours used.
+## 1.7 (writing_gets_finished): the hours `e` has put into writing `key` so far, in whichever tier they were put in: a
+## writing begun in sight goes on away from it, and the other way.
+static func hours_done(e, key: String) -> float:
+	var h := 0.0
+	var w = e.t2.get("write")
+	if w is Dictionary and String(w.get("plan", "")) == key:
+		h = float(w.get("h", 0.0))
+	var x: Dictionary = e.ai.get("write", NONE)
+	if String(x.get("plan", "")) == key and x.has("at"):
+		h = maxf(h, float(int(x.at) - int(x.since)) / Clock.HOUR)
+	return h
+
+
+static func put_down(e) -> void:
+	e.t2.erase("write")
+	if e.action == null or String(e.action.type) != "write":
+		e.ai.erase("write")
+
+
+## The day step and tier 3 (Chronicle._member_work): what hours the day leaves them go into the plan, and it is written
+## when they come to enough (1.7: it took three left in one day, which a scribe called to the firewood every day never
+## had), DAY_PLANS a day at most, while the job holds. Hours used.
 static func member_day(world, defs, e, home: Rect2i, hours: float) -> float:
-	if hours < WRITE_HOURS or not is_scribe(defs, e):
+	if hours < SITTING or not is_scribe(defs, e):
 		return 0.0
 	var used := 0.0
 	var stacks: Array = Places.stock(world, defs, home)
 	for i in DAY_PLANS:
 		var j := _job_for(world, defs, e, stacks, _held_plans(stacks) + _held_plans(e.inventory))
-		if j.is_empty() or used + hours_for(String(j.plan)) > hours + 1e-6:
+		if j.is_empty():
 			break
-		if finish(world, defs, e, String(j.plan), [e.inventory] + Places.stores(world, defs, home).map(func(s): return s.storage)) < 0:
+		var key := String(j.plan)
+		var done := hours_done(e, key)
+		var left: float = maxf(0.0, hours_for(key) - done)
+		if used + left > hours + 1e-6:
+			e.t2["write"] = {"plan": key, "h": _kept_hours(done + hours - used)}
+			used = hours
 			break
-		used += hours_for(String(j.plan))
+		put_down(e)
+		if finish(world, defs, e, key, [e.inventory] + Places.stores(world, defs, home).map(func(s): return s.storage)) < 0:
+			break
+		used += left
 		_put_by(world, defs, e, home)
 	return used
 
